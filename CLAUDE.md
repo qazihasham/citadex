@@ -60,6 +60,12 @@ For a hard ticket, or after two failed attempts with GLM-5.3, use `-m opencode-g
 
 Keep tickets small enough that one run can finish them.
 
+### Keeping runs cheap
+Every step of an implementer run re-sends the whole conversation so far, so cost grows with steps × context. (CIT-6 reached 151K tokens and used up the owner's rolling OpenCode limit.) Three rules:
+1. **Small tickets.** One concern per ticket (one engine, one helper, one screen part), aimed at under ~25 steps. Split anything that needs research plus several tools or engines.
+2. **Do the lookups yourself first.** Release tags, asset names and URLs, checksums, CLI flags, file paths, API shapes: find them and put them in the ticket's Briefing, so the implementer doesn't spend steps searching.
+3. **Quiet output.** Every Briefing tells the implementer to keep command output short: quiet test reporters (failures only), no download progress bars, `tail` or `head` on long logs and `--help` output, no dumping large files.
+
 ## Reviewing each run
 0. Set the Linear issue to In Review.
 1. Run `git status` and `git diff` to see exactly what changed.
