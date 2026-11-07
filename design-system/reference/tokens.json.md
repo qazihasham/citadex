@@ -1,0 +1,683 @@
+# tokens.json
+
+The same tokens as structured data, with notes on where each colour may be used and its contrast pairs.
+
+Reference only: this is the original Citadex Navy implementation, kept for its styling, motion and UI behaviour. App code is written fresh in the chosen framework from these references; do not import this file.
+
+```json
+{
+  "name": "Citadex Navy",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "navy",
+        "name": "Navy"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "bg",
+        "value": "#0E1116",
+        "usage": "Page background of the app shell (Home, Notebook)."
+      },
+      {
+        "name": "bg-well",
+        "value": "#111419",
+        "usage": "Recessed wells inside a surface: text inputs, selects, the research box."
+      },
+      {
+        "name": "surface-1",
+        "value": "#16191F",
+        "usage": "Cards, panels, list containers, suggestion cards, the composer."
+      },
+      {
+        "name": "surface-2",
+        "value": "#1C2028",
+        "usage": "Tonal buttons, chips, Studio tiles, round icon buttons, card hover."
+      },
+      {
+        "name": "surface-3",
+        "value": "#242933",
+        "usage": "Selected tab or segment, menus and popovers, hovered tiles, Plus badge."
+      },
+      {
+        "name": "surface-4",
+        "value": "#2F3540",
+        "usage": "Switch track (off), slider track, tooltip."
+      },
+      {
+        "name": "surface-sheet",
+        "value": "#191C23",
+        "usage": "Sheets and dialogs."
+      },
+      {
+        "name": "surface-avatar",
+        "value": "#2A3446",
+        "usage": "Account avatar fill."
+      },
+      {
+        "name": "chrome",
+        "value": "rgba(14,17,22,0.74)",
+        "usage": "Translucent app bar (with a 20px backdrop blur) over scrolling content."
+      },
+      {
+        "name": "sheet-foot",
+        "value": "rgba(14,17,22,0.32)",
+        "usage": "Sheet footer band behind the usage meter and actions."
+      },
+      {
+        "name": "scrim",
+        "value": "rgba(6,8,12,0.6)",
+        "usage": "Dimming layer behind a dialog (with an 8px backdrop blur)."
+      },
+      {
+        "name": "line",
+        "value": "rgba(160,172,196,0.13)",
+        "usage": "Hairlines and card borders on bg and every surface."
+      },
+      {
+        "name": "line-strong",
+        "value": "rgba(160,172,196,0.24)",
+        "usage": "Control borders: inputs, selects, segmented controls, option cards."
+      },
+      {
+        "name": "line-focus",
+        "value": "rgba(160,172,196,0.38)",
+        "usage": "Checkbox and radio outlines, dashed dropzone, hovered chips and option cards."
+      },
+      {
+        "name": "hover",
+        "value": "rgba(160,172,196,0.08)",
+        "usage": "Hover wash on ghost buttons, icon buttons, rows and menu items."
+      },
+      {
+        "name": "ink",
+        "value": "#E6E9EF",
+        "usage": "Primary text and icons on bg, surface-1 to surface-4, surface-sheet and selected."
+      },
+      {
+        "name": "ink-muted",
+        "value": "#B0B7C3",
+        "usage": "Secondary text, inactive tabs and segments, chip labels; on bg, surface-1 to surface-4 and surface-sheet."
+      },
+      {
+        "name": "ink-subtle",
+        "value": "#8A92A0",
+        "usage": "Metadata, placeholders, hints; 4.5:1 or better on bg, bg-well, surface-1, surface-2, surface-3 and surface-sheet (4.65:1 on surface-3). Not for text on surface-4."
+      },
+      {
+        "name": "ink-on-selected",
+        "value": "#C5CCD8",
+        "usage": "Description text inside a selected option card (on selected)."
+      },
+      {
+        "name": "accent",
+        "value": "#8FA9D8",
+        "usage": "Focus rings, checked checkbox and radio fills, selection rings, the info status. Never a button fill."
+      },
+      {
+        "name": "accent-ink",
+        "value": "#0E1116",
+        "usage": "Check marks and glyphs drawn on an accent fill."
+      },
+      {
+        "name": "accent-deep",
+        "value": "#4F6A99",
+        "usage": "Avatar ring."
+      },
+      {
+        "name": "focus-halo",
+        "value": "rgba(143,169,216,0.2)",
+        "usage": "3px soft halo around a focused input; dropzone drag-over wash; shimmer highlight."
+      },
+      {
+        "name": "selected",
+        "value": "#1F2A3D",
+        "usage": "Fill of a selected option card or choice tile."
+      },
+      {
+        "name": "selected-line",
+        "value": "rgba(143,169,216,0.5)",
+        "usage": "Border of a selected option card or choice tile."
+      },
+      {
+        "name": "primary",
+        "value": "#3A5FD9",
+        "usage": "The one primary action per screen, switch on, slider fill. White text on it is 5.6:1."
+      },
+      {
+        "name": "primary-hover",
+        "value": "#4566DE",
+        "usage": "Primary button hover (white text 4.9:1)."
+      },
+      {
+        "name": "on-primary",
+        "value": "#FFFFFF",
+        "usage": "Text and icons on primary, primary-hover and danger-fill."
+      },
+      {
+        "name": "switch-knob",
+        "value": "#C2C8D2",
+        "usage": "Switch knob while off."
+      },
+      {
+        "name": "mark",
+        "value": "#222B3B",
+        "usage": "Citadex logo tile."
+      },
+      {
+        "name": "mark-ink",
+        "value": "#A9BDE0",
+        "usage": "Citadex logo waves on mark."
+      },
+      {
+        "name": "success",
+        "value": "#6CC995",
+        "usage": "Success text and icons on bg, surface-1, surface-sheet and success-soft. Always paired with an icon and a word."
+      },
+      {
+        "name": "success-soft",
+        "value": "rgba(108,201,149,0.12)",
+        "usage": "Success alert and badge fill."
+      },
+      {
+        "name": "warning",
+        "value": "#E5B65C",
+        "usage": "Warning text and icons on bg, surface-1, surface-sheet and warning-soft. Always paired with an icon and a word."
+      },
+      {
+        "name": "warning-soft",
+        "value": "rgba(229,182,92,0.12)",
+        "usage": "Warning alert and badge fill."
+      },
+      {
+        "name": "danger",
+        "value": "#F0806F",
+        "usage": "Error text, invalid-field border, destructive menu items; on bg, surface-1, surface-3, surface-sheet and danger-soft. Always paired with an icon and a word."
+      },
+      {
+        "name": "danger-soft",
+        "value": "rgba(240,128,111,0.12)",
+        "usage": "Danger alert and badge fill."
+      },
+      {
+        "name": "danger-fill",
+        "value": "#C2412F",
+        "usage": "Destructive button fill, with on-primary text (5.3:1)."
+      },
+      {
+        "name": "info-soft",
+        "value": "rgba(143,169,216,0.12)",
+        "usage": "Info alert and badge fill (text in accent)."
+      },
+      {
+        "name": "cobalt",
+        "value": "#2A4FC2",
+        "usage": "Tool hue (Audio Overview): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "indigo",
+        "value": "#4A35B8",
+        "usage": "Tool hue (Mind Map): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "berry",
+        "value": "#9A2E5E",
+        "usage": "Tool hue (Slide Deck): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "teal",
+        "value": "#0F7064",
+        "usage": "Tool hue (Video Overview): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "brick",
+        "value": "#B03E22",
+        "usage": "Tool hue (Reports): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "forest",
+        "value": "#2E7A33",
+        "usage": "Tool hue (Quiz): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "amber",
+        "value": "#B8641A",
+        "usage": "Tool hue (Infographic): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons pass 3:1; never white text."
+      },
+      {
+        "name": "gold",
+        "value": "#9C7A12",
+        "usage": "Tool hue (Flashcards): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons pass 3:1; never white text."
+      },
+      {
+        "name": "slate",
+        "value": "#4A5A7A",
+        "usage": "Tool hue (Data Table): its Studio tile, its sheet header and every output it makes. Interface only — never a project or notebook colour. White icons and text pass 4.5:1."
+      },
+      {
+        "name": "on-saturated",
+        "value": "#FFFFFF",
+        "usage": "Icons on every tool hue and project hue."
+      },
+      {
+        "name": "project-ruby",
+        "value": "#8D1828",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-copper",
+        "value": "#7E390B",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-bronze",
+        "value": "#6E540A",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-moss",
+        "value": "#3E5E0E",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-pine",
+        "value": "#0A553D",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-ocean",
+        "value": "#005675",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-violet",
+        "value": "#58307F",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-plum",
+        "value": "#7F3E7A",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-wine",
+        "value": "#662542",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-cocoa",
+        "value": "#583A32",
+        "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
+      },
+      {
+        "name": "project-none",
+        "value": "#525048",
+        "usage": "Warm neutral for notebooks that are not in a project. White icons pass 8:1."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "system-ui, -apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "mono": "ui-monospace, \"SF Mono\", SFMono-Regular, Menlo, Consolas, monospace"
+    },
+    "groups": [
+      {
+        "name": "Display & titles",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "display",
+            "fontSize": "2.5rem",
+            "lineHeight": 1.1,
+            "fontWeight": 600,
+            "letterSpacing": "-0.022em",
+            "sample": "Integrating Agile Development",
+            "usage": "Notebook title, once per screen. Steps down to 30px under 600px."
+          },
+          {
+            "name": "page-title",
+            "fontSize": "1.625rem",
+            "lineHeight": 1.2,
+            "fontWeight": 600,
+            "letterSpacing": "-0.018em",
+            "sample": "Recent notebooks",
+            "usage": "Section headings on a page. Steps down to 22px under 600px."
+          },
+          {
+            "name": "sheet-title",
+            "fontSize": "1.25rem",
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": "-0.012em",
+            "sample": "Customize Audio Overview",
+            "usage": "Sheet and dialog titles. 18px when the sheet is narrower than 560px."
+          },
+          {
+            "name": "project-title",
+            "fontSize": "1.25rem",
+            "lineHeight": 1.22,
+            "fontWeight": 600,
+            "letterSpacing": "-0.015em",
+            "sample": "HCI Coursework",
+            "usage": "Project card titles, on project-* grounds."
+          },
+          {
+            "name": "card-title",
+            "fontSize": "1.125rem",
+            "lineHeight": 1.3,
+            "fontWeight": 500,
+            "letterSpacing": "-0.01em",
+            "sample": "Wearable Stress Detection",
+            "usage": "Notebook card titles (two lines at most), empty-state titles."
+          },
+          {
+            "name": "panel-title",
+            "fontSize": "1rem",
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": "-0.008em",
+            "sample": "Studio",
+            "usage": "Panel headers."
+          }
+        ]
+      },
+      {
+        "name": "Text",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "body-lg",
+            "fontSize": "1.0625rem",
+            "lineHeight": 1.65,
+            "fontWeight": 400,
+            "sample": "Integrating Agile methodologies with HCI…",
+            "usage": "Long reading text such as the notebook summary. Keep lines under 72 characters."
+          },
+          {
+            "name": "body",
+            "fontSize": "0.9375rem",
+            "lineHeight": 1.5,
+            "fontWeight": 400,
+            "sample": "Ask a question or create something",
+            "usage": "Default UI text; field labels at weight 500; inputs at 16px so phones do not zoom."
+          },
+          {
+            "name": "label",
+            "fontSize": "0.875rem",
+            "lineHeight": 1.35,
+            "fontWeight": 500,
+            "sample": "Generate now",
+            "usage": "Buttons, tabs, chips, tiles, menu items."
+          },
+          {
+            "name": "meta",
+            "fontSize": "0.8125rem",
+            "lineHeight": 1.45,
+            "fontWeight": 400,
+            "sample": "Mar 18, 2026 · 1 source",
+            "usage": "Hints and metadata (14px on cards)."
+          },
+          {
+            "name": "caption",
+            "fontSize": "0.75rem",
+            "lineHeight": 1.35,
+            "fontWeight": 500,
+            "letterSpacing": "0.005em",
+            "sample": "Already used",
+            "usage": "Legends, output meta, tags."
+          },
+          {
+            "name": "overline",
+            "fontSize": "0.75rem",
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": "0.06em",
+            "sample": "SOURCES IN THIS NOTEBOOK",
+            "usage": "Menu section headers, uppercase."
+          },
+          {
+            "name": "badge",
+            "fontSize": "0.6875rem",
+            "lineHeight": 1,
+            "fontWeight": 600,
+            "letterSpacing": "0.02em",
+            "sample": "New!",
+            "usage": "Badges and keyboard hints."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "note": "A 4px grid. Insets: 16px (panels, compact sheets, phone gutters), 20px (cards), 24px (sheets, desktop gutters).",
+    "tokens": [
+      {
+        "name": "space-1",
+        "value": "4px",
+        "usage": "Hairline nudges: tab gaps, badge padding."
+      },
+      {
+        "name": "space-2",
+        "value": "8px",
+        "usage": "Icon-to-label gap; label-to-control gap; gaps between chips, tiles and buttons."
+      },
+      {
+        "name": "space-3",
+        "value": "12px",
+        "usage": "Grid gap between cards; inner padding of chips, list rows and the research box."
+      },
+      {
+        "name": "space-4",
+        "value": "16px",
+        "usage": "Panel inset; compact sheet inset; phone page gutter; input padding."
+      },
+      {
+        "name": "space-5",
+        "value": "20px",
+        "usage": "Card inset (notebook, featured, option, suggestion)."
+      },
+      {
+        "name": "space-6",
+        "value": "24px",
+        "usage": "Sheet inset; gap between stacked form fields; desktop page gutter."
+      },
+      {
+        "name": "space-7",
+        "value": "32px",
+        "usage": "Gap between field groups placed side by side."
+      },
+      {
+        "name": "space-8",
+        "value": "40px",
+        "usage": "Gap between page sections; phone empty-state padding."
+      },
+      {
+        "name": "space-9",
+        "value": "48px",
+        "usage": "Large section spacing; top margin of page titles."
+      },
+      {
+        "name": "space-10",
+        "value": "64px",
+        "usage": "Empty-state padding; page bottom."
+      }
+    ]
+  },
+  "radius": {
+    "note": "Nested corners: an inner radius equals the outer radius minus the inset between them.",
+    "tokens": [
+      {
+        "name": "radius-xs",
+        "value": "6px",
+        "usage": "Checkboxes, keyboard hints."
+      },
+      {
+        "name": "radius-sm",
+        "value": "8px",
+        "usage": "28px app icons, tooltips, menu items (inside a 16px menu with an 8px inset)."
+      },
+      {
+        "name": "radius-md",
+        "value": "12px",
+        "usage": "Inputs, selects, chips, 48px app icons, output rows, image tiles."
+      },
+      {
+        "name": "radius-lg",
+        "value": "16px",
+        "usage": "Menus, alerts, Studio tiles, compact choices, research box, 56px app icons."
+      },
+      {
+        "name": "radius-xl",
+        "value": "20px",
+        "usage": "Option cards, suggestion cards, lists, dropzone."
+      },
+      {
+        "name": "radius-2xl",
+        "value": "24px",
+        "usage": "Notebook and featured cards, panels, empty states."
+      },
+      {
+        "name": "radius-3xl",
+        "value": "28px",
+        "usage": "Sheets and dialogs."
+      },
+      {
+        "name": "radius-pill",
+        "value": "999px",
+        "usage": "Buttons, tabs, segmented controls, pill chips, composer, toasts."
+      }
+    ]
+  },
+  "shadow": {
+    "tokens": [
+      {
+        "name": "shadow-pop",
+        "value": "0 18px 44px rgba(3,4,8,0.55)",
+        "usage": "Menus, popovers, tooltips, toasts."
+      },
+      {
+        "name": "shadow-sheet",
+        "value": "0 32px 80px rgba(3,4,8,0.55)",
+        "usage": "Sheets and dialogs."
+      },
+      {
+        "name": "shadow-tile",
+        "value": "inset 0 1px 0 rgba(255,255,255,0.2), 0 6px 14px -6px rgba(0,0,0,0.6)",
+        "usage": "Saturated app icons: a bright top edge plus a short drop."
+      },
+      {
+        "name": "shadow-primary",
+        "value": "inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 16px -8px rgba(58,95,217,0.7)",
+        "usage": "Primary buttons."
+      },
+      {
+        "name": "shadow-composer",
+        "value": "0 10px 30px rgba(3,4,8,0.35)",
+        "usage": "The floating chat composer."
+      }
+    ]
+  },
+  "size": {
+    "tokens": [
+      {
+        "name": "control-sm",
+        "value": "36px",
+        "usage": "Compact buttons and research chips."
+      },
+      {
+        "name": "control-md",
+        "value": "40px",
+        "usage": "Default buttons, chips, tabs, segments, icon buttons."
+      },
+      {
+        "name": "control-lg",
+        "value": "48px",
+        "usage": "Primary sheet buttons, the send button, Studio tiles."
+      },
+      {
+        "name": "control-xl",
+        "value": "52px",
+        "usage": "Text inputs and selects."
+      },
+      {
+        "name": "touch-target",
+        "value": "44px",
+        "usage": "Minimum hit area; every control grows to it on touch screens."
+      },
+      {
+        "name": "bp-compact",
+        "value": "600px",
+        "usage": "Below this: phone layout, 16px gutters, one column, sheets rise from the bottom."
+      },
+      {
+        "name": "bp-medium",
+        "value": "1024px",
+        "usage": "Below this: tablet layout; side panels stack under the conversation below 900px."
+      },
+      {
+        "name": "content-max",
+        "value": "1440px",
+        "usage": "Maximum width of page content; centred beyond it."
+      },
+      {
+        "name": "measure",
+        "value": "45rem",
+        "usage": "Maximum width of reading text and the chat column (about 72 characters)."
+      },
+      {
+        "name": "panel-rail",
+        "value": "56px",
+        "usage": "Width of a collapsed panel: a rail of icon buttons."
+      },
+      {
+        "name": "panel-min",
+        "value": "280px",
+        "usage": "Narrowest a side panel may get before it collapses to its rail."
+      },
+      {
+        "name": "panel-w",
+        "value": "360px",
+        "usage": "Default width of a side panel (Sources, Studio)."
+      },
+      {
+        "name": "panel-max",
+        "value": "440px",
+        "usage": "Widest a resizable side panel may get."
+      },
+      {
+        "name": "panel-header",
+        "value": "56px",
+        "usage": "Minimum height of a panel header."
+      }
+    ]
+  },
+  "zIndex": {
+    "tokens": [
+      {
+        "name": "z-sticky",
+        "value": "20",
+        "usage": "Sticky app bar."
+      },
+      {
+        "name": "z-menu",
+        "value": "30",
+        "usage": "Menus, popovers, tooltips."
+      },
+      {
+        "name": "z-toast",
+        "value": "40",
+        "usage": "Toasts."
+      },
+      {
+        "name": "z-dialog",
+        "value": "50",
+        "usage": "Dialog scrim and sheet."
+      }
+    ]
+  }
+}
+```

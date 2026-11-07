@@ -1,0 +1,2 @@
+# Store text with LF line endings so Windows tools and agents produce clean diffs.
+* text=auto eol=lf

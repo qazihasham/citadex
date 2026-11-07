@@ -1,0 +1,32 @@
+# Local model weights, tools and download logs (tens of GB). Only the manifest is tracked.
+models/*
+!models/MANIFEST.md
+
+# Dependencies and build output
+node_modules/
+dist/
+out/
+build/
+.vite/
+coverage/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Per-user Claude Code settings
+.claude/settings.local.json
+
+# .claude/skills/* are machine-local links into .agents/skills (tracked there, restored
+# from skills-lock.json by the skills installer). Only the project's own skill is tracked here.
+.claude/skills/*
+!.claude/skills/citadex-ui/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log

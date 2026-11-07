@@ -1,0 +1,10 @@
+# Panel
+
+A side column beside the conversation: Sources on the left, Studio on the right. Build every new side panel from Panel and PanelSection so they share one structure.
+
+- Props: `title`, `side` (`left` default, `right`), `width`, `actions` (up to two extra IconButtons), `onCollapse`, `footer`, and the content as children. Collapsed: `collapsed`, `onExpand` and `rail` (`[{icon, label, onClick}]`).
+- Anatomy, top to bottom: header (56px minimum, `panel-title` text, actions and the collapse button at the end, a hairline under it) → scrolling body → optional footer pinned under a hairline.
+- Inset: 16px on every side of header, body and footer. Icon buttons pull 8px into the corner; rows (SourceRow, OutputRow) extend into the inset so their hover fills the width while text stays on the inset line.
+- Body rhythm: 16px between groups (a row of buttons, a ResearchBox, a list); rows inside a group sit flush. Group related content with PanelSection.
+- Width: `panel-w` 360px by default, between `panel-min` 280px and `panel-max` 440px when resizable. Narrower than `panel-min`, collapse to the 56px rail instead of squeezing.
+- Below 900px panels stack under the conversation at full width and never collapse to a rail.

@@ -1,0 +1,8 @@
+# Badge
+
+A short, non-interactive label that marks something as new, beta, a plan tier or a status.
+
+- Provide `tone` and one or two words as children.
+- `new` ("New!") flags a feature for a release cycle; remove it afterwards. `beta` marks experimental options. `plus` names the plan.
+- Status tones (`success`, `warning`, `danger`, `info`) always sit next to text that says the same thing; never rely on the colour alone.
+- At most one badge per control.

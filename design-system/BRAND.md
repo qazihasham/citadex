@@ -1,0 +1,143 @@
+Citadex Navy is the interface of Citadex Notebook, a research notebook that turns sources into answers, audio, slides and study material. The chrome is a quiet navy-grey; colour is spent only on what people need to recognise — their projects and notebooks, the Studio tools, and the one action that matters on each screen.
+
+## Content fundamentals
+
+- Write in sentence case everywhere: "Generate now", "Add sources", "Customize Audio Overview". Product feature names keep their capitals (Audio Overview, Studio).
+- Address the person as "you" and "your" ("Create Audio and Video Overviews from your documents"). The product never says "I".
+- Buttons start with a verb and name the outcome: "Generate now", "New notebook", "Save to note", "Clear search". Never "OK", "Submit" or "Click here".
+- Descriptions are one sentence that says what people get, not how it works: "A bite-sized overview to help you grasp the core ideas from your sources quickly."
+- Status copy says what is happening and how long: "Generating · usually a few minutes". Confirm with the result: "Added to Studio", "Saved to notes".
+- Errors say what went wrong and how to fix it, without blame: "Enter a full link, like https://example.com".
+- Placeholders show an example, never the instructions; instructions go in the label or `hint`.
+- No emoji, no exclamation marks outside the "New!" badge, no filler.
+- Dates are written "Mar 18, 2026"; meta joins facts with a middle dot: "Mar 18, 2026 · 1 source".
+
+## Colour
+
+The palette has four layers. Keep them apart; no colour belongs to more than one.
+
+1. **Navy-grey chrome** for everything structural. Page on `bg`; panels, cards and lists on `surface-1`; tonal buttons, chips and tiles on `surface-2`; selected tabs and segments, menus, tags and hovered tiles on `surface-3`; switch and slider tracks on `surface-4`; sheets on `surface-sheet`. Hairlines are `line`, control borders `line-strong`, checkbox outlines and dashed targets `line-focus`. Text is `ink`, secondary text `ink-muted`, metadata and placeholders `ink-subtle` (4.5:1 or better on every surface up to `surface-3`; never text on `surface-4`).
+2. **Interface colour** — one `primary` action per screen with `on-primary` text (New notebook on Home, Generate now in a sheet, Send in the composer; switch-on and the slider fill too), the periwinkle `accent` for selection and focus, and the status colours. Every other button is `tonal` or `ghost`.
+3. **Tool hues** — `cobalt`, `indigo`, `berry`, `teal`, `brick`, `forest`, `amber`, `gold`, `slate` — one per Studio tool. A tool's hue fills its tile icon, its sheet header and every output it makes. They are part of the interface and are never given to a project or notebook.
+4. **Project hues** — `project-ruby`, `project-copper`, `project-bronze`, `project-moss`, `project-pine`, `project-ocean`, `project-violet`, `project-plum`, `project-wine`, `project-cocoa`, plus the neutral `project-none`. They belong to people's content: a project's cover and the AppIcon of every notebook in it. They are deeper and quieter than the tool hues and sit at least a clearly visible step (an OKLab distance of at least 0.06) from every tool hue, `primary`, `accent` and status colour, so a notebook never reads as a tool or a state.
+
+Colour flows down from projects:
+
+- You give a project one project hue. Every notebook inside it uses that same token for its AppIcon (`color: project.color`). Notebooks in one project are told apart by their icon, not by shade.
+- A notebook outside any project uses `project-none`, a warm neutral.
+- Outputs and sheets take the hue of the tool that made them, never the notebook's.
+
+Saturated hues fill tiles, covers and the icons on them (always `on-saturated` white). They never fill buttons, panels or backgrounds, and never colour text. Tags and filter chips are the person's own words and carry no colour or dot at all.
+
+Selection and focus use `accent`: focus rings, checked boxes, radio dots, the selected option's `selected` fill with a `selected-line` border. Status colours (`success`, `warning`, `danger`, with their `-soft` fills) appear only in Alerts, Badges and field errors, and always with an icon and a word.
+
+## Typography
+
+Set everything in the platform's system font (`--font-sans`): SF Pro on Apple devices, Segoe UI Variable on Windows, Roboto on Android. It ships optical sizing, size-specific tracking and hinting tuned for screens, loads instantly, and makes the app feel native on every device. Use `--font-mono` (SF Mono, Menlo, Consolas) only for code and file paths.
+
+Hierarchy comes from size, weight and leading together. Large text is tracked tighter and set with tight leading; small text is left at zero or opened slightly.
+
+- `display` (40/1.1, 600, −0.022em) — the notebook title, once per screen.
+- `page-title` (26/1.2, 600, −0.018em) — section headings.
+- `sheet-title` (20/1.3, 600) and `project-title` (20/1.22, 600).
+- `card-title` (18/1.3, 500; two lines at most) and `panel-title` (16/1.3, 600).
+- `body-lg` (17/1.65) for reading text such as the notebook summary, kept under `measure` (about 72 characters); `body` (15/1.5) for UI text and field labels at 500; `label` (14/1.35, 500) for buttons, tabs, chips and tiles.
+- `meta` (13), `caption` (12, 500, +0.005em), `overline` (12, 600, uppercase, +0.06em) for menu headers, `badge` (11, 600).
+
+Sizes are in `rem`, so the whole interface grows with the reader's text-size setting; controls use `min-height` so they grow with it instead of clipping. Inputs use 16px text so phones do not zoom on focus. Under 600px `display` steps down to 30px and `page-title` to 22px. Bold keywords in long text use weight 600 in `ink`; never colour them.
+
+## Space, shape and depth
+
+- Every spacing value comes from a 4px grid: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 20 · `space-6` 24 · `space-7` 32 · `space-8` 40 · `space-9` 48 · `space-10` 64. Never use a value between steps.
+- Use three insets. 16px (`space-4`) for panels, compact sheets and phone gutters; 20px (`space-5`) for cards; 24px (`space-6`) for sheets and desktop gutters. A header, body and footer inside one surface share the same inset so their edges line up.
+- Gaps: 8px between a label and its control and between items in a row of chips or buttons; 12px between cards; 16px between groups in a panel; 24px between stacked fields in a sheet; 40px between page sections. Rows inside one group (sources, outputs, checkboxes) sit flush and get their rhythm from their own height.
+- A title gets at least as much space below it as the inset beside it, so it reads as the heading of what follows rather than squeezed against it.
+- Pull icon-only buttons 8px into the corner they sit in (negative margin) so the glyph, not the invisible 40px hit area, lines up with the content edge. Rows that hover (checkbox rows, source rows) extend 12px past the content edge for the same reason.
+- Radii grow with the surface: `radius-xs` checkboxes → `radius-sm` small icons and menu items → `radius-md` inputs, chips, 48px icons → `radius-lg` menus, alerts, tiles → `radius-xl` option and suggestion cards, lists → `radius-2xl` cards and panels → `radius-3xl` sheets. Buttons, tabs, segments, the composer and toasts are pills (`radius-pill`). When one rounded shape sits inside another, the inner radius is the outer radius minus the inset between them.
+- Depth comes from lightness, not shadow: each step up the surface scale is one layer closer. Shadows are reserved for things that float: `shadow-pop` (menus, toasts, tooltips), `shadow-sheet`, `shadow-composer`, `shadow-primary`, and `shadow-tile` on saturated icons.
+- Materials: the app bar is translucent `chrome` with a 20px backdrop blur so content scrolls visibly under it; a dialog's `scrim` blurs the page 8px. Under reduced transparency both turn solid.
+- Controls are at least 40px tall (`control-md`) and grow to `touch-target` 44px on touch screens. Primary sheet buttons and tiles are 48px (`control-lg`); inputs 52px (`control-xl`).
+
+## Layout and responsiveness
+
+- Three size classes: compact under `bp-compact` (600px), medium up to `bp-medium` (1024px), expanded above it. Page content stops at `content-max` (1440px) and centres; reading text and the chat column stop at `measure`.
+- Page gutters: 16px compact, 24px medium and expanded, plus the device's safe-area insets.
+- Grids never set a column count. Cards use `Citadex.CardGrid` (as many 240px-minimum columns as fit), Studio tiles 168px-minimum, suggestions and option cards 176px-minimum. On a phone each falls to one column by itself.
+- Components respond to the width they are given, not the window: a sheet narrower than 560px tightens its inset and gives its two footer buttons a shared full-width row; a composer narrower than 480px hides its source count; a list narrower than 480px hides row tags.
+- App bar: one row when expanded; tabs move to a second row at medium; at compact the order is brand and actions, then tabs (scrolling sideways with an edge fade), then a full-width search.
+- Notebook screen: Sources | conversation | Studio side by side above 900px; below it the conversation comes first and the panels stack under it at full width. See Panels.
+- Dialogs are centred above 600px. Below it they rise from the bottom edge as full-width sheets with square bottom corners.
+- Text never overflows its box: single-line titles truncate with an ellipsis, card titles clamp to two lines, and long labels in chips shrink before anything is clipped. Nothing scrolls sideways except tabs and the image picker, which both show an edge fade.
+
+## Panels
+
+Sources and Studio are side panels; any new tool that sits beside the conversation (Notes, Citations, Outline, Chat history) is built the same way, from `Citadex.Panel` and `Citadex.PanelSection`.
+
+**Anatomy.** Header → scrolling body → optional footer, on `surface-1` with a `line` border and `radius-2xl`.
+
+- Header: at least `panel-header` (56px) tall; `panel-title` (16px, 600) on the left; on the right, at most two action IconButtons followed by the collapse button, pulled 8px into the corner. A `line` hairline separates it from the body.
+- Body: scrolls on its own; the header and footer stay put. 16px inset on every side.
+- Footer (optional): one row of actions pinned under a hairline, 12px top and bottom, 16px sides; buttons share the row equally. Use it for the panel's one recurring action ("Add sources", "Add note"), not for status.
+
+**Rhythm.**
+
+- 16px between groups in the body: a row of buttons, a ResearchBox, a list.
+- Rows inside a group (SourceRow, OutputRow, Checkbox) sit flush; their own 40–56px height sets the rhythm. They extend into the inset so their hover fills the width while their text stays on the 16px line.
+- Group related content with PanelSection: a 13px, weight 600 `ink-muted` title, 12px to its content, an optional single action at the end. Consecutive sections are divided by a hairline with 16px on each side.
+- Grids inside a panel (Studio tiles) use 8px gaps and fall to as many columns as fit: two at the default width.
+
+**Size.**
+
+- Default width `panel-w` 360px; resizable between `panel-min` 280px and `panel-max` 440px. Both side panels use the same width so the conversation stays centred.
+- Below `panel-min`, collapse to a `panel-rail` (56px) rail: the expand button, a short divider, then one IconButton per primary item (each Studio tool, for example), 4px apart. Rail buttons open the item directly and have tooltips.
+- From 900px down, panels stack under the conversation at full width and do not collapse to rails.
+
+**Content rules.**
+
+- One job per panel, named with a noun ("Sources", "Studio", "Notes").
+- An empty panel or section keeps its header and says what will appear there and how to add it, with the action that adds it.
+- Loading content shows Skeleton rows the height of real rows; never a full-panel spinner.
+- Panels never nest, never scroll sideways, and never contain a second primary button — the screen's primary action lives in the composer or a sheet.
+
+**Checklist for a new panel.** Noun title · collapse button with an "Expand/Collapse …" label · 16px inset everywhere · groups 16px apart, rows flush · sections via PanelSection · at most two header actions · rail items chosen · empty, loading and error states written · tested at 280, 360 and 440px and stacked on a phone.
+
+## Motion
+
+Motion confirms what people did; it is never decoration on things used dozens of times a day.
+
+- Press: every pressable scales to 0.97 on pointer-down in 160ms (cards 0.985).
+- Curves: `cubic-bezier(.23,1,.32,1)` (strong ease-out) for anything entering or responding; `cubic-bezier(.32,.72,0,1)` for the switch knob. Never ease-in.
+- Durations: press 160ms, hover colour 160–220ms, menus and tooltips 125–180ms growing from their trigger, dialogs 300ms in and 170ms out (scale from 96.5% with a 4px blur that clears), toasts 320ms.
+- Lists stagger 35ms per item on first load only. Tabs, filters and sorting swap instantly.
+- Hover effects exist only where a real pointer can hover. Under reduced motion every movement becomes a short fade, and shimmer stops.
+
+## States
+
+- Hover: a `hover` wash or one step up the surface scale. Focus: a solid 2px `accent` ring 2px outside the control; inputs show an `accent` border with a 3px `focus-halo`. Focus is never removed.
+- Selected: `surface-3` for tabs and segments; `selected` + `selected-line` + a filled check for option cards; an `accent` ring + check badge for image tiles. Every selected state also changes shape or adds a glyph, so it reads without colour.
+- Disabled: `surface-3` fill with `ink-muted` text, no shadow, no press.
+- Loading: a Spinner inside the control that started the work, with words for what is happening.
+
+## Iconography
+
+One line-icon set ships in the bundle (`Citadex.Icon`, see `Icon.names`): 24px grid, 1.7px stroke (1.9 at 16px, 2 on saturated tiles), round caps and joins, drawn in `currentColor`. Icons on saturated hues are white; elsewhere they take `ink-muted` and become `ink` when active. Every icon-only button has an `aria-label`, which also becomes its tooltip. No emoji, no filled or duotone icons.
+
+The Citadex mark (to be added at `assets/Logos/citadex-mark.svg`) is drawn in `mark-ink` on a `mark` tile; in the app bar it sits at 32px beside the name in 20px weight 600 (17px on phones).
+
+## Accessibility
+
+- Text pairs meet 4.5:1 on the surfaces their token notes name; icons, control borders and focus rings meet 3:1.
+- White icons on `amber` and `gold` pass 3:1 but white text would not; never put text on them.
+- Status is never colour alone: Alerts carry an icon and a title, field errors an icon and a sentence, Tags a word.
+- Every control is a real `button`, `a`, `input` or `select` with a visible or accessible label; toggles expose `aria-pressed`, `aria-checked` or `role="switch"`.
+- Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and `prefers-contrast: more` (stronger borders and outlined app icons).
+
+## Using the components
+
+Each component has a spec in `components/<Name>.md`. Its original React implementation and styles are kept as references in `reference/citadex.js.md` and `reference/citadex.css.md`, and the app's own components are written fresh from them. Build screens from these components rather than restyling raw elements. When a screen needs a component that does not exist, design it with the `emil-design-eng` skill following these rules, add its spec to `components/` first, and only then build and use it. The `citadex-ui` skill lists the exact steps.
+
+- Home: AppBar (`tabs`, `search`, `end`) → CardGrid of ProjectCards (each shows its notebook count and opens the project) → Chip filters → CardGrid of NotebookCards, or a List of ListRows → EmptyState when nothing matches.
+- Notebook: Panel "Sources" (ResearchBox, PanelSection of SourceRows, footer "Add sources") · summary + SuggestionGrid + Composer · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Outputs" of OutputRows).
+- Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer of GenerationEstimate + ghost and primary Buttons. Confirm with a Toast.
+
+**Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.
