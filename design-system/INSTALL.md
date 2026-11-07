@@ -18,8 +18,8 @@ Local NotebookLM/
 │       ├── citadex.umd.js.md ← same components as a UMD build (duplicate; read citadex.js.md)
 │       ├── citadex.d.ts.md   ← props for every component
 │       └── gallery.html.md   ← example usage of every component
-├── .claude/skills/citadex-ui/SKILL.md   ← read by Claude Code and OpenCode before any UI work
-├── AGENTS.md                 ← OpenCode's rules, including the design-system rules
+├── .claude/skills/citadex-ui/SKILL.md   ← read by Claude Code and Codex before any UI work
+├── AGENTS.md                 ← Codex's rules, including the design-system rules
 └── CLAUDE.md                 ← Claude Code's rules, including the design-system rules
 ```
 
@@ -37,10 +37,10 @@ Fonts: nothing to load. The system uses each platform's system font, which also 
 
 ## How the two agents use it
 
-| | Claude Code (planner, reviewer) | OpenCode (implementer) |
+| | Claude Code (planner, reviewer) | Codex (implementer) |
 |---|---|---|
 | Always-on rules | `CLAUDE.md` › Design system | `AGENTS.md` › UI and design system |
-| On-demand detail | `citadex-ui` skill (`/citadex-ui`) | `citadex-ui` skill ("use the citadex-ui skill") |
+| On-demand detail | `citadex-ui` skill (`/citadex-ui`) | reads `.claude/skills/citadex-ui/SKILL.md` (named in `AGENTS.md`) |
 | Missing component | `/emil-design-eng`, writes the spec, then tickets the build | `emil-design-eng` skill if it finds a gap mid-ticket |
 
 The skill loads only for UI work, so the full rule set costs no context on other tasks.

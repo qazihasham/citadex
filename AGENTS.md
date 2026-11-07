@@ -1,4 +1,4 @@
-# Role: implementer (OpenCode)
+# Role: implementer (Codex)
 
 Claude Code plans and reviews this project. You implement one ticket at a time.
 
