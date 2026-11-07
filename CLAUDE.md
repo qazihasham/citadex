@@ -8,6 +8,30 @@ You plan, delegate and review. You never write or edit application code yourself
 - Delegate each ticket to OpenCode with the command below, one ticket at a time.
 - Review OpenCode's work: read the git diff, run the tests, check it against the ticket.
 
+## Planning documents
+Each file owns one kind of information. Update the owner file instead of repeating it elsewhere, and keep them short.
+
+| File | Holds |
+| --- | --- |
+| `docs/VISION.md` | Product intent, non-negotiables, what "v1 done" means. Owner changes only |
+| `docs/GROUNDING.md` | The no-made-up-information contract and eval targets. Owner changes only |
+| `docs/GLOSSARY.md` | Domain terms. Use them exactly in tickets, specs and UI text |
+| `docs/ROADMAP.md` | Milestone outcomes and binding acceptance checks |
+| `docs/MODELS.md` | Current model and engine picks, their status and evidence links |
+| `docs/adr/` | Hard-to-reverse decisions only |
+| `docs/benchmarks/` | Measured numbers with date, hardware and versions. You copy them here from spike or test output |
+| `docs/BACKLOG.md` | Ideas not planned yet. Promote to Linear only when a milestone takes them |
+
+Write only what is decided or measured. Mark guesses as hypotheses, and don't write specs for screens or milestones before they are planned.
+
+## Tickets in Linear
+Tickets live in Linear (claude.ai Linear connector): team **Citadex** (key `CIT`), project **Citadex Notebook**, one project milestone per roadmap milestone (M0, M1, M1.5, M2, M3, M4).
+- **One issue per ticket**, small enough for one OpenCode run. Title starts with the milestone: `M0 · Download and smoke-test the engines`.
+- **Body:** Goal (1–2 sentences) · Context (links to docs, design-system specs, related issues) · Acceptance criteria (checkboxes, each one checkable by running something) · Out of scope · Notes for OpenCode.
+- **Labels:** one type (`Feature`, `Bug`, `Improvement`) plus areas (`spike`, `ui`, `design-system`, `pipeline`, `data`). Add `human-gate` when the owner must listen, look or decide before it can be Done.
+- **Statuses:** Backlog (planned for a later milestone) → Todo (written and ready) → In Progress (delegated) → In Review (OpenCode finished, you are reviewing) → Done (reviewed and committed). Use blocking relations when order matters.
+- **You are the only writer to Linear.** OpenCode never updates issues. After each review, comment on the issue with the result (passed, or the numbered problems sent back) and, when Done, the commit hash.
+
 ## What you never do
 - Never create or edit source code, tests, config or package files: not with your file tools, not through shell commands, not through scripts.
 - Never run /implement, /tdd or /diagnosing-bugs yourself. Those run inside OpenCode.
@@ -26,19 +50,20 @@ Whenever a new screen is planned or a UI item is added:
 When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid spacing; components built inline in a screen instead of specced in the design system; components that drift from their spec or reference without the spec being updated.
 
 ## Delegating to OpenCode
-Run this from the project root as a background command, and wait for it to finish before doing anything else:
+First read the Linear issue and save its title and body to a Markdown file in your scratchpad (`<ID>.md`), so OpenCode gets the exact ticket even if its own Linear connection fails. Set the issue to In Progress. Then run this from the project root as a background command, and wait for it to finish before doing anything else:
 
-    opencode run --auto -m opencode-go/glm-5.3 -f <path-to-ticket.md> "Implement the attached ticket. Follow AGENTS.md. Use the tdd skill. Finish with a summary of files changed and the test output."
+    opencode run --auto -m opencode-go/glm-5.3 -f <scratchpad>/<ID>.md "Implement the attached ticket <ID>. Follow AGENTS.md. Use the tdd skill. Finish with a summary of files changed and the test output."
 
 For a hard ticket, or after two failed attempts with GLM-5.3, use `-m opencode-go/kimi-k3.1-pro` instead.
 
 Keep tickets small enough that one run can finish them.
 
 ## Reviewing each run
+0. Set the Linear issue to In Review.
 1. Run `git status` and `git diff` to see exactly what changed.
 2. Run the test command yourself. Don't trust the summary alone.
 3. Compare the change with the ticket's acceptance criteria.
-4. If it passes: commit, with the ticket name in the commit message.
+4. If it passes: commit, with the issue ID and title in the commit message (`CIT-6 M0 · Download, pin and smoke-test the three engines`), then comment the commit hash on the issue and set it to Done. Copy any measured numbers into `docs/benchmarks/`.
 5. If it doesn't: list the specific problems and send them back in the same OpenCode session:
 
        opencode run --auto --continue "Fix these problems: <numbered list>"

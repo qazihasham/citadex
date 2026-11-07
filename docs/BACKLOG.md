@@ -1,0 +1,38 @@
+# Backlog
+
+Ideas that are wanted but not planned yet. Nothing here is built until the owner moves it into a milestone.
+
+## Owner-requested, later
+
+- **Ollama integration.** Let Ollama serve the LLM as an alternative to the bundled llama.cpp. Added 2026-11-07.
+- **Agentic harness.** An agent loop inside the app that can plan and run multi-step research tasks with tools over the Library and Notebooks. Scope not defined yet. Added 2026-11-07.
+- **PhD project management.** Tasks, deadlines and milestones (quals, chapters, submissions), progress tracking and supervisor-meeting notes. For now a Project only groups Notebooks. Added 2026-11-07.
+- **Dashboard with widgets.** A configurable dashboard of widgets such as conference deadlines and upcoming milestones. The widget list is still to be brainstormed. Added 2026-11-07.
+- **Knowledge graph.** A graph of concepts, Sources and Notes and how they link. Already in the M4 plan; recorded here so it isn't lost. Added 2026-11-08.
+- **LLM Wiki-style long-form context and reasoning.** The LLM builds and keeps up a persistent, interlinked set of Markdown pages distilled from the Sources, and reasons over that instead of over raw passages each time. Lets knowledge build up across Notebooks and over years. Added 2026-11-08.
+- **Tag filtering, search and drill-down (important, v2).** Combine Source tags and Notebook tags in filters, search inside tagged Sources and Notebooks, and drill down by tag. v1 only creates and applies tags. Added 2026-11-08.
+- **Data Table (literature matrix), strong M3 candidate.** An Artifact of rows and columns the user defines freely (for example one row per Source, columns such as Method, Dataset, N, Findings), edited by hand. Later, an option for the AI to fill cells, each with a citation. Added 2026-11-08.
+- **More Source types** from the old Add sources mockup: copied text, websites, video links, books and textbooks, cloud drive. Web-based types clash with the fully-offline rule and need an owner decision first. Added 2026-11-08.
+- **Export a whole Notebook** as one archive that another Citadex user can import. For the open-source release. Added 2026-11-08.
+
+## Phase 2 (carried over from the planning kit)
+
+- Edit a script or storyboard before rendering; regenerate a single segment, slide or line; reorder slides.
+- Real-time read-aloud of documents (streaming TTS).
+- Google Drive sync of the storage root.
+- Zotero sync and thesis citation styles. (BibTeX import and export moved into v1 on 2026-11-07.)
+- Spoken answers to pause-and-ask in a host's voice.
+- Anki export for flashcards.
+
+## Later / maybe
+
+- OCR for scanned PDFs.
+- Web URLs, YouTube and audio files as sources.
+- Live interruption of podcast hosts.
+- Mac and Linux builds.
+- Languages other than English.
+- Cinematic video mode (video-model animation).
+- Ask pause-and-ask questions by voice, using Gemma 4 12B's audio input.
+- Re-check Fish Audio Drama 3 if its licence becomes permissive and a ≤ 10 GB quant appears.
+- Search figures by image similarity, if EmbeddingGemma 2 wins the embedding bake-off.
+- Short sound stings between podcast segments (MOSS-SoundEffect v2, Apache-2.0).

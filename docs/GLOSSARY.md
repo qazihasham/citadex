@@ -1,0 +1,90 @@
+# Citadex Notebook
+
+An offline research notebook for one PhD student: it keeps their documents in one place and turns them into grounded answers, audio, video, slides and study material. "Citadex" is the accepted shorthand.
+
+## Language
+
+### Library and Sources
+
+**Library**:
+Every Source the user has imported, each held exactly once, whether or not any Notebook uses it. It is the only place a Source lives.
+_Avoid_: collection, corpus, shelf
+
+**Source**:
+One imported document (PDF, DOCX, PPTX or XLSX) in the Library. When it is an academic paper it also carries bibliographic details such as authors, year and DOI.
+_Avoid_: paper (as a separate object), document, file
+
+**Source title**:
+The name a Source is shown by: the title found in its content, or a title the user set, or else its original filename. The stored file is never renamed.
+_Avoid_: filename, name
+
+**Source tag**:
+A user-made label for a Source's subject area, such as HCI, AI or CG. Separate from Notebook tags.
+_Avoid_: topic, category
+
+**Trash**:
+Where deleted Sources, Notebooks, Chats and Artifacts wait for 30 days before they are purged for good, and from which they can be restored.
+_Avoid_: archive, bin
+
+### Notebooks and Projects
+
+**Project**:
+A named group of Notebooks, and nothing else. It holds no Sources of its own; a Notebook belongs to at most one Project.
+_Avoid_: folder, workspace
+
+**Notebook**:
+A workspace that uses a chosen set of Sources from the Library and holds its own Chats, Notes and Artifacts.
+_Avoid_: workspace, session, lab notebook
+
+**Notebook tag**:
+A user-made label for the kind of Notebook, such as Research, Industry or Personal. Separate from Source tags.
+_Avoid_: category, label
+
+**Copy to Notebook**:
+Making a Source part of another Notebook as well. Nothing is duplicated; both Notebooks use the same Source.
+_Avoid_: add to notebook, duplicate
+
+**Move to Notebook**:
+Copy to Notebook, then remove the Source from the Notebook it came from.
+
+**Remove from Notebook**:
+Taking a Source out of a Notebook. The Source stays in the Library.
+_Avoid_: delete (which means sending to Trash)
+
+### Chats, Notes and Artifacts
+
+**Chat**:
+One conversation inside a Notebook. A Notebook can have many Chats; they share nothing except the Notebook's Sources.
+_Avoid_: thread, conversation (as a noun for the object)
+
+**Linked Chat**:
+The Chat that belongs to one podcast or video Artifact, made on the first pause-and-ask question about it. Every later question about that Artifact goes there.
+_Avoid_: podcast chat, side chat
+
+**Source selection**:
+The Sources ticked for use. Each Chat keeps its own; the Studio keeps one per Notebook, shared by all its tools. A Source newly added to the Notebook starts ticked in every selection.
+_Avoid_: filter, scope
+
+**Note**:
+An Artifact holding the user's own writing. It can be turned into a Source, which puts a copy of it in the Library; that copy changes only when the user chooses Update Source.
+_Avoid_: memo, notebook
+
+**Annotation**:
+A highlight or margin note on a page of a Source.
+_Avoid_: note, comment
+
+**Studio**:
+The panel of tools that make Artifacts in a Notebook, such as Audio, Video, Slides, study tools and Interactive Boards.
+_Avoid_: tools, generators
+
+**Artifact**:
+Anything kept in a Notebook's Artifacts list, whether a Studio tool made it (podcast, video, slide deck, quiz) or the user wrote it (a Note, a blank Interactive Board).
+_Avoid_: output, generation, result
+
+**Verification report**:
+The record kept with every generated Artifact of which claims were checked against which passages, and what was repaired or cut.
+_Avoid_: fact-check, audit
+
+**Interactive Board**:
+An Artifact of movable, editable cards (text, figures, links), started blank or filled by the AI from the Sources. It covers mind maps, infographics and ideation canvases.
+_Avoid_: infographic, mind map, canvas, board (alone)
