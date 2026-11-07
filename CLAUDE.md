@@ -50,9 +50,11 @@ Whenever a new screen is planned or a UI item is added:
 When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid spacing; components built inline in a screen instead of specced in the design system; components that drift from their spec or reference without the spec being updated.
 
 ## Delegating to OpenCode
-First read the Linear issue and save its title and body to a Markdown file in your scratchpad (`<ID>.md`), so OpenCode gets the exact ticket even if its own Linear connection fails. Set the issue to In Progress. Then run this from the project root as a background command, and wait for it to finish before doing anything else:
+First read the Linear issue and save its title and body to a Markdown file in your scratchpad (`<ID>.md`), so OpenCode gets the exact ticket even if its own Linear connection fails. Start that file with a short **Briefing** (about 10 lines): what Citadex is in one line, where this ticket sits in the milestone, what earlier tickets already built that it should reuse, and the few doc or spec paths it must read. Point to files rather than pasting them; give the relevant context, never a dump. Set the issue to In Progress. Then run this from the project root as a background command, and wait for it to finish before doing anything else:
 
-    opencode run --auto -m opencode-go/glm-5.3 -f <scratchpad>/<ID>.md "Implement the attached ticket <ID>. Follow AGENTS.md. Use the tdd skill. Finish with a summary of files changed and the test output."
+    opencode run --auto -m opencode-go/glm-5.3 "Implement the attached ticket <ID>. Follow AGENTS.md. Use the tdd skill. Finish with a summary of files changed and the test output." -f <scratchpad>/<ID>.md
+
+Keep the message before `-f`: `-f` takes every argument after it as a file.
 
 For a hard ticket, or after two failed attempts with GLM-5.3, use `-m opencode-go/kimi-k3.1-pro` instead.
 
