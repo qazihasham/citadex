@@ -10,6 +10,10 @@ build/
 .vite/
 coverage/
 
+# Spike workspace: local config and dependencies (results are tracked as M0 evidence)
+spikes/config.json
+spikes/node_modules/
+
 # Environment and secrets
 .env
 .env.*

@@ -1,0 +1,16 @@
+{
+  "spike": "smoke-vram",
+  "date": "2026-11-08",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4070",
+    "driver": "595.79"
+  },
+  "measurements": {
+    "baselineMiB": 1385,
+    "peakMiB": 1385,
+    "deltaMiB": 0,
+    "sampleCount": 14,
+    "durationMs": 3000,
+    "intervalMs": 200
+  }
+}
