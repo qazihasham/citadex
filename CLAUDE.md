@@ -57,7 +57,7 @@ When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid s
 
        CODEX=$(ls -d ~/.vscode/extensions/openai.chatgpt-*-win32-x64/bin/windows-x86_64/codex.exe | sort -V | tail -1)
        "$CODEX" exec -m gpt-6-luna -c model_reasoning_effort='"high"' \
-         --sandbox workspace-write --add-dir 'C:\Citadex' \
+         -c 'windows.sandbox="elevated"' --sandbox workspace-write --add-dir 'C:\Citadex' \
          -o <scratchpad>/<ID>-result.md \
          "Implement the ticket in the <stdin> block (<ID>). Follow AGENTS.md. Use the tdd skill (.agents/skills/tdd/SKILL.md). Finish with a summary of files changed and the test output." \
          < <scratchpad>/<ID>.md
@@ -66,6 +66,7 @@ When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid s
    - The ticket arrives on stdin and is appended as a `<stdin>` block. `-o` saves Codex's final message for your review.
    - Add `-c sandbox_workspace_write.network_access=true` only for tickets that must download something.
    - `--add-dir` makes `C:\Citadex` (engines, scratch files) writable as well as the repo.
+   - **Sandbox limits (tested 2026-11-08):** use the `elevated` Windows sandbox. The owner's default (`unelevated`) can't start child processes at all (`spawn EPERM`). In the elevated one, processes start, but PowerShell blocks `npx.ps1` (tell Codex to use `npx.cmd`), and force-stopping a process tree (`taskkill /T`) times out. Anything the sandbox blocks (tree-kill tests, real GPU or engine runs, downloads) you run yourself during review; tell Codex in the Briefing that it may report those as blocked.
 
 **Model and effort:**
 - **Default: `gpt-6-luna`, effort `high`.** OpenAI describes Luna as its most efficient model for focused tasks, including focused coding, and suggests starting it at High. It is about 20× cheaper than Sol per token on the API ($0.10 / $0.01 cached / $0.50 per 1M, against $2.00 / $0.10 / $10.00). Right for small, well-specified tickets, which is what every ticket should be.
@@ -86,6 +87,8 @@ Every step of an implementer run re-sends the whole conversation so far, so cost
 4. If it passes: commit, with the issue ID and title in the commit message (`CIT-15 M0 · Smoke-test llama.cpp with Gemma 4 12B`), then comment on the issue (result, model and effort, commit hash) and set it to Done. Copy any measured numbers into `docs/benchmarks/`.
 5. If it doesn't: list the specific problems and send them back in the same Codex session:
 
-       "$CODEX" exec resume --last -c model_reasoning_effort='"high"' "Fix these problems: <numbered list>"
+       "$CODEX" exec resume --last -c model_reasoning_effort='"high"' -c 'windows.sandbox="elevated"' "Fix these problems: <numbered list>"
+
+   For a **tiny, self-contained fix** (a doc line, one rename), start a fresh `codex exec --ephemeral` with a short prompt naming the file and the change instead. Resuming re-sends the whole earlier session: CIT-6's one-paragraph README fix cost 135K tokens that way.
 
 If the same ticket fails three times, stop and ask me what to do.
