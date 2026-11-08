@@ -14,6 +14,8 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | --- | --- |
 | `add`, `plus` | `Plus` |
 | `alert-triangle` | `TriangleAlert` |
+| `book` | `BookOpen` (a Project's Notebook count) |
+| `notebook` | `NotebookText` (a Notebook's default AppIcon; empty Home) |
 | `arrow-left` | `ArrowLeft` |
 | `check` | `Check` |
 | `check-circle` | `CircleCheck` (a passed check) |
@@ -32,6 +34,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `pending` | `CircleDashed` (a check not run yet) |
 | `play` | `Play` |
 | `retry` | `RefreshCw` |
+| `search` | `Search` |
 | `scissors` | `Scissors` (a cut unit) |
 | `settings` | `Settings` |
 | `slides` | `Presentation` (PPTX Sources) |
