@@ -29,7 +29,7 @@ Colour flows down from projects:
 
 Saturated hues fill tiles, covers and the icons on them (always `on-saturated` white). They never fill buttons, panels or backgrounds, and never colour text. Tags and filter chips are the person's own words and carry no colour or dot at all.
 
-Selection and focus use `accent`: focus rings, checked boxes, radio dots, the selected option's `selected` fill with a `selected-line` border. Status colours (`success`, `warning`, `danger`, with their `-soft` fills) appear only in Alerts, Badges and field errors, and always with an icon and a word.
+Selection and focus use `accent`: focus rings, checked boxes, radio dots, the selected option's `selected` fill with a `selected-line` border. Status colours (`success`, `warning`, `danger`, with their `-soft` fills) appear only in Alerts, Badges, field errors and a TextField's soft-limit counter (`warning`), and always with an icon and a word.
 
 ## Typography
 
