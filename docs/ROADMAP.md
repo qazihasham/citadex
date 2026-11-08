@@ -41,7 +41,21 @@ Acceptance:
 
 ## M1.5 · Library and organising
 
-Scope: the Library view with Copy to Notebook, Move to Notebook and Remove from Notebook; deleting Sources to Trash and the pop-up for Sources left in no Notebook; Source tags and Notebook tags (create, rename, delete, apply); bibliographic details, BibTeX import and export, possible-duplicate flags with Keep both or Replace; Notes (Save to note, Add note, turn into a Source, Update Source); mature PDF processing: equations as LaTeX, tables, figures and diagrams described, indexed and usable as context, and a catalogue of figures ready for reuse in M2.
+**Outcome:** the owner manages their whole Library in one place: Sources are reused, tagged, cited from their thesis through BibTeX, kept free of duplicates and cleaned out to Trash. They keep their own Notes beside a Chat, and PDFs gain equations, table rows and a Figure catalogue without slowing import. Planned on 2026-11-09 (spec CIT-86).
+
+Acceptance:
+- [ ] Home has a Library tab listing every Library Source (never Notebook-only ones) with title, authors and year, Source tags, "Used in N Notebooks" and date added. It can be sorted, searched (title, authors, year, venue, DOI, tag), filtered by one tag or "In no Notebook", and changed one row or many at a time.
+- [ ] Copy to Notebook and Move to Notebook work from a Notebook and the Library view. On a Notebook-only Source they first offer to add it to the Library.
+- [ ] Delete from Library shows one dialog naming the Notebooks it leaves. Restoring from Trash puts the Source back in every Notebook that still exists. Removing a Notebook-only Source sends it to Trash. A Source left in no Notebook after Remove or Move prompts Keep in Library or Move to Trash.
+- [ ] Source tags and Notebook tags can be applied, filtered one at a time, and renamed or deleted in Settings.
+- [ ] Bibliographic details fill offline from the user, BibTeX, PDF metadata and the AI, every non-user value word for word on the first two pages. They can be edited in a Details sheet, and the user's edits are never overwritten.
+- [ ] BibTeX export (selection, Notebook, Library) uses stable Citation keys and round-trips. BibTeX import matches, imports linked PDFs and reports what it skipped.
+- [ ] Possible duplicates (same DOI, or same title, first author and year) are flagged, and Keep both or Replace works.
+- [ ] Notes: Add note, a fast editor saving as you type, side by side with the Chat at 1280px and wider, Save to note (new or append) with live citations, Turn into a Source and Update Source, cited as "Your note".
+- [ ] Enrichment runs after Ready in the background, never blocking Chat or a podcast. It adds equations as LaTeX, table-row passages and figures with descriptions that are used for retrieval only. Enriching shows on the Source. The Source viewer has a Figures tab and renders equations.
+- [ ] The grounding eval still meets its targets with Enrichment's passages indexed.
+- [ ] Peak VRAM stays within the rule during Enrichment (measured).
+- [ ] All new UI is built from the Citadex Navy design system.
 
 ## M2 · Video and slides
 
