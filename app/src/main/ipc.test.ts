@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerRolesHandlers, registerSettingsHandlers } from './ipc'
+import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
 
@@ -17,8 +17,9 @@ test('registered settings and Roles channels work through the explicit preload b
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database))
+    registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database))
 
-    expect([...handlers.keys()].sort()).toEqual(['roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'settings:get', 'settings:set'])
+    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'settings:get', 'settings:set', 'voices:list'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -40,7 +41,19 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['roles', 'settings'])
+    expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices'])
+    expect(Object.keys(bridge!.voices)).toEqual(['list'])
+    expect(Object.keys(bridge!.lineUp).sort()).toEqual(['getDefault', 'setHost', 'setHostCount'])
+    expect((await bridge!.voices.list()).map((voice) => voice.id)).toEqual(['theo', 'maya', 'ethan', 'isla', 'sam', 'nora', 'oliver'])
+    expect((await bridge!.lineUp.getDefault()).hostCount).toBe(2)
+    await bridge!.lineUp.setHostCount(4)
+    await bridge!.lineUp.setHost(1, { voiceId: 'isla', roleId: 'skeptic' })
+    expect(await bridge!.lineUp.getDefault()).toEqual({ hostCount: 4, hosts: [
+      { slot: 1, voiceId: 'isla', roleId: 'skeptic' },
+      { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+      { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
+      { slot: 4, voiceId: 'theo', roleId: 'practitioner' },
+    ] })
     expect(Object.keys(bridge!.settings).sort()).toEqual(['get', 'set'])
     await bridge!.settings.set('example', 'Through the bridge')
     expect(await bridge!.settings.get('example')).toBe('Through the bridge')
@@ -110,6 +123,32 @@ test('settings channels reject keys and values that are not strings', () => {
     expect(() => handlers.get('settings:set')!({}, 123, 'value')).toThrow(TypeError)
     expect(() => handlers.get('settings:set')!({}, 'example', 123)).toThrow(TypeError)
     expect(settings.get('example')).toBeNull()
+  } finally {
+    database.close()
+    rmSync(directory, { recursive: true })
+  }
+})
+
+test('Default Line-up channels reject invalid Host counts, slots and Voice or Role patches', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-ipc-'))
+  const database = openDatabase(join(directory, 'citadex.db'))
+  try {
+    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+    const lineUp = createLineUp(database)
+    registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, lineUp)
+    const before = lineUp.getDefaultLineUp()
+    for (const count of [undefined, null, '2', 1, 5, 2.5, NaN, {}, []]) {
+      expect(() => handlers.get('line-up:set-host-count')!({}, count)).toThrow(TypeError)
+    }
+    for (const slot of [undefined, null, '1', 0, 5, 1.5, NaN, {}, []]) {
+      expect(() => handlers.get('line-up:set-host')!({}, slot, { voiceId: 'maya' })).toThrow(TypeError)
+    }
+    for (const input of [undefined, null, [], 'theo', 2, { voiceId: 2 }, { roleId: null }, { voiceId: 'theo', roleId: 2 }]) {
+      expect(() => handlers.get('line-up:set-host')!({}, 1, input)).toThrow(TypeError)
+    }
+    expect(lineUp.getDefaultLineUp()).toEqual(before)
+    handlers.get('line-up:set-host')!({}, 2, { roleId: 'lead' })
+    expect(lineUp.getDefaultLineUp().hosts[1].roleId).toBe('lead')
   } finally {
     database.close()
     rmSync(directory, { recursive: true })

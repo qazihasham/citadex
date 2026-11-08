@@ -17,6 +17,17 @@ const migrations = [
     ('practitioner', 'Practitioner', 'Connect the ideas to practice: how they could be used, by whom, and what it would take. Keep every suggestion tied to what the Sources actually report.', 1, 3),
     ('connector', 'Connector', 'Link ideas across Sources and to earlier points in the conversation, and say where findings agree, differ or build on each other.', 1, 4),
     ('summariser', 'Summariser', 'At turning points and at the end, recap the key points in a few clear sentences so listeners can follow and remember them.', 1, 5);`,
+  `CREATE TABLE default_line_up (
+    slot INTEGER PRIMARY KEY CHECK (slot BETWEEN 1 AND 4),
+    voice_id TEXT NOT NULL,
+    role_id TEXT NOT NULL REFERENCES roles(id)
+  );
+  INSERT INTO default_line_up (slot, voice_id, role_id) VALUES
+    (1, 'theo', 'lead'),
+    (2, 'maya', 'curious-co-host'),
+    (3, 'ethan', 'skeptic'),
+    (4, 'isla', 'practitioner');
+  INSERT INTO settings (key, value) VALUES ('defaultLineUp.hostCount', '2');`,
 ]
 
 export interface AppDatabase {

@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { Role } from '../../shared/citadex'
-import { Button, Dialog, IconButton, List, ListRow, Menu, TextField } from './components'
+import type { DefaultLineUp, HostCount, Role, Voice } from '../../shared/citadex'
+import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField, VoiceRow } from './components'
+import { useVoicePreview } from './useVoicePreview'
 
 export function Settings({ onBack }: { onBack: () => void }) {
+  const preview = useVoicePreview()
   const [roles, setRoles] = useState<Role[]>([])
+  const [voices, setVoices] = useState<Voice[]>([])
+  const [defaultLineUp, setDefaultLineUp] = useState<DefaultLineUp>()
+  const [lineUpError, setLineUpError] = useState<string>()
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string>()
   const [editing, setEditing] = useState<Role | 'new' | null>(null)
@@ -18,6 +23,11 @@ export function Settings({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     let active = true
+    void Promise.all([window.citadex.voices.list(), window.citadex.lineUp.getDefault()]).then(([voices, lineUp]) => {
+      if (active) { setVoices(voices); setDefaultLineUp(lineUp) }
+    }).catch(() => {
+      if (active) setLineUpError('Could not load the Default Line-up and Voice library. Go Back and open Settings to try again.')
+    })
     void window.citadex.roles.list().then((value) => {
       if (active) { setRoles(value); setLoaded(true) }
     }).catch(() => {
@@ -25,6 +35,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
     })
     return () => { active = false }
   }, [])
+
+  async function saveLineUp(change: () => Promise<void>) {
+    setLineUpError(undefined)
+    try {
+      await change()
+      setDefaultLineUp(await window.citadex.lineUp.getDefault())
+    } catch {
+      setLineUpError('Could not save the Default Line-up. Try again.')
+    }
+  }
 
   async function saveRole() {
     if (!editing) return
@@ -86,11 +106,41 @@ export function Settings({ onBack }: { onBack: () => void }) {
     setEditing(role)
   }
 
+  const visibleHosts = defaultLineUp?.hosts.slice(0, defaultLineUp.hostCount) ?? []
+
   return <main className="cx-app">
     <header className="cx-page-head">
       <IconButton icon="arrow-left" label="Back" onClick={onBack} />
       <h1 className="cx-text-page-title">Settings</h1>
     </header>
+    <section className="cx-settings-section" aria-labelledby="line-up-title">
+      <h2 className="cx-text-sheet-title" id="line-up-title">Default Line-up</h2>
+      {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
+      {defaultLineUp && <>
+        <SegmentedControl label="Hosts" value={String(defaultLineUp.hostCount)} onChange={(value) => {
+          if (preview.playing?.startsWith('host-') && Number(preview.playing.slice(5)) > Number(value)) preview.stop()
+          void saveLineUp(() => window.citadex.lineUp.setHostCount(Number(value) as HostCount))
+        }} options={[
+          { value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4' },
+        ]} />
+        <List role="presentation">{visibleHosts.map((host) => <HostRow key={host.slot}
+          index={host.slot} voices={voices.map((voice) => ({ ...voice, usedBy: visibleHosts.find((other) => other.slot !== host.slot && other.voiceId === voice.id)?.slot }))}
+          voiceId={host.voiceId} onVoiceChange={(voiceId) => {
+            if (preview.playing === `host-${host.slot}`) preview.stop()
+            void saveLineUp(() => window.citadex.lineUp.setHost(host.slot, { voiceId }))
+          }}
+          roles={roles} roleId={host.roleId} onRoleChange={(roleId) => void saveLineUp(() => window.citadex.lineUp.setHost(host.slot, { roleId }))}
+          previewing={preview.playing === `host-${host.slot}`} onTogglePreview={() => {
+            const voice = voices.find((voice) => voice.id === host.voiceId)
+            if (voice) preview.toggle(`host-${host.slot}`, voice.previewUrl)
+          }} />)}</List>
+      </>}
+    </section>
+    <section className="cx-settings-section" aria-labelledby="voices-title">
+      <h2 className="cx-text-sheet-title" id="voices-title">Voice library</h2>
+      {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
+      <List role="presentation">{voices.map((voice) => <VoiceRow key={voice.id} voice={voice} playing={preview.playing === `voice-${voice.id}`} onTogglePreview={() => preview.toggle(`voice-${voice.id}`, voice.previewUrl)} />)}</List>
+    </section>
     <section className="cx-settings-section" aria-labelledby="roles-title">
       <h2 className="cx-text-sheet-title" id="roles-title">Roles</h2>
       {loadError && <p className="cx-text-meta" role="alert">{loadError}</p>}

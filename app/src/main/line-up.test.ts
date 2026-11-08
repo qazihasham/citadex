@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -11,8 +11,85 @@ let lineUp: ReturnType<typeof createLineUp>
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'citadex-line-up-'))
+  writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
+    { id: 'maya', name: 'Maya', description: 'Warm and upbeat' },
+    { id: 'theo', name: 'Theo', description: 'Friendly and relaxed' },
+    { id: 'ethan', name: 'Ethan', description: 'Warm and steady' },
+    { id: 'isla', name: 'Isla', description: 'Warm and articulate' },
+    { id: 'sam', name: 'Sam', description: 'Expressive' },
+  ] }))
   database = openDatabase(join(directory, 'citadex.db'))
-  lineUp = createLineUp(database)
+  lineUp = createLineUp(database, directory)
+})
+
+test('first start seeds the Default Line-up with two Hosts and all four slots', () => {
+  expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, hosts: [
+    { slot: 1, voiceId: 'theo', roleId: 'lead' },
+    { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+    { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
+    { slot: 4, voiceId: 'isla', roleId: 'practitioner' },
+  ] })
+})
+
+test('listVoices returns catalogue order, descriptions and local preview URLs', () => {
+  expect(lineUp.listVoices()).toEqual([
+    { id: 'maya', name: 'Maya', description: 'Warm and upbeat', previewUrl: 'citadex-media://voices/maya/preview.wav' },
+    { id: 'theo', name: 'Theo', description: 'Friendly and relaxed', previewUrl: 'citadex-media://voices/theo/preview.wav' },
+    { id: 'ethan', name: 'Ethan', description: 'Warm and steady', previewUrl: 'citadex-media://voices/ethan/preview.wav' },
+    { id: 'isla', name: 'Isla', description: 'Warm and articulate', previewUrl: 'citadex-media://voices/isla/preview.wav' },
+    { id: 'sam', name: 'Sam', description: 'Expressive', previewUrl: 'citadex-media://voices/sam/preview.wav' },
+  ])
+})
+
+test('Host count changes persist across starts without losing hidden slots', () => {
+  lineUp.setDefaultHostCount(4)
+  expect(lineUp.getDefaultLineUp().hostCount).toBe(4)
+  lineUp.setDefaultHostCount(3)
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  lineUp = createLineUp(database, directory)
+  expect(lineUp.getDefaultLineUp().hostCount).toBe(3)
+  lineUp.setDefaultHostCount(2)
+  expect(lineUp.getDefaultLineUp().hosts).toHaveLength(4)
+})
+
+test('choosing a hidden or visible Host Voice swaps Voices and keeps Roles in their slots', () => {
+  lineUp.setDefaultHost(1, { voiceId: 'ethan' })
+  expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, hosts: [
+    { slot: 1, voiceId: 'ethan', roleId: 'lead' },
+    { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+    { slot: 3, voiceId: 'theo', roleId: 'skeptic' },
+    { slot: 4, voiceId: 'isla', roleId: 'practitioner' },
+  ] })
+  lineUp.setDefaultHost(2, { voiceId: 'ethan' })
+  expect(lineUp.getDefaultLineUp().hosts.slice(0, 2)).toEqual([
+    { slot: 1, voiceId: 'maya', roleId: 'lead' },
+    { slot: 2, voiceId: 'ethan', roleId: 'curious-co-host' },
+  ])
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  lineUp = createLineUp(database, directory)
+  expect(lineUp.getDefaultLineUp().hosts[2].voiceId).toBe('theo')
+})
+
+test('a Host can use an unassigned Voice and repeat another Host Role, including a user Role', () => {
+  const role = lineUp.addRole({ name: 'Historian', instructions: 'Explain the context.' })
+  lineUp.setDefaultHost(1, { voiceId: 'sam', roleId: role.id })
+  lineUp.setDefaultHost(2, { roleId: role.id })
+  lineUp.setDefaultHost(1, { voiceId: 'sam' })
+  expect(lineUp.getDefaultLineUp().hosts.slice(0, 2)).toEqual([
+    { slot: 1, voiceId: 'sam', roleId: role.id },
+    { slot: 2, voiceId: 'maya', roleId: role.id },
+  ])
+})
+
+test('unknown Voice and Role ids, including deleted Roles, are rejected without changing the Default Line-up', () => {
+  lineUp.deleteRole('connector')
+  const before = lineUp.getDefaultLineUp()
+  expect(() => lineUp.setDefaultHost(1, { voiceId: 'missing', roleId: 'skeptic' })).toThrow('Voice not found')
+  expect(() => lineUp.setDefaultHost(1, { voiceId: 'maya', roleId: 'missing' })).toThrow('Role not found')
+  expect(() => lineUp.setDefaultHost(1, { roleId: 'connector' })).toThrow('Role not found')
+  expect(lineUp.getDefaultLineUp()).toEqual(before)
 })
 
 afterEach(() => {

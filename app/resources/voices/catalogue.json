@@ -1,0 +1,60 @@
+{
+  "voices": [
+    {
+      "id": "theo",
+      "name": "Theo",
+      "description": "Friendly and relaxed, a little playful · American",
+      "reference": "theo/reference.wav",
+      "preview": "theo/preview.wav",
+      "previewSeconds": 6.533333333333333
+    },
+    {
+      "id": "maya",
+      "name": "Maya",
+      "description": "Warm and upbeat, curious · American",
+      "reference": "maya/reference.wav",
+      "preview": "maya/preview.wav",
+      "previewSeconds": 7.466666666666667
+    },
+    {
+      "id": "ethan",
+      "name": "Ethan",
+      "description": "Warm and steady, a little deeper · American",
+      "reference": "ethan/reference.wav",
+      "preview": "ethan/preview.wav",
+      "previewSeconds": 6.8
+    },
+    {
+      "id": "isla",
+      "name": "Isla",
+      "description": "Warm and articulate · British",
+      "reference": "isla/reference.wav",
+      "preview": "isla/preview.wav",
+      "previewSeconds": 8
+    },
+    {
+      "id": "sam",
+      "name": "Sam",
+      "description": "Upbeat and expressive · American",
+      "reference": "sam/reference.wav",
+      "preview": "sam/preview.wav",
+      "previewSeconds": 8.4
+    },
+    {
+      "id": "nora",
+      "name": "Nora",
+      "description": "Calm and warm, a little lower · American",
+      "reference": "nora/reference.wav",
+      "preview": "nora/preview.wav",
+      "previewSeconds": 8.133333333333333
+    },
+    {
+      "id": "oliver",
+      "name": "Oliver",
+      "description": "Friendly and witty, relaxed · British",
+      "reference": "oliver/reference.wav",
+      "preview": "oliver/preview.wav",
+      "previewSeconds": 7.2
+    }
+  ]
+}

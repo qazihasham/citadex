@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { AppDatabase } from './database'
-import type { LineUp, Role, RoleInput } from '../shared/citadex'
+import type { DefaultHostInput, DefaultLineUp, HostCount, HostSlot, LineUp, Role, RoleInput, Voice } from '../shared/citadex'
 
 export const PREDEFINED_ROLES: Role[] = [
   { id: 'lead', name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true },
@@ -15,8 +17,32 @@ function matchesDefault(id: string, name: string, instructions: string): boolean
   return defaults?.name === name && defaults.instructions === instructions
 }
 
-export function createLineUp(database: AppDatabase): LineUp {
+export function createLineUp(database: AppDatabase, voicesDirectory = join(import.meta.dirname, '../../resources/voices')): LineUp {
   return {
+    setDefaultHost(slot: HostSlot, input: DefaultHostInput): void {
+      if (input.voiceId !== undefined && !this.listVoices().some((voice) => voice.id === input.voiceId)) throw new Error('Voice not found')
+      if (input.roleId !== undefined && !database.get('SELECT id FROM roles WHERE id = ? AND deleted_at IS NULL', input.roleId)) throw new Error('Role not found')
+      const current = database.get('SELECT voice_id FROM default_line_up WHERE slot = ?', slot)!
+      const voiceId = input.voiceId ?? current.voice_id as string
+      database.run(`UPDATE default_line_up SET
+        voice_id = CASE WHEN slot = ? THEN ? ELSE ? END,
+        role_id = CASE WHEN slot = ? THEN COALESCE(?, role_id) ELSE role_id END
+        WHERE slot = ? OR voice_id = ?`, slot, voiceId, current.voice_id as string, slot, input.roleId ?? null, slot, voiceId)
+    },
+    setDefaultHostCount(hostCount: HostCount): void {
+      database.run('UPDATE settings SET value = ? WHERE key = ?', String(hostCount), 'defaultLineUp.hostCount')
+    },
+    listVoices(): Voice[] {
+      const catalogue = JSON.parse(readFileSync(join(voicesDirectory, 'catalogue.json'), 'utf8')) as { voices: Voice[] }
+      return catalogue.voices.map(({ id, name, description }) => ({ id, name, description, previewUrl: `citadex-media://voices/${id}/preview.wav` }))
+    },
+    getDefaultLineUp(): DefaultLineUp {
+      return {
+        hostCount: Number(database.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')!.value) as DefaultLineUp['hostCount'],
+        hosts: database.all('SELECT slot, voice_id, role_id FROM default_line_up ORDER BY slot')
+          .map((row) => ({ slot: row.slot as 1 | 2 | 3 | 4, voiceId: row.voice_id as string, roleId: row.role_id as string })),
+      }
+    },
     updateRole(id: string, input: RoleInput): Role {
       if (!input.name.trim()) throw new Error('Enter a Role name')
       const row = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)

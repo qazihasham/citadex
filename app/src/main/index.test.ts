@@ -1,16 +1,23 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, test, vi } from 'vitest'
 
 test('startup opens citadex.db in userData, registers settings and Roles, and closes on quit', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-startup-'))
   const userData = join(directory, 'userData')
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const mediaHandlers = new Map<string, (request: { url: string }) => Promise<Response>>()
+  const registerSchemes = vi.fn()
+  const fetchMedia = vi.fn(async () => new Response('Voice preview'))
   let quit: (() => void) | undefined
   vi.doMock('electron', () => ({
     app: {
-      whenReady: async () => {},
+      whenReady: async () => { expect(registerSchemes).toHaveBeenCalledWith([
+        { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true } },
+      ]) },
+      getAppPath: () => process.cwd(),
       isPackaged: true,
       getPath(name: string) {
         expect(name).toBe('userData')
@@ -32,6 +39,11 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
         handlers.set(channel, handler)
       },
     },
+    protocol: {
+      registerSchemesAsPrivileged: registerSchemes,
+      handle(scheme: string, handler: (request: { url: string }) => Promise<Response>) { mediaHandlers.set(scheme, handler) },
+    },
+    net: { fetch: fetchMedia },
   }))
 
   try {
@@ -44,6 +56,19 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
     const role = handlers.get('roles:add')!({}, { name: 'Historian', instructions: '' })
     expect(role).toMatchObject({ name: 'Historian', predefined: false })
     expect(handlers.has('roles:update')).toBe(true)
+    expect(handlers.get('voices:list')!({})).toHaveLength(7)
+    expect(handlers.get('line-up:get-default')!({})).toMatchObject({ hostCount: 2 })
+    expect(handlers.has('line-up:set-host')).toBe(true)
+    expect(handlers.has('line-up:set-host-count')).toBe(true)
+    const serveMedia = mediaHandlers.get('citadex-media')!
+    const preview = await serveMedia({ url: 'citadex-media://voices/theo/preview.wav' })
+    expect(await preview.text()).toBe('Voice preview')
+    expect(fetchMedia).toHaveBeenCalledWith(pathToFileURL(join(process.cwd(), 'resources/voices/theo/preview.wav')).href)
+    const fetchCount = fetchMedia.mock.calls.length
+    expect((await serveMedia({ url: 'citadex-media://voices/%2e%2e/secret.wav' })).status).toBe(404)
+    expect(fetchMedia.mock.calls).toHaveLength(fetchCount)
+    fetchMedia.mockRejectedValueOnce(new Error('File not found'))
+    expect((await serveMedia({ url: 'citadex-media://voices/missing/preview.wav' })).status).toBe(404)
     expect(quit).toBeDefined()
     quit!()
     quit = undefined

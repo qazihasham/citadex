@@ -11,7 +11,34 @@ export interface RoleInput {
   instructions: string
 }
 
+export type HostSlot = 1 | 2 | 3 | 4
+export type HostCount = 2 | 3 | 4
+
+export interface Voice {
+  id: string
+  name: string
+  description: string
+  previewUrl: string
+}
+
+export interface DefaultHost {
+  slot: HostSlot
+  voiceId: string
+  roleId: string
+}
+
+export type DefaultHostInput = Partial<Pick<DefaultHost, 'voiceId' | 'roleId'>>
+
+export interface DefaultLineUp {
+  hostCount: HostCount
+  hosts: DefaultHost[]
+}
+
 export interface LineUp {
+  listVoices(): Voice[]
+  getDefaultLineUp(): DefaultLineUp
+  setDefaultHostCount(hostCount: HostCount): void
+  setDefaultHost(slot: HostSlot, input: DefaultHostInput): void
   listRoles(): Role[]
   addRole(input: RoleInput): Role
   updateRole(id: string, input: RoleInput): Role
@@ -26,6 +53,14 @@ export interface Settings {
 }
 
 export interface Citadex {
+  voices: {
+    list(): Promise<Voice[]>
+  }
+  lineUp: {
+    getDefault(): Promise<DefaultLineUp>
+    setHostCount(hostCount: HostCount): Promise<void>
+    setHost(slot: HostSlot, input: DefaultHostInput): Promise<void>
+  }
   roles: {
     list(): Promise<Role[]>
     add(input: RoleInput): Promise<Role>
@@ -51,4 +86,12 @@ export const rolesChannels = {
   delete: 'roles:delete',
   restoreDefault: 'roles:restore-default',
   restoreAll: 'roles:restore-all',
+} as const
+
+export const voicesChannels = { list: 'voices:list' } as const
+
+export const lineUpChannels = {
+  getDefault: 'line-up:get-default',
+  setHostCount: 'line-up:set-host-count',
+  setHost: 'line-up:set-host',
 } as const

@@ -1,4 +1,4 @@
-import { rolesChannels, settingsChannels, type LineUp, type RoleInput, type Settings } from '../shared/citadex'
+import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, type HostSlot, type LineUp, type RoleInput, type Settings } from '../shared/citadex'
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void
@@ -17,7 +17,7 @@ export function registerSettingsHandlers(ipcMain: IpcMainLike, settings: Setting
   })
 }
 
-export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: LineUp): void {
+export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp, 'listRoles' | 'addRole' | 'updateRole' | 'deleteRole' | 'restoreRoleDefault' | 'restoreAllDefaults'>): void {
   ipcMain.handle(rolesChannels.list, () => lineUp.listRoles())
   ipcMain.handle(rolesChannels.add, (_event, input) => lineUp.addRole(validateRoleInput(input)))
   ipcMain.handle(rolesChannels.update, (_event, id, input) => {
@@ -33,6 +33,25 @@ export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: LineUp): voi
     return lineUp.restoreRoleDefault(id)
   })
   ipcMain.handle(rolesChannels.restoreAll, () => lineUp.restoreAllDefaults())
+}
+
+export function registerLineUpHandlers(ipcMain: IpcMainLike, lineUp: LineUp): void {
+  ipcMain.handle(voicesChannels.list, () => lineUp.listVoices())
+  ipcMain.handle(lineUpChannels.getDefault, () => lineUp.getDefaultLineUp())
+  ipcMain.handle(lineUpChannels.setHostCount, (_event, hostCount) => {
+    if (hostCount !== 2 && hostCount !== 3 && hostCount !== 4) throw new TypeError('Host count must be 2, 3 or 4')
+    return lineUp.setDefaultHostCount(hostCount)
+  })
+  ipcMain.handle(lineUpChannels.setHost, (_event, slot, input) => {
+    if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 1 || slot > 4) throw new TypeError('Host slot must be 1, 2, 3 or 4')
+    if (typeof input !== 'object' || input === null || Array.isArray(input)
+      || ('voiceId' in input && typeof input.voiceId !== 'string')
+      || ('roleId' in input && typeof input.roleId !== 'string')) throw new TypeError('Voice and Role ids must be strings')
+    return lineUp.setDefaultHost(slot as HostSlot, {
+      ...('voiceId' in input ? { voiceId: input.voiceId as string } : {}),
+      ...('roleId' in input ? { roleId: input.roleId as string } : {}),
+    })
+  })
 }
 
 function validateRoleInput(input: unknown): RoleInput {
