@@ -1,0 +1,97 @@
+{
+  "engines": {
+    "llama.cpp": {
+      "repo": "ggml-org/llama.cpp",
+      "tag": "b12192",
+      "releaseUrl": "https://github.com/ggml-org/llama.cpp/releases/tag/b12192",
+      "cuda": {
+        "chosen": "12.4",
+        "driverReports": "13.2"
+      },
+      "assets": [
+        {
+          "name": "llama-b12192-bin-win-cuda-12.4-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12192/llama-b12192-bin-win-cuda-12.4-x64.zip",
+          "size": 288729421,
+          "sha256": "eee3b2516db422259100644e20776106c89cc44910e2cb19b32d8a37ef114693",
+          "sha256Source": "github-digest"
+        },
+        {
+          "name": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12192/cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "size": 391443627,
+          "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+          "sha256Source": "github-digest"
+        }
+      ],
+      "installDir": "llama.cpp\\b12192",
+      "exe": "llama.cpp\\b12192\\llama-server.exe",
+      "dllDirs": [
+        "llama.cpp\\b12192\\cudart-runtime"
+      ],
+      "installedAt": "2026-11-08T00:13:11.213Z"
+    },
+    "audio.cpp": {
+      "repo": "0xShug0/audio.cpp",
+      "tag": "v0.9.4",
+      "releaseUrl": "https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.4",
+      "cuda": {
+        "chosen": "12.4",
+        "driverReports": "13.2"
+      },
+      "assets": [
+        {
+          "name": "audio-v0.9.4-bin-windows-x64-cuda12.4.zip",
+          "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.4/audio-v0.9.4-bin-windows-x64-cuda12.4.zip",
+          "size": 467800419,
+          "sha256": "e85d829e121a424a960d9ad293536b7ada74ea845b1c12fcf2991ec09a224d1e",
+          "sha256Source": "github-digest"
+        },
+        {
+          "name": "audio-v0.9.4-cudart-windows-x64-cuda12.4.zip",
+          "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.4/audio-v0.9.4-cudart-windows-x64-cuda12.4.zip",
+          "size": 607273675,
+          "sha256": "efb58667b95bcb32e89ddf87811664e6ffdced3fe7015ddcc077599ed5f44bb2",
+          "sha256Source": "github-digest"
+        }
+      ],
+      "installDir": "audio.cpp\\v0.9.4",
+      "exe": "audio.cpp\\v0.9.4\\audiocpp_cli.exe",
+      "dllDirs": [
+        "audio.cpp\\v0.9.4\\cudart-runtime"
+      ],
+      "installedAt": "2026-11-08T00:17:19.372Z"
+    },
+    "stable-diffusion.cpp": {
+      "repo": "leejet/stable-diffusion.cpp",
+      "tag": "master-1056-9234ad8",
+      "releaseUrl": "https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1056-9234ad8",
+      "cuda": {
+        "chosen": "12",
+        "driverReports": "13.2"
+      },
+      "assets": [
+        {
+          "name": "sd-master-9234ad8-bin-win-cuda12-x64.zip",
+          "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1056-9234ad8/sd-master-9234ad8-bin-win-cuda12-x64.zip",
+          "size": 363789525,
+          "sha256": "150edbf5295eb229683f0f5d2ee657aaa90d4ae96c73816329bb5075eeed5171",
+          "sha256Source": "github-digest"
+        },
+        {
+          "name": "cudart-sd-bin-win-cu12-x64.zip",
+          "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1056-9234ad8/cudart-sd-bin-win-cu12-x64.zip",
+          "size": 563452046,
+          "sha256": "fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d",
+          "sha256Source": "github-digest"
+        }
+      ],
+      "installDir": "stable-diffusion.cpp\\master-1056-9234ad8",
+      "exe": "stable-diffusion.cpp\\master-1056-9234ad8\\sd-cli.exe",
+      "dllDirs": [
+        "stable-diffusion.cpp\\master-1056-9234ad8\\cudart-runtime"
+      ],
+      "installedAt": "2026-11-08T00:20:57.622Z"
+    }
+  }
+}

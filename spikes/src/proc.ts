@@ -21,6 +21,7 @@ export interface RunOptions {
   /** Kill the process and report `timedOut` after this many milliseconds. */
   timeoutMs?: number;
   cwd?: string;
+  env?: NodeJS.ProcessEnv;
 }
 
 /**
@@ -33,7 +34,7 @@ export function run(command: string, args: string[], opts: RunOptions = {}): Pro
     const start = performance.now();
     let child: ChildProcess;
     try {
-      child = spawn(command, args, { cwd: opts.cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      child = spawn(command, args, { cwd: opts.cwd, env: opts.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     } catch (error) {
       reject(new ProcessStartError(`could not start "${command}": ${(error as Error).message}`));
       return;
