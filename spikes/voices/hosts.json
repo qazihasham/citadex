@@ -1,0 +1,15 @@
+{
+  "passage": "Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.",
+  "hosts": [
+    {
+      "id": "A",
+      "role": "leads",
+      "description": "Female, late twenties, warm and upbeat, curious, conversational neutral American English, natural pace with energy."
+    },
+    {
+      "id": "B",
+      "role": "asks and reacts",
+      "description": "Male, late twenties to early thirties, friendly and relaxed, a little playful, conversational neutral American English."
+    }
+  ]
+}
