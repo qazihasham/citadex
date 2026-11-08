@@ -13,15 +13,18 @@ beforeEach(() => {
     },
     roles: {
       list: vi.fn(async () => [
-        { id: 'lead', name: 'Lead', instructions: 'Guide the conversation.\nKeep it grounded.', predefined: true },
+        { id: 'lead', name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true },
         { id: 'curious-co-host', name: 'Curious co-host', instructions: 'Ask questions.', predefined: true },
         { id: 'skeptic', name: 'Skeptic', instructions: 'Question evidence.', predefined: true },
         { id: 'practitioner', name: 'Practitioner', instructions: 'Connect to practice.', predefined: true },
         { id: 'connector', name: 'Connector', instructions: 'Connect Sources.', predefined: true },
         { id: 'summariser', name: 'Summariser', instructions: 'Recap key points.', predefined: true },
       ]),
-      add: vi.fn(async (input) => ({ id: 'user-role', ...input, name: input.name.trim(), predefined: false })),
-      update: vi.fn(async (id, input) => ({ id, ...input, name: input.name.trim(), predefined: true })),
+      add: vi.fn(async (input) => ({ id: 'user-role', ...input, name: input.name.trim(), predefined: false, matchesDefaults: false })),
+      update: vi.fn(async (id, input) => ({ id, ...input, name: input.name.trim(), predefined: true, matchesDefaults: false })),
+      delete: vi.fn(async () => {}),
+      restoreDefault: vi.fn(async (id) => ({ id, name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true })),
+      restoreAll: vi.fn(async () => {}),
     },
   } satisfies Citadex)
 })
@@ -77,7 +80,7 @@ test('Settings lists Roles in bridge order with the first line of Role instructi
   const names = ['Lead', 'Curious co-host', 'Skeptic', 'Practitioner', 'Connector', 'Summariser']
   expect(rows).toHaveLength(6)
   names.forEach((name, index) => expect(within(rows[index]).getByText(name)).toBeDefined())
-  expect(within(rows[0]).getByText('Guide the conversation.')).toBeDefined()
+  expect(within(rows[0]).getByText(/Guide the conversation:/)).toBeDefined()
   expect(screen.queryByText('Keep it grounded.')).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.getByRole('heading', { name: 'Citadex Notebook' })).toBeDefined()
@@ -110,10 +113,11 @@ test('Edit role from a row saves its name and instructions in place', async () =
   await user.click(screen.getByRole('button', { name: 'Settings' }))
   await screen.findByText('Lead')
   const row = screen.getAllByRole('listitem')[0]
-  await user.click(within(row).getByRole('button', { name: 'Edit role' }))
+  await user.click(within(row).getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
   const dialog = within(screen.getByRole('dialog', { name: 'Edit role' }))
   expect(dialog.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Lead')
-  expect(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Instructions' }).value).toBe('Guide the conversation.\nKeep it grounded.')
+  expect(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Instructions' }).value).toBe('Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.')
   await user.clear(dialog.getByRole('textbox', { name: 'Name' }))
   await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Guide')
   await user.clear(dialog.getByRole('textbox', { name: 'Instructions' }))
@@ -135,13 +139,14 @@ test('Cancel discards both added and edited Role drafts', async () => {
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByText('Discard me')).toBeNull()
-  await user.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Edit role' }))
+  await user.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
   await user.clear(screen.getByRole('textbox', { name: 'Name' }))
   await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Changed')
   await user.clear(screen.getByRole('textbox', { name: 'Instructions' }))
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.getByText('Lead')).toBeDefined()
-  expect(screen.getByText('Guide the conversation.')).toBeDefined()
+  expect(screen.getByText(/Guide the conversation:/)).toBeDefined()
   expect(window.citadex.roles.add).not.toHaveBeenCalled()
   expect(window.citadex.roles.update).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Add role' }))
@@ -210,4 +215,63 @@ test('a pending save prevents cancelling or changing the Role draft until it fin
   expect(screen.getByRole('dialog', { name: 'Add role' })).toBeDefined()
   await act(async () => { finishSave({ id: 'user-role', name: 'Historian', instructions: '', predefined: false }) })
   expect(await screen.findByText('Historian')).toBeDefined()
+})
+
+test('Role menus show actions for their type and disable Restore default when unchanged', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  const leadRow = screen.getAllByRole('listitem')[0]
+  await user.click(within(leadRow).getByRole('button', { name: 'More actions for Lead' }))
+  const leadMenu = screen.getByRole('menu', { name: 'More actions for Lead' })
+  expect(within(leadMenu).getByRole('menuitem', { name: 'Edit' })).toBeDefined()
+  expect(within(leadMenu).getByRole<HTMLButtonElement>('menuitem', { name: 'Restore default' }).disabled).toBe(true)
+  expect(within(leadMenu).getByRole('menuitem', { name: 'Delete' })).toBeDefined()
+  await user.keyboard('{Escape}')
+
+  vi.mocked(window.citadex.roles.list).mockResolvedValueOnce([
+    { id: 'my-role', name: 'Historian', instructions: 'Explain the context.', predefined: false },
+  ])
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Historian')
+  await user.click(screen.getByRole('button', { name: 'More actions for Historian' }))
+  const userMenu = screen.getByRole('menu', { name: 'More actions for Historian' })
+  expect(within(userMenu).getByRole('menuitem', { name: 'Edit' })).toBeDefined()
+  expect(within(userMenu).queryByRole('menuitem', { name: 'Restore default' })).toBeNull()
+  expect(within(userMenu).getByRole('menuitem', { name: 'Delete' })).toBeDefined()
+})
+
+test('Delete asks for confirmation and Cancel keeps the Role', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  const dialog = screen.getByRole('alertdialog', { name: 'Delete Lead?' })
+  expect(within(dialog).getByText('You can bring it back with Restore all defaults.')).toBeDefined()
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.getByText('Lead')).toBeDefined()
+  expect(window.citadex.roles.delete).not.toHaveBeenCalled()
+})
+
+test('Restore all asks for confirmation and refreshes Roles after restoring', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'Restore all defaults' }))
+  const dialog = screen.getByRole('alertdialog', { name: 'Restore all defaults?' })
+  expect(within(dialog).getByText('The six Predefined Roles get their default names and instructions back, and any you deleted return. Your own Roles stay as they are.')).toBeDefined()
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(window.citadex.roles.restoreAll).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'Restore all defaults' }))
+  await user.click(screen.getByRole('button', { name: 'Restore defaults' }))
+  await screen.findByText('Summariser')
+  expect(window.citadex.roles.restoreAll).toHaveBeenCalledOnce()
+  expect(window.citadex.roles.list).toHaveBeenCalledTimes(2)
 })

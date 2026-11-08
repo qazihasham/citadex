@@ -1,6 +1,19 @@
 import type { AppDatabase } from './database'
-import { randomUUID } from 'node:crypto'
 import type { LineUp, Role, RoleInput } from '../shared/citadex'
+
+export const PREDEFINED_ROLES: Role[] = [
+  { id: 'lead', name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true },
+  { id: 'curious-co-host', name: 'Curious co-host', instructions: 'Ask the questions a smart listener new to the topic would ask, react naturally, and ask for an example or a simpler explanation when something gets dense.', predefined: true, matchesDefaults: true },
+  { id: 'skeptic', name: 'Skeptic', instructions: "Ask how strong the evidence is: sample sizes, methods, limits and what the Sources don't show. Push back politely, and accept a good answer.", predefined: true, matchesDefaults: true },
+  { id: 'practitioner', name: 'Practitioner', instructions: 'Connect the ideas to practice: how they could be used, by whom, and what it would take. Keep every suggestion tied to what the Sources actually report.', predefined: true, matchesDefaults: true },
+  { id: 'connector', name: 'Connector', instructions: 'Link ideas across Sources and to earlier points in the conversation, and say where findings agree, differ or build on each other.', predefined: true, matchesDefaults: true },
+  { id: 'summariser', name: 'Summariser', instructions: 'At turning points and at the end, recap the key points in a few clear sentences so listeners can follow and remember them.', predefined: true, matchesDefaults: true },
+]
+
+function matchesDefault(id: string, name: string, instructions: string): boolean {
+  const defaults = PREDEFINED_ROLES.find((role) => role.id === id)
+  return defaults?.name === name && defaults.instructions === instructions
+}
 
 export function createLineUp(database: AppDatabase): LineUp {
   return {
@@ -8,19 +21,39 @@ export function createLineUp(database: AppDatabase): LineUp {
       if (!input.name.trim()) throw new Error('Enter a Role name')
       const row = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)
       if (!row) throw new Error('Role not found')
-      const role = { id, name: input.name.trim(), instructions: input.instructions, predefined: row.predefined === 1 }
+      const role = { id, name: input.name.trim(), instructions: input.instructions, predefined: row.predefined === 1, matchesDefaults: row.predefined === 1 && matchesDefault(id, input.name.trim(), input.instructions) }
       database.run('UPDATE roles SET name = ?, instructions = ? WHERE id = ? AND deleted_at IS NULL', role.name, role.instructions, id)
       return role
     },
     addRole(input: RoleInput): Role {
       if (!input.name.trim()) throw new Error('Enter a Role name')
-      const role = { id: randomUUID(), name: input.name.trim(), instructions: input.instructions, predefined: false }
+      const role = { id: globalThis.crypto.randomUUID(), name: input.name.trim(), instructions: input.instructions, predefined: false, matchesDefaults: false }
       database.run('INSERT INTO roles (id, name, instructions, predefined, sort_order) VALUES (?, ?, ?, 0, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM roles))', role.id, role.name, role.instructions)
       return role
     },
     listRoles(): Role[] {
       return database.all('SELECT id, name, instructions, predefined FROM roles WHERE deleted_at IS NULL ORDER BY sort_order')
-        .map((row) => ({ id: row.id as string, name: row.name as string, instructions: row.instructions as string, predefined: row.predefined === 1 }))
+        .map((row) => ({ id: row.id as string, name: row.name as string, instructions: row.instructions as string, predefined: row.predefined === 1, matchesDefaults: row.predefined === 1 && matchesDefault(row.id as string, row.name as string, row.instructions as string) }))
+    },
+    deleteRole(id: string): void {
+      const row = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)
+      if (!row) throw new Error('Role not found')
+      if (row.predefined === 1) database.run('UPDATE roles SET deleted_at = ? WHERE id = ?', new Date().toISOString(), id)
+      else database.run('DELETE FROM roles WHERE id = ?', id)
+    },
+    restoreRoleDefault(id: string): Role {
+      const existing = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)
+      if (!existing) throw new Error('Role not found')
+      if (existing.predefined !== 1) throw new Error('Role is not Predefined')
+      const role = PREDEFINED_ROLES.find((item) => item.id === id)
+      if (!role) throw new Error('Role not found')
+      database.run('UPDATE roles SET name = ?, instructions = ? WHERE id = ? AND predefined = 1 AND deleted_at IS NULL', role.name, role.instructions, id)
+      return { ...role, matchesDefaults: true }
+    },
+    restoreAllDefaults(): void {
+      PREDEFINED_ROLES.forEach((role, sortOrder) => {
+        database.run('UPDATE roles SET name = ?, instructions = ?, sort_order = ?, deleted_at = NULL WHERE id = ? AND predefined = 1', role.name, role.instructions, sortOrder, role.id)
+      })
     },
   }
 }

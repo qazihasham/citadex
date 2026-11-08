@@ -24,6 +24,15 @@ export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: LineUp): voi
     if (typeof id !== 'string') throw new TypeError('Role id must be a string')
     return lineUp.updateRole(id, validateRoleInput(input))
   })
+  ipcMain.handle(rolesChannels.delete, (_event, id) => {
+    if (typeof id !== 'string') throw new TypeError('Role id must be a string')
+    return lineUp.deleteRole(id)
+  })
+  ipcMain.handle(rolesChannels.restoreDefault, (_event, id) => {
+    if (typeof id !== 'string') throw new TypeError('Role id must be a string')
+    return lineUp.restoreRoleDefault(id)
+  })
+  ipcMain.handle(rolesChannels.restoreAll, () => lineUp.restoreAllDefaults())
 }
 
 function validateRoleInput(input: unknown): RoleInput {
