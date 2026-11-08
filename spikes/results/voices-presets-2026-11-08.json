@@ -1,0 +1,113 @@
+{
+  "spike": "voices-presets",
+  "date": "2026-11-08",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4070",
+    "driver": "595.79"
+  },
+  "measurements": {
+    "clips": [
+      {
+        "voiceId": "aiden",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"aiden\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-aiden.wav\"",
+        "wallTimeMs": 20140,
+        "audioDurationSeconds": 16.4,
+        "peakVramDeltaMiB": 3774,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-aiden.wav"
+      },
+      {
+        "voiceId": "dylan",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"dylan\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-dylan.wav\"",
+        "wallTimeMs": 5784,
+        "audioDurationSeconds": 19.2,
+        "peakVramDeltaMiB": 4046,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-dylan.wav"
+      },
+      {
+        "voiceId": "eric",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"eric\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-eric.wav\"",
+        "wallTimeMs": 5623,
+        "audioDurationSeconds": 18.8,
+        "peakVramDeltaMiB": 4008,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-eric.wav"
+      },
+      {
+        "voiceId": "ono_anna",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"ono_anna\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-ono_anna.wav\"",
+        "wallTimeMs": 5142,
+        "audioDurationSeconds": 15.36,
+        "peakVramDeltaMiB": 3673,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-ono_anna.wav"
+      },
+      {
+        "voiceId": "ryan",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"ryan\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-ryan.wav\"",
+        "wallTimeMs": 4745,
+        "audioDurationSeconds": 14.08,
+        "peakVramDeltaMiB": 3548,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-ryan.wav"
+      },
+      {
+        "voiceId": "serena",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"serena\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-serena.wav\"",
+        "wallTimeMs": 5058,
+        "audioDurationSeconds": 16.48,
+        "peakVramDeltaMiB": 3774,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-serena.wav"
+      },
+      {
+        "voiceId": "sohee",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"sohee\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-sohee.wav\"",
+        "wallTimeMs": 4727,
+        "audioDurationSeconds": 14.16,
+        "peakVramDeltaMiB": 3558,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-sohee.wav"
+      },
+      {
+        "voiceId": "uncle_fu",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"uncle_fu\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-uncle_fu.wav\"",
+        "wallTimeMs": 5144,
+        "audioDurationSeconds": 16.96,
+        "peakVramDeltaMiB": 3828,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-uncle_fu.wav"
+      },
+      {
+        "voiceId": "vivian",
+        "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF",
+        "seed": 1,
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF\" \"--backend\" \"cuda\" \"--voice-id\" \"vivian\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\candidates\\\\preset-vivian.wav\"",
+        "wallTimeMs": 5782,
+        "audioDurationSeconds": 20.08,
+        "peakVramDeltaMiB": 4129,
+        "file": "C:\\Citadex\\spike-work\\voices\\candidates\\preset-vivian.wav"
+      }
+    ],
+    "files": [
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-aiden.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-dylan.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-eric.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-ono_anna.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-ryan.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-serena.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-sohee.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-uncle_fu.wav",
+      "C:\\Citadex\\spike-work\\voices\\candidates\\preset-vivian.wav"
+    ]
+  }
+}

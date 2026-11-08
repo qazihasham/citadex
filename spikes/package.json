@@ -12,6 +12,8 @@
     "smoke:llama": "tsx scripts/smoke-llama.ts",
     "smoke:audio": "tsx scripts/smoke-audio.ts",
     "voices:design": "tsx scripts/voices-design.ts",
+    "voices:presets": "tsx scripts/voices-presets.ts",
+    "voices:sheet": "tsx scripts/voices-sheet.ts",
     "smoke:image": "tsx scripts/smoke-image.ts",
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts"
