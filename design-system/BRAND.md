@@ -138,6 +138,7 @@ Each component has a spec in `components/<Name>.md`. Its original React implemen
 
 - Home: AppBar (`tabs`, `search`, `end`) → CardGrid of ProjectCards (each shows its notebook count and opens the project) → Chip filters → CardGrid of NotebookCards, or a List of ListRows → EmptyState when nothing matches.
 - Notebook: Panel "Sources" (ResearchBox, PanelSection of SourceRows, footer "Add sources") · summary + SuggestionGrid + Composer · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Outputs" of OutputRows).
+- Settings: page title → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Voice library" (VoiceRows), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
 - Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer of GenerationEstimate + ghost and primary Buttons. Confirm with a Toast.
 
 **Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.
