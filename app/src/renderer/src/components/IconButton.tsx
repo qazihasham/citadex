@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react'
 import { Icon, type IconName } from './Icon'
+import { Tooltip } from './Tooltip'
 
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: IconName
@@ -9,5 +10,5 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 export function IconButton({ icon, label, variant, pressed, className, type = 'button', ...props }: IconButtonProps) {
-  return <button {...props} type={type} className={['cx-iconbtn', variant === 'round' && 'cx-iconbtn--round', className].filter(Boolean).join(' ')} aria-label={label} title={label} aria-pressed={pressed == null ? undefined : pressed}><Icon name={icon} /></button>
+  return <Tooltip label={label}><button {...props} type={type} className={['cx-iconbtn', variant === 'round' && 'cx-iconbtn--round', className].filter(Boolean).join(' ')} aria-label={label} aria-pressed={pressed == null ? undefined : pressed}><Icon name={icon} /></button></Tooltip>
 }

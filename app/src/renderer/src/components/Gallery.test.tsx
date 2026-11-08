@@ -7,10 +7,12 @@ afterEach(cleanup)
 
 test('lists all six component modules in the gallery', () => {
   render(<Gallery />)
-  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'TextField', 'Panel', 'PanelSection']) {
+  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'TextField', 'Select', 'SegmentedControl', 'Panel', 'PanelSection']) {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
   expect(screen.getByRole('region', { name: 'Studio' })).toBeDefined()
   expect(screen.getByRole('region', { name: 'Sources' })).toBeDefined()
   expect(screen.getByRole('region', { name: 'Artifacts' })).toBeDefined()
+  expect(screen.getByRole('group', { name: 'Host count' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Hosts 4' }).getAttribute('aria-disabled')).toBe('true')
 })

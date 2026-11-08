@@ -90,3 +90,40 @@
   .cx-spin { animation: none; }
   .cx-btn, .cx-iconbtn { transition: none; }
 }
+
+.cx-select { position: relative; display: inline-flex; width: 15rem; max-width: 100%; }
+.cx-select select { appearance: none; -webkit-appearance: none; width: 100%; min-height: var(--control-xl); padding: 0 var(--space-8) 0 var(--space-4); border-radius: var(--radius-md); background: var(--bg-well); border: 1px solid var(--line-strong); color: var(--ink); font: inherit; font-size: 1rem; cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.cx-select select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-halo); }
+.cx-select option { background: var(--surface-1); color: var(--ink); }
+.cx-select > .cx-ic { position: absolute; right: var(--space-4); top: 50%; margin-top: calc(var(--space-2) * -1); pointer-events: none; color: var(--ink-muted); }
+
+.cx-seg { display: inline-flex; width: fit-content; max-width: 100%; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); }
+.cx-seg__item { display: inline-flex; }
+.cx-seg__item:first-child button { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
+.cx-seg__item:last-child button { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
+.cx-seg__item:only-child button { border-radius: var(--radius-pill); }
+.cx-seg__item + .cx-seg__item { border-left: 1px solid var(--line-strong); }
+.cx-seg button { appearance: none; border: 0; margin: 0; cursor: pointer; background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); flex: 1 1 auto; min-height: var(--control-md); padding: 0 var(--space-4); font-size: .875rem; color: var(--ink-muted); white-space: nowrap; transition: background-color 180ms ease, color 180ms ease, transform 160ms var(--cx-ease-out); }
+.cx-seg button[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); }
+.cx-seg__ck { display: none; }
+.cx-seg button[aria-pressed="true"] .cx-seg__ck { display: block; animation: cx-pop 240ms var(--cx-ease-out); }
+.cx-seg button[aria-disabled="true"] { color: var(--ink-subtle); cursor: not-allowed; }
+.cx-seg button:active:not([aria-disabled="true"]) { transform: scale(.97); }
+@keyframes cx-pop { from { opacity: 0; transform: scale(.5); } }
+.cx-seg :where(button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cx-tip-anchor { position: relative; display: inline-flex; }
+.cx-tip { position: absolute; bottom: calc(100% + var(--space-2)); left: 50%; transform: translateX(-50%); transform-origin: bottom center; white-space: normal; width: max-content; max-width: min(20rem, 80vw); text-align: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface-4); color: var(--ink); font-size: .75rem; font-weight: 500; line-height: 1.4; box-shadow: var(--shadow-pop); pointer-events: none; z-index: var(--z-menu); animation: cx-tip-in 125ms var(--cx-ease-out); }
+.cx-tip--instant { animation: none; }
+@keyframes cx-tip-in { from { opacity: 0; transform: translateX(-50%) scale(.97); } }
+
+@media (hover: hover) and (pointer: fine) {
+  .cx-seg button:not([aria-pressed="true"]):not([aria-disabled="true"]):hover { background: var(--hover); color: var(--ink); }
+}
+@media (pointer: coarse) { .cx-seg button { min-height: var(--touch-target); } }
+@media (prefers-reduced-motion: reduce) {
+  .cx-seg button:active { transform: none; }
+  .cx-seg button[aria-pressed="true"] .cx-seg__ck, .cx-tip { animation: cx-tip-fade 140ms ease both; }
+  @keyframes cx-tip-fade { from { opacity: 0; } }
+  .cx-seg button { transition: none; }
+}

@@ -5,6 +5,8 @@ import { Icon } from './Icon'
 import { Panel, PanelSection } from './Panel'
 import { Spinner } from './Spinner'
 import { TextField } from './TextField'
+import { Select } from './Select'
+import { SegmentedControl } from './SegmentedControl'
 
 export function Gallery() {
   const [collapsed, setCollapsed] = useState(false)
@@ -22,6 +24,8 @@ export function Gallery() {
       <TextField label="Notebook name" error="Enter a name for this Notebook." defaultValue="" />
       <div className="cx-gallery__row"><TextField label="Short instructions" multiline hint="About 300 characters is recommended." defaultValue="A concise instruction." recommendedLength={300} /><TextField label="Long instructions" multiline defaultValue={'A longer instruction. '.repeat(20)} recommendedLength={80} /></div>
     </section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-select"><h2 id="gallery-select">Select</h2><Select label="Language" defaultValue="en" options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }, { value: 'es', label: 'Español' }]} /></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-segmented-control"><h2 id="gallery-segmented-control">SegmentedControl</h2><SegmentedControl label="Host count" defaultValue="2" options={[{ value: '2', label: 'Hosts 2' }, { value: '3', label: 'Hosts 3' }, { value: '4', label: 'Hosts 4', disabled: true, disabledReason: 'This GPU does not have enough memory for four Hosts.' }]} /></section>
     <section className="cx-gallery__item" aria-labelledby="gallery-panel"><h2 id="gallery-panel">Panel</h2><h3>PanelSection</h3><div className="cx-gallery__panel"><Panel title="Studio" side="right" onCollapse={() => setCollapsed(true)} collapsed={collapsed} onExpand={() => setCollapsed(false)} rail={[{ icon: 'play', label: 'Audio' }, { icon: 'trash', label: 'Trash' }]}>
       <PanelSection title="Sources"><p>Sources used by this Notebook.</p></PanelSection><PanelSection title="Artifacts"><p>Artifacts you create appear here.</p></PanelSection>
     </Panel></div></section>
