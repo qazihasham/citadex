@@ -18,5 +18,5 @@ type IconProps = { name: IconName; size?: 16 | 18 | 20 | 24; label?: string; cla
 
 export function Icon({ name, size = 20, label, className }: IconProps) {
   const LucideIcon = icons[name]
-  return <LucideIcon className={['block', 'shrink-0', 'cx-ic', className].filter(Boolean).join(' ')} size={size} strokeWidth={1.75} absoluteStrokeWidth={false} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />
+  return <LucideIcon className={['block', 'shrink-0', className].filter(Boolean).join(' ')} size={size} strokeWidth={1.75} absoluteStrokeWidth={false} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />
 }

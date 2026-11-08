@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import './components/components.css';
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
@@ -239,6 +238,8 @@
   --z-index-dialog: var(--z-dialog);
   --breakpoint-compact: 600px;
   --container-measure: var(--measure);
+  --container-content-max: var(--content-max);
+  --container-panel: var(--panel-w);
   --container-menu: 22rem;
 
   --shadow-pop: var(--shadow-pop);
@@ -438,37 +439,7 @@
   letter-spacing: 0.02em;
 }
 
-.cx-app {
-  padding: var(--space-6);
-  max-width: var(--content-max);
-  margin-inline: auto;
-}
-
-.cx-page-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.cx-page-head h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.cx-page-head > .cx-tip-anchor:first-child { margin-left: calc(-1 * var(--space-2)); }
-.cx-page-head > .cx-tip-anchor:last-child { margin-right: calc(-1 * var(--space-2)); }
-.cx-settings-section { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-6); }
-.cx-settings-section + .cx-settings-section { margin-top: var(--space-8); }
-.cx-settings-section > .cx-seg { align-self: flex-start; }
-.cx-host-count { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.cx-host-count > p { margin: 0; }
-.cx-settings-section h2 { margin: 0; }
-.cx-settings-section > .cx-btn { align-self: flex-start; }
-.cx-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-
-.cx-app > h1 {
-  margin: 0 0 var(--space-6);
-}
-
 @media (max-width: 600px) {
   .cx-text-display { font-size: 1.875rem; }
   .cx-text-page-title { font-size: 1.375rem; }
-  .cx-app { padding: var(--space-4); }
 }

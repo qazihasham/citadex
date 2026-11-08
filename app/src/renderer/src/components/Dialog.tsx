@@ -11,7 +11,17 @@ export function Dialog({ open, onClose, alert = false, width, ...sheetProps }: D
   }, [open])
 
   return <DialogPrimitive open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.() }}>
-    <DialogContent role={alert ? 'alertdialog' : 'dialog'} aria-label={typeof sheetProps.title === 'string' ? sheetProps.title : undefined} style={width ? { maxWidth: width } : undefined} onCloseAutoFocus={(event) => {
+    <DialogContent role={alert ? 'alertdialog' : 'dialog'} aria-label={typeof sheetProps.title === 'string' ? sheetProps.title : undefined} style={width ? { maxWidth: width } : undefined} onOpenAutoFocus={(event) => {
+      if (!alert) return
+      const dialog = event.currentTarget
+      if (!(dialog instanceof HTMLElement)) return
+      const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('button')]
+      const leastDestructive = buttons.find((button) => button.textContent?.trim() === 'Cancel')
+      if (leastDestructive) {
+        event.preventDefault()
+        leastDestructive.focus()
+      }
+    }} onCloseAutoFocus={(event) => {
       event.preventDefault()
       openerRef.current?.focus()
     }}>

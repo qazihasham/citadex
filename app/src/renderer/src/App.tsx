@@ -29,10 +29,10 @@ export function App() {
 
   return (
     <TooltipProvider>
-    <main className="cx-app">
-      <header className="cx-page-head">
-        <h1 className="cx-text-page-title">Citadex Notebook</h1>
-        <IconButton icon="settings" label="Settings" onClick={() => setView('settings')} />
+    <main className="mx-auto w-full max-w-content-max px-6 py-6 max-compact:px-4">
+      <header className="mb-6 flex items-center gap-4">
+        <h1 className="cx-text-page-title m-0 min-w-0 flex-1 wrap-anywhere">Citadex Notebook</h1>
+        <IconButton className="-mr-2" icon="settings" label="Settings" onClick={() => setView('settings')} />
       </header>
       {import.meta.env.DEV && <p className="cx-text-meta">Setting check · {settingValue}</p>}
     </main>

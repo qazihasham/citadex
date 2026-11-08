@@ -166,9 +166,10 @@ test('unavailable Host counts stay visible with a Tooltip and hint, while HostRo
     { hosts: 3, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
     { hosts: 4, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
   ]
-  const view = render(<Settings onBack={() => {}} />)
+  render(<Settings onBack={() => {}} />)
   await screen.findByRole('group', { name: 'Host 1' })
-  const lineUp = within(screen.getByRole('region', { name: 'Default Line-up' }))
+  const lineUpRegion = screen.getByRole('region', { name: 'Default Line-up' })
+  const lineUp = within(lineUpRegion)
   expect(lineUp.getByText('Hosts')).toBeDefined()
   expect(lineUp.getAllByRole('group', { name: /^Host \d$/ })).toHaveLength(2)
   for (const count of ['3', '4']) {
@@ -177,7 +178,7 @@ test('unavailable Host counts stay visible with a Tooltip and hint, while HostRo
     fireEvent.focus(option)
     expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain(countOptions[1].reason)
   }
-  expect(view.container.querySelector('.cx-host-count > p')?.textContent).toBe(countOptions[1].reason)
+  expect(lineUpRegion.textContent).toContain(countOptions[1].reason)
 })
 
 test('Voices used by another visible Host are disabled with the Host number', async () => {

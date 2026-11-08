@@ -136,16 +136,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const visibleHosts = defaultLineUp?.hosts.slice(0, defaultLineUp.effectiveHostCount) ?? []
   const hostCountHint = hostCountOptions.find((option) => !option.allowed)?.reason
 
-  return <main className="cx-app">
-    <header className="cx-page-head">
-      <IconButton icon="arrow-left" label="Back" onClick={onBack} />
-      <h1 className="cx-text-page-title">Settings</h1>
+  return <main className="mx-auto w-full max-w-content-max px-6 py-6 max-compact:px-4">
+    <header className="mb-6 flex items-center gap-4">
+      <IconButton className="-ml-2" icon="arrow-left" label="Back" onClick={onBack} />
+      <h1 className="cx-text-page-title m-0 min-w-0 flex-1 wrap-anywhere">Settings</h1>
     </header>
-    <section className="cx-settings-section" aria-labelledby="line-up-title">
-      <h2 className="cx-text-sheet-title" id="line-up-title">Default Line-up</h2>
+    <section className="flex flex-col items-stretch gap-6" aria-labelledby="line-up-title">
+      <h2 className="cx-text-sheet-title m-0" id="line-up-title">Default Line-up</h2>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
       {defaultLineUp && <>
-        <div className="cx-host-count">
+        <div className="flex flex-col items-start gap-2">
           <span className="cx-text-body">Hosts</span>
           <SegmentedControl label="Hosts" value={String(defaultLineUp.effectiveHostCount)} onChange={(value) => {
             if (preview.playing?.startsWith('host-') && Number(preview.playing.slice(5)) > Number(value)) preview.stop()
@@ -168,13 +168,13 @@ export function Settings({ onBack }: { onBack: () => void }) {
           }} />)}</List>
       </>}
     </section>
-    <section className="cx-settings-section" aria-labelledby="voices-title">
-      <h2 className="cx-text-sheet-title" id="voices-title">Voice library</h2>
+    <section className="mt-8 flex flex-col items-stretch gap-6" aria-labelledby="voices-title">
+      <h2 className="cx-text-sheet-title m-0" id="voices-title">Voice library</h2>
       {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
       <List role="presentation">{voices.map((voice) => <VoiceRow key={voice.id} voice={voice} playing={preview.playing === `voice-${voice.id}`} onTogglePreview={() => preview.toggle(`voice-${voice.id}`, voice.previewUrl)} />)}</List>
     </section>
-    <section className="cx-settings-section" aria-labelledby="roles-title">
-      <h2 className="cx-text-sheet-title" id="roles-title">Roles</h2>
+    <section className="mt-8 flex flex-col items-stretch gap-6" aria-labelledby="roles-title">
+      <h2 className="cx-text-sheet-title m-0" id="roles-title">Roles</h2>
       {loadError && <p className="cx-text-meta" role="alert">{loadError}</p>}
       {actionError && <p className="cx-text-meta" role="alert">{actionError}</p>}
       <List>{roles.map((role) => {
@@ -186,7 +186,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
             { label: 'Delete', danger: true, onSelect: () => void prepareRoleDelete(role) },
           ]} />} />
       })}</List>
-      <div className="cx-settings-actions">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="tonal" disabled={!loaded} onClick={() => { setSaveError(undefined); setNameError(undefined); setName(''); setInstructions(''); setEditing('new') }}>Add role</Button>
         <Button variant="ghost" disabled={!loaded} onClick={() => { setActionError(undefined); setRestoringAll(true) }}>Restore all defaults</Button>
       </div>
