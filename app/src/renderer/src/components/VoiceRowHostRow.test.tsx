@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { renderWithTooltipProvider as render } from './test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { VoiceRow } from './VoiceRow'
 import { HostRow } from './HostRow'
+import { List } from './ListRow'
 
 afterEach(cleanup)
 
@@ -23,7 +24,7 @@ test('VoiceRow announces preview state, updates its meta line, and toggles by cl
   expect(onTogglePreview).toHaveBeenCalledTimes(3)
 
   rerender(<VoiceRow voice={voice} playing onTogglePreview={onTogglePreview} />)
-  expect(screen.getByRole('button', { name: 'Stop preview of Maya' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Stop preview of Maya' }).getAttribute('aria-pressed')).toBeNull()
   expect(screen.getByText('Playing preview')).toBeTruthy()
 })
 
@@ -60,4 +61,20 @@ test('HostRow reports choices, disables used Voices, labels preview and group, a
   await user.click(screen.getByRole('button', { name: 'More actions for Host 1' }))
   await user.click(screen.getByRole('menuitem', { name: 'Reset to default' }))
   expect(onAction).toHaveBeenCalledTimes(1)
+})
+
+test('Voice rows stay square inside a clipped List and Host preview aligns to the Voice control', () => {
+  render(<>
+    <List>
+      <VoiceRow voice={voice} playing={false} onTogglePreview={vi.fn()} />
+      <VoiceRow voice={{ id: 'theo', name: 'Theo', description: 'Clear and thoughtful' }} playing={false} onTogglePreview={vi.fn()} />
+    </List>
+    <HostRow index={1} voices={[voice]} voiceId="maya" onVoiceChange={vi.fn()} roles={[{ id: 'lead', name: 'Lead' }]} roleId="lead" onRoleChange={vi.fn()} previewing={false} onTogglePreview={vi.fn()} />
+  </>)
+  const voiceRow = screen.getAllByText('Maya')[0].parentElement?.parentElement
+  expect(voiceRow?.className).toContain('rounded-none')
+  const host = screen.getByRole('group', { name: 'Host 1' })
+  const preview = within(host).getByRole('button', { name: 'Play preview of Maya' })
+  expect(preview.parentElement?.className).toContain('h-control-xl')
+  expect(preview.parentElement?.className).toContain('place-items-center')
 })

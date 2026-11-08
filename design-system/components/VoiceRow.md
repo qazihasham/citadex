@@ -9,6 +9,8 @@ One Voice from the Voice library: a preview button, the Voice's name and its one
 
 ## Reference
 
+- **Built on:** Tailwind token classes; no shadcn primitive.
+
 - **Markup:** `div.cx-voice` (a grid) holding an IconButton (`icon="play"` idle, `icon="stop"` playing) and `div.cx-voice__body` with `p.cx-voice__t` (name) and `p.cx-voice__m` (description, or "Playing preview").
 - **Styles (tokens only):** `.cx-voice{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--space-3);min-height:3.5rem;padding:var(--space-2) var(--space-4) var(--space-2) var(--space-2);border-radius:0;transition:background-color 160ms ease}` (the List clips the first and last rows to its radius with `overflow:hidden`); `.cx-voice__t{margin:0;font-size:.875rem;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`; `.cx-voice__m{margin:0;font-size:.75rem;color:var(--ink-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`; `.cx-list > .cx-voice+.cx-voice{border-top:1px solid var(--line)}`; `.cx-panel .cx-voice{margin:0 calc(var(--space-2) * -1)}`.
 - **States:** hover (inside `@media (hover:hover) and (pointer:fine)`): `background: var(--hover)`. Playing: the IconButton shows `stop` with `pressed` styling (`surface-3`), the meta line reads "Playing preview" in `ink-muted`. Focus: the IconButton's `accent` ring.

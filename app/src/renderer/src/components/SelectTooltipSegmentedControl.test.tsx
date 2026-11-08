@@ -26,6 +26,12 @@ test('Select labels its trigger and reports the chosen option', async () => {
   expect(screen.getByRole('combobox', { name: 'Language' }).textContent).toBeTruthy()
 })
 
+test('Select renders its value inside a truncating element', () => {
+  render(<Select label="Language" options={[{ value: 'en', label: 'English' }]} defaultValue="en" />)
+  const value = document.querySelector('[data-slot="select-value"]')
+  expect(value?.querySelector('.truncate')?.textContent).toBe('English')
+})
+
 test('Select returns focus to its trigger when dismissed', async () => {
   const user = userEvent.setup()
   render(<Select label="Language" options={[{ value: 'en', label: 'English' }, { value: 'es', label: 'Español' }]} defaultValue="en" />)

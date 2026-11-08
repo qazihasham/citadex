@@ -28,15 +28,17 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
     disabled: voice.usedBy != null,
   }))
 
-  return <div className="cx-host" role="group" aria-labelledby={`host-${index}-label`}>
-    <div className="cx-host__head">
-      <p className="cx-host__t" id={`host-${index}-label`}>{hostName}</p>
+  return <div className="@container/host flex flex-col gap-3 p-4" role="group" aria-labelledby={`host-${index}-label`}>
+    <div className="flex min-h-10 items-center justify-between">
+      <p className="m-0 text-sm font-semibold text-ink" id={`host-${index}-label`}>{hostName}</p>
       {actions && <Menu label={`More actions for ${hostName}`} triggerIcon="more" triggerLabel={`More actions for ${hostName}`} align="end" items={actions} />}
     </div>
-    <div className="cx-host__fields">
-      <div className="cx-host__voice">
-        <Select label="Voice" value={voiceId} onChange={event => onVoiceChange(event.target.value)} options={voiceOptions} />
-        <IconButton icon={previewing ? 'stop' : 'play'} label={`${previewing ? 'Stop' : 'Play'} preview of ${chosenVoice?.name ?? 'Voice'}`} className={previewing ? 'cx-voice__preview--playing' : undefined} onClick={onTogglePreview} />
+    <div className="grid grid-cols-2 gap-4 @max-host:grid-cols-1">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1"><Select label="Voice" value={voiceId} onChange={event => onVoiceChange(event.target.value)} options={voiceOptions} /></div>
+        <div className="grid h-control-xl place-items-center">
+          <IconButton icon={previewing ? 'stop' : 'play'} label={`${previewing ? 'Stop' : 'Play'} preview of ${chosenVoice?.name ?? 'Voice'}`} pressed={previewing} className={previewing ? 'bg-surface-3' : undefined} onClick={onTogglePreview} />
+        </div>
       </div>
       <Select label="Role" value={roleId} onChange={event => onRoleChange(event.target.value)} options={roles.map(role => ({ value: role.id, label: role.name }))} />
     </div>

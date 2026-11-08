@@ -3,14 +3,14 @@ import type { ReactNode } from 'react'
 export type ListRowProps = { title: string; meta?: string; leading?: ReactNode; trailing?: ReactNode; href?: string }
 
 export function List({ role, children }: { role?: string; children: ReactNode }) {
-  return <div className="cx-list" role={role ?? 'list'}>{children}</div>
+  return <div className="flex w-full flex-col overflow-hidden rounded-xl border border-line bg-surface-1 @container/list *:border-t *:border-line *:first:border-t-0" role={role ?? 'list'}>{children}</div>
 }
 
 export function ListRow({ title, meta, leading, trailing, href }: ListRowProps) {
-  return <div className="cx-row" role="listitem">
-    {href && <a className="cx-cover-link" href={href} aria-label={`Open ${title}`} />}
+  return <div className="relative flex min-h-18 items-center gap-4 px-4 py-3 transition-colors duration-200 ease-citadex hover:bg-hover motion-reduce:transition-none" role="listitem">
+    {href && <a className="absolute inset-0 z-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" href={href} aria-label={`Open ${title}`} />}
     {leading}
-    <div className="cx-row__body"><p className="cx-row__t">{title}</p>{meta && <p className="cx-row__m">{meta}</p>}</div>
-    {trailing && <div className="cx-row__trail">{trailing}</div>}
+    <div className="min-w-0 flex-1"><p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-base font-medium text-ink">{title}</p>{meta && <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-meta text-ink-subtle">{meta}</p>}</div>
+    {trailing && <div className="relative z-10 flex items-center gap-1">{trailing}</div>}
   </div>
 }

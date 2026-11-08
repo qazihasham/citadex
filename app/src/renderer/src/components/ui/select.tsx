@@ -8,14 +8,14 @@ function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
 }
 
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
-  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn('flex w-full items-center justify-between gap-2 rounded-md border bg-transparent px-4 text-base outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50', className)} {...props}>
+  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn('flex w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-transparent px-4 text-base text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50', className)} {...props}>
     {children}
-    <SelectPrimitive.Icon asChild><Icon name="chevron-down" size={16} className="text-ink-muted" /></SelectPrimitive.Icon>
+    <SelectPrimitive.Icon asChild><Icon name="chevron-down" size={16} className="shrink-0 text-ink-muted" /></SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 }
 
-function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) {
-  return <SelectPrimitive.Value data-slot="select-value" {...props} />
+function SelectValue({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
+  return <SelectPrimitive.Value data-slot="select-value" className={cn('min-w-0 flex-1 truncate text-left', className)} {...props} />
 }
 
 function SelectContent({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
