@@ -12,6 +12,7 @@
     "smoke:llama": "tsx scripts/smoke-llama.ts",
     "smoke:audio": "tsx scripts/smoke-audio.ts",
     "smoke:image": "tsx scripts/smoke-image.ts",
+    "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts"
   },
   "devDependencies": {
