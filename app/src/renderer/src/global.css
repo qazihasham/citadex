@@ -242,7 +242,23 @@
 
 .cx-app {
   padding: var(--space-6);
+  max-width: var(--content-max);
+  margin-inline: auto;
 }
+
+.cx-page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.cx-page-head h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.cx-page-head > .cx-tip-anchor:first-child { margin-left: calc(-1 * var(--space-2)); }
+.cx-page-head > .cx-tip-anchor:last-child { margin-right: calc(-1 * var(--space-2)); }
+.cx-settings-section { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-6); }
+.cx-settings-section h2 { margin: 0; }
+.cx-settings-section > .cx-btn { align-self: flex-start; }
 
 .cx-app > h1 {
   margin: 0 0 var(--space-6);

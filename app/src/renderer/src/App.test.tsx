@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Citadex } from '../../shared/citadex'
 import { App } from './App'
@@ -9,6 +10,18 @@ beforeEach(() => {
     settings: {
       get: vi.fn(async () => 'From the bridge'),
       set: vi.fn(async () => {}),
+    },
+    roles: {
+      list: vi.fn(async () => [
+        { id: 'lead', name: 'Lead', instructions: 'Guide the conversation.\nKeep it grounded.', predefined: true },
+        { id: 'curious-co-host', name: 'Curious co-host', instructions: 'Ask questions.', predefined: true },
+        { id: 'skeptic', name: 'Skeptic', instructions: 'Question evidence.', predefined: true },
+        { id: 'practitioner', name: 'Practitioner', instructions: 'Connect to practice.', predefined: true },
+        { id: 'connector', name: 'Connector', instructions: 'Connect Sources.', predefined: true },
+        { id: 'summariser', name: 'Summariser', instructions: 'Recap key points.', predefined: true },
+      ]),
+      add: vi.fn(async (input) => ({ id: 'user-role', ...input, name: input.name.trim(), predefined: false })),
+      update: vi.fn(async (id, input) => ({ id, ...input, name: input.name.trim(), predefined: true })),
     },
   } satisfies Citadex)
 })
@@ -51,4 +64,150 @@ test('opens the component gallery from its development query view', () => {
   for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'Panel', 'PanelSection']) {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
+})
+
+test('Settings lists Roles in bridge order with the first line of Role instructions and goes Back', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Roles' })).toBeDefined()
+  await screen.findByText('Lead')
+  const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+  const names = ['Lead', 'Curious co-host', 'Skeptic', 'Practitioner', 'Connector', 'Summariser']
+  expect(rows).toHaveLength(6)
+  names.forEach((name, index) => expect(within(rows[index]).getByText(name)).toBeDefined())
+  expect(within(rows[0]).getByText('Guide the conversation.')).toBeDefined()
+  expect(screen.queryByText('Keep it grounded.')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByRole('heading', { name: 'Citadex Notebook' })).toBeDefined()
+})
+
+test('Add role opens a Dialog with a soft counter and Save adds the Role after the existing Roles', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'Add role' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Add role' }))
+  expect(dialog.getByText('0 / 300')).toBeDefined()
+  await user.type(dialog.getByRole('textbox', { name: 'Name' }), '  Historian  ')
+  const instructions = 'a'.repeat(301) + '\nExplain the background.'
+  await user.click(dialog.getByRole('textbox', { name: 'Instructions' }))
+  await user.paste(instructions)
+  expect(dialog.getByText('· Longer than recommended')).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Save role' }))
+  expect(await screen.findByText('Historian')).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(window.citadex.roles.add).toHaveBeenCalledWith({ name: '  Historian  ', instructions })
+  const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+  expect(within(rows[6]).getByText('Historian')).toBeDefined()
+})
+
+test('Edit role from a row saves its name and instructions in place', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  const row = screen.getAllByRole('listitem')[0]
+  await user.click(within(row).getByRole('button', { name: 'Edit role' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit role' }))
+  expect(dialog.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Lead')
+  expect(dialog.getByRole<HTMLTextAreaElement>('textbox', { name: 'Instructions' }).value).toBe('Guide the conversation.\nKeep it grounded.')
+  await user.clear(dialog.getByRole('textbox', { name: 'Name' }))
+  await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Guide')
+  await user.clear(dialog.getByRole('textbox', { name: 'Instructions' }))
+  await user.type(dialog.getByRole('textbox', { name: 'Instructions' }), 'Introduce the topic.')
+  await user.click(dialog.getByRole('button', { name: 'Save role' }))
+  expect(await screen.findByText('Guide')).toBeDefined()
+  expect(window.citadex.roles.update).toHaveBeenCalledWith('lead', { name: 'Guide', instructions: 'Introduce the topic.' })
+  expect(within(screen.getAllByRole('listitem')[0]).getByText('Introduce the topic.')).toBeDefined()
+  expect(screen.getAllByRole('listitem')).toHaveLength(6)
+})
+
+test('Cancel discards both added and edited Role drafts', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'Add role' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Discard me')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText('Discard me')).toBeNull()
+  await user.click(within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Edit role' }))
+  await user.clear(screen.getByRole('textbox', { name: 'Name' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Changed')
+  await user.clear(screen.getByRole('textbox', { name: 'Instructions' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByText('Lead')).toBeDefined()
+  expect(screen.getByText('Guide the conversation.')).toBeDefined()
+  expect(window.citadex.roles.add).not.toHaveBeenCalled()
+  expect(window.citadex.roles.update).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Add role' }))
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('')
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Instructions' }).value).toBe('')
+})
+
+test('Save rejects a whitespace-only Role name and leaves the draft open for correction', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'Add role' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), '   ')
+  await user.click(screen.getByRole('button', { name: 'Save role' }))
+  expect(screen.getByText('Enter a Role name')).toBeDefined()
+  expect(screen.getByRole('textbox', { name: 'Name' }).getAttribute('aria-invalid')).toBe('true')
+  expect(window.citadex.roles.add).not.toHaveBeenCalled()
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Historian')
+  await user.click(screen.getByRole('button', { name: 'Save role' }))
+  expect(await screen.findByText('Historian')).toBeDefined()
+})
+
+test('a failed save keeps the Role draft and allows retrying', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.roles.add).mockRejectedValueOnce(new Error('Disk full'))
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'Add role' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Historian')
+  await user.click(screen.getByRole('button', { name: 'Save role' }))
+  expect(await screen.findByText('Could not save the Role. Try again.')).toBeDefined()
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Historian')
+  expect(screen.getAllByRole('listitem')).toHaveLength(6)
+  await user.click(screen.getByRole('button', { name: 'Save role' }))
+  expect(await screen.findByText('Historian')).toBeDefined()
+})
+
+test('Roles wait for loading before adding and report a failed list request', async () => {
+  const user = userEvent.setup()
+  let rejectList!: (reason: Error) => void
+  vi.mocked(window.citadex.roles.list).mockReturnValueOnce(new Promise((_resolve, reject) => { rejectList = reject }))
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add role' }).disabled).toBe(true)
+  await act(async () => { rejectList(new Error('Could not read database')) })
+  expect(await screen.findByText('Could not load Roles. Go Back and open Settings to try again.')).toBeDefined()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add role' }).disabled).toBe(true)
+})
+
+test('a pending save prevents cancelling or changing the Role draft until it finishes', async () => {
+  const user = userEvent.setup()
+  let finishSave!: (role: Awaited<ReturnType<Citadex['roles']['add']>>) => void
+  vi.mocked(window.citadex.roles.add).mockReturnValueOnce(new Promise((resolve) => { finishSave = resolve }))
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await screen.findByText('Lead')
+  await user.click(screen.getByRole('button', { name: 'Add role' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Historian')
+  await user.click(screen.getByRole('button', { name: 'Save role' }))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(true)
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).disabled).toBe(true)
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Instructions' }).disabled).toBe(true)
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('dialog', { name: 'Add role' })).toBeDefined()
+  await act(async () => { finishSave({ id: 'user-role', name: 'Historian', instructions: '', predefined: false }) })
+  expect(await screen.findByText('Historian')).toBeDefined()
 })

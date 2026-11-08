@@ -1,7 +1,9 @@
-export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle'] as const
+export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 const paths: Record<IconName, string[]> = {
+  settings: ['M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0', 'M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6'],
+  'arrow-left': ['M19 12H5M11 6l-6 6 6 6'],
   plus: ['M12 5v14M5 12h14'], close: ['M6 6l12 12M18 6L6 18'], check: ['M5 12.5l4.5 4.5L19 7.5'],
   'chevron-down': ['M7 10l5 5 5-5'], 'chevron-right': ['M10 7l5 5-5 5'], more: ['M12 5.5v.01M12 12v.01M12 18.5v.01'],
   play: ['M8 5.5v13l10.5-6.5z'], pause: ['M8 5v14M16 5v14'], stop: ['R7 7 10 10 2'], add: ['M12 5v14M5 12h14'], edit: ['M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3'],

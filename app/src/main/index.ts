@@ -2,7 +2,8 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { openDatabase } from './database'
-import { registerSettingsHandlers } from './ipc'
+import { registerRolesHandlers, registerSettingsHandlers } from './ipc'
+import { createLineUp } from './line-up'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 
@@ -27,6 +28,7 @@ void app.whenReady().then(() => {
   const database = openDatabase(join(userData, 'citadex.db'))
   app.on('will-quit', () => database.close())
   registerSettingsHandlers(ipcMain, createSettings(database))
+  registerRolesHandlers(ipcMain, createLineUp(database))
   createWindow()
 
   app.on('activate', () => {

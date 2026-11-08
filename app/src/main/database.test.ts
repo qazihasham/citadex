@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the settings migration', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 1 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 2 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
 })
@@ -45,7 +45,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 1 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 2 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })

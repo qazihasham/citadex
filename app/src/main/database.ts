@@ -2,9 +2,25 @@ import { DatabaseSync } from 'node:sqlite'
 
 const migrations = [
   'CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
+  `CREATE TABLE roles (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    instructions TEXT NOT NULL,
+    predefined INTEGER NOT NULL,
+    sort_order INTEGER NOT NULL,
+    deleted_at TEXT
+  );
+  INSERT INTO roles (id, name, instructions, predefined, sort_order) VALUES
+    ('lead', 'Lead', 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', 1, 0),
+    ('curious-co-host', 'Curious co-host', 'Ask the questions a smart listener new to the topic would ask, react naturally, and ask for an example or a simpler explanation when something gets dense.', 1, 1),
+    ('skeptic', 'Skeptic', 'Ask how strong the evidence is: sample sizes, methods, limits and what the Sources don''t show. Push back politely, and accept a good answer.', 1, 2),
+    ('practitioner', 'Practitioner', 'Connect the ideas to practice: how they could be used, by whom, and what it would take. Keep every suggestion tied to what the Sources actually report.', 1, 3),
+    ('connector', 'Connector', 'Link ideas across Sources and to earlier points in the conversation, and say where findings agree, differ or build on each other.', 1, 4),
+    ('summariser', 'Summariser', 'At turning points and at the end, recap the key points in a few clear sentences so listeners can follow and remember them.', 1, 5);`,
 ]
 
 export interface AppDatabase {
+  all(sql: string, ...parameters: (string | number | null)[]): Record<string, unknown>[]
   get(sql: string, ...parameters: (string | number | null)[]): Record<string, unknown> | undefined
   run(sql: string, ...parameters: (string | number | null)[]): void
   close(): void
@@ -34,6 +50,7 @@ export function openDatabase(path: string): AppDatabase {
   }
 
   return {
+    all: (sql, ...parameters) => database.prepare(sql).all(...parameters),
     get: (sql, ...parameters) => database.prepare(sql).get(...parameters),
     run: (sql, ...parameters) => { database.prepare(sql).run(...parameters) },
     close: () => database.close(),

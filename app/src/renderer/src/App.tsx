@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Gallery } from './components/Gallery'
+import { IconButton } from './components/IconButton'
+import { Settings } from './Settings'
 
 export function App() {
+  const [view, setView] = useState<'main' | 'settings'>('main')
   const [settingValue, setSettingValue] = useState('Checking…')
 
   useEffect(() => {
@@ -21,10 +24,14 @@ export function App() {
   }, [])
 
   if (import.meta.env.DEV && window.location.search === '?view=gallery') return <Gallery />
+  if (view === 'settings') return <Settings onBack={() => setView('main')} />
 
   return (
     <main className="cx-app">
-      <h1 className="cx-text-page-title">Citadex Notebook</h1>
+      <header className="cx-page-head">
+        <h1 className="cx-text-page-title">Citadex Notebook</h1>
+        <IconButton icon="settings" label="Settings" onClick={() => setView('settings')} />
+      </header>
       {import.meta.env.DEV && <p className="cx-text-meta">Setting check · {settingValue}</p>}
     </main>
   )

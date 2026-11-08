@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 
-test('startup opens citadex.db in userData, registers settings, and closes on quit', async () => {
+test('startup opens citadex.db in userData, registers settings and Roles, and closes on quit', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-startup-'))
   const userData = join(directory, 'userData')
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
@@ -40,6 +40,10 @@ test('startup opens citadex.db in userData, registers settings, and closes on qu
     expect(existsSync(join(userData, 'citadex.db'))).toBe(true)
     await handlers.get('settings:set')!({}, 'example', 'Saved at startup')
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Saved at startup')
+    expect(handlers.get('roles:list')!({})).toHaveLength(6)
+    const role = handlers.get('roles:add')!({}, { name: 'Historian', instructions: '' })
+    expect(role).toMatchObject({ name: 'Historian', predefined: false })
+    expect(handlers.has('roles:update')).toBe(true)
     expect(quit).toBeDefined()
     quit!()
     quit = undefined
