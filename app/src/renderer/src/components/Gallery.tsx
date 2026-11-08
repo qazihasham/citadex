@@ -7,9 +7,13 @@ import { Spinner } from './Spinner'
 import { TextField } from './TextField'
 import { Select } from './Select'
 import { SegmentedControl } from './SegmentedControl'
+import { List, ListRow } from './ListRow'
+import { Menu } from './Menu'
+import { Dialog } from './Dialog'
 
 export function Gallery() {
   const [collapsed, setCollapsed] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   return <main className="cx-app cx-gallery">
     <h1 className="cx-text-page-title">Component gallery</h1>
     <section className="cx-gallery__item" aria-labelledby="gallery-icon"><h2 id="gallery-icon">Icon</h2><div className="cx-gallery__row"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>
@@ -29,5 +33,10 @@ export function Gallery() {
     <section className="cx-gallery__item" aria-labelledby="gallery-panel"><h2 id="gallery-panel">Panel</h2><h3>PanelSection</h3><div className="cx-gallery__panel"><Panel title="Studio" side="right" onCollapse={() => setCollapsed(true)} collapsed={collapsed} onExpand={() => setCollapsed(false)} rail={[{ icon: 'play', label: 'Audio' }, { icon: 'trash', label: 'Trash' }]}>
       <PanelSection title="Sources"><p>Sources used by this Notebook.</p></PanelSection><PanelSection title="Artifacts"><p>Artifacts you create appear here.</p></PanelSection>
     </Panel></div></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-list-row"><h2 id="gallery-list-row">ListRow</h2><List>
+      <ListRow title="Cognitive science" meta="Updated today · 12 sources" leading={<span className="cx-gallery__leading" aria-hidden="true">C</span>} trailing={<Menu label="Cognitive science actions" triggerIcon="more" triggerLabel="Cognitive science actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
+      <ListRow title="Language and learning" meta="Updated yesterday · 8 sources" leading={<span className="cx-gallery__leading" aria-hidden="true">L</span>} trailing={<Menu label="Language and learning actions" triggerIcon="more" triggerLabel="Language and learning actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
+    </List><Button variant="danger" onClick={() => setDeleteOpen(true)}>Delete role</Button></section>
+    <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>
 }

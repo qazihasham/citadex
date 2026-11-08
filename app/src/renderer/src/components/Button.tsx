@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEventHandler, ReactNode } from 'react'
+import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 import { Spinner } from './Spinner'
 
@@ -12,7 +12,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children?: ReactNode
 }
 
-export function Button({ variant = 'tonal', size = 'md', icon, iconRight, loading = false, href, className, children, disabled, onClick, ...props }: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'tonal', size = 'md', icon, iconRight, loading = false, href, className, children, disabled, onClick, ...props }, ref) {
   const classes = ['cx-btn', `cx-btn--${variant}`, `cx-btn--${size}`, loading && 'is-loading', className].filter(Boolean).join(' ')
   const content = <>
     {loading ? <Spinner size={16} label="Working" /> : icon && <Icon name={icon} size={18} />}
@@ -21,5 +21,5 @@ export function Button({ variant = 'tonal', size = 'md', icon, iconRight, loadin
   </>
 
   if (href) return <a {...(props as unknown as AnchorHTMLAttributes<HTMLAnchorElement>)} href={href} className={classes} aria-busy={loading || undefined} onClick={onClick as unknown as MouseEventHandler<HTMLAnchorElement>}>{content}</a>
-  return <button {...props} type={props.type ?? 'button'} className={classes} disabled={disabled || loading} aria-busy={loading || undefined} onClick={onClick}>{content}</button>
-}
+  return <button {...props} ref={ref} type={props.type ?? 'button'} className={classes} disabled={disabled || loading} aria-busy={loading || undefined} onClick={onClick}>{content}</button>
+})
