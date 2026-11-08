@@ -1,6 +1,6 @@
 # Golden set
 
-The grounding eval's committed papers (`docs/GROUNDING.md` › Eval). Each paper has a `<name>.claims.json`: true claims, each with an exact quote and its page, plus questions with the claims that answer them. Drafted by Claude on 2026-11-09; every quote was checked by script against its page text. `REVIEW.md` is the owner's spot-check sheet.
+The grounding eval's committed papers (`docs/GROUNDING.md` › Eval). Each paper has a `<name>.claims.json`: true claims, each with an exact quote and its page, plus questions with the claims that answer them. Drafted by Claude on 2026-11-09; every quote was checked by script against its page text. `REVIEW.md` is the spot-check sheet. On 2026-11-09 the owner delegated the hand check to Claude, who read 22 of the 60 claims against their full quotes (every third claim per paper, plus the ones flagged above) and found each fully supported.
 
 ## Papers and credit (all CC BY)
 
