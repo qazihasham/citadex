@@ -9,6 +9,8 @@ A dropdown for one value from a list (a language, a Voice, a Role). Built on sha
 
 ## Reference
 
+- **Built on:** shadcn Select (`app/src/renderer/src/components/ui/select.tsx`).
+
 - **Markup:** a visible `<label>` above the Radix trigger (8px gap). The trigger shows the chosen option's text and a `chevron-down` Icon on the right. The list opens in a portal under the trigger, at least as wide as it.
 - **Styles (tokens only):** trigger: `min-height: control-xl`, padding `0 space-4`, `radius-md`, `bg-well` fill, 1px `line-strong` border, `ink` text at 1rem, no shadow. List: `surface-3`, 1px `line-strong` border, `radius-lg`, `shadow-pop`, padding `space-2`, max height to fit the viewport, scrolls. Items: `min-height: control-md`, padding `0 space-3`, `radius-sm`, `ink` text; highlighted item `hover` fill; the chosen item shows a `check` Icon on the right; disabled items `ink-subtle`, not selectable.
 - **States:** focus: `accent` border plus the solid 2px `accent` ring 2px outside (no halo). Open: `accent` border. Disabled trigger: `surface-3` fill, `ink-muted` text.

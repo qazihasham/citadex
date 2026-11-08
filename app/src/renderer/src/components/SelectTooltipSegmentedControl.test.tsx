@@ -15,14 +15,24 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('Select labels the native control and reports changes', async () => {
+test('Select labels its trigger and reports the chosen option', async () => {
   const onChange = vi.fn()
   const user = userEvent.setup()
   render(<Select label="Language" options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} defaultValue="en" onChange={onChange} />)
   const select = screen.getByRole('combobox', { name: 'Language' })
-  await user.selectOptions(select, 'ur')
-  expect(onChange).toHaveBeenCalled()
-  expect(select).toHaveProperty('value', 'ur')
+  await user.click(select)
+  await user.click(screen.getAllByRole('option')[1])
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: expect.objectContaining({ value: 'ur' }) }))
+  expect(screen.getByRole('combobox', { name: 'Language' }).textContent).toBeTruthy()
+})
+
+test('Select returns focus to its trigger when dismissed', async () => {
+  const user = userEvent.setup()
+  render(<Select label="Language" options={[{ value: 'en', label: 'English' }, { value: 'es', label: 'Español' }]} defaultValue="en" />)
+  const trigger = screen.getByRole('combobox', { name: 'Language' })
+  await user.click(trigger)
+  await user.keyboard('{Escape}')
+  expect(document.activeElement).toBe(trigger)
 })
 
 test('Tooltip waits for the first hover and renders in a portal', async () => {
@@ -59,12 +69,13 @@ test('disabled segments stay focusable, expose their reason, show it in a Toolti
   const four = screen.getByRole('button', { name: '4' })
   expect(four.getAttribute('aria-disabled')).toBe('true')
   expect(four.hasAttribute('disabled')).toBe(false)
-  expect(screen.getByText('This GPU does not have enough memory.').className).toContain('cx-sr')
+  expect(screen.getByText('This GPU does not have enough memory.').className).toContain('sr-only')
   expect(four.getAttribute('aria-describedby')).toBeTruthy()
   await user.tab()
   await user.tab()
   await user.tab()
   expect(screen.getByRole('tooltip').textContent).toBe('This GPU does not have enough memory.')
+  onChange.mockClear()
   await user.keyboard('{Enter}')
   await user.keyboard(' ')
   expect(onChange).not.toHaveBeenCalled()

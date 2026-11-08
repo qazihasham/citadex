@@ -10,6 +10,8 @@ Picks one of two to four mutually exclusive values that sit side by side: length
 
 ## Reference: disabled options
 
+- **Built on:** shadcn ToggleGroup (single) (`app/src/renderer/src/components/ui/toggle-group.tsx`).
+
 - Markup: the segment stays a `button` with `aria-pressed="false"` and `aria-disabled="true"` (not the `disabled` attribute, which would remove it from the tab order), wrapped in the Tooltip anchor; `aria-describedby` points at a visually hidden element holding `disabledReason`.
 - Styles (tokens only): `.cx-seg button[aria-disabled="true"]{color:var(--ink-subtle);cursor:not-allowed}`; no hover wash on it (exclude it from the hover rule) and no press scale. It keeps its border and width so the row doesn't shift.
 - Keyboard: Tab and arrow keys move focus onto it like any segment; Enter, Space and click do nothing; the focus ring shows as usual and the Tooltip appears at once on focus.

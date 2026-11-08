@@ -1,0 +1,34 @@
+import * as React from 'react'
+import { Select as SelectPrimitive } from 'radix-ui'
+import { cn } from '../../lib/utils'
+import { Icon } from '../Icon'
+
+function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return <SelectPrimitive.Root data-slot="select" {...props} />
+}
+
+function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn('flex w-full items-center justify-between gap-2 rounded-md border bg-transparent px-4 text-base outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50', className)} {...props}>
+    {children}
+    <SelectPrimitive.Icon asChild><Icon name="chevron-down" size={16} className="text-ink-muted" /></SelectPrimitive.Icon>
+  </SelectPrimitive.Trigger>
+}
+
+function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) {
+  return <SelectPrimitive.Value data-slot="select-value" {...props} />
+}
+
+function SelectContent({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  return <SelectPrimitive.Portal><SelectPrimitive.Content data-slot="select-content" className={cn('z-menu max-h-(--radix-select-content-available-height) overflow-y-auto outline-none', className)} {...props}>
+    <SelectPrimitive.Viewport className="min-w-(--radix-select-trigger-width)">{children}</SelectPrimitive.Viewport>
+  </SelectPrimitive.Content></SelectPrimitive.Portal>
+}
+
+function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+  return <SelectPrimitive.Item data-slot="select-item" className={cn('relative flex w-full cursor-default items-center gap-2 outline-none select-none aria-disabled:cursor-not-allowed', className)} {...props}>
+    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    <span className="absolute right-3 flex items-center justify-center"><SelectPrimitive.ItemIndicator><Icon name="check" size={16} className="text-accent" /></SelectPrimitive.ItemIndicator></span>
+  </SelectPrimitive.Item>
+}
+
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue }

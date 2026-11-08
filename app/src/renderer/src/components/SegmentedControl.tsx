@@ -1,6 +1,7 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { Tooltip } from './Tooltip'
+import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import type { Option } from './types'
 
 type SegmentOption = Option & { badge?: string; disabled?: boolean; disabledReason?: string }
@@ -15,39 +16,28 @@ type SegmentedControlProps = {
 export function SegmentedControl({ options, label, value, defaultValue, onChange }: SegmentedControlProps) {
   const initial = defaultValue ?? options.find(option => !option.disabled)?.value ?? ''
   const [uncontrolledValue, setUncontrolledValue] = useState(initial)
+  const [openTooltip, setOpenTooltip] = useState<string>()
+  const arrowNavigation = useRef(false)
   const selectedValue = value ?? uncontrolledValue
-  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
   const generatedId = useId()
   const select = (nextValue: string) => {
+    if (options.find(option => option.value === nextValue)?.disabled) return
     if (value === undefined) setUncontrolledValue(nextValue)
     onChange?.(nextValue)
   }
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (!direction || !options.length) return
-    event.preventDefault()
-    const nextIndex = (index + direction + options.length) % options.length
-    buttonRefs.current[nextIndex]?.focus()
-    const nextOption = options[nextIndex]
-    if (!nextOption.disabled) select(nextOption.value)
-  }
 
-  return <div className="cx-seg" role="group" aria-label={label}>
+  return <ToggleGroup type="single" role="group" value={selectedValue} onValueChange={next => { if (next) select(next) }} aria-label={label} className="inline-flex w-fit max-w-full self-start overflow-hidden rounded-pill border border-line-strong">
     {options.map((option, index) => {
       const disabled = option.disabled === true
       const reasonId = `${generatedId}-${index}-reason`
-      const button = <button ref={element => { buttonRefs.current[index] = element }} type="button"
-        aria-pressed={selectedValue === option.value} aria-disabled={disabled || undefined}
-        aria-describedby={disabled ? reasonId : undefined}
-        onClick={() => { if (!disabled) select(option.value) }}
-        onKeyDown={event => handleKeyDown(event, index)}>
-        <Icon name="check" size={16} className="cx-seg__ck" />{option.label}
-        {option.badge && <span className="cx-text-badge">{option.badge}</span>}
-      </button>
-      return <span className="cx-seg__item" key={option.value}>
-        {disabled && option.disabledReason ? <Tooltip label={option.disabledReason}>{button}</Tooltip> : <span className="cx-tip-anchor">{button}</span>}
-        {disabled && option.disabledReason && <span className="cx-sr" id={reasonId}>{option.disabledReason}</span>}
+      const segment = <ToggleGroupItem role="button" value={option.value} tabIndex={disabled ? 0 : undefined} aria-pressed={selectedValue === option.value} aria-disabled={disabled || undefined} aria-describedby={disabled && option.disabledReason ? reasonId : undefined} onKeyDown={event => { arrowNavigation.current = event.key === 'ArrowLeft' || event.key === 'ArrowRight' }} onFocus={() => { if (disabled) { arrowNavigation.current = false; setOpenTooltip(option.value) } else if (arrowNavigation.current) { arrowNavigation.current = false; select(option.value) } }} onBlur={() => { if (disabled) setOpenTooltip(undefined) }} onClick={event => { if (disabled) event.preventDefault() }} className="min-h-10 flex-1 border-r border-line-strong bg-transparent px-4 text-label text-ink-muted transition-colors transition-transform duration-press ease-citadex last:border-r-0 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-surface-3 aria-pressed:text-ink aria-disabled:cursor-not-allowed aria-disabled:text-ink-subtle hover:bg-hover aria-disabled:hover:bg-transparent active:press-scale aria-disabled:active:transform-none motion-reduce:transition-none motion-reduce:transform-none">
+        {selectedValue === option.value && <Icon name="check" size={16} />}
+        {option.label}{option.badge && <span className="text-badge">{option.badge}</span>}
+      </ToggleGroupItem>
+      return <span key={option.value} className="inline-flex min-w-0">
+        {disabled && option.disabledReason ? <Tooltip label={option.disabledReason} delay={0} open={openTooltip === option.value} onOpenChange={open => setOpenTooltip(open ? option.value : undefined)}>{segment}</Tooltip> : segment}
+        {disabled && option.disabledReason && <span className="sr-only" id={reasonId}>{option.disabledReason}</span>}
       </span>
     })}
-  </div>
+  </ToggleGroup>
 }
