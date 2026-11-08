@@ -1,5 +1,8 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
 @import './components/components.css';
-:root {
+:root,
+[data-theme='dark'] {
   color-scheme: dark;
 
   /* Navy-grey chrome and interface colour. */
@@ -116,6 +119,126 @@
   /* Platform system fonts; no network or font assets. */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* shadcn names are aliases; Citadex tokens above remain the source values. */
+:root,
+[data-theme='dark'] {
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface-1);
+  --card-foreground: var(--ink);
+  --popover: var(--surface-3);
+  --popover-foreground: var(--ink);
+  --primary-foreground: var(--on-primary);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--line);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --input: var(--line-strong);
+  --ring: var(--accent);
+  --radius: var(--radius-md);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-bg-well: var(--bg-well);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-4: var(--surface-4);
+  --color-surface-sheet: var(--surface-sheet);
+  --color-surface-avatar: var(--surface-avatar);
+  --color-chrome: var(--chrome);
+  --color-sheet-foot: var(--sheet-foot);
+  --color-scrim: var(--scrim);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-focus: var(--line-focus);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-ink-on-selected: var(--ink-on-selected);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-deep: var(--accent-deep);
+  --color-focus-halo: var(--focus-halo);
+  --color-selected: var(--selected);
+  --color-selected-line: var(--selected-line);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-switch-knob: var(--switch-knob);
+  --color-mark: var(--mark);
+  --color-mark-ink: var(--mark-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-fill: var(--danger-fill);
+  --color-info-soft: var(--info-soft);
+  --color-cobalt: var(--cobalt);
+  --color-indigo: var(--indigo);
+  --color-berry: var(--berry);
+  --color-teal: var(--teal);
+  --color-brick: var(--brick);
+  --color-forest: var(--forest);
+  --color-amber: var(--amber);
+  --color-gold: var(--gold);
+  --color-slate: var(--slate);
+  --color-on-saturated: var(--on-saturated);
+  --color-project-ruby: var(--project-ruby);
+  --color-project-copper: var(--project-copper);
+  --color-project-bronze: var(--project-bronze);
+  --color-project-moss: var(--project-moss);
+  --color-project-pine: var(--project-pine);
+  --color-project-ocean: var(--project-ocean);
+  --color-project-violet: var(--project-violet);
+  --color-project-plum: var(--project-plum);
+  --color-project-wine: var(--project-wine);
+  --color-project-cocoa: var(--project-cocoa);
+  --color-project-none: var(--project-none);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-3xl: var(--radius-3xl);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-pop: var(--shadow-pop);
+  --shadow-sheet: var(--shadow-sheet);
+  --shadow-tile: var(--shadow-tile);
+  --shadow-primary: var(--shadow-primary);
+  --shadow-composer: var(--shadow-composer);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 :where(html) {

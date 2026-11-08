@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'electron-vite'
+
+const rendererSrc = fileURLToPath(new URL('./src/renderer/src', import.meta.url))
 
 export default defineConfig(({ command }) => {
   // Allow only React's exact refresh preamble in dev, without unsafe-inline.
@@ -18,8 +22,12 @@ export default defineConfig(({ command }) => {
       },
     },
     renderer: {
+      resolve: {
+        alias: { '@': rendererSrc },
+      },
       plugins: [
         react(),
+        tailwindcss(),
         {
           name: 'citadex-offline-csp',
           transformIndexHtml(html) {
