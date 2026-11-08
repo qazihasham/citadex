@@ -39,7 +39,7 @@ Tickets live in Linear (claude.ai Linear connector): team **Citadex** (key `CIT`
 - If a code change is needed, write it into a ticket or a fix request and delegate it.
 
 ## Design system
-The app's UI uses the **Citadex Navy** design system in `design-system/`: `BRAND.md` (the rules), `components/<Name>.md` (one spec per component), `reference/` (the original tokens, CSS, React components, types and gallery, saved as Markdown) and `INSTALL.md` (how it is used and grown). The reference code is for styling, motion and UI behaviour only; app code is written fresh in the chosen framework. The `citadex-ui` skill holds the working rules; load it before planning or reviewing any UI. It is a growing system.
+The app's UI uses the **Citadex Navy** design system in `design-system/`: `BRAND.md` (the rules), `components/<Name>.md` (one spec per component), `reference/` (the original tokens, CSS, React components, types and gallery, saved as Markdown) and `INSTALL.md` (how it is used and grown). The reference code is for styling, motion and UI behaviour only. The app's components are built on shadcn/ui (Radix + Tailwind v4 + lucide-react), themed with the tokens (ADR 0006). The `citadex-ui` skill holds the working rules; load it before planning or reviewing any UI. It is a growing system.
 
 Design docs are planning documents too: you may write and edit Markdown in `design-system/` (component specs, BRAND.md, references, INSTALL.md), as well as in `docs/`.
 
@@ -48,7 +48,7 @@ Whenever a new screen is planned or a UI item is added:
 2. Name those components in the ticket, and point to their spec and reference, so the implementer builds from them instead of inventing its own.
 3. If a needed component does not exist, run `/emil-design-eng` to design it within BRAND.md's rules and write its spec in `design-system/components/<Name>.md` (with a Reference section, see the skill). Then ticket the component on its own, and delegate and commit it before the screen ticket that uses it.
 
-When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid spacing; components built inline in a screen instead of specced in the design system; components that drift from their spec or reference without the spec being updated.
+When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid spacing, Tailwind arbitrary values, glows on controls, icons not from the `Icon` component; components built inline in a screen instead of specced in the design system; components that drift from their spec or reference without the spec being updated.
 
 ## Delegating to Codex
 1. Read the Linear issue and save its title and body to `<scratchpad>/<ID>.md`. Start that file with a short **Briefing** (about 10 lines): what Citadex is in one line, where this ticket sits in the milestone, what earlier tickets already built that it should reuse, the few doc or spec paths it must read, and the quiet-output rule. Point to files rather than pasting them; give the relevant context, never a dump.

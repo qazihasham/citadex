@@ -1,6 +1,6 @@
 # Using and growing Citadex Navy
 
-Citadex Navy is this project's design system. It is a set of rules, component specs and reference code. The app's components are written fresh in the project's framework (not chosen yet) from these references. The system grows with the app: a new component gets its spec here before any screen uses it.
+Citadex Navy is this project's design system. It is a set of rules, component specs and reference code. The app's components are built on shadcn/ui and themed with these tokens, reproducing the look the specs and references describe. The system grows with the app: a new component gets its spec here before any screen uses it.
 
 ## Where things are
 
@@ -27,11 +27,11 @@ If `design-system/` is ever moved, update the paths in `AGENTS.md`, `CLAUDE.md` 
 
 ## Bringing it into the app
 
-Once the framework is chosen, the first UI ticket sets up the foundations from the references:
+The app (Electron + React + TypeScript, in `app/`) builds its components on shadcn/ui: Radix primitives, Tailwind v4 and lucide-react icons (ADR 0006).
 
-1. Tokens: recreate `reference/tokens.css.md` as the app's global token stylesheet, with the same custom-property names.
-2. Base and text styles: the zero-specificity base and the `cx-text-*` classes from `reference/citadex.css.md`.
-3. A component library folder in the app (its location is decided with the framework). Each component is built there from its spec and reference, the first time a screen needs it.
+1. Tokens: `reference/tokens.css.md` becomes the app's token stylesheet with the same custom-property names. The tokens are mapped onto shadcn's theme variables (`background`, `card`, `popover`, `primary`, `accent`, `border`, `ring`, `radius`…) and Tailwind's theme, so components use names like `bg-surface-1` and `p-4`. Dark is the only theme for now; more named themes come later as extra sets of token values.
+2. Base and text styles: the base and the `cx-text-*` text styles from `reference/citadex.css.md`.
+3. Components: shadcn primitives in `app/src/renderer/src/components/ui/`, the Citadex components built from them in `app/src/renderer/src/components/`. Screens import only from `components/index.ts`.
 
 Fonts: nothing to load. The system uses each platform's system font, which also keeps the Electron app offline-friendly.
 

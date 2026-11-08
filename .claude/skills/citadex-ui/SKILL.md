@@ -5,25 +5,31 @@ description: Build or change any user interface in this repo with the Citadex Na
 
 # Citadex Navy UI
 
-All UI in this project follows the Citadex Navy design system in `design-system/`. It is a growing set of rules, component specs and reference code, not a package to import. App code is written fresh in the project's framework from these references.
+All UI in this project follows the Citadex Navy design system in `design-system/`. It is a growing set of rules, component specs and reference code. The app's UI is built on **shadcn/ui** (Radix primitives + Tailwind v4 + lucide-react icons; ADR 0006), themed with the Citadex tokens. Screens are built only from the app's components, which are shadcn-based and match the specs.
 
 ## What is where
 
 - `design-system/BRAND.md`: the rules for colour, type, spacing, layout, panels, motion and accessibility. Source of truth.
 - `design-system/components/<Name>.md`: one spec per component, with purpose, props and rules.
-- `design-system/reference/`: the original implementation saved as Markdown. Read it for exact values, markup, states and motion. Never import or copy it in wholesale.
+- `design-system/reference/`: the original implementation saved as Markdown. Read it for exact values, states and motion (how a component should look and move). Never import or copy it in wholesale; the app reproduces that look on the shadcn base.
   - `tokens.css.md` / `tokens.json.md`: every token.
   - `citadex.css.md`: all component styles (`cx-` class prefix).
   - `citadex.js.md`: every component as a React function. `citadex.umd.js.md` is the same code as a UMD build; read `citadex.js.md` instead.
   - `citadex.d.ts.md`: each component's props.
   - `gallery.html.md`: example usage of every component.
 
+## Where the app's components live
+
+- `app/src/renderer/src/components/ui/`: shadcn primitives (added with the shadcn CLI, then restyled to the specs with token classes only).
+- `app/src/renderer/src/components/`: the Citadex components named in `design-system/components/` (Button, IconButton, Select, VoiceRow, HostRow, Panel…), built from the `ui/` primitives. Screens import only from `components/index.ts`, never from `ui/` or from lucide directly.
+- The theme: the token CSS variables, mapped onto shadcn's theme variables (`background`, `card`, `popover`, `primary`, `accent`, `border`, `ring`, `radius`…) and Tailwind's theme in `global.css`.
+
 ## Before you write UI
 
 1. Read `design-system/BRAND.md` once per session.
 2. List every component the screen or change needs. Check each one against `design-system/components/`.
-3. Use the existing component wherever one fits, even if it needs a new prop or variant. Read its spec, then its code in `reference/citadex.js.md` and its styles in `reference/citadex.css.md`.
-4. If the app's component library already has that component, use it. If not, build it there first, faithful to the spec and reference, then use it in the screen.
+3. Use the existing component wherever one fits, even if it needs a new prop or variant. Read its spec, then its styles in `reference/citadex.css.md` for exact values.
+4. If the app already has that component, use it. If not, build it first on the matching shadcn primitive (add it with the shadcn CLI), faithful to the spec, then use it in the screen.
 5. If the design system has no such component at all, do not invent one inside the screen. Follow "Adding a component" below first.
 
 ## Adding a component
@@ -31,7 +37,7 @@ All UI in this project follows the Citadex Navy design system in `design-system/
 The design system grows with the app. A component exists in the design system before any screen uses it.
 
 1. Load the `emil-design-eng` skill and design the component with it, inside BRAND.md's rules: tokens only, the right colour layer, the 4px grid, the motion and accessibility rules.
-2. Write `design-system/components/<Name>.md` in the same format as the others (purpose, props, rules), and add a **Reference** section: markup structure, `cx-` class names and their styles using only tokens, every state (hover, focus, selected, disabled, loading), motion values, and keyboard and ARIA behaviour.
+2. Write `design-system/components/<Name>.md` in the same format as the others (purpose, props, rules), and add a **Reference** section: the shadcn/Radix primitive it builds on, markup structure, its styles using only tokens (as token names or token-backed Tailwind classes), every state (hover, focus, selected, disabled, loading), motion values, and keyboard and ARIA behaviour.
 3. If it needs a new token, add it to `reference/tokens.css.md` and `reference/tokens.json.md`, and add its usage rule to BRAND.md.
 4. If it introduces a pattern (a new screen layout or a new kind of surface), add a line to BRAND.md › "Using the components".
 5. Then build it in the app's component library and use it.
@@ -39,8 +45,11 @@ The design system grows with the app. A component exists in the design system be
 
 ## Writing the code
 
-- Tokens become CSS custom properties, named as in `reference/tokens.css.md` (`--surface-1`, `--space-4`, `--radius-2xl`, `--ink-muted`, `--font-sans`). Text styles are classes `cx-text-display`, `cx-text-page-title`, `cx-text-body`, `cx-text-meta`, etc. Component classes use the `cx-` prefix.
-- Never hard-code a hex colour, a pixel spacing value off the 4px grid, a font family or a shadow. If a value is not a token, it is wrong.
+- Tokens are CSS custom properties named as in `reference/tokens.css.md` (`--surface-1`, `--space-4`, `--radius-2xl`, `--ink-muted`) and exposed as Tailwind theme names (`bg-surface-1`, `p-4`, `rounded-2xl`, `text-ink-muted`). Style with those classes, merged with `cn()`, and variants with `cva`.
+- Never hard-code a colour, a pixel value, a font family or a shadow, and never use Tailwind arbitrary values (`bg-[#123]`, `p-[13px]`); lint rejects them. If a value is not a token, it is wrong.
+- Icons only through the `Icon` component (lucide, 1.75px stroke; names in `components/Icon.md`).
+- No glow: buttons and controls never cast a shadow; focus is a solid 2px `accent` ring. Shadows only on floating surfaces (menus, tooltips, sheets).
+- Dark is the only theme for now. Write nothing that works only in dark (more named themes come later by supplying other token values).
 
 ## Rules that are easy to get wrong
 

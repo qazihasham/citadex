@@ -93,7 +93,6 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --shadow-pop: 0 18px 44px rgba(3,4,8,0.55);
   --shadow-sheet: 0 32px 80px rgba(3,4,8,0.55);
   --shadow-tile: inset 0 1px 0 rgba(255,255,255,0.2), 0 6px 14px -6px rgba(0,0,0,0.6);
-  --shadow-primary: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 16px -8px rgba(58,95,217,0.7);
   --shadow-composer: 0 10px 30px rgba(3,4,8,0.35);
   /* Size */
   --control-sm: 36px;

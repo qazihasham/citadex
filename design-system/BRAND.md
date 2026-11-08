@@ -12,6 +12,10 @@ Citadex Navy is the interface of Citadex Notebook, a research notebook that turn
 - No emoji, no exclamation marks outside the "New!" badge, no filler.
 - Dates are written "Mar 18, 2026"; meta joins facts with a middle dot: "Mar 18, 2026 · 1 source".
 
+## Themes
+
+Dark (the navy palette here) is the only theme and is always on. Tokens are written so more named themes can be added later (light and others) by supplying another set of token values, without changing components. Never hard-code a value that only works in dark.
+
 ## Colour
 
 The palette has four layers. Keep them apart; no colour belongs to more than one.
@@ -54,7 +58,7 @@ Sizes are in `rem`, so the whole interface grows with the reader's text-size set
 - A title gets at least as much space below it as the inset beside it, so it reads as the heading of what follows rather than squeezed against it.
 - Pull icon-only buttons 8px into the corner they sit in (negative margin) so the glyph, not the invisible 40px hit area, lines up with the content edge. Rows that hover (checkbox rows, source rows) extend 12px past the content edge for the same reason.
 - Radii grow with the surface: `radius-xs` checkboxes → `radius-sm` small icons and menu items → `radius-md` inputs, chips, 48px icons → `radius-lg` menus, alerts, tiles → `radius-xl` option and suggestion cards, lists → `radius-2xl` cards and panels → `radius-3xl` sheets. Buttons, tabs, segments, the composer and toasts are pills (`radius-pill`). When one rounded shape sits inside another, the inner radius is the outer radius minus the inset between them.
-- Depth comes from lightness, not shadow: each step up the surface scale is one layer closer. Shadows are reserved for things that float: `shadow-pop` (menus, toasts, tooltips), `shadow-sheet`, `shadow-composer`, `shadow-primary`, and `shadow-tile` on saturated icons.
+- Depth comes from lightness, not shadow: each step up the surface scale is one layer closer. Shadows are reserved for things that float: `shadow-pop` (menus, toasts, tooltips), `shadow-sheet`, `shadow-composer`, and `shadow-tile` on saturated icons. Buttons and controls never cast a shadow or glow, the primary Button included: it is a flat `primary` fill.
 - Materials: the app bar is translucent `chrome` with a 20px backdrop blur so content scrolls visibly under it; a dialog's `scrim` blurs the page 8px. Under reduced transparency both turn solid.
 - Controls are at least 40px tall (`control-md`) and grow to `touch-target` 44px on touch screens. Primary sheet buttons and tiles are 48px (`control-lg`); inputs 52px (`control-xl`).
 
@@ -113,14 +117,14 @@ Motion confirms what people did; it is never decoration on things used dozens of
 
 ## States
 
-- Hover: a `hover` wash or one step up the surface scale. Focus: a solid 2px `accent` ring 2px outside the control; inputs show an `accent` border with a 3px `focus-halo`. Focus is never removed.
+- Hover: a `hover` wash or one step up the surface scale. Focus: a solid 2px `accent` ring 2px outside the control; inputs and Selects show an `accent` border plus the same solid 2px ring, never a soft halo or glow. Focus is never removed.
 - Selected: `surface-3` for tabs and segments; `selected` + `selected-line` + a filled check for option cards; an `accent` ring + check badge for image tiles. Every selected state also changes shape or adds a glyph, so it reads without colour.
 - Disabled: `surface-3` fill with `ink-muted` text, no shadow, no press.
 - Loading: a Spinner inside the control that started the work, with words for what is happening.
 
 ## Iconography
 
-One line-icon set ships in the bundle (`Citadex.Icon`, see `Icon.names`): 24px grid, 1.7px stroke (1.9 at 16px, 2 on saturated tiles), round caps and joins, drawn in `currentColor`. Icons on saturated hues are white; elsewhere they take `ink-muted` and become `ink` when active. Every icon-only button has an `aria-label`, which also becomes its tooltip. No emoji, no filled or duotone icons.
+Icons come from lucide-react, the one icon set used across the app: 24px grid, 1.75px stroke (2 on saturated tiles), round caps and joins, drawn in `currentColor`. Use the `Icon` component (see `components/Icon.md`) instead of importing a lucide icon inside a screen, so the stroke and size stay consistent. Icons on saturated hues are white; elsewhere they take `ink-muted` and become `ink` when active. Every icon-only button has an `aria-label`, which also becomes its tooltip. No emoji, no filled or duotone icons.
 
 The Citadex mark (to be added at `assets/Logos/citadex-mark.svg`) is drawn in `mark-ink` on a `mark` tile; in the app bar it sits at 32px beside the name in 20px weight 600 (17px on phones).
 
@@ -134,7 +138,7 @@ The Citadex mark (to be added at `assets/Logos/citadex-mark.svg`) is drawn in `m
 
 ## Using the components
 
-Each component has a spec in `components/<Name>.md`. Its original React implementation and styles are kept as references in `reference/citadex.js.md` and `reference/citadex.css.md`, and the app's own components are written fresh from them. Build screens from these components rather than restyling raw elements. When a screen needs a component that does not exist, design it with the `emil-design-eng` skill following these rules, add its spec to `components/` first, and only then build and use it. The `citadex-ui` skill lists the exact steps.
+Each component has a spec in `components/<Name>.md`. The app builds every component on shadcn/ui (Radix primitives, Tailwind v4, lucide-react; ADR 0006). The tokens are its theme, so components use only token-backed Tailwind classes, never raw values. The original implementation in `reference/` stays as the source for exact values, states and motion: a spec's `cx-` styles describe how the component looks, and the app reproduces that look on the shadcn base. Build screens from these components rather than restyling raw elements. When a screen needs a component that does not exist, design it with the `emil-design-eng` skill following these rules, add its spec to `components/` first, and only then build and use it. The `citadex-ui` skill lists the exact steps.
 
 - Home: AppBar (`tabs`, `search`, `end`) → CardGrid of ProjectCards (each shows its notebook count and opens the project) → Chip filters → CardGrid of NotebookCards, or a List of ListRows → EmptyState when nothing matches.
 - Notebook: Panel "Sources" (ResearchBox, PanelSection of SourceRows, footer "Add sources") · summary + SuggestionGrid + Composer · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Outputs" of OutputRows).

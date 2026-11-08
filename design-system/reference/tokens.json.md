@@ -129,7 +129,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
       {
         "name": "focus-halo",
         "value": "rgba(143,169,216,0.2)",
-        "usage": "3px soft halo around a focused input; dropzone drag-over wash; shimmer highlight."
+        "usage": "Dropzone drag-over wash; shimmer highlight. Never a glow around a control (focus is a solid ring)."
       },
       {
         "name": "selected",
@@ -568,11 +568,6 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "name": "shadow-tile",
         "value": "inset 0 1px 0 rgba(255,255,255,0.2), 0 6px 14px -6px rgba(0,0,0,0.6)",
         "usage": "Saturated app icons: a bright top edge plus a short drop."
-      },
-      {
-        "name": "shadow-primary",
-        "value": "inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 16px -8px rgba(58,95,217,0.7)",
-        "usage": "Primary buttons."
       },
       {
         "name": "shadow-composer",

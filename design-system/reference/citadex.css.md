@@ -93,7 +93,6 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --shadow-pop: 0 18px 44px rgba(3,4,8,0.55);
   --shadow-sheet: 0 32px 80px rgba(3,4,8,0.55);
   --shadow-tile: inset 0 1px 0 rgba(255,255,255,0.2), 0 6px 14px -6px rgba(0,0,0,0.6);
-  --shadow-primary: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 16px -8px rgba(58,95,217,0.7);
   --shadow-composer: 0 10px 30px rgba(3,4,8,0.35);
   /* Size */
   --control-sm: 36px;
@@ -175,7 +174,7 @@ body{margin:0;font-family:var(--font-sans);font-size:.9375rem;line-height:1.5;-w
 .cx-btn:disabled{cursor:default}
 .cx-btn--sm{min-height:var(--control-sm);padding:0 var(--space-3);font-size:.8125rem}
 .cx-btn--lg{min-height:var(--control-lg);padding:0 var(--space-6);font-weight:600}
-.cx-btn--primary{background:var(--primary);color:var(--on-primary);box-shadow:var(--shadow-primary)}
+.cx-btn--primary{background:var(--primary);color:var(--on-primary)}
 .cx-btn--tonal{background:var(--surface-2);color:var(--ink)}
 .cx-btn--ghost{background:transparent;color:var(--ink)}
 .cx-btn--danger{background:var(--danger-fill);color:var(--on-primary)}
@@ -255,18 +254,18 @@ body{margin:0;font-family:var(--font-sans);font-size:.9375rem;line-height:1.5;-w
 .cx-input{display:block;width:100%;min-height:var(--control-xl);padding:0 var(--space-4);border-radius:var(--radius-md);background:var(--bg-well);border:1px solid var(--line-strong);color:var(--ink);font:inherit;font-size:1rem;transition:border-color 160ms ease,box-shadow 160ms ease}
 .cx-input--multi{min-height:7.5rem;padding:var(--space-3) var(--space-4);line-height:1.55;resize:vertical}
 .cx-input::placeholder{color:var(--ink-subtle)}
-.cx-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-halo)}
+.cx-input:focus{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
 .cx-field.is-error .cx-input{border-color:var(--danger)}
 .cx-input-wrap{position:relative}
 .cx-input-wrap .cx-input{padding-right:5rem}
 .cx-input-kbd{position:absolute;right:var(--space-3);top:var(--space-3);pointer-events:none}
 .cx-select{position:relative;display:inline-flex;width:15rem;max-width:100%}
 .cx-select select{appearance:none;-webkit-appearance:none;width:100%;min-height:var(--control-xl);padding:0 var(--space-8) 0 var(--space-4);border-radius:var(--radius-md);background:var(--bg-well);border:1px solid var(--line-strong);color:var(--ink);font:inherit;font-size:1rem;cursor:pointer;transition:border-color 160ms ease,box-shadow 160ms ease}
-.cx-select select:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-halo)}
+.cx-select select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
 .cx-select option{background:var(--surface-1);color:var(--ink)}
 .cx-select .cx-ic{position:absolute;right:var(--space-4);top:50%;margin-top:-8px;pointer-events:none;color:var(--ink-muted)}
 .cx-search{display:flex;align-items:center;gap:var(--space-2);width:min(100%,20rem);min-height:var(--touch-target);padding:0 var(--space-4);border-radius:var(--radius-pill);background:var(--surface-1);border:1px solid var(--line-strong);color:var(--ink-muted);transition:border-color 160ms ease,box-shadow 160ms ease}
-.cx-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-halo)}
+.cx-search:focus-within{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
 .cx-search input{flex:1;min-width:0;min-height:42px;background:none;border:0;outline:none;font:inherit;font-size:.9375rem;color:var(--ink)}
 .cx-search input::placeholder{color:var(--ink-subtle)}
 
@@ -336,7 +335,7 @@ body{margin:0;font-family:var(--font-sans);font-size:.9375rem;line-height:1.5;-w
 .cx-img__art{position:relative;display:block;aspect-ratio:4/3;border-radius:var(--radius-md);border:1px solid var(--line-strong);overflow:hidden;transition:box-shadow 200ms ease,transform 160ms var(--cx-ease-out)}
 .cx-img:active .cx-img__art{transform:scale(.97)}
 .cx-img[aria-checked="true"]{color:var(--ink)}
-.cx-img[aria-checked="true"] .cx-img__art{box-shadow:0 0 0 2px var(--accent),0 0 0 5px var(--focus-halo)}
+.cx-img[aria-checked="true"] .cx-img__art{box-shadow:0 0 0 2px var(--accent)}
 .cx-img__ck{position:absolute;top:var(--space-2);right:var(--space-2);width:24px;height:24px;border-radius:999px;background:var(--bg);color:var(--ink);display:grid;place-items:center;animation:cx-pop 240ms var(--cx-ease-out)}
 .cx-imgs-next{position:absolute;right:0;top:calc(9.25rem * .375 - 18px);box-shadow:var(--shadow-pop)}
 
