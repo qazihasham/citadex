@@ -23,15 +23,16 @@ Moved to the start of M2: presenter voice bake-off, illustrations, video render 
 
 ## M1 · One Notebook that works
 
-**Outcome:** the owner installs the app, imports their papers into one Notebook, chats with them with clickable citations, and makes a Deep Dive podcast with a verification report, fully offline.
+**Outcome:** the owner installs the app, organises Notebooks on Home, imports their papers into a Notebook, chats with them with clickable citations, and makes a Deep Dive podcast with a verification report, fully offline.
 
 Acceptance:
 - [ ] Electron + React + TypeScript app runs on Windows. A `check` command (typecheck, lint, fast tests) exists and is listed in `AGENTS.md`.
 - [ ] First run: choose the storage root on D: and the app-data and models location on C:; model files are checked against `models/MANIFEST.md`; GPU, VRAM and free disk are checked; each engine passes a self-test.
+- [ ] Home: Projects and Notebooks (grid and list; create, rename, move, delete). The app opens on Home. (Moved from M1.5 on 2026-11-09.)
 - [ ] Import PDF, DOCX, PPTX and XLSX into the Library with per-file progress. Identical files become one Source. Auto titles work in all three layers, falling back to the filename. Chat is usable within 10 minutes of importing up to 30 Sources.
 - [ ] Notebook screen: Sources panel with Search your Library; Chats section with New chat; the two sections are resizable; each Chat keeps its own Source selection.
 - [ ] Answers cite passages; a citation opens the Source at the right page with the passage highlighted.
-- [ ] Studio: Deep Dive Audio with length choice, a Line-up (2–4 Hosts, each with a Voice from the Voice library, previewable, and a Role) and Studio Source selection gives audio, a transcript with citations, and a verification report. A 15-minute episode meets the time target agreed in M0.
+- [ ] Studio: Deep Dive Audio with length choice (5, 10, 15, 20 or 30 minutes), a Line-up (2–4 Hosts, each with a Voice from the Voice library, previewable, and a Role) and Studio Source selection gives audio, a transcript with citations, and a verification report. A 15-minute episode meets the time target agreed in M0.
 - [ ] Settings: the default Line-up, and the Roles screen (list, add, edit, delete, restore a predefined Role to its default, restore all). Host counts the machine can't run are shown greyed out with the reason.
 - [ ] The grounding eval in `GROUNDING.md` runs with one command and meets its targets.
 - [ ] Jobs survive an app restart or engine crash and resume from the last completed stage.
@@ -40,7 +41,7 @@ Acceptance:
 
 ## M1.5 · Library and organising
 
-Scope: Home with Projects and Notebooks (grid and list; create, rename, move, delete); the Library view with Copy to Notebook, Move to Notebook and Remove from Notebook; Trash and the pop-up for Sources left in no Notebook; Source tags and Notebook tags (create, rename, delete, apply); bibliographic details, BibTeX import and export, possible-duplicate flags with Keep both or Replace; Notes (Save to note, Add note, turn into a Source, Update Source); mature PDF processing: equations as LaTeX, tables, figures and diagrams described, indexed and usable as context, and a catalogue of figures ready for reuse in M2.
+Scope: the Library view with Copy to Notebook, Move to Notebook and Remove from Notebook; Trash and the pop-up for Sources left in no Notebook; Source tags and Notebook tags (create, rename, delete, apply); bibliographic details, BibTeX import and export, possible-duplicate flags with Keep both or Replace; Notes (Save to note, Add note, turn into a Source, Update Source); mature PDF processing: equations as LaTeX, tables, figures and diagrams described, indexed and usable as context, and a catalogue of figures ready for reuse in M2.
 
 ## M2 · Video and slides
 

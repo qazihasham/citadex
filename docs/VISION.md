@@ -24,7 +24,7 @@ One PhD student on one Windows PC, from year 1 to the defense. They need one pri
 | --- | --- |
 | Network | Fully offline at runtime. No cloud fallback, no telemetry |
 | Grounding | Nothing made up, ever. Every factual claim cites a passage and passes verification, or it is cut (`GROUNDING.md`) |
-| GPU | RTX 4070, 12 GB. One heavy model on the GPU at a time; peak ≤ 10.5 GB, measured |
+| GPU | RTX 4070, 12 GB. One heavy model on the GPU at a time; peak ≤ 10.5 GB, measured. Up to 10.7 GB is accepted when it buys a clearly better podcast voice model (owner, 2026-11-09) |
 | Memory | 32 GB RAM, about 16 GB of it used by other apps |
 | Storage | Models, engines, app, database and index on C: within about 50 GB. Sources, Artifacts and Trash on D: (`adr/0003`) |
 | Sources | Source files are never modified |
