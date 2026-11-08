@@ -16,6 +16,7 @@
     "voices:sheet": "tsx scripts/voices-sheet.ts",
     "bakeoff:moss": "tsx scripts/bakeoff-moss.ts",
     "bakeoff:vibevoice": "tsx scripts/bakeoff-vibevoice.ts",
+    "bakeoff:sheet": "tsx scripts/bakeoff-sheet.ts",
     "smoke:image": "tsx scripts/smoke-image.ts",
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts"
