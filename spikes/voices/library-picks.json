@@ -1,0 +1,9 @@
+[
+  { "id": "theo", "name": "Theo", "description": "Friendly and relaxed, a little playful · American", "source": "hosts/B.wav" },
+  { "id": "maya", "name": "Maya", "description": "Warm and upbeat, curious · American", "source": "hosts/A.wav" },
+  { "id": "ethan", "name": "Ethan", "description": "Warm and steady, a little deeper · American", "source": "library-candidates/Ethan-1.wav" },
+  { "id": "isla", "name": "Isla", "description": "Warm and articulate · British", "source": "library-candidates/Isla-1.wav" },
+  { "id": "sam", "name": "Sam", "description": "Upbeat and expressive · American", "source": "library-candidates/Sam-2.wav" },
+  { "id": "nora", "name": "Nora", "description": "Calm and warm, a little lower · American", "source": "library-candidates/Nora-3.wav" },
+  { "id": "oliver", "name": "Oliver", "description": "Friendly and witty, relaxed · British", "source": "library-candidates/Oliver-1.wav" }
+]

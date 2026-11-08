@@ -28,4 +28,15 @@ describe('buildVibeVoiceArgs', () => {
       text: 'x'.repeat(32_768),
     })).toThrow(/32767.*characters/);
   });
+
+  it('accepts one reference clip for a single Voice preview', () => {
+    const args = buildVibeVoiceArgs({
+      modelDir: 'D:/models/audio/VibeVoice-1.5B-GGUF',
+      outputPath: 'C:/out.wav',
+      voiceSamples: ['C:/voices/theo/reference.wav'],
+      text: 'Speaker 1: Hello.',
+    });
+    expect(args).toContain('voice_samples=C:/voices/theo/reference.wav');
+    expect(args).toContain('seed=7');
+  });
 });
