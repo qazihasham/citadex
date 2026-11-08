@@ -11,7 +11,8 @@
     "smoke:vram": "tsx scripts/smoke-vram.ts",
     "smoke:llama": "tsx scripts/smoke-llama.ts",
     "smoke:audio": "tsx scripts/smoke-audio.ts",
-    "smoke:image": "tsx scripts/smoke-image.ts"
+    "smoke:image": "tsx scripts/smoke-image.ts",
+    "bench:disk": "tsx scripts/bench-disk.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
