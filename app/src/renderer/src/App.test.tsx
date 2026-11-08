@@ -15,6 +15,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  window.history.replaceState({}, '', '/')
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -39,4 +40,15 @@ test('the setting check is absent and does not use the bridge in production', ()
   expect(screen.queryByText(/Setting check/)).toBeNull()
   expect(window.citadex.settings.set).not.toHaveBeenCalled()
   expect(window.citadex.settings.get).not.toHaveBeenCalled()
+})
+
+test('opens the component gallery from its development query view', () => {
+  vi.stubEnv('DEV', true)
+  window.history.replaceState({}, '', '/?view=gallery')
+  render(<App />)
+
+  expect(screen.getByRole('heading', { name: 'Component gallery' })).toBeDefined()
+  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'Panel', 'PanelSection']) {
+    expect(screen.getByRole('heading', { name })).toBeDefined()
+  }
 })

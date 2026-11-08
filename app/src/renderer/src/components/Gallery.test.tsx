@@ -1,0 +1,16 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, expect, test } from 'vitest'
+import { Gallery } from './Gallery'
+
+afterEach(cleanup)
+
+test('lists all six component modules in the gallery', () => {
+  render(<Gallery />)
+  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'Panel', 'PanelSection']) {
+    expect(screen.getByRole('heading', { name })).toBeDefined()
+  }
+  expect(screen.getByRole('region', { name: 'Studio' })).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Sources' })).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Artifacts' })).toBeDefined()
+})

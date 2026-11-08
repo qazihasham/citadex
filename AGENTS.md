@@ -26,6 +26,7 @@ This project's interface uses the **Citadex Navy** design system in `design-syst
 - Tool hues are for Studio tools only, project hues for projects and their notebooks only. Tags and filter chips have no colour.
 - **Design system first.** Before building a new screen or UI item, check `design-system/components/` for each component it needs and use those, building them in the app's component library from their spec and reference if they are not built yet. If a needed component has no spec at all, use the `emil-design-eng` skill to design it, write its spec in `design-system/components/` (see the skill's "Adding a component"), and only then build and use it. Never build a one-off component inside a screen.
 - Change `design-system/` only when the ticket asks for it or a needed component is missing.
+- Load stylesheets only through `@import` in `app/src/renderer/src/global.css`. Never import a `.css` file from TypeScript: in dev, Vite injects it as an inline `<style>`, which the app's Content-Security-Policy (`style-src 'self'`) blocks.
 
 ## When you finish
 Reply with:

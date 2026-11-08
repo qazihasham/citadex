@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Gallery } from './components/Gallery'
 
 export function App() {
   const [settingValue, setSettingValue] = useState('Checking…')
@@ -18,6 +19,8 @@ export function App() {
     void checkSetting()
     return () => { active = false }
   }, [])
+
+  if (import.meta.env.DEV && window.location.search === '?view=gallery') return <Gallery />
 
   return (
     <main className="cx-app">

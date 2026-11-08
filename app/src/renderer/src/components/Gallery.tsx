@@ -1,0 +1,22 @@
+import { useState } from 'react'
+import { Button } from './Button'
+import { IconButton } from './IconButton'
+import { Icon } from './Icon'
+import { Panel, PanelSection } from './Panel'
+import { Spinner } from './Spinner'
+
+export function Gallery() {
+  const [collapsed, setCollapsed] = useState(false)
+  return <main className="cx-app cx-gallery">
+    <h1 className="cx-text-page-title">Component gallery</h1>
+    <section className="cx-gallery__item" aria-labelledby="gallery-icon"><h2 id="gallery-icon">Icon</h2><div className="cx-gallery__row"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-spinner"><h2 id="gallery-spinner">Spinner</h2><div className="cx-gallery__row"><Spinner /><Spinner size={24} label="Loading sources" /></div></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-button"><h2 id="gallery-button">Button</h2><div className="cx-gallery__row">
+      <Button variant="primary" size="lg" icon="plus">Add source</Button><Button variant="tonal" iconRight="chevron-right">Continue</Button><Button variant="ghost" size="sm">Cancel</Button><Button variant="danger">Delete</Button><Button disabled>Disabled</Button><Button loading>Saving</Button>
+    </div></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-icon-button"><h2 id="gallery-icon-button">IconButton</h2><div className="cx-gallery__row"><IconButton icon="more" label="More options" /><IconButton icon="close" label="Close" variant="round" /><IconButton icon="play" label="Pause playback" pressed /><IconButton icon="trash" label="Disabled action" disabled /></div></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-panel"><h2 id="gallery-panel">Panel</h2><h3>PanelSection</h3><div className="cx-gallery__panel"><Panel title="Studio" side="right" onCollapse={() => setCollapsed(true)} collapsed={collapsed} onExpand={() => setCollapsed(false)} rail={[{ icon: 'play', label: 'Audio' }, { icon: 'trash', label: 'Trash' }]}>
+      <PanelSection title="Sources"><p>Sources used by this Notebook.</p></PanelSection><PanelSection title="Artifacts"><p>Artifacts you create appear here.</p></PanelSection>
+    </Panel></div></section>
+  </main>
+}

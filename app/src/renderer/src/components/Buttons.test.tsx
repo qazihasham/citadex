@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { Button } from './Button'
+import { IconButton } from './IconButton'
+
+afterEach(cleanup)
+
+test('renders button variants, sizes, icon and invokes click by keyboard', async () => {
+  const user = userEvent.setup()
+  const onClick = vi.fn()
+  render(<Button variant="primary" size="lg" icon="plus" onClick={onClick}>Add source</Button>)
+  await user.tab()
+  await user.keyboard('{Enter}')
+  expect(onClick).toHaveBeenCalledOnce()
+  expect(screen.getByRole('button', { name: 'Add source' }).className).toContain('cx-btn--primary')
+})
+
+test('loading buttons are busy and disabled', () => {
+  render(<Button loading>Save</Button>)
+  expect(screen.getByRole('button', { name: /Save/ }).getAttribute('aria-busy')).toBe('true')
+  expect(screen.getByRole('img', { name: 'Working' })).toBeDefined()
+})
+
+test('disabled buttons do not invoke their action', async () => {
+  const user = userEvent.setup()
+  const onClick = vi.fn()
+  render(<Button disabled onClick={onClick}>Save</Button>)
+  await user.click(screen.getByRole('button', { name: /Save/ }))
+  expect(onClick).not.toHaveBeenCalled()
+})
+
+test('renders link buttons with their destination', () => {
+  render(<Button href="/library" variant="ghost">Open Library</Button>)
+  expect(screen.getByRole('link', { name: 'Open Library' }).getAttribute('href')).toBe('/library')
+})
+
+test('icon buttons use their label for both accessible name and tooltip', async () => {
+  const user = userEvent.setup()
+  const onClick = vi.fn()
+  render(<IconButton icon="close" label="Close panel" pressed onClick={onClick} />)
+  const button = screen.getByRole('button', { name: 'Close panel' })
+  expect(button.getAttribute('title')).toBe('Close panel')
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  await user.click(button)
+  expect(onClick).toHaveBeenCalledOnce()
+})
+
+test('disabled icon buttons cannot be activated', async () => {
+  const user = userEvent.setup()
+  const onClick = vi.fn()
+  render(<IconButton icon="trash" label="Delete source" disabled onClick={onClick} />)
+  await user.click(screen.getByRole('button', { name: 'Delete source' }))
+  expect(onClick).not.toHaveBeenCalled()
+})
