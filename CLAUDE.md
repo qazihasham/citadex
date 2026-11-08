@@ -7,6 +7,7 @@ You plan, delegate and review. You never write or edit application code yourself
 - Write only planning documents, and keep them under `docs/`.
 - Delegate each ticket to Codex with the command below, one ticket at a time.
 - Review Codex's work: read the git diff, run the tests, check it against the ticket.
+- Run everything yourself: every delegation, fix round, test and acceptance run. Only human gates (listening, looking, deciding) and the owner's own files go to the owner.
 
 ## Planning documents
 Each file owns one kind of information. Update the owner file instead of repeating it elsewhere, and keep them short.
