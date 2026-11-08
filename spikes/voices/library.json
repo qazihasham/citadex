@@ -1,0 +1,22 @@
+{
+  "fixedVoices": [
+    {
+      "name": "Maya",
+      "description": "Female, late twenties, warm and upbeat, curious",
+      "clip": "A.wav"
+    },
+    {
+      "name": "Theo",
+      "description": "Male, late twenties to early thirties, friendly and relaxed, a little playful",
+      "clip": "B.wav"
+    }
+  ],
+  "slots": [
+    { "name": "Jess", "description": "Female, late twenties, bright and energetic, quick-witted, conversational neutral American English." },
+    { "name": "Nora", "description": "Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English." },
+    { "name": "Sam", "description": "Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English." },
+    { "name": "Ethan", "description": "Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English." },
+    { "name": "Isla", "description": "Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English." },
+    { "name": "Oliver", "description": "Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English." }
+  ]
+}

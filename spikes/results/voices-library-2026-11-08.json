@@ -1,0 +1,192 @@
+{
+  "spike": "voices-library",
+  "date": "2026-11-08",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4070",
+    "driver": "595.79"
+  },
+  "measurements": {
+    "clips": [
+      {
+        "name": "Jess",
+        "description": "Female, late twenties, bright and energetic, quick-witted, conversational neutral American English.",
+        "seed": 1,
+        "durationSeconds": 13.76,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Jess-1.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, late twenties, bright and energetic, quick-witted, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Jess-1.wav\"",
+        "wallTimeMs": 20774,
+        "peakVramDeltaMiB": 3541
+      },
+      {
+        "name": "Jess",
+        "description": "Female, late twenties, bright and energetic, quick-witted, conversational neutral American English.",
+        "seed": 2,
+        "durationSeconds": 13.68,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Jess-2.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, late twenties, bright and energetic, quick-witted, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"2\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Jess-2.wav\"",
+        "wallTimeMs": 4929,
+        "peakVramDeltaMiB": 3538
+      },
+      {
+        "name": "Jess",
+        "description": "Female, late twenties, bright and energetic, quick-witted, conversational neutral American English.",
+        "seed": 3,
+        "durationSeconds": 12.64,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Jess-3.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, late twenties, bright and energetic, quick-witted, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"3\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Jess-3.wav\"",
+        "wallTimeMs": 4532,
+        "peakVramDeltaMiB": 3414
+      },
+      {
+        "name": "Nora",
+        "description": "Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English.",
+        "seed": 1,
+        "durationSeconds": 15.2,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Nora-1.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Nora-1.wav\"",
+        "wallTimeMs": 5094,
+        "peakVramDeltaMiB": 3636
+      },
+      {
+        "name": "Nora",
+        "description": "Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English.",
+        "seed": 2,
+        "durationSeconds": 18,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Nora-2.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"2\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Nora-2.wav\"",
+        "wallTimeMs": 5624,
+        "peakVramDeltaMiB": 3996
+      },
+      {
+        "name": "Nora",
+        "description": "Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English.",
+        "seed": 3,
+        "durationSeconds": 16.32,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Nora-3.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, early thirties, calm and warm, slightly lower pitch, thoughtful, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"3\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Nora-3.wav\"",
+        "wallTimeMs": 5280,
+        "peakVramDeltaMiB": 3776
+      },
+      {
+        "name": "Sam",
+        "description": "Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English.",
+        "seed": 1,
+        "durationSeconds": 15.6,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Sam-1.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Sam-1.wav\"",
+        "wallTimeMs": 5031,
+        "peakVramDeltaMiB": 3633
+      },
+      {
+        "name": "Sam",
+        "description": "Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English.",
+        "seed": 2,
+        "durationSeconds": 14.48,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Sam-2.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"2\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Sam-2.wav\"",
+        "wallTimeMs": 4928,
+        "peakVramDeltaMiB": 3685
+      },
+      {
+        "name": "Sam",
+        "description": "Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English.",
+        "seed": 3,
+        "durationSeconds": 15.36,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Sam-3.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, late twenties, upbeat and expressive, enthusiastic, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"3\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Sam-3.wav\"",
+        "wallTimeMs": 4985,
+        "peakVramDeltaMiB": 3675
+      },
+      {
+        "name": "Ethan",
+        "description": "Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English.",
+        "seed": 1,
+        "durationSeconds": 16,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Ethan-1.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Ethan-1.wav\"",
+        "wallTimeMs": 5122,
+        "peakVramDeltaMiB": 3751
+      },
+      {
+        "name": "Ethan",
+        "description": "Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English.",
+        "seed": 2,
+        "durationSeconds": 16.32,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Ethan-2.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"2\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Ethan-2.wav\"",
+        "wallTimeMs": 5159,
+        "peakVramDeltaMiB": 3786
+      },
+      {
+        "name": "Ethan",
+        "description": "Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English.",
+        "seed": 3,
+        "durationSeconds": 15.6,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Ethan-3.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, early thirties, warm and steady, slightly deeper voice, thoughtful, conversational neutral American English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"3\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Ethan-3.wav\"",
+        "wallTimeMs": 4985,
+        "peakVramDeltaMiB": 3659
+      },
+      {
+        "name": "Isla",
+        "description": "Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English.",
+        "seed": 1,
+        "durationSeconds": 15.6,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Isla-1.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Isla-1.wav\"",
+        "wallTimeMs": 5241,
+        "peakVramDeltaMiB": 3789
+      },
+      {
+        "name": "Isla",
+        "description": "Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English.",
+        "seed": 2,
+        "durationSeconds": 16.24,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Isla-2.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"2\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Isla-2.wav\"",
+        "wallTimeMs": 5106,
+        "peakVramDeltaMiB": 3738
+      },
+      {
+        "name": "Isla",
+        "description": "Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English.",
+        "seed": 3,
+        "durationSeconds": 13.84,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Isla-3.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Female, late twenties to early thirties, warm and articulate, friendly, conversational Southern British English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"3\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Isla-3.wav\"",
+        "wallTimeMs": 4674,
+        "peakVramDeltaMiB": 3516
+      },
+      {
+        "name": "Oliver",
+        "description": "Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English.",
+        "seed": 1,
+        "durationSeconds": 15.92,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Oliver-1.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"1\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Oliver-1.wav\"",
+        "wallTimeMs": 5090,
+        "peakVramDeltaMiB": 3477
+      },
+      {
+        "name": "Oliver",
+        "description": "Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English.",
+        "seed": 2,
+        "durationSeconds": 15.68,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Oliver-2.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"2\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Oliver-2.wav\"",
+        "wallTimeMs": 5105,
+        "peakVramDeltaMiB": 3735
+      },
+      {
+        "name": "Oliver",
+        "description": "Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English.",
+        "seed": 3,
+        "durationSeconds": 15.44,
+        "filePath": "C:\\Citadex\\spike-work\\voices\\library-candidates\\Oliver-3.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"vdes\" \"--family\" \"qwen3_tts\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF\" \"--backend\" \"cuda\" \"--instruct\" \"Male, late twenties to early thirties, friendly and witty, relaxed, conversational Southern British English.\" \"--text\" \"Welcome to Citadex, where we explore research together. Today, we will examine the evidence, ask thoughtful questions, and connect useful ideas. Join us as we take our time, stay curious, and discover what the sources can teach us.\" \"--language\" \"en\" \"--seed\" \"3\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\library-candidates\\\\Oliver-3.wav\"",
+        "wallTimeMs": 5052,
+        "peakVramDeltaMiB": 3713
+      }
+    ]
+  }
+}

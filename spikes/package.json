@@ -12,6 +12,7 @@
     "smoke:llama": "tsx scripts/smoke-llama.ts",
     "smoke:audio": "tsx scripts/smoke-audio.ts",
     "voices:design": "tsx scripts/voices-design.ts",
+    "voices:library": "tsx scripts/voices-library.ts",
     "voices:presets": "tsx scripts/voices-presets.ts",
     "voices:sheet": "tsx scripts/voices-sheet.ts",
     "bakeoff:moss": "tsx scripts/bakeoff-moss.ts",

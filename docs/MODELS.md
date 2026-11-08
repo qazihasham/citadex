@@ -31,7 +31,7 @@ Licences follow the rule in `docs/VISION.md`. Docling's MPL-2.0 and PSF dependen
 
 ## Rejected
 
-- MOSS-TTSD: 11.6 GB peak on a 2-minute script, over the VRAM rule; a 10-minute script didn't finish in 60 minutes; the owner preferred VibeVoice blind (CIT-21, CIT-23).
+- MOSS-TTSD: 11.6 GB peak on a 2-minute script, over the VRAM rule; a 10-minute script didn't finish in 60 minutes; the owner preferred VibeVoice blind (CIT-21, CIT-23). Model files kept on D: (`models/audio/MOSS-TTSD-GGUF`) as a backup only.
 - VibeVoice 7B: its only audio.cpp build is 10.6 GB, over the VRAM rule.
 - Fish Audio Drama 3: revenue-capped licence and about 22 GB at Q4.
 - Licence fails: Higgs Audio V3, Breeze TTS 2, Voxtral, Kitten TTS 2, NeuTTS, Supertonic 3, OmniVoice, IndexTTS-2, Magpie, MinerU, Marker.
