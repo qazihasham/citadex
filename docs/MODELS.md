@@ -16,7 +16,9 @@ The current pick for each slot. Every pick is a **Hypothesis** until M0 (or the 
 | Illustrations | Z-Image Turbo Q8_0 + Qwen3-4B text encoder + VAE | FLUX.2 klein 4B (not downloaded) | stable-diffusion.cpp | Hypothesis, M2 spike | — |
 | Document parsing | Docling, CPU-only PyTorch, with pypdfium2 for figures | — | Python sidecar (uv) | Hypothesis, M0 | — |
 
-Waiting for the owner: Pocket TTS (CC-BY-4.0, attribution only) is not allowed unless the owner approves it.
+Waiting for the owner:
+- Pocket TTS (CC-BY-4.0, attribution only) is not allowed unless the owner approves it.
+- Docling's unavoidable dependencies include licences not named in `docs/VISION.md`: MPL-2.0 (certifi, tqdm; weak copyleft, used unmodified) and PSF (defusedxml, pywin32, typing_extensions; permissive). Others are permissive variants (Zlib, BSL-1.0, 0BSD, CC0, CNRI-Python in numpy, torch, regex, pypdfium2). Full list: `spikes/results/parse-licences-2026-11-08.tsv`. Needs the owner to extend the allowed list or reject Docling.
 
 ## Engines
 

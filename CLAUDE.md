@@ -87,7 +87,11 @@ Every step of an implementer run re-sends the whole conversation so far, so cost
 4. If it passes: commit, with the issue ID and title in the commit message (`CIT-15 M0 · Smoke-test llama.cpp with Gemma 4 12B`), then comment on the issue (result, model and effort, commit hash) and set it to Done. Copy any measured numbers into `docs/benchmarks/`.
 5. If it doesn't: list the specific problems and send them back in the same Codex session:
 
-       "$CODEX" exec resume --last -c model_reasoning_effort='"high"' -c 'windows.sandbox="elevated"' "Fix these problems: <numbered list>"
+       "$CODEX" exec resume --last -c model_reasoning_effort='"high"' -c 'windows.sandbox="elevated"' \
+         -c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=['C:\\Citadex']" \
+         "Fix these problems: <numbered list>" < /dev/null
+
+   `resume` accepts neither `--sandbox` nor `--add-dir`, so pass them as the `-c` settings above (add `-c sandbox_workspace_write.network_access=true` if the fix needs the network).
 
    For a **tiny, self-contained fix** (a doc line, one rename), start a fresh `codex exec --ephemeral` with a short prompt naming the file and the change instead. End any `codex exec` that has no `< ticket.md` with `< /dev/null`; otherwise it waits on stdin ("Reading additional input from stdin…") and exits having done nothing. Resuming re-sends the whole earlier session: CIT-6's one-paragraph README fix cost 135K tokens that way.
 

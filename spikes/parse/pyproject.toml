@@ -1,0 +1,45 @@
+[project]
+name = "citadex-parse"
+version = "0.1.0"
+description = "Offline document parsing spike for Citadex Notebook"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "docling==2.148.0",
+    "torch==2.15.0",
+]
+
+[dependency-groups]
+dev = [
+    "openpyxl>=3.1,<4",
+    "python-docx>=1.1,<2",
+    "python-pptx>=1.0,<2",
+    "pytest>=8,<9",
+    "reportlab>=4,<5",
+]
+
+[project.scripts]
+parse = "citadex_parse.cli:main"
+licences = "citadex_parse.licences:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["citadex_parse"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+package = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
