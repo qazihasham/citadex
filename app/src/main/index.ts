@@ -1,5 +1,9 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { openDatabase } from './database'
+import { registerSettingsHandlers } from './ipc'
+import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 
 function createWindow(): void {
@@ -18,6 +22,11 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  const userData = app.getPath('userData')
+  mkdirSync(userData, { recursive: true })
+  const database = openDatabase(join(userData, 'citadex.db'))
+  app.on('will-quit', () => database.close())
+  registerSettingsHandlers(ipcMain, createSettings(database))
   createWindow()
 
   app.on('activate', () => {

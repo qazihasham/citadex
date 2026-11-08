@@ -1,7 +1,28 @@
+import { useEffect, useState } from 'react'
+
 export function App() {
+  const [settingValue, setSettingValue] = useState('Checking…')
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    let active = true
+    async function checkSetting() {
+      try {
+        await window.citadex.settings.set('dev.bridgeCheck', 'Connected')
+        const value = await window.citadex.settings.get('dev.bridgeCheck')
+        if (active) setSettingValue(value ?? 'Not set')
+      } catch {
+        if (active) setSettingValue('Could not read setting')
+      }
+    }
+    void checkSetting()
+    return () => { active = false }
+  }, [])
+
   return (
     <main className="cx-app">
       <h1 className="cx-text-page-title">Citadex Notebook</h1>
+      {import.meta.env.DEV && <p className="cx-text-meta">Setting check · {settingValue}</p>}
     </main>
   )
 }
