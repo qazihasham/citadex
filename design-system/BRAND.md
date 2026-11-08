@@ -119,6 +119,7 @@ Motion confirms what people did; it is never decoration on things used dozens of
 
 - Hover: a `hover` wash or one step up the surface scale. Focus: a solid 2px `accent` ring 2px outside the control; inputs and Selects show an `accent` border plus the same solid 2px ring, never a soft halo or glow. Focus is never removed.
 - Selected: `surface-3` for tabs and segments; `selected` + `selected-line` + a filled check for option cards; an `accent` ring + check badge for image tiles. Every selected state also changes shape or adds a glyph, so it reads without colour.
+- Cited passage: a `passage` wash behind the quoted text (in the Source viewer, and on the Transcript line being played), always with a 2px `accent` bar or outline, so it reads without colour. Only one passage is marked at a time.
 - Disabled: `surface-3` fill with `ink-muted` text, no shadow, no press.
 - Loading: a Spinner inside the control that started the work, with words for what is happening.
 
@@ -140,8 +141,10 @@ The Citadex mark (to be added at `assets/Logos/citadex-mark.svg`) is drawn in `m
 
 Each component has a spec in `components/<Name>.md`. The app builds every component on shadcn/ui (Radix primitives, Tailwind v4, lucide-react; ADR 0006). The tokens are its theme, so components use only token-backed Tailwind classes, never raw values. The original implementation in `reference/` stays as the source for exact values, states and motion: a spec's `cx-` styles describe how the component looks, and the app reproduces that look on the shadcn base. Build screens from these components rather than restyling raw elements. When a screen needs a component that does not exist, design it with the `emil-design-eng` skill following these rules, add its spec to `components/` first, and only then build and use it. The `citadex-ui` skill lists the exact steps.
 
-- Home: AppBar (`tabs`, `search`, `end`) → CardGrid of ProjectCards (each shows its notebook count and opens the project) → Chip filters → CardGrid of NotebookCards, or a List of ListRows → EmptyState when nothing matches.
-- Notebook: Panel "Sources" (ResearchBox, PanelSection of SourceRows, footer "Add sources") · summary + SuggestionGrid + Composer · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Outputs" of OutputRows).
+- Home: AppBar (`tabs`, `search`, `end`) → CardGrid of ProjectCards (each shows its notebook count and opens the project) → Recent Notebooks (a CardGrid cut to one row: as many NotebookCards as fit, most recent first) → Chip filters → CardGrid of NotebookCards, or a List of ListRows → EmptyState when nothing matches. A new or edited Project picks its colour with a ColorPicker beside its name field.
+- Notebook: left Panel with a ResizableSplit: Sources (SearchField "Search your Library", PanelSection of SourceRows, footer "Add sources") above Chats (a list of Chats and "New chat") · centre view: the Chat (ChatMessages with CitationChips, then the Composer), or the SourceViewer with Back, or the podcast view · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Outputs" of OutputRows, including running jobs).
+- Podcast view (centre): PodcastPlayer → an ordered list of TranscriptLines → VerificationReport, closed.
+- Setup (first run): page title → a List of SetupChecks in run order → one primary "Continue" Button, enabled when every required check has passed.
 - Settings: page title → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Voice library" (VoiceRows), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
 - Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer of GenerationEstimate + ghost and primary Buttons. Confirm with a Toast.
 

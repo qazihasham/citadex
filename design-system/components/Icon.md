@@ -16,21 +16,31 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `alert-triangle` | `TriangleAlert` |
 | `arrow-left` | `ArrowLeft` |
 | `check` | `Check` |
+| `check-circle` | `CircleCheck` (a passed check) |
 | `chevron-down` | `ChevronDown` |
 | `chevron-right` | `ChevronRight` |
+| `chevron-up` | `ChevronUp` |
 | `close` | `X` |
-| `edit` | `Pencil` |
+| `doc` | `FileText` (PDF and DOCX Sources) |
+| `edit` | `Pencil` (also a repaired unit) |
 | `img` | `Image` |
 | `loader` | `LoaderCircle` (Spinner only) |
 | `more` | `Ellipsis` |
 | `panel-left` | `PanelLeft` |
 | `panel-right` | `PanelRight` |
 | `pause` | `Pause` |
+| `pending` | `CircleDashed` (a check not run yet) |
 | `play` | `Play` |
+| `retry` | `RefreshCw` |
+| `scissors` | `Scissors` (a cut unit) |
 | `settings` | `Settings` |
+| `slides` | `Presentation` (PPTX Sources) |
+| `spreadsheet` | `FileSpreadsheet` (XLSX Sources) |
 | `stop` | `Square` |
 | `trash` | `Trash2` |
 | `x-circle` | `CircleX` |
+| `zoom-in` | `ZoomIn` |
+| `zoom-out` | `ZoomOut` |
 
 ## Reference
 

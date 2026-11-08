@@ -142,6 +142,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Border of a selected option card or choice tile."
       },
       {
+        "name": "passage",
+        "value": "rgba(143,169,216,0.38)",
+        "usage": "The cited passage in the Source viewer and the Transcript line being played. Strong enough to read on a white PDF page and on surface-1; always paired with a shape cue (accent bar or outline)."
+      },
+      {
         "name": "primary",
         "value": "#3A5FD9",
         "usage": "The one primary action per screen, switch on, slider fill. White text on it is 5.6:1."

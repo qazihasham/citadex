@@ -34,6 +34,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --focus-halo: rgba(143,169,216,0.2);
   --selected: #1F2A3D;
   --selected-line: rgba(143,169,216,0.5);
+  --passage: rgba(143,169,216,0.38);
   --primary: #3A5FD9;
   --primary-hover: #4566DE;
   --on-primary: #FFFFFF;

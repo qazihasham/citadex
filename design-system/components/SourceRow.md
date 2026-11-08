@@ -2,5 +2,28 @@
 
 A source in the Sources panel: file-type icon, file name, and a checkbox that includes it in answers and Studio outputs.
 
-- Provide `name`, `icon` (`markdown`, `file`, `link`, `video`), and `checked`/`onChange` or `defaultChecked` (on by default).
+- Provide `name`, `icon` (`doc` for PDF and DOCX, `slides` for PPTX, `spreadsheet` for XLSX), and `checked`/`onChange` or `defaultChecked` (on by default).
 - Long names truncate with an ellipsis; the full name is the accessible label.
+- `status` shows where an import is: `queued`, `reading`, `indexing`, `ready` (default) or `failed`. Only a `ready` Source can be ticked.
+- `progress` (optional, while `reading`): pages or slides done and the total, shown as words.
+- `error` (with `failed`): one sentence saying what went wrong, and `onRetry`.
+- `disabledReason`: when the tickbox can't be used, why ("Available when indexing finishes"). The tickbox stays visible, disabled, and the reason shows in a Tooltip and as the row's meta line.
+- `notebookOnly`: marks a Notebook-only Source with a neutral "Not in Library" Badge.
+- `changedOnDisk`: a warning Badge "Changed on disk" when a Notebook-only Source's file no longer matches what was indexed.
+- At most one Badge per row: `failed` shows "Failed", otherwise "Changed on disk" wins over "Not in Library".
+
+## Reference
+
+- **Built on:** the app's Checkbox (Radix Checkbox) for the tickbox, Tooltip, Badge, Spinner and IconButton; layout in Tailwind token classes.
+- **Markup:** `div.cx-srcrow` (a grid: icon · body · end) where the body holds the name (`p`, one line) and, when there is something to say, a meta line (`p`, one line). The end slot holds, in order: the Badge (if any), a Retry IconButton (`failed` only), then the tickbox. The tickbox's accessible name is "Include {name}".
+- **Styles (tokens only):** `grid-template-columns: 20px minmax(0,1fr) auto; gap: space-3; align-items: center; min-height: 44px` (56px when a meta line shows); padding `space-2` `space-3`; `radius-md`. Name `label` size (0.875rem, 500, `ink`); meta `caption` size (0.75rem, `ink-subtle`). The file-type Icon is 20px `ink-muted`. Inside a Panel the row extends `space-3` past the content edge (as today's reference).
+- **States:**
+  - `ready`: as today. Hover: `hover` wash. Unticked rows keep `ink` text; the tickbox carries the state.
+  - `queued`: Icon in `ink-subtle`, meta "Queued", tickbox disabled with reason.
+  - `reading`: a 16px Spinner replaces the file Icon; meta "Reading · 4 of 18 pages" (slides or sheets for PPTX and XLSX; just "Reading" without `progress`). Tickbox disabled.
+  - `indexing`: Spinner; meta "Indexing". Tickbox disabled.
+  - `failed`: file Icon in `ink-subtle`; Badge `danger` "Failed"; meta is `error` in `ink-muted`; Retry IconButton (`retry`, label "Retry {name}"). Tickbox disabled with reason "Import failed".
+  - Disabled tickbox: `surface-3` box, no press; the whole row stays readable.
+  - Focus: the tickbox's (and Retry's) solid 2px `accent` ring.
+- **Motion:** status changes swap instantly (no animation on frequent state changes); the tickbox keeps its 220ms check draw. Spinner obeys reduced motion.
+- **Keyboard and ARIA:** Tab reaches Retry, then the tickbox. Space toggles. The row is `aria-busy="true"` while `queued`, `reading` or `indexing`. Badges are plain text, not controls.
