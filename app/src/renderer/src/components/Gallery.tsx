@@ -10,10 +10,20 @@ import { SegmentedControl } from './SegmentedControl'
 import { List, ListRow } from './ListRow'
 import { Menu } from './Menu'
 import { Dialog } from './Dialog'
+import { VoiceRow } from './VoiceRow'
+import { HostRow } from './HostRow'
+
+const galleryVoices = [
+  { id: 'maya', name: 'Maya', description: 'Warm and measured' },
+  { id: 'theo', name: 'Theo', description: 'Clear and thoughtful' },
+  { id: 'jess', name: 'Jess', description: 'Bright and quick' },
+]
+const galleryRoles = [{ id: 'lead', name: 'Lead' }, { id: 'curious', name: 'Curious co-host' }]
 
 export function Gallery() {
   const [collapsed, setCollapsed] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [playingVoice, setPlayingVoice] = useState<string | null>('theo')
   return <main className="cx-app cx-gallery">
     <h1 className="cx-text-page-title">Component gallery</h1>
     <section className="cx-gallery__item" aria-labelledby="gallery-icon"><h2 id="gallery-icon">Icon</h2><div className="cx-gallery__row"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>
@@ -37,6 +47,14 @@ export function Gallery() {
       <ListRow title="Cognitive science" meta="Updated today · 12 sources" leading={<span className="cx-gallery__leading" aria-hidden="true">C</span>} trailing={<Menu label="Cognitive science actions" triggerIcon="more" triggerLabel="Cognitive science actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
       <ListRow title="Language and learning" meta="Updated yesterday · 8 sources" leading={<span className="cx-gallery__leading" aria-hidden="true">L</span>} trailing={<Menu label="Language and learning actions" triggerIcon="more" triggerLabel="Language and learning actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
     </List><Button variant="danger" onClick={() => setDeleteOpen(true)}>Delete role</Button></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-voice-host-row"><h2 id="gallery-voice-host-row">VoiceRow and HostRow</h2>
+      <List>{galleryVoices.map(voice => <VoiceRow key={voice.id} voice={voice} playing={playingVoice === voice.id} onTogglePreview={() => setPlayingVoice(current => current === voice.id ? null : voice.id)} />)}</List>
+      <List>
+        <HostRow index={1} voices={galleryVoices.map(voice => ({ ...voice, ...(voice.id === 'jess' ? { usedBy: 2 } : {}) }))} voiceId="maya" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewing={false} onTogglePreview={() => {}} actions={[{ label: 'Reset to default', onSelect: () => {} }]} />
+        <HostRow index={2} voices={galleryVoices} voiceId="theo" onVoiceChange={() => {}} roles={galleryRoles} roleId="curious" onRoleChange={() => {}} previewing onTogglePreview={() => {}} />
+      </List>
+      <div className="cx-gallery__narrow"><List><HostRow index={3} voices={galleryVoices} voiceId="jess" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewing={false} onTogglePreview={() => {}} /></List></div>
+    </section>
     <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>
 }

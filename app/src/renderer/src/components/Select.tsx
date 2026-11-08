@@ -20,7 +20,7 @@ export function Select({ label, hint, error, options, id: suppliedId, className,
     <label className="cx-label" htmlFor={id}>{label}</label>
     <div className="cx-select">
       <select {...props} id={id} className={className} aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
-        {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
       </select>
       <Icon name="chevron-down" size={16} />
     </div>
