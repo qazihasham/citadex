@@ -1,0 +1,187 @@
+{
+  "spike": "hosts-test",
+  "date": "2026-11-08",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4070",
+    "driver": "595.79"
+  },
+  "measurements": {
+    "renders": [
+      {
+        "case": "2host-2min",
+        "hosts": 2,
+        "script": "two-host-2min.json",
+        "voices": [
+          {
+            "host": 1,
+            "id": "theo",
+            "name": "Theo"
+          },
+          {
+            "host": 2,
+            "id": "maya",
+            "name": "Maya"
+          }
+        ],
+        "voiceSamples": [
+          "C:\\Citadex\\spike-work\\voices\\library\\theo\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\maya\\reference.wav"
+        ],
+        "referenceClipLengthsSeconds": [
+          18.08,
+          16.8
+        ],
+        "outputPath": "C:\\Citadex\\spike-work\\voices\\hosts-test\\2host-2min.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-1.5B-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\theo\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\maya\\\\reference.wav\" \"--request-option\" \"seed=7\" \"--text\" \"<script text omitted: 1933 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\hosts-test\\\\2host-2min.wav\"",
+        "wallTimeMs": 30945,
+        "audioLengthSeconds": 107.2,
+        "realTimeFactor": 0.28866571361940296,
+        "baselineVramMiB": 928,
+        "peakVramAboveBaselineMiB": 8171,
+        "peakVramTotalMiB": 9099,
+        "over10_5GB": false,
+        "error": null
+      },
+      {
+        "case": "3host-2min",
+        "hosts": 3,
+        "script": "three-host-2min.json",
+        "voices": [
+          {
+            "host": 1,
+            "id": "theo",
+            "name": "Theo"
+          },
+          {
+            "host": 2,
+            "id": "maya",
+            "name": "Maya"
+          },
+          {
+            "host": 3,
+            "id": "ethan",
+            "name": "Ethan"
+          }
+        ],
+        "voiceSamples": [
+          "C:\\Citadex\\spike-work\\voices\\library\\theo\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\maya\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\ethan\\reference.wav"
+        ],
+        "referenceClipLengthsSeconds": [
+          18.08,
+          16.8,
+          16
+        ],
+        "outputPath": "C:\\Citadex\\spike-work\\voices\\hosts-test\\3host-2min.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-1.5B-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\theo\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\maya\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\ethan\\\\reference.wav\" \"--request-option\" \"seed=7\" \"--text\" \"<script text omitted: 2144 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\hosts-test\\\\3host-2min.wav\"",
+        "wallTimeMs": 36123,
+        "audioLengthSeconds": 123.6,
+        "realTimeFactor": 0.2922555857605178,
+        "baselineVramMiB": 919,
+        "peakVramAboveBaselineMiB": 9286,
+        "peakVramTotalMiB": 10205,
+        "over10_5GB": false,
+        "error": null
+      },
+      {
+        "case": "4host-2min",
+        "hosts": 4,
+        "script": "four-host-2min.json",
+        "voices": [
+          {
+            "host": 1,
+            "id": "theo",
+            "name": "Theo"
+          },
+          {
+            "host": 2,
+            "id": "maya",
+            "name": "Maya"
+          },
+          {
+            "host": 3,
+            "id": "ethan",
+            "name": "Ethan"
+          },
+          {
+            "host": 4,
+            "id": "isla",
+            "name": "Isla"
+          }
+        ],
+        "voiceSamples": [
+          "C:\\Citadex\\spike-work\\voices\\library\\theo\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\maya\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\ethan\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\isla\\reference.wav"
+        ],
+        "referenceClipLengthsSeconds": [
+          18.08,
+          16.8,
+          16,
+          15.6
+        ],
+        "outputPath": "C:\\Citadex\\spike-work\\voices\\hosts-test\\4host-2min.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-1.5B-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\theo\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\maya\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\ethan\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\isla\\\\reference.wav\" \"--request-option\" \"seed=7\" \"--text\" \"<script text omitted: 2144 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\hosts-test\\\\4host-2min.wav\"",
+        "wallTimeMs": 35614,
+        "audioLengthSeconds": 124.4,
+        "realTimeFactor": 0.28628673311897107,
+        "baselineVramMiB": 927,
+        "peakVramAboveBaselineMiB": 7796,
+        "peakVramTotalMiB": 8723,
+        "over10_5GB": false,
+        "error": null
+      },
+      {
+        "case": "4host-10min",
+        "hosts": 4,
+        "script": "four-host-10min.json",
+        "voices": [
+          {
+            "host": 1,
+            "id": "theo",
+            "name": "Theo"
+          },
+          {
+            "host": 2,
+            "id": "maya",
+            "name": "Maya"
+          },
+          {
+            "host": 3,
+            "id": "ethan",
+            "name": "Ethan"
+          },
+          {
+            "host": 4,
+            "id": "isla",
+            "name": "Isla"
+          }
+        ],
+        "voiceSamples": [
+          "C:\\Citadex\\spike-work\\voices\\library\\theo\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\maya\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\ethan\\reference.wav",
+          "C:\\Citadex\\spike-work\\voices\\library\\isla\\reference.wav"
+        ],
+        "referenceClipLengthsSeconds": [
+          18.08,
+          16.8,
+          16,
+          15.6
+        ],
+        "outputPath": "C:\\Citadex\\spike-work\\voices\\hosts-test\\4host-10min.wav",
+        "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-1.5B-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\theo\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\maya\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\ethan\\\\reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\library\\\\isla\\\\reference.wav\" \"--request-option\" \"seed=7\" \"--text\" \"<script text omitted: 15334 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\hosts-test\\\\4host-10min.wav\"",
+        "wallTimeMs": 238574,
+        "audioLengthSeconds": 886.8,
+        "realTimeFactor": 0.2690278797925124,
+        "baselineVramMiB": 914,
+        "peakVramAboveBaselineMiB": 6558,
+        "peakVramTotalMiB": 7472,
+        "over10_5GB": false,
+        "error": null
+      }
+    ]
+  }
+}
