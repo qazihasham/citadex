@@ -1,12 +1,15 @@
 import json
+import shutil
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from openpyxl import Workbook
 from docx import Document
 from pptx import Presentation
 from reportlab.pdfgen import canvas
 
+from citadex_parse.cli import main
 from citadex_parse.parser import parse_directory
 
 
@@ -84,3 +87,31 @@ def test_parse_directory_writes_numbered_blocks_and_markdown_tables(
         assert tables[0]["table"]["num_rows"] == 2
         assert tables[0]["table"]["num_cols"] == 2
         assert "|" in markdown and "Name" in markdown
+
+
+def test_parse_pdf_exports_equation_latex_and_full_resolution_figures(tmp_path: Path) -> None:
+    source = tmp_path / "input"
+    source.mkdir()
+    shutil.copy2(
+        Path(__file__).parent / "fixtures" / "fbioe-13-1659002-page-5.pdf",
+        source / "equation.pdf",
+    )
+
+    output = tmp_path / "output"
+    main([str(source), str(output), "--formulas", "--figures"])
+
+    payload = json.loads((output / "equation.pdf.json").read_text(encoding="utf-8"))
+    equations = [block for block in payload["blocks"] if block["type"] == "formula"]
+    figures = [block for block in payload["blocks"] if block["type"] == "figure"]
+    assert equations, [block["type"] for block in payload["blocks"]]
+    assert all(token in equations[0]["text"] for token in (r"\frac", r"\mu", r"\sigma"))
+    assert figures and figures[0]["location"]["number"] == 1
+    assert isinstance(figures[0]["caption"], str)
+    bbox = figures[0]["location"]["bbox"]
+    with Image.open(output / figures[0]["image"]) as image:
+        assert image.format == "PNG"
+        assert image.width >= abs(bbox["r"] - bbox["l"]) * 1.9
+        assert image.height >= abs(bbox["t"] - bbox["b"]) * 1.9
+    markdown = (output / "equation.pdf.md").read_text(encoding="utf-8")
+    assert equations[0]["text"] in markdown
+    assert figures[0]["image"] in markdown

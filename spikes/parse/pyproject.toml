@@ -19,6 +19,7 @@ dev = [
 
 [project.scripts]
 parse = "citadex_parse.cli:main"
+parse-bench = "citadex_parse.bench:main"
 licences = "citadex_parse.licences:main"
 
 [build-system]

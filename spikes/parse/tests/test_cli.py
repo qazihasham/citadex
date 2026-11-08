@@ -14,6 +14,13 @@ def test_cli_arguments_accept_local_directories_and_model_folder() -> None:
     assert args.artifacts_path == Path("local models")
 
 
+def test_cli_arguments_enable_formula_and_figure_extraction() -> None:
+    args = parse_args(["input", "output", "--formulas", "--figures"])
+
+    assert args.formulas is True
+    assert args.figures is True
+
+
 def test_cli_writes_outputs_for_a_source(tmp_path: Path) -> None:
     source = tmp_path / "input sources"
     source.mkdir()

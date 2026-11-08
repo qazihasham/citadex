@@ -22,12 +22,21 @@ $env:HF_HUB_DISABLE_PROGRESS_BARS = '1'
 uv run docling-tools models download layout tableformer --output-dir C:\Citadex\docling-models --quiet
 ```
 
-Only layout/table models are needed. OCR, code/formula enrichment, and figure
-export are off. Parsing uses CPU inference and the prefetched models offline:
+Layout/table models are needed by default. For equation enrichment, prefetch
+the formula model once with network access:
+
+```powershell
+uv run docling-tools models download code_formula --output-dir C:/Citadex/docling-models --quiet
+```
+
+Picture export uses the layout model; it does not need a picture classifier or
+description model. OCR and code enrichment remain off. Parsing uses CPU inference
+and the prefetched models offline:
 
 ```powershell
 $env:HF_HUB_OFFLINE = '1'
 uv run parse C:\Citadex\spike-work\cit-11-input C:\Citadex\spike-work\cit-11-output
+uv run parse C:/Citadex/spike-work/cit-11-input C:/Citadex/spike-work/cit-24-output --formulas --figures
 ```
 
 Input directories are scanned without recursion for PDF, DOCX, PPTX and XLSX.
@@ -42,7 +51,30 @@ is `document: 1`. Text spanning pages is split by provenance character spans.
 Tables retain their cell structure in `table`; a spanning table is repeated for
 each page, with all its page numbers in `location.numbers`.
 
-Tests generate all four fixture types in temporary directories. `licences` prints
+`--formulas` enriches detected PDF equations as LaTeX in Markdown and JSON formula
+blocks. `--figures` saves detected PDF pictures as PNGs at 2x page scale under
+`<original filename>.figures/`. Figure blocks include the relative PNG path,
+one-based page number, bounding box (PDF points, with `coord_origin`), and caption
+when Docling associates one. Figure links are also included in Markdown.
+
+Benchmark both modes, with figure export enabled in each:
+
+```powershell
+uv run parse-bench ../../fixtures/private C:/Citadex/spike-work/parse-bench/full
+```
+
+Parsed outputs are retained in the supplied output directory. Reports are written
+to `../results/parse-bench-<date>.json` and `.md`, including unsupported files as
+skipped. Timings include conversion and export with a new converter per mode;
+the formula run follows the baseline in the same process. Peak RAM is the largest
+resident working set sampled every 100 ms across both modes, including already
+loaded libraries and models. Page, slide and sheet totals include blank content;
+figure/equation counts refer to Docling's detections.
+
+Tests generate basic fixtures for all four Source types in temporary directories.
+The formula/figure CLI test uses a real typeset page, credited in
+`tests/fixtures/README.md`, and requires the prefetched formula model.
+`licences` prints
 every installed package's declared licence via `importlib.metadata` and exits 1
 if anything needs review. SPDX expressions take precedence over classifiers and
 the legacy licence field. Unknown licences, bundled terms outside the allowlist,
