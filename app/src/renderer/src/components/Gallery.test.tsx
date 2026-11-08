@@ -7,7 +7,7 @@ afterEach(cleanup)
 
 test('lists all six component modules in the gallery', () => {
   render(<Gallery />)
-  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'Panel', 'PanelSection']) {
+  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'TextField', 'Panel', 'PanelSection']) {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
   expect(screen.getByRole('region', { name: 'Studio' })).toBeDefined()

@@ -4,6 +4,7 @@ import { IconButton } from './IconButton'
 import { Icon } from './Icon'
 import { Panel, PanelSection } from './Panel'
 import { Spinner } from './Spinner'
+import { TextField } from './TextField'
 
 export function Gallery() {
   const [collapsed, setCollapsed] = useState(false)
@@ -15,6 +16,12 @@ export function Gallery() {
       <Button variant="primary" size="lg" icon="plus">Add source</Button><Button variant="tonal" iconRight="chevron-right">Continue</Button><Button variant="ghost" size="sm">Cancel</Button><Button variant="danger">Delete</Button><Button disabled>Disabled</Button><Button loading>Saving</Button>
     </div></section>
     <section className="cx-gallery__item" aria-labelledby="gallery-icon-button"><h2 id="gallery-icon-button">IconButton</h2><div className="cx-gallery__row"><IconButton icon="more" label="More options" /><IconButton icon="close" label="Close" variant="round" /><IconButton icon="play" label="Pause playback" pressed /><IconButton icon="trash" label="Disabled action" disabled /></div></section>
+    <section className="cx-gallery__item" aria-labelledby="gallery-text-field"><h2 id="gallery-text-field">TextField</h2>
+      <TextField label="Notebook title" placeholder="For example, Cognitive science" />
+      <TextField label="Role instructions" hint="About 300 characters is recommended." defaultValue="Lead the discussion and explain the key ideas." recommendedLength={300} />
+      <TextField label="Notebook name" error="Enter a name for this Notebook." defaultValue="" />
+      <div className="cx-gallery__row"><TextField label="Short instructions" multiline hint="About 300 characters is recommended." defaultValue="A concise instruction." recommendedLength={300} /><TextField label="Long instructions" multiline defaultValue={'A longer instruction. '.repeat(20)} recommendedLength={80} /></div>
+    </section>
     <section className="cx-gallery__item" aria-labelledby="gallery-panel"><h2 id="gallery-panel">Panel</h2><h3>PanelSection</h3><div className="cx-gallery__panel"><Panel title="Studio" side="right" onCollapse={() => setCollapsed(true)} collapsed={collapsed} onExpand={() => setCollapsed(false)} rail={[{ icon: 'play', label: 'Audio' }, { icon: 'trash', label: 'Trash' }]}>
       <PanelSection title="Sources"><p>Sources used by this Notebook.</p></PanelSection><PanelSection title="Artifacts"><p>Artifacts you create appear here.</p></PanelSection>
     </Panel></div></section>
