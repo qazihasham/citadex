@@ -15,8 +15,12 @@ One imported document (PDF, DOCX, PPTX or XLSX) in the Library. When it is an ac
 _Avoid_: paper (as a separate object), document, file
 
 **Source title**:
-The name a Source is shown by: the title found in its content, or a title the user set, or else its original filename. The stored file is never renamed.
+The name a Source is shown by. The first of these that exists wins: a title the user set; the title the AI finds on the first two pages, kept only if it appears there word for word; the title the parser finds; the title in the file's properties; the original filename. The stored file is never renamed.
 _Avoid_: filename, name
+
+**Notebook-only Source**:
+A Source that belongs to one Notebook and is not in the Library. Its file stays where the user keeps it and is read from there. It is indexed for that Notebook only, cannot be used in another Notebook, and can later be added to the Library, which turns it into an ordinary Source.
+_Avoid_: temporary source, linked source, local source
 
 **Source tag**:
 A user-made label for a Source's subject area, such as HCI, AI or CG. Separate from Notebook tags.
@@ -27,6 +31,14 @@ Where deleted Sources, Notebooks, Chats and Artifacts wait for 30 days before th
 _Avoid_: archive, bin
 
 ### Notebooks and Projects
+
+**Home**:
+The screen the app opens on: Projects, then Recent Notebooks, then all Notebooks.
+_Avoid_: dashboard, start page
+
+**Recent Notebooks**:
+The Notebooks with the latest activity, newest first. Activity is creating, renaming or editing the Notebook, adding a Source, or making an Artifact in it.
+_Avoid_: recents, history
 
 **Project**:
 A named group of Notebooks, and nothing else. It holds no Sources of its own; a Notebook belongs to at most one Project.
