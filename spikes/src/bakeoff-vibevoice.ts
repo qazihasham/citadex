@@ -7,6 +7,7 @@ export interface VibeVoiceArgsOptions {
   outputPath: string;
   hostsDir?: string;
   voiceSamples?: readonly string[];
+  requestOptions?: readonly string[];
   text: string;
 }
 
@@ -25,6 +26,7 @@ export function buildVibeVoiceArgs(options: VibeVoiceArgsOptions): string[] {
     '--backend', 'cuda',
     '--request-option', `voice_samples=${voiceSamples.join(',')}`,
     '--request-option', 'seed=7',
+    ...(options.requestOptions ?? []).flatMap((option) => ['--request-option', option]),
     '--text', options.text,
     '--out', options.outputPath,
   ];

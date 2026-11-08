@@ -39,4 +39,21 @@ describe('buildVibeVoiceArgs', () => {
     expect(args).toContain('voice_samples=C:/voices/theo/reference.wav');
     expect(args).toContain('seed=7');
   });
+
+  it('adds caller supplied request options after the fixed seed', () => {
+    const args = buildVibeVoiceArgs({
+      modelDir: 'D:/models/audio/VibeVoice-1.5B-GGUF',
+      outputPath: 'C:/out.wav',
+      voiceSamples: ['C:/voices/theo/reference.wav'],
+      text: 'Speaker 1: Hello.',
+      requestOptions: ['num_inference_steps=40', 'guidance_scale=2.0'],
+    });
+    expect(args.slice(args.indexOf('--request-option'))).toEqual([
+      '--request-option', 'voice_samples=C:/voices/theo/reference.wav',
+      '--request-option', 'seed=7',
+      '--request-option', 'num_inference_steps=40',
+      '--request-option', 'guidance_scale=2.0',
+      '--text', 'Speaker 1: Hello.', '--out', 'C:/out.wav',
+    ]);
+  });
 });
