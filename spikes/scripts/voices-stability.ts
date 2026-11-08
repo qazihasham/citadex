@@ -1,35 +1,21 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readWavDurationSeconds } from '../src/audio';
 import { buildVibeVoiceArgs } from '../src/bakeoff-vibevoice';
 import { loadConfig } from '../src/config';
 import { toVibeVoiceText, type DialogueTurn } from '../src/dialogue';
-import { planHostCases, planTrimmedReferences, copyTrimmedReferences, type HostsTestCase } from '../src/hosts-test';
+import { planTrimmedReferences, copyTrimmedReferences, type HostsTestCase } from '../src/hosts-test';
 import { readLock } from '../src/lockfile';
 import { run } from '../src/proc';
 import { VramSampler } from '../src/vram';
-import { buildStabilityListeningSheet, mergeStabilityRenders, planStabilityVariants, type StabilityRender } from '../src/voices-stability';
+import { buildStabilityListeningSheet, mergeStabilityRenders, parseStabilityArgs, planStabilityHostCases, planStabilityVariants, stabilityRenderFileName, stabilityRenderId, type StabilityRender } from '../src/voices-stability';
 
 const MODEL_FOLDER = 'VibeVoice-1.5B-GGUF';
 const TIMEOUT_MS = 3_600_000;
 const SCRIPT_DIR = fileURLToPath(new URL('../voices/scripts/', import.meta.url));
 const RESULTS_DIR = fileURLToPath(new URL('../results/', import.meta.url));
 const OUTPUT_FOLDER = 'stability';
-const CASES = [
-  { id: '2host-2min', hosts: 2, script: 'two-host-2min.json' },
-  { id: '4host-2min', hosts: 4, script: 'four-host-2min.json' },
-] as const;
-const VALID_IDS = CASES.flatMap(({ id }) => planStabilityVariants().map(({ id: variant }) => `${id}-${variant}`));
-
-function parseOnly(args: string[]): string | undefined {
-  if (args.length === 0) return undefined;
-  if (args.length !== 2 || args[0] !== '--only' || !VALID_IDS.includes(args[1]!)) {
-    throw new Error(`usage: voices:stability [--only ${VALID_IDS[0]}]`);
-  }
-  return args[1];
-}
-
 function localDate(now: Date): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
@@ -48,11 +34,12 @@ async function render(
   executable: string,
   modelDir: string,
   env: NodeJS.ProcessEnv,
+  tag?: string,
 ): Promise<StabilityRender> {
-  const renderId = `${testCase.id}-${variant.id}`;
+  const renderId = stabilityRenderId(testCase.id, variant.id, tag);
   const turns = JSON.parse(readFileSync(join(SCRIPT_DIR, testCase.script), 'utf8')) as DialogueTurn[];
   const text = toVibeVoiceText(turns, testCase.voices.map(({ name }) => name));
-  const outputPath = join(config.workDir, 'voices', OUTPUT_FOLDER, `${renderId}.wav`);
+  const outputPath = join(config.workDir, 'voices', OUTPUT_FOLDER, stabilityRenderFileName(testCase.id, variant.id, tag));
   const samples = variant.trimReferences
     ? copyTrimmedReferences(planTrimmedReferences(testCase.voiceSamples, join(config.workDir, 'voices', OUTPUT_FOLDER, 'trimmed'), 10))
     : testCase.voiceSamples;
@@ -109,17 +96,23 @@ async function render(
 }
 
 async function main(): Promise<void> {
-  const only = parseOnly(process.argv.slice(2));
+  const options = parseStabilityArgs(process.argv.slice(2));
   const config = loadConfig();
   const engine = readLock().engines['audio.cpp'];
   if (!engine) throw new Error('audio.cpp is missing from runtimes.lock.json; run npm run engines:install');
   const executable = join(config.runtimesDir, engine.exe);
-  const modelDir = join(config.modelsDir, 'audio', MODEL_FOLDER);
+  const modelDir = options.model
+    ? isAbsolute(options.model) ? options.model : join(config.modelsDir, 'audio', options.model)
+    : join(config.modelsDir, 'audio', MODEL_FOLDER);
   const libraryDir = join(config.workDir, 'voices', 'library');
   const cataloguePath = join(libraryDir, 'catalogue.json');
-  for (const path of [executable, modelDir, cataloguePath]) if (!existsSync(path)) throw new Error(`required file not found: ${path}`);
-  const catalogue = JSON.parse(readFileSync(cataloguePath, 'utf8')) as { voices: Array<{ id: string; name: string; reference: string }> };
-  const planned = planHostCases(catalogue, libraryDir).filter(({ id }) => CASES.some((entry) => entry.id === id));
+  for (const path of [executable, modelDir, ...(options.voices === 'library' ? [cataloguePath] : [])]) {
+    if (!existsSync(path)) throw new Error(`required file not found: ${path}`);
+  }
+  const catalogue = options.voices === 'library'
+    ? JSON.parse(readFileSync(cataloguePath, 'utf8')) as { voices: Array<{ id: string; name: string; reference: string }> }
+    : { voices: [] };
+  const planned = planStabilityHostCases(catalogue, libraryDir, join(config.workDir, 'voices', 'hosts-provisional'), options.voices);
   for (const testCase of planned) {
     if (!existsSync(join(SCRIPT_DIR, testCase.script))) throw new Error(`required script not found: ${testCase.script}`);
     for (const sample of testCase.voiceSamples) if (!existsSync(sample)) throw new Error(`required Voice reference not found: ${sample}`);
@@ -128,11 +121,15 @@ async function main(): Promise<void> {
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'PATH';
   env[pathKey] = [...engine.dllDirs.map((dir) => join(config.runtimesDir, dir)), dirname(executable), env[pathKey]].filter(Boolean).join(';');
   const variants = planStabilityVariants();
-  const queue = planned.flatMap((testCase) => variants.map((variant) => ({ testCase, variant })))
-    .filter(({ testCase, variant }) => only === undefined || only === `${testCase.id}-${variant.id}`);
+  const queue = planned.flatMap((testCase) => variants
+    .filter((variant) => options.variants === undefined || options.variants.includes(variant.id))
+    .map((variant) => ({ testCase, variant })))
+    .filter(({ testCase, variant }) => options.only === undefined || stabilityRenderId(testCase.id, variant.id) === options.only);
   const incoming: StabilityRender[] = [];
   for (const { testCase, variant } of queue) {
-    const record = await render(testCase, variant, config, executable, modelDir, env);
+    const record = await render(testCase, variant, config, executable, modelDir, env, options.tag);
+    record.model = modelDir;
+    record.tag = options.tag ?? null;
     incoming.push(record);
     console.log(JSON.stringify({ id: record.id, error: record.error }));
   }
