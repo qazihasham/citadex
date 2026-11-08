@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "engines:install": "tsx scripts/engines-install.ts",
-    "smoke:vram": "tsx scripts/smoke-vram.ts"
+    "smoke:vram": "tsx scripts/smoke-vram.ts",
+    "smoke:llama": "tsx scripts/smoke-llama.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
