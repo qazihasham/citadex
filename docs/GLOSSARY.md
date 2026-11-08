@@ -88,3 +88,41 @@ _Avoid_: fact-check, audit
 **Interactive Board**:
 An Artifact of movable, editable cards (text, figures, links), started blank or filled by the AI from the Sources. It covers mind maps, infographics and ideation canvases.
 _Avoid_: infographic, mind map, canvas, board (alone)
+
+### Podcasts
+
+**Host**:
+A speaking slot in a podcast, numbered Host 1 to Host 4. Each Host has a Voice and a Role, and Hosts call each other by their Voice's name.
+_Avoid_: speaker, persona, character
+
+**Voice**:
+One entry in the Voice library: a fixed name, a one-line description and a sample clip the user can preview, in which the Voice says its name. A Voice appears at most once in a Line-up.
+_Avoid_: speaker, voice model
+
+**Voice library**:
+The built-in set of Voices that Hosts are chosen from.
+_Avoid_: voice bank, voice list
+
+**Role**:
+What a Host does in the conversation, such as leading and explaining, or asking the listener's questions. A Role is a name plus one or two sentences of instructions that shape only tone and focus; grounding rules always win over them. Roles are kept in Settings, where the user can add, edit and delete them, and restore a predefined Role to its default instructions. There can be more Roles than Hosts, and a Line-up can use a Role more than once.
+_Avoid_: persona, character, job
+
+**Predefined Role**:
+A Role that ships with Citadex, with recommended instructions: Lead, Curious co-host, Skeptic, Practitioner, Connector and Summariser. The user can edit or delete it, restore its default instructions, or bring back all deleted ones.
+_Avoid_: built-in role, preset role, template
+
+**Role instructions**:
+The one or two sentences that tell a Host how to behave. About 300 characters is recommended, not enforced.
+_Avoid_: role prompt, system prompt
+
+**Line-up**:
+The Hosts in one podcast, each with its Voice and Role. Each podcast can change it, and the podcast Artifact keeps a copy of the Line-up it used, Role instructions included.
+_Avoid_: cast, host settings
+
+**Default Line-up**:
+The Line-up kept in Settings that every new podcast starts from: a Host count (2 unless changed) and a Voice and Role for each of the four Host slots. It starts as Host 1 = Lead and Host 2 = Curious co-host, then Host 3 = Skeptic and Host 4 = Practitioner.
+_Avoid_: default hosts, preset
+
+**Presenter**:
+The one speaker in a video. Not a Host.
+_Avoid_: narrator, host

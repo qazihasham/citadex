@@ -11,7 +11,7 @@ One PhD student on one Windows PC, from year 1 to the defense. They need one pri
 - **Library:** every Source (PDF, DOCX, PPTX, XLSX) is held once. Auto titles, bibliographic details, BibTeX import and export, duplicate detection, Source tags.
 - **Organising:** Notebooks use Sources from the Library; Projects group Notebooks; Notebook tags; Trash.
 - **Grounded chat:** many Chats per Notebook, each with its own Source selection. Answers cite exact passages; a citation opens the page with the passage highlighted.
-- **Podcasts:** 2–3 hosts; formats Deep Dive, Brief, Debate, Critique, Lecture, Interview; custom length up to long-form. Must not sound AI-generated.
+- **Podcasts:** 2–4 Hosts, each with a Voice from a built-in Voice library (with preview) and a Role the user can define; Hosts call each other by name; the most Hosts allowed depends on the machine's measured limits; formats Deep Dive, Brief, Debate, Critique, Lecture, Interview; custom length up to long-form. Must not sound AI-generated.
 - **Pause-and-ask:** pause a podcast, ask in its linked Chat; the answer knows the current moment and cites Sources.
 - **Videos:** one presenter, whiteboard look with energetic colour accents and Source figures; 16:9 and 9:16; MP4 plus an interactive HTML player.
 - **Slides:** PPTX, PDF and HTML, using Source figures where they fit.
@@ -35,7 +35,7 @@ One PhD student on one Windows PC, from year 1 to the defense. They need one pri
 ## v1 is done when
 
 1. Importing 1–30 mixed Sources works, and grounded chat is usable within 10 minutes of the import finishing.
-2. One click makes a 15-minute, 2–3 host podcast in about 30 minutes, with a verification report showing zero unsupported claims.
+2. One click makes a 15-minute, 2–4 Host podcast in about 30 minutes, with a verification report showing zero unsupported claims.
 3. One click makes a 5-minute whiteboard video in 16:9 and 9:16 in about 30 minutes.
 4. Slides, quiz, flashcards and Interactive Boards are made from a Notebook's Sources.
 5. Pause-and-ask returns a cited answer that knows the current podcast moment.

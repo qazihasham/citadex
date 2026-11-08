@@ -13,6 +13,9 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Tag filtering, search and drill-down (important, v2).** Combine Source tags and Notebook tags in filters, search inside tagged Sources and Notebooks, and drill down by tag. v1 only creates and applies tags. Added 2026-11-08.
 - **Data Table (literature matrix), strong M3 candidate.** An Artifact of rows and columns the user defines freely (for example one row per Source, columns such as Method, Dataset, N, Findings), edited by hand. Later, an option for the AI to fill cells, each with a citation. Added 2026-11-08.
 - **More Source types** from the old Add sources mockup: copied text, websites, video links, books and textbooks, cloud drive. Web-based types clash with the fully-offline rule and need an owner decision first. Added 2026-11-08.
+- **Design a new Voice from a description.** The user describes a voice in words and the app makes a new Voice for the Voice library (Qwen3-TTS VoiceDesign). Added 2026-11-08.
+- **Rename a Voice.** Needs a new preview clip, since the clip says the name. Added 2026-11-08.
+- **Clone a Voice from a recording.** The user imports a short clip and gets a new Voice from it. Added 2026-11-08.
 - **Export a whole Notebook** as one archive that another Citadex user can import. For the open-source release. Added 2026-11-08.
 
 ## Phase 2 (carried over from the planning kit)

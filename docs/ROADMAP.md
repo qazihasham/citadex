@@ -11,6 +11,7 @@ Acceptance:
 - [ ] Model load time is measured from C: (NVMe) and D: (HDD).
 - [ ] LLM: Gemma 4 12B and Qwen3.5-9B each have prompt and generation tok/s and peak VRAM at 8K and 16K context recorded, plus a small grounding check on the golden set. A winner is chosen.
 - [x] Podcast voices: the same 2-minute, 2-host script is voiced with MOSS-TTSD and VibeVoice 1.5B; peak VRAM is measured on a script of 10 minutes or more. **Owner's listening verdict recorded (human gate).**
+- [ ] More Hosts: a 4-Host script is voiced with VibeVoice 1.5B and its peak VRAM measured. **Owner checks the four Voices stay distinct (human gate).** The result sets the most Hosts the app allows on this machine.
 - [ ] Parsing: one PDF, DOCX, PPTX and XLSX from the owner parse to structured text with page or slide numbers; equations come out as LaTeX; PDF figures are extracted at full resolution; time per file on CPU recorded.
 - [ ] Embeddings: EmbeddingGemma 2 and Qwen3-Embedding-0.6B compared on golden-set questions. A winner is chosen.
 - [ ] End to end: one paper → claim ledger → 5-minute grounded script → verification report → audio. Stage timings recorded and a 15-minute episode projected.
@@ -30,7 +31,8 @@ Acceptance:
 - [ ] Import PDF, DOCX, PPTX and XLSX into the Library with per-file progress. Identical files become one Source. Auto titles work in all three layers, falling back to the filename. Chat is usable within 10 minutes of importing up to 30 Sources.
 - [ ] Notebook screen: Sources panel with Search your Library; Chats section with New chat; the two sections are resizable; each Chat keeps its own Source selection.
 - [ ] Answers cite passages; a citation opens the Source at the right page with the passage highlighted.
-- [ ] Studio: Deep Dive Audio with length choice and Studio Source selection gives audio, a transcript with citations, and a verification report. A 15-minute episode meets the time target agreed in M0.
+- [ ] Studio: Deep Dive Audio with length choice, a Line-up (2–4 Hosts, each with a Voice from the Voice library, previewable, and a Role) and Studio Source selection gives audio, a transcript with citations, and a verification report. A 15-minute episode meets the time target agreed in M0.
+- [ ] Settings: the default Line-up, and the Roles screen (list, add, edit, delete, restore a predefined Role to its default, restore all). Host counts the machine can't run are shown greyed out with the reason.
 - [ ] The grounding eval in `GROUNDING.md` runs with one command and meets its targets.
 - [ ] Jobs survive an app restart or engine crash and resume from the last completed stage.
 - [ ] Peak VRAM ≤ 10.5 GB across a full import and podcast run (measured).
