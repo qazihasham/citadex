@@ -9,7 +9,7 @@ The current pick for each slot. Every pick is a **Hypothesis** until M0 (or the 
 | LLM (chat, scripts, figures) | Gemma 4 12B QAT Q4_0 + projector (7.2 GB) | Qwen3.5-9B Q5_K_M + projector (7.5 GB) | llama.cpp | Hypothesis, M0. Speed and VRAM measured: both pass; Qwen faster and lighter. Quality check (CIT-13) pending | `docs/benchmarks/M0.md` (CIT-8, CIT-19) |
 | Embeddings | EmbeddingGemma 2 Q8_0 (text and images in one index) | Qwen3-Embedding-0.6B Q8_0 | llama.cpp, CPU | Hypothesis, M0 | — |
 | Reranker | Qwen3-Reranker-0.6B, or rerank with the LLM | — | llama.cpp | Hypothesis, M1. Not downloaded | — |
-| Podcast voices | MOSS-TTSD q4_k, f16 heads (10.2 GB) | VibeVoice 1.5B Q8_0 (3.2 GB) | audio.cpp | Hypothesis, M0. MOSS is near the VRAM limit and drifts between speakers | — |
+| Podcast voices | MOSS-TTSD q4_k, f16 heads (10.2 GB) | VibeVoice 1.5B Q8_0 (3.2 GB) | audio.cpp | Hypothesis, M0. MOSS measured over the VRAM rule (11.6 GB peak on 2 min; 10-minute render timed out after 60 min). VibeVoice measurement (CIT-22) and listening (CIT-23) pending | `docs/benchmarks/M0.md` (CIT-21) |
 | Presenter voice | Bake-off: Qwen3-TTS 1.7B, Ming-3.0-TTS-0.5B, VoxCPM2, Chatterbox Turbo | Phonon-31M (CPU fallback) | audio.cpp | Hypothesis, M2 spike | — |
 | Voice design (one-time) | Qwen3-TTS 1.7B VoiceDesign: make 3–4 original voices, keep the clips, delete the model | — | audio.cpp | Hypothesis | — |
 | Script-to-audio timing | Qwen3-ForcedAligner-0.6B Q8_0 | — | audio.cpp | Hypothesis, M3 | — |
