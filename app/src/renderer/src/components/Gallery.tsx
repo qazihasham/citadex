@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
 import { Icon } from './Icon'
@@ -18,6 +18,7 @@ import { CardGrid } from './CardGrid'
 import { EmptyState } from './EmptyState'
 import { NotebookCard } from './NotebookCard'
 import { ProjectCard } from './ProjectCard'
+import { ColorPicker } from './ColorPicker'
 
 const galleryVoices = [
   { id: 'maya', name: 'Maya', description: 'Warm and measured' },
@@ -30,10 +31,12 @@ export function Gallery() {
   const [collapsed, setCollapsed] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [playingVoice, setPlayingVoice] = useState<string | null>('theo')
+  const [projectHue, setProjectHue] = useState<ComponentProps<typeof ColorPicker>['value']>('project-ocean')
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-appbar"><h2 className="m-0 text-base font-semibold" id="gallery-appbar">AppBar</h2><AppBar tabs={<div className="flex min-w-max items-center gap-2"><Button variant="tonal" size="sm">Home</Button><Button variant="ghost" size="sm">Library</Button><Button variant="ghost" size="sm">Settings</Button></div>} search={<TextField label="Search your Library" placeholder="Search notebooks" />} end={<IconButton icon="settings" label="Settings" />} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-appicon"><h2 className="m-0 text-base font-semibold" id="gallery-appicon">AppIcon</h2><div className="flex flex-wrap items-end gap-3"><AppIcon size="sm" color="cobalt" /><AppIcon size="md" color="project-pine" /><AppIcon size="lg" color="project-ocean" /></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-color-picker"><h2 className="m-0 text-base font-semibold" id="gallery-color-picker">ColorPicker</h2><div className="flex items-center gap-3"><ColorPicker value={projectHue} label="Project colour" onChange={setProjectHue} /><ColorPicker value="project-pine" label="Disabled Project colour" onChange={() => {}} disabled /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-cards"><h2 className="m-0 text-base font-semibold" id="gallery-cards">NotebookCard, ProjectCard and CardGrid</h2><CardGrid><NotebookCard title="Cognitive science" meta="Mar 18, 2026 · 1 source" color="project-pine" href="#cognitive-science" /><NotebookCard title="Notes outside a Project" meta="Updated today · 3 sources" href="#unassigned" /><ProjectCard title="Research methods" count={3} updated="2h ago" description="Studies of learning and cognition." color="project-ocean" pattern="rings" href="#research" /><ProjectCard title="Language learning" count={1} color="project-plum" pattern="tiles" href="#language" /><ProjectCard title="Human computer interaction" count={8} meta="Updated yesterday" color="project-moss" pattern="arches" href="#hci" /></CardGrid></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-empty-state"><h2 className="m-0 text-base font-semibold" id="gallery-empty-state">EmptyState</h2><EmptyState icon="search" title="No notebooks yet" action={<Button variant="primary" icon="plus">New notebook</Button>}>Create a Notebook to keep your Sources and Chats together.</EmptyState></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-icon"><h2 className="m-0 text-base font-semibold" id="gallery-icon">Icon</h2><div className="flex flex-wrap items-center gap-2"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>

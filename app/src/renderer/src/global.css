@@ -277,6 +277,15 @@
   to { opacity: 1; scale: 1; }
 }
 
+@utility popover-motion {
+  animation: tooltip-in 150ms cubic-bezier(.23, 1, .32, 1) both;
+  &[data-state='closed'] { animation: none; display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover-motion { animation-name: tooltip-fade; }
+}
+
 @keyframes tooltip-fade {
   from { opacity: 0; }
   to { opacity: 1; }
