@@ -14,6 +14,7 @@
     "voices:design": "tsx scripts/voices-design.ts",
     "voices:presets": "tsx scripts/voices-presets.ts",
     "voices:sheet": "tsx scripts/voices-sheet.ts",
+    "bakeoff:moss": "tsx scripts/bakeoff-moss.ts",
     "smoke:image": "tsx scripts/smoke-image.ts",
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts"
