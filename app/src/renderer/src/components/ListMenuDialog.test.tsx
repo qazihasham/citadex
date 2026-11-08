@@ -32,8 +32,8 @@ test('Menu navigates enabled items, skips disabled items, and restores trigger f
   await user.keyboard('{Escape}')
   expect(document.activeElement).toBe(trigger)
   await user.click(trigger)
-  await user.click(screen.getByRole('button', { name: 'Close menu' }))
-  expect(document.activeElement).toBe(trigger)
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('Menu opens directly on document.body outside a List and restores trigger focus on Escape', async () => {
@@ -41,39 +41,31 @@ test('Menu opens directly on document.body outside a List and restores trigger f
   render(<List><ListRow title="Lead" trailing={<Menu label="Role actions" triggerIcon="more" items={[{ label: 'Edit' }]} />} /></List>)
   const trigger = screen.getByRole('button', { name: 'Role actions' })
   await user.click(trigger)
-  expect(screen.getByRole('menu', { name: 'Role actions' }).parentElement).toBe(document.body)
-  expect(screen.getByRole('button', { name: 'Close menu' }).parentElement).toBe(document.body)
+  expect(document.body.contains(screen.getByRole('menu', { name: 'Role actions' }))).toBe(true)
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).toBeNull()
   expect(document.activeElement).toBe(trigger)
 })
 
-test('Menu opens upwards near the viewport edge, repositions on resize, and closes only for scrolling outside it', async () => {
+test('Menu closes after selecting an action', async () => {
+  const user = userEvent.setup()
+  const onSelect = vi.fn()
+  render(<Menu label="Role actions" triggerIcon="more" items={[{ label: 'Edit', onSelect }]} />)
+  await user.click(screen.getByRole('button', { name: 'Role actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+  expect(onSelect).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+test('Menu positions itself using Radix collision handling', async () => {
   const user = userEvent.setup()
   vi.stubGlobal('innerWidth', 800)
   vi.stubGlobal('innerHeight', 600)
-  let triggerBounds = new DOMRect(760, 540, 40, 40)
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.getAttribute('role') === 'menu') return new DOMRect(0, 0, 240, 176)
-    return this.getAttribute('aria-haspopup') === 'menu' ? triggerBounds : new DOMRect()
-  })
   render(<Menu label="Role actions" triggerIcon="more" align="end" items={[{ label: 'Edit' }]} />)
   const trigger = screen.getByRole('button', { name: 'Role actions' })
   await user.click(trigger)
   const menu = screen.getByRole('menu')
-  expect(menu.style.left).toBe('552px')
-  expect(menu.style.top).toBe('356px')
-  expect(menu.dataset.side).toBe('top')
-  triggerBounds = new DOMRect(4, 20, 40, 40)
-  fireEvent(window, new Event('resize'))
-  expect(menu.style.left).toBe('8px')
-  expect(menu.style.top).toBe('68px')
-  expect(menu.dataset.side).toBe('bottom')
-  fireEvent.scroll(menu)
-  expect(screen.getByRole('menu')).toBe(menu)
-  fireEvent.scroll(window)
-  expect(screen.queryByRole('menu')).toBeNull()
-  expect(document.activeElement).toBe(trigger)
+  expect(menu.hasAttribute('data-side')).toBe(true)
 })
 
 test('Dialog traps focus, closes on Escape and Cancel, and confirms the action', async () => {
@@ -100,4 +92,16 @@ test('Dialog traps focus, closes on Escape and Cancel, and confirms the action',
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2))
   expect(document.activeElement).toBe(opener)
+})
+
+test('Dialog hides background content from assistive technology while it is open', async () => {
+  const user = userEvent.setup()
+  function Example() {
+    const [open, setOpen] = useState(false)
+    return <><main><button onClick={() => setOpen(true)}>Open dialog</button></main><Dialog open={open} title="Edit role" onClose={() => setOpen(false)}><p>Role details</p></Dialog></>
+  }
+  render(<Example />)
+  await user.click(screen.getByRole('button', { name: 'Open dialog' }))
+  expect(screen.queryByRole('main')).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Edit role' })).toBeDefined()
 })

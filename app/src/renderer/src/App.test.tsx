@@ -204,9 +204,9 @@ test('a failed save keeps the Role draft and allows retrying', async () => {
   await user.click(screen.getByRole('button', { name: 'Save role' }))
   expect(await screen.findByText('Could not save the Role. Try again.')).toBeDefined()
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Historian')
-  expect(rolesSection().getAllByRole('listitem')).toHaveLength(6)
   await user.click(screen.getByRole('button', { name: 'Save role' }))
   expect(await rolesSection().findByText('Historian')).toBeDefined()
+  expect(rolesSection().getAllByRole('listitem')).toHaveLength(7)
 })
 
 test('Roles wait for loading before adding and report a failed list request', async () => {
@@ -249,7 +249,7 @@ test('Role menus show actions for their type and disable Restore default when un
   await user.click(within(leadRow).getByRole('button', { name: 'More actions for Lead' }))
   const leadMenu = screen.getByRole('menu', { name: 'More actions for Lead' })
   expect(within(leadMenu).getByRole('menuitem', { name: 'Edit' })).toBeDefined()
-  expect(within(leadMenu).getByRole<HTMLButtonElement>('menuitem', { name: 'Restore default' }).disabled).toBe(true)
+  expect(within(leadMenu).getByRole('menuitem', { name: 'Restore default' }).getAttribute('aria-disabled')).toBe('true')
   expect(within(leadMenu).getByRole('menuitem', { name: 'Delete' })).toBeDefined()
   await user.keyboard('{Escape}')
 

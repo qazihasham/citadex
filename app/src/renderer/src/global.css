@@ -236,6 +236,10 @@
   --text-meta--line-height: 1.45;
 
   --z-index-menu: var(--z-menu);
+  --z-index-dialog: var(--z-dialog);
+  --breakpoint-compact: 600px;
+  --container-measure: var(--measure);
+  --container-menu: 22rem;
 
   --shadow-pop: var(--shadow-pop);
   --shadow-sheet: var(--shadow-sheet);
@@ -281,6 +285,28 @@
 .tooltip-motion[data-state='delayed-open'],
 .tooltip-motion[data-state='instant-open'] {
   animation: tooltip-in 125ms cubic-bezier(.23, 1, .32, 1) both;
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.menu-motion { transform-origin: var(--radix-dropdown-menu-content-transform-origin); animation: menu-in 180ms cubic-bezier(.23, 1, .32, 1) both; }
+.menu-motion[data-state='closed'] { animation: none; }
+
+@keyframes dialog-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialog-sheet-in { from { opacity: 0; transform: translateY(12px) scale(.965); filter: blur(4px); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+
+.dialog-overlay-motion { animation: dialog-overlay-in 220ms ease both; }
+.dialog-content-motion { animation: dialog-sheet-in 300ms cubic-bezier(.23, 1, .32, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-motion, .dialog-overlay-motion, .dialog-content-motion { animation: none; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog-overlay-motion { background: var(--bg); backdrop-filter: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

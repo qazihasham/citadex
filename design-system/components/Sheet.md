@@ -7,3 +7,7 @@ The container for a focused task: a header with a tool icon and title, a scrolli
 - Footer: GenerationEstimate on the left, "Generate later" (`ghost`) and "Generate now" (`primary`, `lg`) on the right; when narrow, the two buttons share a full-width row.
 - Use inside a Dialog when it interrupts a page; inline for a side panel.
 - Outside the Studio (Settings confirmations such as "Delete role?") a Sheet has no tool: leave out `icon` and `color`, keep the title, and use a footer of a ghost "Cancel" and the action Button (`danger` for destructive actions, otherwise `primary`).
+
+## Reference
+
+- **Built on:** shadcn dialog (`app/src/renderer/src/components/ui/dialog.tsx`).
