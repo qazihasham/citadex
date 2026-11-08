@@ -11,8 +11,32 @@ Every Source the user has imported, each held exactly once, whether or not any N
 _Avoid_: collection, corpus, shelf
 
 **Source**:
-One imported document (PDF, DOCX, PPTX or XLSX) in the Library. When it is an academic paper it also carries bibliographic details such as authors, year and DOI.
+One imported document (PDF, DOCX, PPTX or XLSX) in the Library, or a Note the user turned into a Source. When it is an academic paper it also carries Bibliographic details. A Source made from a Note is shown as "Your note" wherever it is cited, so it is never mistaken for a paper.
 _Avoid_: paper (as a separate object), document, file
+
+**Bibliographic details**:
+A Source's citation facts: type, authors, year, venue, volume, issue, pages, DOI, URL and Citation key. Each comes from the user's edit, a BibTeX import, the PDF's own metadata, or the AI reading the first two pages, and is kept only if it appears on those pages word for word. A detail that can't be found stays empty; it is never guessed.
+_Avoid_: metadata, reference, citation
+
+**Citation key**:
+The short name a Source has in BibTeX, such as `ferrara2024large`. Made once and never changed except by the user.
+_Avoid_: bib key, cite key
+
+**Possible duplicate**:
+A Source whose file differs from another's but which is probably the same work: the same DOI, or the same title, first author and year (a preprint and its published version). The user keeps both or replaces the older with the newer. Identical files never become two Sources at all.
+_Avoid_: duplicate (alone), copy
+
+**Enrichment**:
+The background step after a Source is Ready that adds equations as LaTeX, table structure, and figures with their descriptions, then re-indexes the Source. The Source stays usable throughout.
+_Avoid_: processing, post-processing
+
+**Figure description**:
+Text the AI writes about one figure in a Source. It helps find figures and passages, but it is never a citation's quote: claims cite the Source's own words, such as the caption.
+_Avoid_: caption (which is the Source's own text), alt text
+
+**Figure catalogue**:
+Every figure found in a PDF Source, each with its full-resolution image, page, position, caption and Figure description.
+_Avoid_: image list, gallery
 
 **Source title**:
 The name a Source is shown by. The first of these that exists wins: a title the user set; the title the AI finds on the first two pages, kept only if it appears there word for word; the title the parser finds; the title in the file's properties; the original filename. The stored file is never renamed.
@@ -62,6 +86,10 @@ Copy to Notebook, then remove the Source from the Notebook it came from.
 **Remove from Notebook**:
 Taking a Source out of a Notebook. The Source stays in the Library.
 _Avoid_: delete (which means sending to Trash)
+
+**Delete from Library**:
+Sending a Source to Trash. It leaves every Notebook that uses it, and comes back to those Notebooks if restored within 30 days. The user's own file outside the Library is never touched.
+_Avoid_: remove
 
 ### Chats, Notes and Artifacts
 
