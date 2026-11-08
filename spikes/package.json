@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "engines:install": "tsx scripts/engines-install.ts",
     "smoke:vram": "tsx scripts/smoke-vram.ts",
-    "smoke:llama": "tsx scripts/smoke-llama.ts"
+    "smoke:llama": "tsx scripts/smoke-llama.ts",
+    "smoke:audio": "tsx scripts/smoke-audio.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
