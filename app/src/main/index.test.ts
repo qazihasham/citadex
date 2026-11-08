@@ -58,7 +58,7 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
     const role = handlers.get('roles:add')!({}, { name: 'Historian', instructions: '' })
     expect(role).toMatchObject({ name: 'Historian', predefined: false })
     expect(handlers.has('roles:update')).toBe(true)
-    expect(handlers.get('voices:list')!({})).toHaveLength(7)
+    expect((handlers.get('voices:list')!({}) as { id: string }[]).map(({ id }) => id)).toEqual(['theo', 'maya', 'ethan', 'isla', 'sam', 'nora', 'oliver', 'jess'])
     expect(handlers.get('line-up:get-default')!({})).toMatchObject({ hostCount: 2 })
     expect(handlers.get('line-up:host-count-options')!({})).toEqual([{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }])
     expect(readGpuMemory).toHaveBeenCalledOnce()
