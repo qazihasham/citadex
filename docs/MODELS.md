@@ -6,7 +6,7 @@ The current pick for each slot. Every pick is a **Hypothesis** until M0 (or the 
 
 | Slot | Pick | Challenger | Engine | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| LLM (chat, scripts, figures) | Gemma 4 12B QAT Q4_0 + projector (7.2 GB) | Qwen3.5-9B Q5_K_M + projector (7.5 GB) | llama.cpp | Hypothesis, M0 | — |
+| LLM (chat, scripts, figures) | Gemma 4 12B QAT Q4_0 + projector (7.2 GB) | Qwen3.5-9B Q5_K_M + projector (7.5 GB) | llama.cpp | Hypothesis, M0. Speed and VRAM measured: both pass; Qwen faster and lighter. Quality check (CIT-13) pending | `docs/benchmarks/M0.md` (CIT-8, CIT-19) |
 | Embeddings | EmbeddingGemma 2 Q8_0 (text and images in one index) | Qwen3-Embedding-0.6B Q8_0 | llama.cpp, CPU | Hypothesis, M0 | — |
 | Reranker | Qwen3-Reranker-0.6B, or rerank with the LLM | — | llama.cpp | Hypothesis, M1. Not downloaded | — |
 | Podcast voices | MOSS-TTSD q4_k, f16 heads (10.2 GB) | VibeVoice 1.5B Q8_0 (3.2 GB) | audio.cpp | Hypothesis, M0. MOSS is near the VRAM limit and drifts between speakers | — |

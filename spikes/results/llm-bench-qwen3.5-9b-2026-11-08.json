@@ -1,0 +1,127 @@
+{
+  "spike": "llm-bench-qwen3.5-9b",
+  "date": "2026-11-08",
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4070",
+    "driver": "595.79"
+  },
+  "measurements": {
+    "model": "D:\\Desktop\\Local NotebookLM\\models\\llm\\qwen3.5-9b\\Qwen3.5-9B-Q5_K_M.gguf",
+    "mmproj": "D:\\Desktop\\Local NotebookLM\\models\\llm\\qwen3.5-9b\\mmproj-F16.gguf",
+    "seed": 481516,
+    "contexts": [
+      {
+        "contextSize": 8192,
+        "medians": {
+          "timeToReadyMs": 6593.1993,
+          "promptTokensPerSecond": 3819.750236580549,
+          "generationTokensPerSecond": 65.26469568991949,
+          "peakVramDeltaMiB": 7316
+        },
+        "runs": [
+          {
+            "commandLine": "\"C:\\\\Citadex\\\\runtimes\\\\llama.cpp\\\\b12192\\\\llama-server.exe\" \"-m\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\Qwen3.5-9B-Q5_K_M.gguf\" \"--mmproj\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\mmproj-F16.gguf\" \"-ngl\" \"99\" \"-c\" \"8192\" \"--host\" \"127.0.0.1\" \"--port\" \"57608\" \"--no-webui\" \"--reasoning\" \"off\" \"-np\" \"1\" \"--no-cache-prompt\"",
+            "timeToReadyMs": 42968.9677,
+            "requestedPromptTokens": 6971,
+            "promptTokens": 6983,
+            "promptTokensPerSecond": 3236.4589440606596,
+            "predictedTokens": 256,
+            "generationTokensPerSecond": 60.59979538657322,
+            "baselineVramMiB": 1041,
+            "peakVramDeltaMiB": 7314,
+            "peakVramMiB": 8355,
+            "flashAttention": "auto (llama-server default; resolved value not logged)",
+            "flags": [],
+            "serverStopped": true
+          },
+          {
+            "commandLine": "\"C:\\\\Citadex\\\\runtimes\\\\llama.cpp\\\\b12192\\\\llama-server.exe\" \"-m\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\Qwen3.5-9B-Q5_K_M.gguf\" \"--mmproj\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\mmproj-F16.gguf\" \"-ngl\" \"99\" \"-c\" \"8192\" \"--host\" \"127.0.0.1\" \"--port\" \"57783\" \"--no-webui\" \"--reasoning\" \"off\" \"-np\" \"1\" \"--no-cache-prompt\"",
+            "timeToReadyMs": 6593.1993,
+            "requestedPromptTokens": 6971,
+            "promptTokens": 6983,
+            "promptTokensPerSecond": 3819.750236580549,
+            "predictedTokens": 256,
+            "generationTokensPerSecond": 65.26469568991949,
+            "baselineVramMiB": 1040,
+            "peakVramDeltaMiB": 7316,
+            "peakVramMiB": 8356,
+            "flashAttention": "auto (llama-server default; resolved value not logged)",
+            "flags": [],
+            "serverStopped": true
+          },
+          {
+            "commandLine": "\"C:\\\\Citadex\\\\runtimes\\\\llama.cpp\\\\b12192\\\\llama-server.exe\" \"-m\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\Qwen3.5-9B-Q5_K_M.gguf\" \"--mmproj\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\mmproj-F16.gguf\" \"-ngl\" \"99\" \"-c\" \"8192\" \"--host\" \"127.0.0.1\" \"--port\" \"57811\" \"--no-webui\" \"--reasoning\" \"off\" \"-np\" \"1\" \"--no-cache-prompt\"",
+            "timeToReadyMs": 4229.948599999996,
+            "requestedPromptTokens": 6971,
+            "promptTokens": 6983,
+            "promptTokensPerSecond": 4092.519182035347,
+            "predictedTokens": 256,
+            "generationTokensPerSecond": 65.38967889308351,
+            "baselineVramMiB": 1039,
+            "peakVramDeltaMiB": 7316,
+            "peakVramMiB": 8355,
+            "flashAttention": "auto (llama-server default; resolved value not logged)",
+            "flags": [],
+            "serverStopped": true
+          }
+        ]
+      },
+      {
+        "contextSize": 16384,
+        "medians": {
+          "timeToReadyMs": 4502.7774999999965,
+          "promptTokensPerSecond": 4034.752328035929,
+          "generationTokensPerSecond": 62.93744610209886,
+          "peakVramDeltaMiB": 7580
+        },
+        "runs": [
+          {
+            "commandLine": "\"C:\\\\Citadex\\\\runtimes\\\\llama.cpp\\\\b12192\\\\llama-server.exe\" \"-m\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\Qwen3.5-9B-Q5_K_M.gguf\" \"--mmproj\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\mmproj-F16.gguf\" \"-ngl\" \"99\" \"-c\" \"16384\" \"--host\" \"127.0.0.1\" \"--port\" \"57833\" \"--no-webui\" \"--reasoning\" \"off\" \"-np\" \"1\" \"--no-cache-prompt\"",
+            "timeToReadyMs": 5258.252299999993,
+            "requestedPromptTokens": 13966,
+            "promptTokens": 13978,
+            "promptTokensPerSecond": 4043.550467577107,
+            "predictedTokens": 256,
+            "generationTokensPerSecond": 62.93744610209886,
+            "baselineVramMiB": 1039,
+            "peakVramDeltaMiB": 7580,
+            "peakVramMiB": 8619,
+            "flashAttention": "auto (llama-server default; resolved value not logged)",
+            "flags": [],
+            "serverStopped": true
+          },
+          {
+            "commandLine": "\"C:\\\\Citadex\\\\runtimes\\\\llama.cpp\\\\b12192\\\\llama-server.exe\" \"-m\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\Qwen3.5-9B-Q5_K_M.gguf\" \"--mmproj\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\mmproj-F16.gguf\" \"-ngl\" \"99\" \"-c\" \"16384\" \"--host\" \"127.0.0.1\" \"--port\" \"57858\" \"--no-webui\" \"--reasoning\" \"off\" \"-np\" \"1\" \"--no-cache-prompt\"",
+            "timeToReadyMs": 4490.083400000003,
+            "requestedPromptTokens": 13966,
+            "promptTokens": 13978,
+            "promptTokensPerSecond": 4034.752328035929,
+            "predictedTokens": 256,
+            "generationTokensPerSecond": 62.954926494568475,
+            "baselineVramMiB": 1039,
+            "peakVramDeltaMiB": 7580,
+            "peakVramMiB": 8619,
+            "flashAttention": "auto (llama-server default; resolved value not logged)",
+            "flags": [],
+            "serverStopped": true
+          },
+          {
+            "commandLine": "\"C:\\\\Citadex\\\\runtimes\\\\llama.cpp\\\\b12192\\\\llama-server.exe\" \"-m\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\Qwen3.5-9B-Q5_K_M.gguf\" \"--mmproj\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\llm\\\\qwen3.5-9b\\\\mmproj-F16.gguf\" \"-ngl\" \"99\" \"-c\" \"16384\" \"--host\" \"127.0.0.1\" \"--port\" \"57878\" \"--no-webui\" \"--reasoning\" \"off\" \"-np\" \"1\" \"--no-cache-prompt\"",
+            "timeToReadyMs": 4502.7774999999965,
+            "requestedPromptTokens": 13966,
+            "promptTokens": 13978,
+            "promptTokensPerSecond": 4018.5754900244283,
+            "predictedTokens": 256,
+            "generationTokensPerSecond": 62.33883577457104,
+            "baselineVramMiB": 1039,
+            "peakVramDeltaMiB": 7582,
+            "peakVramMiB": 8621,
+            "flashAttention": "auto (llama-server default; resolved value not logged)",
+            "flags": [],
+            "serverStopped": true
+          }
+        ]
+      }
+    ]
+  }
+}
