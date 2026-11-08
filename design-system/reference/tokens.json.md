@@ -624,6 +624,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Maximum width of page content; centred beyond it."
       },
       {
+        "name": "card-min",
+        "value": "15rem",
+        "usage": "Minimum column width of a CardGrid (NotebookCards, ProjectCards)."
+      },
+      {
+        "name": "appbar-blur",
+        "value": "20px",
+        "usage": "Backdrop blur behind the translucent app bar; none under reduced transparency."
+      },
+      {
         "name": "measure",
         "value": "45rem",
         "usage": "Maximum width of reading text and the chat column (about 72 characters)."

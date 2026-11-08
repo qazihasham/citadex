@@ -104,6 +104,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --bp-compact: 600px;
   --bp-medium: 1024px;
   --content-max: 1440px;
+  --card-min: 15rem;
+  --appbar-blur: 20px;
   --measure: 45rem;
   --panel-rail: 56px;
   --panel-min: 280px;

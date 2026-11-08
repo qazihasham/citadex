@@ -1,10 +1,10 @@
 import {
-  ArrowLeft, Check, ChevronDown, ChevronRight, CircleX, Ellipsis, Image, PanelLeft, PanelRight,
-  LoaderCircle, Pause, Pencil, Play, Plus, Settings, Square, Trash2, TriangleAlert, X,
+  ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, CircleX, Ellipsis, Image, NotebookText, PanelLeft, PanelRight,
+  LoaderCircle, Pause, Pencil, Play, Plus, Search, Settings, Square, Trash2, TriangleAlert, X,
   type LucideIcon,
 } from 'lucide-react'
 
-export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'loader'] as const
+export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'loader', 'notebook', 'book', 'search'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 const icons: Record<IconName, LucideIcon> = {
@@ -12,6 +12,7 @@ const icons: Record<IconName, LucideIcon> = {
   'chevron-down': ChevronDown, 'chevron-right': ChevronRight, close: X, edit: Pencil, img: Image,
   more: Ellipsis, 'panel-left': PanelLeft, 'panel-right': PanelRight, pause: Pause, play: Play,
   settings: Settings, stop: Square, trash: Trash2, 'x-circle': CircleX, loader: LoaderCircle,
+  notebook: NotebookText, book: BookOpen, search: Search,
 }
 
 type IconProps = { name: IconName; size?: 16 | 18 | 20 | 24; label?: string; className?: string }

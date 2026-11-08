@@ -103,6 +103,8 @@
   --bp-compact: 600px;
   --bp-medium: 1024px;
   --content-max: 1440px;
+  --card-min: 15rem;
+  --appbar-blur: 20px;
   --measure: 45rem;
   --panel-rail: 56px;
   --panel-min: 280px;
@@ -237,6 +239,7 @@
   --z-index-menu: var(--z-menu);
   --z-index-dialog: var(--z-dialog);
   --breakpoint-compact: 600px;
+  --breakpoint-medium: 1024px;
   --container-measure: var(--measure);
   --container-content-max: var(--content-max);
   --container-panel: var(--panel-w);
@@ -336,6 +339,91 @@
 
 :where(*, *::before, *::after) {
   box-sizing: border-box;
+}
+
+@utility card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+  gap: var(--space-3);
+}
+
+@utility card-press {
+  &:active { transform: scale(.985); }
+  &:has(button:active) { transform: none; }
+  @variant motion-reduce {
+    &:active, &:has(button:active) { transform: none; }
+  }
+}
+
+@utility app-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'brand tabs search end';
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-6);
+  padding-left: max(var(--space-6), env(safe-area-inset-left));
+  padding-right: max(var(--space-6), env(safe-area-inset-right));
+  background: var(--chrome);
+  -webkit-backdrop-filter: blur(var(--appbar-blur)) saturate(160%);
+  backdrop-filter: blur(var(--appbar-blur)) saturate(160%);
+  @variant max-medium {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand search end' 'tabs tabs tabs';
+  }
+  @variant max-compact {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'brand end' 'tabs tabs' 'search search';
+    padding: var(--space-2) var(--space-4);
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility app-bar-brand {
+  grid-area: brand;
+}
+
+@utility app-bar-tabs {
+  grid-area: tabs;
+  min-width: 0;
+  @variant max-medium { overflow-x: auto; }
+  @variant max-compact { mask-image: linear-gradient(to right, black 90%, transparent); }
+}
+
+@utility app-bar-search {
+  grid-area: search;
+  display: flex;
+  min-width: 0;
+  width: 20rem;
+  @variant max-medium {
+    width: auto;
+    justify-content: flex-end;
+  }
+  @variant max-compact {
+    width: 100%;
+    justify-content: flex-start;
+    & > * {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+}
+
+@utility app-bar-end {
+  grid-area: end;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .cx-text-display {

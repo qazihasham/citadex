@@ -17,3 +17,11 @@ test('uses the shared Citadex icon stroke width for every icon', () => {
   const { container } = render(<Icon name="settings" />)
   expect(container.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.75')
 })
+
+test.each([
+  ['notebook', 'lucide-notebook-text'],
+  ['book', 'lucide-book-open'],
+] as const)('renders the specified glyph for %s', (name, glyphClass) => {
+  const { container } = render(<Icon name={name} />)
+  expect(container.querySelector('svg')?.classList.contains(glyphClass)).toBe(true)
+})
