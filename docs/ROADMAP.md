@@ -10,7 +10,7 @@ Acceptance:
 - [ ] llama.cpp, audio.cpp and stable-diffusion.cpp Windows CUDA builds are downloaded to C:, checksummed, pinned, and each runs once.
 - [ ] Model load time is measured from C: (NVMe) and D: (HDD).
 - [ ] LLM: Gemma 4 12B and Qwen3.5-9B each have prompt and generation tok/s and peak VRAM at 8K and 16K context recorded, plus a small grounding check on the golden set. A winner is chosen.
-- [ ] Podcast voices: the same 2-minute, 2-host script is voiced with MOSS-TTSD and VibeVoice 1.5B; peak VRAM is measured on a script of 10 minutes or more. **Owner's listening verdict recorded (human gate).**
+- [x] Podcast voices: the same 2-minute, 2-host script is voiced with MOSS-TTSD and VibeVoice 1.5B; peak VRAM is measured on a script of 10 minutes or more. **Owner's listening verdict recorded (human gate).**
 - [ ] Parsing: one PDF, DOCX, PPTX and XLSX from the owner parse to structured text with page or slide numbers; equations come out as LaTeX; PDF figures are extracted at full resolution; time per file on CPU recorded.
 - [ ] Embeddings: EmbeddingGemma 2 and Qwen3-Embedding-0.6B compared on golden-set questions. A winner is chosen.
 - [ ] End to end: one paper → claim ledger → 5-minute grounded script → verification report → audio. Stage timings recorded and a 15-minute episode projected.
