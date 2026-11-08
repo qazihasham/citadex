@@ -34,6 +34,7 @@ export interface AppDatabase {
   all(sql: string, ...parameters: (string | number | null)[]): Record<string, unknown>[]
   get(sql: string, ...parameters: (string | number | null)[]): Record<string, unknown> | undefined
   run(sql: string, ...parameters: (string | number | null)[]): void
+  transaction<T>(fn: () => T): T
   close(): void
 }
 
@@ -64,6 +65,17 @@ export function openDatabase(path: string): AppDatabase {
     all: (sql, ...parameters) => database.prepare(sql).all(...parameters),
     get: (sql, ...parameters) => database.prepare(sql).get(...parameters),
     run: (sql, ...parameters) => { database.prepare(sql).run(...parameters) },
+    transaction: (fn) => {
+      database.exec('BEGIN')
+      try {
+        const result = fn()
+        database.exec('COMMIT')
+        return result
+      } catch (error) {
+        database.exec('ROLLBACK')
+        throw error
+      }
+    },
     close: () => database.close(),
   }
 }

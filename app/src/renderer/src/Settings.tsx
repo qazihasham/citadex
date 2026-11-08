@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
-import type { DefaultLineUp, HostCount, Role, Voice } from '../../shared/citadex'
+import type { DefaultLineUp, HostCount, Role, RoleUsage, Voice } from '../../shared/citadex'
 import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField, VoiceRow } from './components'
 import { useVoicePreview } from './useVoicePreview'
+
+function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string }[] {
+  const groups = new Map<string, number[]>()
+  usage.forEach(({ slot, fallbackRole }) => {
+    const slots = groups.get(fallbackRole.name) ?? []
+    slots.push(slot)
+    groups.set(fallbackRole.name, slots)
+  })
+  return [...groups].map(([roleName, slots]) => ({ roleName, slots }))
+}
 
 export function Settings({ onBack }: { onBack: () => void }) {
   const preview = useVoicePreview()
@@ -17,7 +27,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const [saving, setSaving] = useState(false)
   const [nameError, setNameError] = useState<string>()
   const [saveError, setSaveError] = useState<string>()
-  const [deleting, setDeleting] = useState<Role | null>(null)
+  const [deleting, setDeleting] = useState<{ role: Role; usage: RoleUsage[] } | null>(null)
   const [restoringAll, setRestoringAll] = useState(false)
   const [actionError, setActionError] = useState<string>()
 
@@ -79,11 +89,27 @@ export function Settings({ onBack }: { onBack: () => void }) {
     if (!deleting) return
     setActionError(undefined)
     try {
-      await window.citadex.roles.delete(deleting.id)
-      setRoles((current) => current.filter((item) => item.id !== deleting.id))
+      await window.citadex.roles.delete(deleting.role.id)
+      const [lineUp, updatedRoles] = await Promise.all([window.citadex.lineUp.getDefault(), window.citadex.roles.list()])
+      setDefaultLineUp(lineUp)
+      setRoles(updatedRoles)
       setDeleting(null)
-    } catch {
-      setActionError('Could not delete the Role. Try again.')
+    } catch (error) {
+      setActionError(error instanceof Error && error.message.includes('Keep at least one Role: Hosts need one.')
+        ? error.message
+        : 'Could not delete the Role. Try again.')
+    }
+  }
+
+  async function prepareRoleDelete(role: Role) {
+    setActionError(undefined)
+    try {
+      const usage = await window.citadex.roles.usage(role.id)
+      setDeleting({ role, usage })
+    } catch (error) {
+      setActionError(error instanceof Error && error.message.includes('Keep at least one Role: Hosts need one.')
+        ? error.message
+        : 'Could not check which Hosts use the Role. Try again.')
     }
   }
 
@@ -151,7 +177,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
             { label: 'Edit', onSelect: () => editRole(role) },
             ...(role.predefined ? [{ label: 'Restore default', disabled: role.matchesDefaults, onSelect: () => void restoreRoleDefault(role) }] : []),
             { type: 'separator' },
-            { label: 'Delete', danger: true, onSelect: () => { setActionError(undefined); setDeleting(role) } },
+            { label: 'Delete', danger: true, onSelect: () => void prepareRoleDelete(role) },
           ]} />} />
       })}</List>
       <div className="cx-settings-actions">
@@ -167,11 +193,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <TextField label="Instructions" disabled={saving} multiline recommendedLength={300} value={instructions} onChange={(event) => setInstructions(event.currentTarget.value)} />
       {saveError && <p className="cx-text-meta" role="alert">{saveError}</p>}
     </Dialog>}
-    {deleting && <Dialog open alert title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)} footer={<>
+    {deleting && <Dialog open alert title={`Delete ${deleting.role.name}?`} onClose={() => setDeleting(null)} footer={<>
       <Button variant="ghost" onClick={() => setDeleting(null)}>Cancel</Button>
       <Button variant="danger" onClick={() => void deleteRole()}>Delete role</Button>
     </>}>
-      <p className="cx-text-body">{deleting.predefined ? 'You can bring it back with Restore all defaults.' : "This can't be undone."}</p>
+      {deleting.usage.length > 0 && <div className="cx-text-body">{groupRoleUsage(deleting.usage).map(({ slots, roleName }) => {
+        const hosts = slots.length === 1 ? `Host ${slots[0]}` : `Hosts ${slots.slice(0, -1).join(', ')} and ${slots[slots.length - 1]}`
+        return <p key={roleName}>{hosts} {slots.length === 1 ? 'uses' : 'use'} this Role and will switch to {roleName}.</p>
+      })}</div>}
+      {actionError && <p className="cx-text-meta" role="alert">{actionError}</p>}
+      <p className="cx-text-body">{deleting.role.predefined ? 'You can bring it back with Restore all defaults.' : "This can't be undone."}</p>
     </Dialog>}
     {restoringAll && <Dialog open alert title="Restore all defaults?" onClose={() => setRestoringAll(false)} footer={<>
       <Button variant="ghost" onClick={() => setRestoringAll(false)}>Cancel</Button>

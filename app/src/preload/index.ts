@@ -12,6 +12,7 @@ const citadex: Citadex = {
   },
   roles: {
     list: () => ipcRenderer.invoke(rolesChannels.list),
+    usage: (id) => ipcRenderer.invoke(rolesChannels.usage, id),
     add: (input) => ipcRenderer.invoke(rolesChannels.add, input),
     update: (id, input) => ipcRenderer.invoke(rolesChannels.update, id, input),
     delete: (id) => ipcRenderer.invoke(rolesChannels.delete, id),

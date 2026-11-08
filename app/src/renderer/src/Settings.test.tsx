@@ -12,6 +12,8 @@ const voices: Voice[] = [
   { id: 'isla', name: 'Isla', description: 'Warm and articulate', previewUrl: 'citadex-media://voices/isla/preview.wav' },
 ]
 let defaultLineUp: DefaultLineUp
+let roleData: { id: string; name: string; instructions: string; predefined: boolean }[]
+let roleUsage: { slot: 1 | 2 | 3 | 4; fallbackRole: { id: string; name: string } }[]
 
 class FakeAudio extends EventTarget {
   static instances: FakeAudio[] = []
@@ -32,6 +34,13 @@ beforeEach(() => {
     { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
     { slot: 4, voiceId: 'isla', roleId: 'practitioner' },
   ] }
+  roleData = [
+    { id: 'lead', name: 'Lead', instructions: 'Guide the conversation.', predefined: true },
+    { id: 'curious-co-host', name: 'Curious co-host', instructions: 'Ask questions.', predefined: true },
+    { id: 'skeptic', name: 'Skeptic', instructions: 'Question evidence.', predefined: true },
+    { id: 'practitioner', name: 'Practitioner', instructions: 'Connect to practice.', predefined: true },
+  ]
+  roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
     voices: { list: vi.fn(async () => voices) },
     lineUp: {
@@ -45,16 +54,75 @@ beforeEach(() => {
       }),
     },
     roles: {
-      list: vi.fn(async () => [
-        { id: 'lead', name: 'Lead', instructions: 'Guide the conversation.', predefined: true },
-        { id: 'curious-co-host', name: 'Curious co-host', instructions: 'Ask questions.', predefined: true },
-        { id: 'skeptic', name: 'Skeptic', instructions: 'Question evidence.', predefined: true },
-        { id: 'practitioner', name: 'Practitioner', instructions: 'Connect to practice.', predefined: true },
-      ]),
-      add: vi.fn(), update: vi.fn(), delete: vi.fn(), restoreDefault: vi.fn(), restoreAll: vi.fn(),
+      list: vi.fn(async () => structuredClone(roleData)),
+      usage: vi.fn(async () => structuredClone(roleUsage)),
+      add: vi.fn(), update: vi.fn(), delete: vi.fn(async (id) => {
+        roleData = roleData.filter((role) => role.id !== id)
+        defaultLineUp.hosts[0].roleId = 'curious-co-host'
+      }), restoreDefault: vi.fn(), restoreAll: vi.fn(),
     },
     settings: { get: vi.fn(), set: vi.fn() },
   } satisfies Citadex)
+})
+
+test('deleting a used Role names the affected Host and fallback, and Cancel leaves both sections unchanged', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  const roles = within(screen.getByRole('region', { name: 'Roles' }))
+  await screen.findByRole('group', { name: 'Host 1' })
+  await user.click(roles.getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+
+  expect(await screen.findByText('Host 1 uses this Role and will switch to Curious co-host.')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(window.citadex.roles.delete).not.toHaveBeenCalled()
+  expect(roles.getByText('Lead')).toBeDefined()
+  expect(within(screen.getByRole('group', { name: 'Host 1' })).getByRole<HTMLSelectElement>('combobox', { name: 'Role' }).value).toBe('lead')
+})
+
+test('confirming a used Role refreshes the Default Line-up and Roles list', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  const roles = within(screen.getByRole('region', { name: 'Roles' }))
+  const host = within(await screen.findByRole('group', { name: 'Host 1' }))
+  await user.click(roles.getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  await screen.findByText('Host 1 uses this Role and will switch to Curious co-host.')
+  await user.click(screen.getByRole('button', { name: 'Delete role' }))
+
+  expect(await roles.findByText('Curious co-host')).toBeDefined()
+  expect(roles.queryByText('Lead')).toBeNull()
+  expect(host.getByRole<HTMLSelectElement>('combobox', { name: 'Role' }).value).toBe('curious-co-host')
+  expect(window.citadex.lineUp.getDefault).toHaveBeenCalledTimes(2)
+  expect(window.citadex.roles.list).toHaveBeenCalledTimes(2)
+})
+
+test('delete confirmation names each affected Host when their fallback Roles differ', async () => {
+  roleUsage = [
+    { slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } },
+    { slot: 3, fallbackRole: { id: 'skeptic', name: 'Skeptic' } },
+  ]
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  await screen.findByRole('group', { name: 'Host 1' })
+  await user.click(within(screen.getByRole('region', { name: 'Roles' })).getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+
+  expect(await screen.findByText('Host 1 uses this Role and will switch to Curious co-host.')).toBeDefined()
+  expect(screen.getByText('Host 3 uses this Role and will switch to Skeptic.')).toBeDefined()
+})
+
+test('a refused delete shows the minimum Role message in the confirmation', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.roles.delete).mockRejectedValueOnce(new Error('Keep at least one Role: Hosts need one.'))
+  render(<Settings onBack={() => {}} />)
+  await screen.findByRole('group', { name: 'Host 1' })
+  await user.click(within(screen.getByRole('region', { name: 'Roles' })).getByRole('button', { name: 'More actions for Lead' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete role' }))
+
+  expect(await within(screen.getByRole('alertdialog')).findByText('Keep at least one Role: Hosts need one.')).toBeDefined()
 })
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })

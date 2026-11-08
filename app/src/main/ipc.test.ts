@@ -19,7 +19,7 @@ test('registered settings and Roles channels work through the explicit preload b
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database))
 
-    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'settings:get', 'settings:set', 'voices:list'])
+    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -58,7 +58,11 @@ test('registered settings and Roles channels work through the explicit preload b
     await bridge!.settings.set('example', 'Through the bridge')
     expect(await bridge!.settings.get('example')).toBe('Through the bridge')
     expect(await bridge!.settings.get('missing')).toBeNull()
-    expect(Object.keys(bridge!.roles).sort()).toEqual(['add', 'delete', 'list', 'restoreAll', 'restoreDefault', 'update'])
+    expect(Object.keys(bridge!.roles).sort()).toEqual(['add', 'delete', 'list', 'restoreAll', 'restoreDefault', 'update', 'usage'])
+    expect(await bridge!.roles.usage('skeptic')).toEqual([
+      { slot: 1, fallbackRole: { id: 'lead', name: 'Lead' } },
+      { slot: 3, fallbackRole: { id: 'lead', name: 'Lead' } },
+    ])
     expect((await bridge!.roles.list()).map((role) => role.name)).toEqual(['Lead', 'Curious co-host', 'Skeptic', 'Practitioner', 'Connector', 'Summariser'])
     const role = await bridge!.roles.add({ name: '  Historian  ', instructions: '' })
     expect(role).toEqual({ id: expect.any(String), name: 'Historian', instructions: '', predefined: false, matchesDefaults: false })
@@ -74,7 +78,7 @@ test('registered settings and Roles channels work through the explicit preload b
 
 test('Roles channels validate arguments before calling the Line-up module', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const lineUp = { listRoles: vi.fn(() => []), addRole: vi.fn(), updateRole: vi.fn(), deleteRole: vi.fn(), restoreRoleDefault: vi.fn(), restoreAllDefaults: vi.fn() }
+  const lineUp = { listRoles: vi.fn(() => []), rolesUsage: vi.fn(() => []), addRole: vi.fn(), updateRole: vi.fn(), deleteRole: vi.fn(), restoreRoleDefault: vi.fn(), restoreAllDefaults: vi.fn() }
   registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, lineUp)
 
   expect(handlers.get('roles:list')!({})).toEqual([])
@@ -92,19 +96,22 @@ test('Roles channels validate arguments before calling the Line-up module', () =
 test('new Roles channels validate ids and invoke the matching Line-up operation', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const lineUp = {
-    listRoles: vi.fn(() => []), addRole: vi.fn(), updateRole: vi.fn(),
+    listRoles: vi.fn(() => []), rolesUsage: vi.fn(() => []), addRole: vi.fn(), updateRole: vi.fn(),
     deleteRole: vi.fn(), restoreRoleDefault: vi.fn(), restoreAllDefaults: vi.fn(),
   }
   registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, lineUp)
 
   for (const id of [undefined, null, 12, {}, []]) {
     expect(() => handlers.get('roles:delete')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('roles:usage')!({}, id)).toThrow(TypeError)
     expect(() => handlers.get('roles:restore-default')!({}, id)).toThrow(TypeError)
   }
   handlers.get('roles:delete')!({}, 'lead')
+  handlers.get('roles:usage')!({}, 'lead')
   handlers.get('roles:restore-default')!({}, 'lead')
   handlers.get('roles:restore-all')!({})
   expect(lineUp.deleteRole).toHaveBeenCalledWith('lead')
+  expect(lineUp.rolesUsage).toHaveBeenCalledWith('lead')
   expect(lineUp.restoreRoleDefault).toHaveBeenCalledWith('lead')
   expect(lineUp.restoreAllDefaults).toHaveBeenCalledOnce()
 })

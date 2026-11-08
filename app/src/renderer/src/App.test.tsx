@@ -39,6 +39,7 @@ beforeEach(() => {
       add: vi.fn(async (input) => ({ id: 'user-role', ...input, name: input.name.trim(), predefined: false, matchesDefaults: false })),
       update: vi.fn(async (id, input) => ({ id, ...input, name: input.name.trim(), predefined: true, matchesDefaults: false })),
       delete: vi.fn(async () => {}),
+      usage: vi.fn(async () => []),
       restoreDefault: vi.fn(async (id) => ({ id, name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true })),
       restoreAll: vi.fn(async () => {}),
     },

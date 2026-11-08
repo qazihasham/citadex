@@ -11,6 +11,11 @@ export interface RoleInput {
   instructions: string
 }
 
+export interface RoleUsage {
+  slot: HostSlot
+  fallbackRole: Pick<Role, 'id' | 'name'>
+}
+
 export type HostSlot = 1 | 2 | 3 | 4
 export type HostCount = 2 | 3 | 4
 
@@ -40,6 +45,7 @@ export interface LineUp {
   setDefaultHostCount(hostCount: HostCount): void
   setDefaultHost(slot: HostSlot, input: DefaultHostInput): void
   listRoles(): Role[]
+  rolesUsage(id: string): RoleUsage[]
   addRole(input: RoleInput): Role
   updateRole(id: string, input: RoleInput): Role
   deleteRole(id: string): void
@@ -66,6 +72,7 @@ export interface Citadex {
     add(input: RoleInput): Promise<Role>
     update(id: string, input: RoleInput): Promise<Role>
     delete(id: string): Promise<void>
+    usage(id: string): Promise<RoleUsage[]>
     restoreDefault(id: string): Promise<Role>
     restoreAll(): Promise<void>
   }
@@ -81,6 +88,7 @@ export const settingsChannels = {
 
 export const rolesChannels = {
   list: 'roles:list',
+  usage: 'roles:usage',
   add: 'roles:add',
   update: 'roles:update',
   delete: 'roles:delete',

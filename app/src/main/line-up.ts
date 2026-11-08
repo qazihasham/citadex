@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppDatabase } from './database'
-import type { DefaultHostInput, DefaultLineUp, HostCount, HostSlot, LineUp, Role, RoleInput, Voice } from '../shared/citadex'
+import type { DefaultHostInput, DefaultLineUp, HostCount, HostSlot, LineUp, Role, RoleInput, RoleUsage, Voice } from '../shared/citadex'
 
 export const PREDEFINED_ROLES: Role[] = [
   { id: 'lead', name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true },
@@ -16,6 +16,8 @@ function matchesDefault(id: string, name: string, instructions: string): boolean
   const defaults = PREDEFINED_ROLES.find((role) => role.id === id)
   return defaults?.name === name && defaults.instructions === instructions
 }
+
+const slotDefaultRoleIds = ['lead', 'curious-co-host', 'skeptic', 'practitioner'] as const
 
 export function createLineUp(database: AppDatabase, voicesDirectory = join(import.meta.dirname, '../../resources/voices')): LineUp {
   return {
@@ -61,11 +63,32 @@ export function createLineUp(database: AppDatabase, voicesDirectory = join(impor
       return database.all('SELECT id, name, instructions, predefined FROM roles WHERE deleted_at IS NULL ORDER BY sort_order')
         .map((row) => ({ id: row.id as string, name: row.name as string, instructions: row.instructions as string, predefined: row.predefined === 1, matchesDefaults: row.predefined === 1 && matchesDefault(row.id as string, row.name as string, row.instructions as string) }))
     },
+    rolesUsage(id: string): RoleUsage[] {
+      if (!database.get('SELECT id FROM roles WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Role not found')
+      const roles = this.listRoles()
+      const hosts = database.all('SELECT slot FROM default_line_up WHERE role_id = ? ORDER BY slot', id)
+      return hosts.map(({ slot }) => {
+        const ownDefaultId = slotDefaultRoleIds[Number(slot) - 1]
+        const fallbackRole = roles.find((role) => role.id === ownDefaultId && role.id !== id)
+          ?? PREDEFINED_ROLES.map(({ id: roleId }) => roles.find((role) => role.id === roleId && roleId !== id)).find(Boolean)
+          ?? roles.find((role) => !role.predefined && role.id !== id)
+        if (!fallbackRole) throw new Error('Keep at least one Role: Hosts need one.')
+        return { slot: slot as HostSlot, fallbackRole: { id: fallbackRole.id, name: fallbackRole.name } }
+      })
+    },
     deleteRole(id: string): void {
-      const row = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)
-      if (!row) throw new Error('Role not found')
-      if (row.predefined === 1) database.run('UPDATE roles SET deleted_at = ? WHERE id = ?', new Date().toISOString(), id)
-      else database.run('DELETE FROM roles WHERE id = ?', id)
+      database.transaction(() => {
+        const row = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)
+        if (!row) throw new Error('Role not found')
+        const remainingRoles = this.listRoles().filter((role) => role.id !== id)
+        if (remainingRoles.length === 0) throw new Error('Keep at least one Role: Hosts need one.')
+        const usage = this.rolesUsage(id)
+        usage.forEach(({ slot, fallbackRole }) => {
+          database.run('UPDATE default_line_up SET role_id = ? WHERE slot = ?', fallbackRole.id, slot)
+        })
+        if (row.predefined === 1) database.run('UPDATE roles SET deleted_at = ? WHERE id = ?', new Date().toISOString(), id)
+        else database.run('DELETE FROM roles WHERE id = ?', id)
+      })
     },
     restoreRoleDefault(id: string): Role {
       const existing = database.get('SELECT predefined FROM roles WHERE id = ? AND deleted_at IS NULL', id)
@@ -77,8 +100,10 @@ export function createLineUp(database: AppDatabase, voicesDirectory = join(impor
       return { ...role, matchesDefaults: true }
     },
     restoreAllDefaults(): void {
-      PREDEFINED_ROLES.forEach((role, sortOrder) => {
-        database.run('UPDATE roles SET name = ?, instructions = ?, sort_order = ?, deleted_at = NULL WHERE id = ? AND predefined = 1', role.name, role.instructions, sortOrder, role.id)
+      database.transaction(() => {
+        PREDEFINED_ROLES.forEach((role, sortOrder) => {
+          database.run('UPDATE roles SET name = ?, instructions = ?, sort_order = ?, deleted_at = NULL WHERE id = ? AND predefined = 1', role.name, role.instructions, sortOrder, role.id)
+        })
       })
     },
   }

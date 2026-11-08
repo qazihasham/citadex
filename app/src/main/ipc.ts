@@ -17,8 +17,12 @@ export function registerSettingsHandlers(ipcMain: IpcMainLike, settings: Setting
   })
 }
 
-export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp, 'listRoles' | 'addRole' | 'updateRole' | 'deleteRole' | 'restoreRoleDefault' | 'restoreAllDefaults'>): void {
+export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp, 'listRoles' | 'rolesUsage' | 'addRole' | 'updateRole' | 'deleteRole' | 'restoreRoleDefault' | 'restoreAllDefaults'>): void {
   ipcMain.handle(rolesChannels.list, () => lineUp.listRoles())
+  ipcMain.handle(rolesChannels.usage, (_event, id) => {
+    if (typeof id !== 'string') throw new TypeError('Role id must be a string')
+    return lineUp.rolesUsage(id)
+  })
   ipcMain.handle(rolesChannels.add, (_event, input) => lineUp.addRole(validateRoleInput(input)))
   ipcMain.handle(rolesChannels.update, (_event, id, input) => {
     if (typeof id !== 'string') throw new TypeError('Role id must be a string')

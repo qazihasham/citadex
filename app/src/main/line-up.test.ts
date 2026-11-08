@@ -123,6 +123,68 @@ test('deleting a user Role removes it and deleting a Predefined Role hides it', 
   expect(lineUp.listRoles().map(({ id }) => id)).not.toContain('lead')
 })
 
+test('deleting a used user Role switches every Host to its slot default before removing the Role', () => {
+  const role = lineUp.addRole({ name: 'Historian', instructions: 'Explain the context.' })
+  lineUp.setDefaultHost(1, { roleId: role.id })
+  lineUp.setDefaultHost(3, { roleId: role.id })
+
+  expect(lineUp.rolesUsage(role.id)).toEqual([
+    { slot: 1, fallbackRole: { id: 'lead', name: 'Lead' } },
+    { slot: 3, fallbackRole: { id: 'skeptic', name: 'Skeptic' } },
+  ])
+  lineUp.deleteRole(role.id)
+
+  expect(lineUp.getDefaultLineUp().hosts.map(({ roleId }) => roleId)).toEqual(['lead', 'curious-co-host', 'skeptic', 'practitioner'])
+  expect(lineUp.listRoles().map(({ id }) => id)).not.toContain(role.id)
+})
+
+test('deleting a used Predefined Role falls back to the next Predefined Role when it is the slot default', () => {
+  lineUp.deleteRole('lead')
+
+  expect(lineUp.getDefaultLineUp().hosts[0].roleId).toBe('curious-co-host')
+})
+
+test('a used slot falls back to the first user Role when no Predefined Role remains', () => {
+  const role = lineUp.addRole({ name: 'Historian', instructions: 'Explain the context.' })
+  lineUp.setDefaultHost(1, { roleId: 'curious-co-host' })
+  for (const predefined of PREDEFINED_ROLES) {
+    if (predefined.id !== 'curious-co-host') lineUp.deleteRole(predefined.id)
+  }
+
+  lineUp.deleteRole('curious-co-host')
+
+  expect(lineUp.getDefaultLineUp().hosts[0].roleId).toBe(role.id)
+})
+
+test('deleting the last remaining Role is refused, including when it is unused', () => {
+  for (const role of PREDEFINED_ROLES.slice(0, -1)) lineUp.deleteRole(role.id)
+
+  expect(() => lineUp.deleteRole('summariser')).toThrow('Keep at least one Role: Hosts need one.')
+  expect(lineUp.listRoles().map(({ id }) => id)).toEqual(['summariser'])
+})
+
+test('deleting an unused Role leaves every Host slot unchanged', () => {
+  const role = lineUp.addRole({ name: 'Historian', instructions: 'Explain the context.' })
+  const before = lineUp.getDefaultLineUp()
+
+  expect(lineUp.rolesUsage(role.id)).toEqual([])
+  lineUp.deleteRole(role.id)
+
+  expect(lineUp.getDefaultLineUp()).toEqual(before)
+})
+
+test('a failed Host reassignment rolls back all fallbacks and the Role deletion', () => {
+  const role = lineUp.addRole({ name: 'Historian', instructions: 'Explain the context.' })
+  lineUp.setDefaultHost(1, { roleId: role.id })
+  lineUp.setDefaultHost(3, { roleId: role.id })
+  const before = lineUp.getDefaultLineUp()
+  database.run(`CREATE TRIGGER stop_host_three BEFORE UPDATE ON default_line_up WHEN OLD.slot = 3 BEGIN SELECT RAISE(ABORT, 'injected failure'); END`)
+
+  expect(() => lineUp.deleteRole(role.id)).toThrow('injected failure')
+  expect(lineUp.getDefaultLineUp()).toEqual(before)
+  expect(lineUp.listRoles().some(({ id }) => id === role.id)).toBe(true)
+})
+
 test('restoring a Predefined Role resets its name and instructions', () => {
   lineUp.updateRole('lead', { name: 'Guide', instructions: 'Edited.' })
   expect(lineUp.restoreRoleDefault('lead')).toEqual(PREDEFINED_ROLES[0])
@@ -142,6 +204,16 @@ test('restoring all defaults restores deleted Predefined Roles and preserves use
   lineUp.restoreAllDefaults()
 
   expect(lineUp.listRoles()).toEqual([...PREDEFINED_ROLES, first, second])
+})
+
+test('a failed Restore all defaults restores no Predefined Role changes', () => {
+  lineUp.updateRole('lead', { name: 'Guide', instructions: 'Edited.' })
+  lineUp.deleteRole('skeptic')
+  const before = lineUp.listRoles()
+  database.run(`CREATE TRIGGER stop_role_restore BEFORE UPDATE ON roles WHEN OLD.id = 'skeptic' BEGIN SELECT RAISE(ABORT, 'injected failure'); END`)
+
+  expect(() => lineUp.restoreAllDefaults()).toThrow('injected failure')
+  expect(lineUp.listRoles()).toEqual(before)
 })
 
 test('adding Roles trims names, generates unique ids and preserves addition order after Predefined Roles', () => {
