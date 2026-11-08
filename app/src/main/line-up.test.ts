@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { openDatabase, type AppDatabase } from './database'
 import { createLineUp, PREDEFINED_ROLES } from './line-up'
 
@@ -19,11 +19,11 @@ beforeEach(() => {
     { id: 'sam', name: 'Sam', description: 'Expressive' },
   ] }))
   database = openDatabase(join(directory, 'citadex.db'))
-  lineUp = createLineUp(database, directory)
+  lineUp = createLineUp(database, directory, () => 12282)
 })
 
 test('first start seeds the Default Line-up with two Hosts and all four slots', () => {
-  expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, hosts: [
+  expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, effectiveHostCount: 2, hosts: [
     { slot: 1, voiceId: 'theo', roleId: 'lead' },
     { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
     { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
@@ -47,15 +47,47 @@ test('Host count changes persist across starts without losing hidden slots', () 
   lineUp.setDefaultHostCount(3)
   database.close()
   database = openDatabase(join(directory, 'citadex.db'))
-  lineUp = createLineUp(database, directory)
+  lineUp = createLineUp(database, directory, () => 12282)
   expect(lineUp.getDefaultLineUp().hostCount).toBe(3)
   lineUp.setDefaultHostCount(2)
   expect(lineUp.getDefaultLineUp().hosts).toHaveLength(4)
 })
 
+test('Host count options follow measured VRAM and clamp the effective Default Line-up', () => {
+  const smallGpu = createLineUp(database, directory, () => 8192)
+  expect(smallGpu.hostCountOptions()).toEqual([
+    { hosts: 2, allowed: true },
+    { hosts: 3, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
+    { hosts: 4, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
+  ])
+  database.run('UPDATE settings SET value = ? WHERE key = ?', '4', 'defaultLineUp.hostCount')
+  expect(smallGpu.getDefaultLineUp().effectiveHostCount).toBe(2)
+  expect(smallGpu.getDefaultLineUp().hostCount).toBe(4)
+  expect(() => smallGpu.setDefaultHostCount(3)).toThrow('Host count is not available on this GPU')
+})
+
+test('Host count options allow measured counts for 12282 MiB and offer only two when GPU memory is unknown', () => {
+  expect(createLineUp(database, directory, () => 12282).hostCountOptions().map(({ allowed }) => allowed)).toEqual([true, true, true])
+  const unreadableGpu = createLineUp(database, directory, () => null)
+  expect(unreadableGpu.hostCountOptions()).toEqual([
+    { hosts: 2, allowed: true },
+    { hosts: 3, allowed: false, reason: "Couldn't read this computer's GPU memory, so only 2 Hosts are offered." },
+    { hosts: 4, allowed: false, reason: "Couldn't read this computer's GPU memory, so only 2 Hosts are offered." },
+  ])
+})
+
+test('the injected GPU reader is called once for the lifetime of a Line-up module', () => {
+  const readGpuMemory = vi.fn(() => 12282)
+  const measuredLineUp = createLineUp(database, directory, readGpuMemory)
+  measuredLineUp.hostCountOptions()
+  measuredLineUp.hostCountOptions()
+  measuredLineUp.getDefaultLineUp()
+  expect(readGpuMemory).toHaveBeenCalledOnce()
+})
+
 test('choosing a hidden or visible Host Voice swaps Voices and keeps Roles in their slots', () => {
   lineUp.setDefaultHost(1, { voiceId: 'ethan' })
-  expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, hosts: [
+  expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, effectiveHostCount: 2, hosts: [
     { slot: 1, voiceId: 'ethan', roleId: 'lead' },
     { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
     { slot: 3, voiceId: 'theo', roleId: 'skeptic' },
@@ -68,7 +100,7 @@ test('choosing a hidden or visible Host Voice swaps Voices and keeps Roles in th
   ])
   database.close()
   database = openDatabase(join(directory, 'citadex.db'))
-  lineUp = createLineUp(database, directory)
+  lineUp = createLineUp(database, directory, () => 12282)
   expect(lineUp.getDefaultLineUp().hosts[2].voiceId).toBe('theo')
 })
 

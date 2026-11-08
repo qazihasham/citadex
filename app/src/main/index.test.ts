@@ -11,6 +11,7 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
   const mediaHandlers = new Map<string, (request: { url: string }) => Promise<Response>>()
   const registerSchemes = vi.fn()
   const fetchMedia = vi.fn(async () => new Response('Voice preview'))
+  const readGpuMemory = vi.fn(async () => 12282)
   let quit: (() => void) | undefined
   vi.doMock('electron', () => ({
     app: {
@@ -45,6 +46,7 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
     },
     net: { fetch: fetchMedia },
   }))
+  vi.doMock('./gpu-memory', () => ({ readGpuMemoryMiB: readGpuMemory }))
 
   try {
     await import('./index')
@@ -58,6 +60,8 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
     expect(handlers.has('roles:update')).toBe(true)
     expect(handlers.get('voices:list')!({})).toHaveLength(7)
     expect(handlers.get('line-up:get-default')!({})).toMatchObject({ hostCount: 2 })
+    expect(handlers.get('line-up:host-count-options')!({})).toEqual([{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }])
+    expect(readGpuMemory).toHaveBeenCalledOnce()
     expect(handlers.has('line-up:set-host')).toBe(true)
     expect(handlers.has('line-up:set-host-count')).toBe(true)
     const serveMedia = mediaHandlers.get('citadex-media')!
@@ -76,6 +80,7 @@ test('startup opens citadex.db in userData, registers settings and Roles, and cl
   } finally {
     quit?.()
     vi.doUnmock('electron')
+    vi.doUnmock('./gpu-memory')
     rmSync(directory, { recursive: true })
   }
 })

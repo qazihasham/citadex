@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Citadex, DefaultLineUp, Voice } from '../../shared/citadex'
+import type { Citadex, DefaultLineUp, HostCountOption, Voice } from '../../shared/citadex'
 import { Settings } from './Settings'
 
 const voices: Voice[] = [
@@ -12,6 +12,7 @@ const voices: Voice[] = [
   { id: 'isla', name: 'Isla', description: 'Warm and articulate', previewUrl: 'citadex-media://voices/isla/preview.wav' },
 ]
 let defaultLineUp: DefaultLineUp
+let countOptions: HostCountOption[]
 let roleData: { id: string; name: string; instructions: string; predefined: boolean }[]
 let roleUsage: { slot: 1 | 2 | 3 | 4; fallbackRole: { id: string; name: string } }[]
 
@@ -28,12 +29,13 @@ class FakeAudio extends EventTarget {
 beforeEach(() => {
   FakeAudio.instances = []
   vi.stubGlobal('Audio', FakeAudio)
-  defaultLineUp = { hostCount: 2, hosts: [
+  defaultLineUp = { hostCount: 2, effectiveHostCount: 2, hosts: [
     { slot: 1, voiceId: 'theo', roleId: 'lead' },
     { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
     { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
     { slot: 4, voiceId: 'isla', roleId: 'practitioner' },
   ] }
+  countOptions = [{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }]
   roleData = [
     { id: 'lead', name: 'Lead', instructions: 'Guide the conversation.', predefined: true },
     { id: 'curious-co-host', name: 'Curious co-host', instructions: 'Ask questions.', predefined: true },
@@ -45,7 +47,8 @@ beforeEach(() => {
     voices: { list: vi.fn(async () => voices) },
     lineUp: {
       getDefault: vi.fn(async () => structuredClone(defaultLineUp)),
-      setHostCount: vi.fn(async (hostCount) => { defaultLineUp.hostCount = hostCount }),
+      hostCountOptions: vi.fn(async () => structuredClone(countOptions)),
+      setHostCount: vi.fn(async (hostCount) => { defaultLineUp.hostCount = hostCount; defaultLineUp.effectiveHostCount = hostCount }),
       setHost: vi.fn(async (slot, input) => {
         const host = defaultLineUp.hosts.find((host) => host.slot === slot)!
         const other = defaultLineUp.hosts.find((host) => host.voiceId === input.voiceId)
@@ -152,6 +155,28 @@ test('changing Hosts saves immediately and displays exactly two, three or four H
     expect(window.citadex.lineUp.setHostCount).toHaveBeenLastCalledWith(count)
     expect(screen.getAllByRole('group', { name: /^Host \d$/ })).toHaveLength(count)
   }
+})
+
+test('unavailable Host counts stay visible with a Tooltip and hint, while HostRows follow the effective count', async () => {
+  defaultLineUp.hostCount = 4
+  defaultLineUp.effectiveHostCount = 2
+  countOptions = [
+    { hosts: 2, allowed: true },
+    { hosts: 3, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
+    { hosts: 4, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
+  ]
+  const view = render(<Settings onBack={() => {}} />)
+  await screen.findByRole('group', { name: 'Host 1' })
+  const lineUp = within(screen.getByRole('region', { name: 'Default Line-up' }))
+  expect(lineUp.getByText('Hosts')).toBeDefined()
+  expect(lineUp.getAllByRole('group', { name: /^Host \d$/ })).toHaveLength(2)
+  for (const count of ['3', '4']) {
+    const option = lineUp.getByRole('button', { name: count })
+    expect(option.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.focus(option)
+    expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain(countOptions[1].reason)
+  }
+  expect(view.container.querySelector('.cx-host-count > p')?.textContent).toBe(countOptions[1].reason)
 })
 
 test('Voices used by another visible Host are disabled with the Host number', async () => {

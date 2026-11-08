@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DefaultLineUp, HostCount, Role, RoleUsage, Voice } from '../../shared/citadex'
+import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, Voice } from '../../shared/citadex'
 import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField, VoiceRow } from './components'
 import { useVoicePreview } from './useVoicePreview'
 
@@ -18,6 +18,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
   const [roles, setRoles] = useState<Role[]>([])
   const [voices, setVoices] = useState<Voice[]>([])
   const [defaultLineUp, setDefaultLineUp] = useState<DefaultLineUp>()
+  const [hostCountOptions, setHostCountOptions] = useState<HostCountOption[]>([])
   const [lineUpError, setLineUpError] = useState<string>()
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string>()
@@ -33,8 +34,8 @@ export function Settings({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     let active = true
-    void Promise.all([window.citadex.voices.list(), window.citadex.lineUp.getDefault()]).then(([voices, lineUp]) => {
-      if (active) { setVoices(voices); setDefaultLineUp(lineUp) }
+    void Promise.all([window.citadex.voices.list(), window.citadex.lineUp.getDefault(), window.citadex.lineUp.hostCountOptions()]).then(([voices, lineUp, options]) => {
+      if (active) { setVoices(voices); setDefaultLineUp(lineUp); setHostCountOptions(options) }
     }).catch(() => {
       if (active) setLineUpError('Could not load the Default Line-up and Voice library. Go Back and open Settings to try again.')
     })
@@ -132,7 +133,8 @@ export function Settings({ onBack }: { onBack: () => void }) {
     setEditing(role)
   }
 
-  const visibleHosts = defaultLineUp?.hosts.slice(0, defaultLineUp.hostCount) ?? []
+  const visibleHosts = defaultLineUp?.hosts.slice(0, defaultLineUp.effectiveHostCount) ?? []
+  const hostCountHint = hostCountOptions.find((option) => !option.allowed)?.reason
 
   return <main className="cx-app">
     <header className="cx-page-head">
@@ -143,12 +145,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <h2 className="cx-text-sheet-title" id="line-up-title">Default Line-up</h2>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
       {defaultLineUp && <>
-        <SegmentedControl label="Hosts" value={String(defaultLineUp.hostCount)} onChange={(value) => {
-          if (preview.playing?.startsWith('host-') && Number(preview.playing.slice(5)) > Number(value)) preview.stop()
-          void saveLineUp(() => window.citadex.lineUp.setHostCount(Number(value) as HostCount))
-        }} options={[
-          { value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4' },
-        ]} />
+        <div className="cx-host-count">
+          <span className="cx-text-body">Hosts</span>
+          <SegmentedControl label="Hosts" value={String(defaultLineUp.effectiveHostCount)} onChange={(value) => {
+            if (preview.playing?.startsWith('host-') && Number(preview.playing.slice(5)) > Number(value)) preview.stop()
+            void saveLineUp(() => window.citadex.lineUp.setHostCount(Number(value) as HostCount))
+          }} options={hostCountOptions.map(({ hosts, allowed, reason }) => ({
+            value: String(hosts), label: String(hosts), disabled: !allowed, disabledReason: reason,
+          }))} />
+          {hostCountHint && <p className="cx-text-meta">{hostCountHint}</p>}
+        </div>
         <List role="presentation">{visibleHosts.map((host) => <HostRow key={host.slot}
           index={host.slot} voices={voices.map((voice) => ({ ...voice, usedBy: visibleHosts.find((other) => other.slot !== host.slot && other.voiceId === voice.id)?.slot }))}
           voiceId={host.voiceId} onVoiceChange={(voiceId) => {

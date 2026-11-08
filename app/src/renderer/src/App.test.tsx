@@ -15,12 +15,13 @@ beforeEach(() => {
       { id: 'isla', name: 'Isla', description: 'Articulate', previewUrl: 'citadex-media://voices/isla/preview.wav' },
     ]) },
     lineUp: {
-      getDefault: vi.fn(async (): Promise<DefaultLineUp> => ({ hostCount: 2, hosts: [
+      getDefault: vi.fn(async (): Promise<DefaultLineUp> => ({ hostCount: 2, effectiveHostCount: 2, hosts: [
         { slot: 1, voiceId: 'theo', roleId: 'lead' },
         { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
         { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
         { slot: 4, voiceId: 'isla', roleId: 'practitioner' },
       ] })),
+      hostCountOptions: vi.fn(async () => [{ hosts: 2 as const, allowed: true }, { hosts: 3 as const, allowed: true }, { hosts: 4 as const, allowed: true }]),
       setHostCount: vi.fn(), setHost: vi.fn(),
     },
     settings: {

@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppDatabase } from './database'
-import type { DefaultHostInput, DefaultLineUp, HostCount, HostSlot, LineUp, Role, RoleInput, RoleUsage, Voice } from '../shared/citadex'
+import type { DefaultHostInput, DefaultLineUp, HostCount, HostCountOption, HostSlot, LineUp, Role, RoleInput, RoleUsage, Voice } from '../shared/citadex'
+
+const hostCountMeasurements = JSON.parse(readFileSync(join(import.meta.dirname, '../../resources/host-count-vram.json'), 'utf8')) as {
+  hostCounts: { hosts: HostCount; peakVramTotalMiB: number }[]
+}
+const hostCounts: HostCount[] = [2, 3, 4]
 
 export const PREDEFINED_ROLES: Role[] = [
   { id: 'lead', name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true },
@@ -19,8 +24,31 @@ function matchesDefault(id: string, name: string, instructions: string): boolean
 
 const slotDefaultRoleIds = ['lead', 'curious-co-host', 'skeptic', 'practitioner'] as const
 
-export function createLineUp(database: AppDatabase, voicesDirectory = join(import.meta.dirname, '../../resources/voices')): LineUp {
+export function createLineUp(
+  database: AppDatabase,
+  voicesDirectory = join(import.meta.dirname, '../../resources/voices'),
+  readGpuMemory: () => number | null = () => null,
+): LineUp {
+  let cachedHostCountOptions: HostCountOption[] | undefined
+  function getHostCountOptions(): HostCountOption[] {
+    if (cachedHostCountOptions) return cachedHostCountOptions
+    let totalMemoryMiB: number | null = null
+    try { totalMemoryMiB = readGpuMemory() } catch { /* An unreadable GPU only supports the smallest Host count. */ }
+    if (totalMemoryMiB !== null && (!Number.isFinite(totalMemoryMiB) || totalMemoryMiB <= 0)) totalMemoryMiB = null
+    const usableMemoryMiB = totalMemoryMiB === null ? null : totalMemoryMiB * 0.875
+    const unreadableReason = "Couldn't read this computer's GPU memory, so only 2 Hosts are offered."
+    cachedHostCountOptions = hostCounts.map((hosts) => {
+      if (hosts === 2 || (usableMemoryMiB !== null && hostCountMeasurements.hostCounts.find((measurement) => measurement.hosts === hosts)!.peakVramTotalMiB <= usableMemoryMiB)) {
+        return { hosts, allowed: true }
+      }
+      if (usableMemoryMiB === null) return { hosts, allowed: false, reason: unreadableReason }
+      const requiredMemoryMiB = hostCountMeasurements.hostCounts.find((measurement) => measurement.hosts === hosts)!.peakVramTotalMiB
+      return { hosts, allowed: false, reason: `Needs about ${(requiredMemoryMiB / 1024).toFixed(1)} GB of GPU memory; this GPU has ${(usableMemoryMiB / 1024).toFixed(1)} GB usable.` }
+    })
+    return cachedHostCountOptions
+  }
   return {
+    hostCountOptions: getHostCountOptions,
     setDefaultHost(slot: HostSlot, input: DefaultHostInput): void {
       if (input.voiceId !== undefined && !this.listVoices().some((voice) => voice.id === input.voiceId)) throw new Error('Voice not found')
       if (input.roleId !== undefined && !database.get('SELECT id FROM roles WHERE id = ? AND deleted_at IS NULL', input.roleId)) throw new Error('Role not found')
@@ -32,6 +60,7 @@ export function createLineUp(database: AppDatabase, voicesDirectory = join(impor
         WHERE slot = ? OR voice_id = ?`, slot, voiceId, current.voice_id as string, slot, input.roleId ?? null, slot, voiceId)
     },
     setDefaultHostCount(hostCount: HostCount): void {
+      if (!getHostCountOptions().find((option) => option.hosts === hostCount)?.allowed) throw new Error('Host count is not available on this GPU')
       database.run('UPDATE settings SET value = ? WHERE key = ?', String(hostCount), 'defaultLineUp.hostCount')
     },
     listVoices(): Voice[] {
@@ -39,8 +68,11 @@ export function createLineUp(database: AppDatabase, voicesDirectory = join(impor
       return catalogue.voices.map(({ id, name, description }) => ({ id, name, description, previewUrl: `citadex-media://voices/${id}/preview.wav` }))
     },
     getDefaultLineUp(): DefaultLineUp {
+      const hostCount = Number(database.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')!.value) as DefaultLineUp['hostCount']
+      const effectiveHostCount = [...getHostCountOptions()].reverse().find((option) => option.allowed && option.hosts <= hostCount)!.hosts
       return {
-        hostCount: Number(database.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')!.value) as DefaultLineUp['hostCount'],
+        hostCount,
+        effectiveHostCount,
         hosts: database.all('SELECT slot, voice_id, role_id FROM default_line_up ORDER BY slot')
           .map((row) => ({ slot: row.slot as 1 | 2 | 3 | 4, voiceId: row.voice_id as string, roleId: row.role_id as string })),
       }

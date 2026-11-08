@@ -19,6 +19,12 @@ export interface RoleUsage {
 export type HostSlot = 1 | 2 | 3 | 4
 export type HostCount = 2 | 3 | 4
 
+export interface HostCountOption {
+  hosts: HostCount
+  allowed: boolean
+  reason?: string
+}
+
 export interface Voice {
   id: string
   name: string
@@ -36,12 +42,14 @@ export type DefaultHostInput = Partial<Pick<DefaultHost, 'voiceId' | 'roleId'>>
 
 export interface DefaultLineUp {
   hostCount: HostCount
+  effectiveHostCount: HostCount
   hosts: DefaultHost[]
 }
 
 export interface LineUp {
   listVoices(): Voice[]
   getDefaultLineUp(): DefaultLineUp
+  hostCountOptions(): HostCountOption[]
   setDefaultHostCount(hostCount: HostCount): void
   setDefaultHost(slot: HostSlot, input: DefaultHostInput): void
   listRoles(): Role[]
@@ -64,6 +72,7 @@ export interface Citadex {
   }
   lineUp: {
     getDefault(): Promise<DefaultLineUp>
+    hostCountOptions(): Promise<HostCountOption[]>
     setHostCount(hostCount: HostCount): Promise<void>
     setHost(slot: HostSlot, input: DefaultHostInput): Promise<void>
   }
@@ -100,6 +109,7 @@ export const voicesChannels = { list: 'voices:list' } as const
 
 export const lineUpChannels = {
   getDefault: 'line-up:get-default',
+  hostCountOptions: 'line-up:host-count-options',
   setHostCount: 'line-up:set-host-count',
   setHost: 'line-up:set-host',
 } as const

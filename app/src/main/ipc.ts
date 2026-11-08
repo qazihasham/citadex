@@ -42,6 +42,7 @@ export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp,
 export function registerLineUpHandlers(ipcMain: IpcMainLike, lineUp: LineUp): void {
   ipcMain.handle(voicesChannels.list, () => lineUp.listVoices())
   ipcMain.handle(lineUpChannels.getDefault, () => lineUp.getDefaultLineUp())
+  ipcMain.handle(lineUpChannels.hostCountOptions, () => lineUp.hostCountOptions())
   ipcMain.handle(lineUpChannels.setHostCount, (_event, hostCount) => {
     if (hostCount !== 2 && hostCount !== 3 && hostCount !== 4) throw new TypeError('Host count must be 2, 3 or 4')
     return lineUp.setDefaultHostCount(hostCount)

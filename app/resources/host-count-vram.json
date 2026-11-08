@@ -1,0 +1,10 @@
+{
+  "measuredOn": "RTX 4070 12 GB, VibeVoice 1.5B Q8_0, audio.cpp v0.9.4",
+  "date": "2026-11-08",
+  "note": "Highest peak over three runs of each 2-minute case plus one 10-minute 4-Host run (peaks vary by up to about 3 GB between identical runs). Baseline (other apps) was about 0.9 GB.",
+  "hostCounts": [
+    { "hosts": 2, "peakVramTotalMiB": 9099, "peakVramAboveBaselineMiB": 8171 },
+    { "hosts": 3, "peakVramTotalMiB": 10209, "peakVramAboveBaselineMiB": 9290 },
+    { "hosts": 4, "peakVramTotalMiB": 10197, "peakVramAboveBaselineMiB": 9279 }
+  ]
+}

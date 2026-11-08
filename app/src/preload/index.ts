@@ -7,6 +7,7 @@ const citadex: Citadex = {
   },
   lineUp: {
     getDefault: () => ipcRenderer.invoke(lineUpChannels.getDefault),
+    hostCountOptions: () => ipcRenderer.invoke(lineUpChannels.hostCountOptions),
     setHostCount: (hostCount) => ipcRenderer.invoke(lineUpChannels.setHostCount, hostCount),
     setHost: (slot, input) => ipcRenderer.invoke(lineUpChannels.setHost, slot, input),
   },

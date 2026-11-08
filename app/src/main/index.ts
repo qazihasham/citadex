@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { openDatabase } from './database'
 import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers } from './ipc'
 import { createLineUp } from './line-up'
+import { readGpuMemoryMiB } from './gpu-memory'
 import { resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
@@ -28,7 +29,7 @@ function createWindow(): void {
   }
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   const userData = app.getPath('userData')
   mkdirSync(userData, { recursive: true })
   const database = openDatabase(join(userData, 'citadex.db'))
@@ -44,7 +45,8 @@ void app.whenReady().then(() => {
     }
   })
   registerSettingsHandlers(ipcMain, createSettings(database))
-  const lineUp = createLineUp(database, voicesDirectory)
+  const gpuMemoryMiB = await readGpuMemoryMiB()
+  const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
   createWindow()

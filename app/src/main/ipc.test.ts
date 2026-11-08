@@ -16,10 +16,10 @@ test('registered settings and Roles channels work through the explicit preload b
     registerSettingsHandlers({
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
-    registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database))
-    registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database))
+    registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
+    registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list'])
+    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -43,12 +43,13 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(bridge).toBeDefined()
     expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices'])
     expect(Object.keys(bridge!.voices)).toEqual(['list'])
-    expect(Object.keys(bridge!.lineUp).sort()).toEqual(['getDefault', 'setHost', 'setHostCount'])
+    expect(Object.keys(bridge!.lineUp).sort()).toEqual(['getDefault', 'hostCountOptions', 'setHost', 'setHostCount'])
     expect((await bridge!.voices.list()).map((voice) => voice.id)).toEqual(['theo', 'maya', 'ethan', 'isla', 'sam', 'nora', 'oliver'])
     expect((await bridge!.lineUp.getDefault()).hostCount).toBe(2)
+    expect(await bridge!.lineUp.hostCountOptions()).toEqual([{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }])
     await bridge!.lineUp.setHostCount(4)
     await bridge!.lineUp.setHost(1, { voiceId: 'isla', roleId: 'skeptic' })
-    expect(await bridge!.lineUp.getDefault()).toEqual({ hostCount: 4, hosts: [
+    expect(await bridge!.lineUp.getDefault()).toEqual({ hostCount: 4, effectiveHostCount: 4, hosts: [
       { slot: 1, voiceId: 'isla', roleId: 'skeptic' },
       { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
       { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
