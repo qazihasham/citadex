@@ -89,6 +89,6 @@ Every step of an implementer run re-sends the whole conversation so far, so cost
 
        "$CODEX" exec resume --last -c model_reasoning_effort='"high"' -c 'windows.sandbox="elevated"' "Fix these problems: <numbered list>"
 
-   For a **tiny, self-contained fix** (a doc line, one rename), start a fresh `codex exec --ephemeral` with a short prompt naming the file and the change instead. Resuming re-sends the whole earlier session: CIT-6's one-paragraph README fix cost 135K tokens that way.
+   For a **tiny, self-contained fix** (a doc line, one rename), start a fresh `codex exec --ephemeral` with a short prompt naming the file and the change instead. End any `codex exec` that has no `< ticket.md` with `< /dev/null`; otherwise it waits on stdin ("Reading additional input from stdin…") and exits having done nothing. Resuming re-sends the whole earlier session: CIT-6's one-paragraph README fix cost 135K tokens that way.
 
 If the same ticket fails three times, stop and ask me what to do.
