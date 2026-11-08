@@ -1,0 +1,14 @@
+[
+  { "speaker": 1, "text": "Welcome back. Today, a fictional team in Bellwick asks whether a shaded walk to the library feels better than the shortest route. {{host3}}, the sensors gave you pause when we read this." },
+  { "speaker": 2, "text": "Before we get to the equipment, {{host1}}, are they measuring the pavement or the people? My shoes and my forehead might give very different reviews." },
+  { "speaker": 3, "text": "The pavement, which matters. A cooler surface does not establish that everyone feels more comfortable. And twelve volunteers cannot represent every person walking through town." },
+  { "speaker": 1, "text": "Right. They paired surface readings with volunteers' comments and timed the walks. That gives three separate observations: temperature, experience, and distance. None can stand in for the others." },
+  { "speaker": 2, "text": "So a longer, cooler route might still be the wrong choice if I am rushing. {{host3}}, did the same people try both routes?" },
+  { "speaker": 3, "text": "Yes, on different afternoons. But the shaded route came first for everyone. {{host2}}, imagine how knowing the destination already might change your second walk, regardless of temperature." },
+  { "speaker": 1, "text": "That weakens the comparison. A follow-up could vary the order and record weather at each checkpoint, so familiarity and passing clouds do not get mistaken for shade effects." },
+  { "speaker": 2, "text": "Oh, and a tree beside a dangerous crossing is not much of a shortcut to comfort. I would want to see the actual route before trusting the summary." },
+  { "speaker": 3, "text": "Exactly, {{host2}}. The notes mention crossings, but they did not assess access systematically. That is a gap, rather than proof that the shaded path is accessible." },
+  { "speaker": 1, "text": "Your question changes the next study, then. {{host2}}, a useful map would show crossings and resting places alongside shade, while keeping the measurements and volunteers' preferences distinct." },
+  { "speaker": 2, "text": "Thanks, {{host1}}. I started out expecting a winning route. Now I want a map that lets me choose, with enough detail to understand the trade-offs." },
+  { "speaker": 3, "text": "And I would want more varied volunteers and repeated walks before claiming a general benefit. This fictional pilot suggests worthwhile questions; it has not settled which route anyone should take." }
+]

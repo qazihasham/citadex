@@ -1,0 +1,14 @@
+[
+  { "speaker": 1, "text": "Our fictional Bellwick study compares two walks to the library: one direct, one shaded. Surface readings favored shade, but the volunteers' notes complicate that story. {{host4}}, you noticed the bus stop." },
+  { "speaker": 2, "text": "Wait, {{host1}}, why does a bus stop change a walking study? Were people comparing the whole journey, or just the bit between the first and last sensor?" },
+  { "speaker": 3, "text": "That distinction matters, {{host2}}. They measured checkpoints, so we cannot assume those readings describe every minute outdoors. A cool stretch might be followed by a long, exposed wait." },
+  { "speaker": 4, "text": "Exactly, {{host3}}. If I were planning the route, I would mark waiting places too. A bench under cover could matter more than another tree halfway along an empty block." },
+  { "speaker": 1, "text": "The team added that observation to its next protocol. {{host3}}, the pilot also used the same sensor on both routes; does that resolve your concern about the readings?" },
+  { "speaker": 2, "text": "I can see another snag. {{host4}}, if the shaded pavement has awkward curb ramps, would you still put it first on a public map?" },
+  { "speaker": 3, "text": "One sensor helps consistency, {{host1}}, but clouds changed between walks. They need repeated comparisons in different orders. Otherwise a weather change could look like an effect of the route." },
+  { "speaker": 4, "text": "And no, {{host2}}, I would show access information beside shade rather than rank one route for everyone. Let someone check the crossings before choosing a longer walk." },
+  { "speaker": 1, "text": "So we have two improvements: stronger comparisons for the measurements, and a map that keeps different needs visible. The fictional pilot informs both without declaring a universal winner." },
+  { "speaker": 2, "text": "That feels useful. I might pick shade on a relaxed afternoon and the direct path when I am late. The same evidence can support different decisions." },
+  { "speaker": 3, "text": "Provided the limits travel with the map: twelve volunteers, a few afternoons, and no evidence about other seasons. Those details should survive beyond the research team's discussion." },
+  { "speaker": 4, "text": "I would start with a dated paper map and a resident walk-through. People can flag missing ramps, test the directions, and tell us where the map fails them." }
+]
