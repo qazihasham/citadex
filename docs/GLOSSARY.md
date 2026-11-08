@@ -43,7 +43,7 @@ The name a Source is shown by. The first of these that exists wins: a title the 
 _Avoid_: filename, name
 
 **Notebook-only Source**:
-A Source that belongs to one Notebook and is not in the Library. Its file stays where the user keeps it and is read from there. It is indexed for that Notebook only, cannot be used in another Notebook, and can later be added to the Library, which turns it into an ordinary Source.
+A Source that belongs to one Notebook and is not in the Library. Its file stays where the user keeps it and is read from there. It is indexed for that Notebook only and cannot be used in, copied or moved to another Notebook. It can later be added to the Library, which turns it into an ordinary Source; copying or moving it offers to do that first. Removing it from its Notebook sends it to Trash; the user's file is never touched.
 _Avoid_: temporary source, linked source, local source
 
 **Source tag**:
