@@ -34,4 +34,13 @@ Reply with:
 3. Anything unresolved or that you weren't sure about
 
 ## Project commands
-<!-- Fill in once the project exists: install, dev, build and test commands. -->
+Run from `app/` in PowerShell. Set these environment variables before npm commands:
+
+```powershell
+$env:NODE_EXTRA_CA_CERTS = 'D:\Desktop\Local NotebookLM\models\_tools\ca-bundle-norton.pem'
+$env:npm_config_cache = 'C:/Citadex/npm-cache'
+npm.cmd install --no-audit --no-fund --loglevel=error
+npm.cmd run dev
+npm.cmd run build
+npm.cmd run check
+```
