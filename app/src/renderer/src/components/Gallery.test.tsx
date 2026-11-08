@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
+import { renderWithTooltipProvider as render } from './test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { Gallery } from './Gallery'
 

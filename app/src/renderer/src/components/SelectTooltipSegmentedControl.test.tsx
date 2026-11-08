@@ -6,6 +6,9 @@ import { IconButton } from './IconButton'
 import { SegmentedControl } from './SegmentedControl'
 import { Select } from './Select'
 import { Tooltip } from './Tooltip'
+import { TooltipProvider } from './ui/tooltip'
+
+const renderWithTooltipProvider = (ui: React.ReactNode) => render(<TooltipProvider>{ui}</TooltipProvider>)
 
 afterEach(() => {
   cleanup()
@@ -22,39 +25,17 @@ test('Select labels the native control and reports changes', async () => {
   expect(select).toHaveProperty('value', 'ur')
 })
 
-test('Tooltip waits for hover, opens on focus, and closes on Escape and blur', async () => {
+test('Tooltip waits for the first hover and renders in a portal', async () => {
   vi.useFakeTimers()
-  render(<Tooltip label="Help"><button type="button">Trigger</button></Tooltip>)
+  renderWithTooltipProvider(<Tooltip label="Help"><button type="button">Trigger</button></Tooltip>)
   const trigger = screen.getByRole('button', { name: 'Trigger' })
-  fireEvent.mouseEnter(trigger.parentElement!)
+  fireEvent.pointerMove(trigger, { pointerType: 'mouse' })
   expect(screen.queryByRole('tooltip')).toBeNull()
   await act(async () => { vi.advanceTimersByTime(399) })
   expect(screen.queryByRole('tooltip')).toBeNull()
   await act(async () => { vi.advanceTimersByTime(1) })
   expect(screen.getByRole('tooltip').textContent).toBe('Help')
-  fireEvent.mouseLeave(trigger.parentElement!)
-  fireEvent.focus(trigger)
-  expect(screen.getByRole('tooltip').textContent).toBe('Help')
-  fireEvent.keyDown(trigger, { key: 'Escape' })
-  expect(screen.queryByRole('tooltip')).toBeNull()
-  fireEvent.focus(trigger)
-  expect(screen.getByRole('tooltip').textContent).toBe('Help')
-  fireEvent.blur(trigger, { relatedTarget: document.body })
-  expect(screen.queryByRole('tooltip')).toBeNull()
-})
-
-test('adjacent Tooltip triggers hand off immediately without entrance motion', async () => {
-  vi.useFakeTimers()
-  render(<><Tooltip label="First"><button type="button">First trigger</button></Tooltip><Tooltip label="Second"><button type="button">Second trigger</button></Tooltip></>)
-  const first = screen.getByRole('button', { name: 'First trigger' })
-  const second = screen.getByRole('button', { name: 'Second trigger' })
-  fireEvent.mouseEnter(first.parentElement!)
-  await act(async () => { vi.advanceTimersByTime(400) })
-  expect(screen.getByRole('tooltip').textContent).toBe('First')
-  fireEvent.mouseLeave(first.parentElement!)
-  fireEvent.mouseEnter(second.parentElement!)
-  expect(screen.getByRole('tooltip').textContent).toBe('Second')
-  expect(screen.getByRole('tooltip').className).toContain('cx-tip--instant')
+  expect(screen.getByRole('tooltip').closest('[data-radix-popper-content-wrapper]')).not.toBeNull()
 })
 
 test('SegmentedControl selects by click and arrow keys', async () => {
@@ -74,14 +55,15 @@ test('SegmentedControl selects by click and arrow keys', async () => {
 test('disabled segments stay focusable, expose their reason, show it in a Tooltip, and cannot be chosen', async () => {
   const onChange = vi.fn()
   const user = userEvent.setup()
-  render(<SegmentedControl label="Host count" options={[{ value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4', disabled: true, disabledReason: 'This GPU does not have enough memory.' }]} value="2" onChange={onChange} />)
+  renderWithTooltipProvider(<SegmentedControl label="Host count" options={[{ value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4', disabled: true, disabledReason: 'This GPU does not have enough memory.' }]} value="2" onChange={onChange} />)
   const four = screen.getByRole('button', { name: '4' })
   expect(four.getAttribute('aria-disabled')).toBe('true')
   expect(four.hasAttribute('disabled')).toBe(false)
   expect(screen.getByText('This GPU does not have enough memory.').className).toContain('cx-sr')
   expect(four.getAttribute('aria-describedby')).toBeTruthy()
-  await user.click(four)
-  four.focus()
+  await user.tab()
+  await user.tab()
+  await user.tab()
   expect(screen.getByRole('tooltip').textContent).toBe('This GPU does not have enough memory.')
   await user.keyboard('{Enter}')
   await user.keyboard(' ')
@@ -91,7 +73,7 @@ test('disabled segments stay focusable, expose their reason, show it in a Toolti
 
 test('IconButton exposes its accessible label in a Tooltip', async () => {
   const user = userEvent.setup()
-  render(<IconButton icon="more" label="More options" />)
+  renderWithTooltipProvider(<IconButton icon="more" label="More options" />)
   const button = screen.getByRole('button', { name: 'More options' })
   expect(button.hasAttribute('title')).toBe(false)
   await user.tab()

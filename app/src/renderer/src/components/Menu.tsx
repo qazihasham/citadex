@@ -90,7 +90,7 @@ export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start',
           if ('type' in item) return <div key={`separator-${index}`} className="cx-menu__sep" role="separator" />
           const checkable = item.checked != null
           return <button key={`${item.label}-${index}`} ref={(element) => { itemRefs.current[index] = element }} type="button" role={checkable ? 'menuitemcheckbox' : 'menuitem'} aria-checked={checkable ? item.checked : undefined} disabled={item.disabled} className={['cx-menu__item', item.danger && 'is-danger'].filter(Boolean).join(' ')} onClick={() => { item.onSelect?.(); if (!checkable) { setOpen(false); triggerRef.current?.focus() } }}>
-            {checkable && <span className="cx-check__box">{item.checked && <Icon name="check" size={14} />}</span>}
+            {checkable && <span className="cx-check__box">{item.checked && <Icon name="check" size={16} />}</span>}
             {item.icon && <Icon name={item.icon} size={18} />}
             <span className="cx-menu__label">{item.label}</span>
             {item.shortcut && <kbd className="cx-menu__kbd">{item.shortcut}</kbd>}

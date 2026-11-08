@@ -93,7 +93,6 @@
   --shadow-pop: 0 18px 44px rgba(3, 4, 8, 0.55);
   --shadow-sheet: 0 32px 80px rgba(3, 4, 8, 0.55);
   --shadow-tile: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 14px -6px rgba(0, 0, 0, 0.6);
-  --shadow-primary: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 16px -8px rgba(58, 95, 217, 0.7);
   --shadow-composer: 0 10px 30px rgba(3, 4, 8, 0.35);
 
   /* Sizes and layers. */
@@ -231,14 +230,61 @@
   --radius-2xl: var(--radius-2xl);
   --radius-3xl: var(--radius-3xl);
   --radius-pill: var(--radius-pill);
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.35;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.45;
+
+  --z-index-menu: var(--z-menu);
 
   --shadow-pop: var(--shadow-pop);
   --shadow-sheet: var(--shadow-sheet);
   --shadow-tile: var(--shadow-tile);
-  --shadow-primary: var(--shadow-primary);
   --shadow-composer: var(--shadow-composer);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+}
+
+@utility ease-citadex {
+  transition-timing-function: cubic-bezier(.23, 1, .32, 1);
+}
+
+@utility press-scale {
+  transform: scale(.97);
+}
+
+@utility duration-press {
+  transition-duration: 160ms;
+}
+
+@utility animate-spin-720 {
+  animation: spin 720ms linear infinite;
+}
+
+@keyframes tooltip-in {
+  from { opacity: 0; scale: .97; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes tooltip-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.tooltip-motion {
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+
+.tooltip-motion[data-state='delayed-open'],
+.tooltip-motion[data-state='instant-open'] {
+  animation: tooltip-in 125ms cubic-bezier(.23, 1, .32, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-motion[data-state='delayed-open'],
+  .tooltip-motion[data-state='instant-open'] {
+    animation: tooltip-fade 125ms ease-out both;
+  }
 }
 
 :where(html) {

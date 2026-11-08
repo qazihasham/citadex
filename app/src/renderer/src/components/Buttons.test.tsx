@@ -5,17 +5,18 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
+import { TooltipProvider } from './ui/tooltip'
 
 afterEach(cleanup)
 
 test('renders button variants, sizes, icon and invokes click by keyboard', async () => {
   const user = userEvent.setup()
   const onClick = vi.fn()
-  render(<Button variant="primary" size="lg" icon="plus" onClick={onClick}>Add source</Button>)
+  render(<TooltipProvider><Button variant="primary" size="lg" icon="plus" onClick={onClick}>Add source</Button></TooltipProvider>)
   await user.tab()
   await user.keyboard('{Enter}')
   expect(onClick).toHaveBeenCalledOnce()
-  expect(screen.getByRole('button', { name: 'Add source' }).className).toContain('cx-btn--primary')
+  expect(screen.getByRole('button', { name: 'Add source' }).getAttribute('data-variant')).toBe('primary')
 })
 
 test('loading buttons are busy and disabled', () => {
@@ -40,11 +41,13 @@ test('renders link buttons with their destination', () => {
 test('icon buttons use their label for the accessible name and focus tooltip', async () => {
   const user = userEvent.setup()
   const onClick = vi.fn()
-  render(<IconButton icon="close" label="Close panel" pressed onClick={onClick} />)
+  render(<TooltipProvider><IconButton icon="close" label="Close panel" pressed onClick={onClick} /></TooltipProvider>)
   const button = screen.getByRole('button', { name: 'Close panel' })
   expect(button.getAttribute('aria-pressed')).toBe('true')
   await user.tab()
   expect(screen.getByRole('tooltip').textContent).toBe('Close panel')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('tooltip')).toBeNull()
   await user.click(button)
   expect(onClick).toHaveBeenCalledOnce()
 })
@@ -52,7 +55,7 @@ test('icon buttons use their label for the accessible name and focus tooltip', a
 test('disabled icon buttons cannot be activated', async () => {
   const user = userEvent.setup()
   const onClick = vi.fn()
-  render(<IconButton icon="trash" label="Delete source" disabled onClick={onClick} />)
+  render(<TooltipProvider><IconButton icon="trash" label="Delete source" disabled onClick={onClick} /></TooltipProvider>)
   await user.click(screen.getByRole('button', { name: 'Delete source' }))
   expect(onClick).not.toHaveBeenCalled()
 })

@@ -21,6 +21,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `close` | `X` |
 | `edit` | `Pencil` |
 | `img` | `Image` |
+| `loader` | `LoaderCircle` (Spinner only) |
 | `more` | `Ellipsis` |
 | `panel-left` | `PanelLeft` |
 | `panel-right` | `PanelRight` |
@@ -33,6 +34,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 
 ## Reference
 
+- **Built on:** lucide-react (`app/src/renderer/src/components/Icon.tsx`).
 - **Markup:** the lucide component with `size`, `strokeWidth={1.75}`, `absoluteStrokeWidth={false}` and `aria-hidden` (or `role="img"` + `aria-label` when `label` is given).
 - **Styles:** none of its own; `color: currentColor`, `flex-shrink: 0`.
 - **Motion:** none.

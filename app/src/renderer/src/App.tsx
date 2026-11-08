@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Gallery } from './components/Gallery'
 import { IconButton } from './components/IconButton'
 import { Settings } from './Settings'
+import { TooltipProvider } from './components/ui/tooltip'
 
 export function App() {
   const [view, setView] = useState<'main' | 'settings'>('main')
@@ -23,10 +24,11 @@ export function App() {
     return () => { active = false }
   }, [])
 
-  if (import.meta.env.DEV && window.location.search === '?view=gallery') return <Gallery />
-  if (view === 'settings') return <Settings onBack={() => setView('main')} />
+  if (import.meta.env.DEV && window.location.search === '?view=gallery') return <TooltipProvider><Gallery /></TooltipProvider>
+  if (view === 'settings') return <TooltipProvider><Settings onBack={() => setView('main')} /></TooltipProvider>
 
   return (
+    <TooltipProvider>
     <main className="cx-app">
       <header className="cx-page-head">
         <h1 className="cx-text-page-title">Citadex Notebook</h1>
@@ -34,5 +36,6 @@ export function App() {
       </header>
       {import.meta.env.DEV && <p className="cx-text-meta">Setting check · {settingValue}</p>}
     </main>
+    </TooltipProvider>
   )
 }

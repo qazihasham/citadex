@@ -12,3 +12,8 @@ test('exposes a labelled icon as an image', () => {
   render(<Icon name="close" label="Close" />)
   expect(screen.getByRole('img', { name: 'Close' })).toBeDefined()
 })
+
+test('uses the shared Citadex icon stroke width for every icon', () => {
+  const { container } = render(<Icon name="settings" />)
+  expect(container.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.75')
+})
