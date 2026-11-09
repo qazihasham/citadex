@@ -28,6 +28,7 @@ class FakeAudio extends EventTarget {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
   FakeAudio.instances = []
   vi.stubGlobal('Audio', FakeAudio)
   defaultLineUp = { hostCount: 2, effectiveHostCount: 2, hosts: [
@@ -194,29 +195,29 @@ test('unavailable Host counts stay visible with a Tooltip and hint, while HostRo
   expect(lineUpRegion.textContent).toContain(countOptions[1].reason)
 })
 
-test('Voices used by another visible Host are disabled with the Host number', async () => {
+test('Voices used by another visible Host remain choosable with the Host number', async () => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
-  await user.click(host.getByRole('combobox', { name: 'Voice' }))
-  expect(screen.getByRole('option', { name: /Maya.*used by Host 2/ }).getAttribute('aria-disabled')).toBe('true')
+  await user.click(host.getByRole('button', { name: 'Voice' }))
+  expect(screen.getByRole('option', { name: /Maya.*used by Host 2/ }).getAttribute('aria-disabled')).toBeNull()
   expect(screen.getByRole('option', { name: /Ethan.*Warm and steady/ }).getAttribute('aria-disabled')).toBeNull()
   await user.keyboard('{Escape}')
   await user.click(within(screen.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: '3' }))
-  await user.click(host.getByRole('combobox', { name: 'Voice' }))
-  expect(screen.getByRole('option', { name: /Ethan.*used by Host 3/ }).getAttribute('aria-disabled')).toBe('true')
+  await user.click(host.getByRole('button', { name: 'Voice' }))
+  expect(screen.getByRole('option', { name: /Ethan.*used by Host 3/ }).getAttribute('aria-disabled')).toBeNull()
 })
 
 test('choosing a hidden Host Voice saves the swap, and Roles may repeat', async () => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
-  await user.click(host.getByRole('combobox', { name: 'Voice' }))
+  await user.click(host.getByRole('button', { name: 'Voice' }))
   await user.click(screen.getByRole('option', { name: /Ethan.*Warm and steady/ }))
   expect(window.citadex.lineUp.setHost).toHaveBeenCalledWith(1, { voiceId: 'ethan' })
-  expect(host.getByRole('combobox', { name: 'Voice' }).textContent).toContain('Ethan')
+  expect(host.getByRole('button', { name: 'Voice' }).textContent).toContain('Ethan')
   await user.click(within(screen.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: '3' }))
-  expect(within(screen.getByRole('group', { name: 'Host 3' })).getByRole('combobox', { name: 'Voice' }).textContent).toContain('Theo')
+  expect(within(screen.getByRole('group', { name: 'Host 3' })).getByRole('button', { name: 'Voice' }).textContent).toContain('Theo')
   await user.click(host.getByRole('combobox', { name: 'Role' }))
   await user.click(screen.getByRole('option', { name: 'Skeptic' }))
   expect(window.citadex.lineUp.setHost).toHaveBeenCalledWith(1, { roleId: 'skeptic' })
@@ -307,7 +308,7 @@ test('changing a previewing Host Voice or hiding its slot stops the old preview'
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Play preview of Theo' }))
-  await user.click(host.getByRole('combobox', { name: 'Voice' }))
+  await user.click(host.getByRole('button', { name: 'Voice' }))
   await user.click(screen.getByRole('option', { name: /Ethan.*Warm and steady/ }))
   expect(FakeAudio.instances[0].paused).toBe(true)
   expect(host.getByRole('button', { name: 'Play preview of Ethan' })).toBeDefined()

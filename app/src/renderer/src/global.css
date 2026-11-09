@@ -88,6 +88,10 @@ textarea,
   grid-template-columns: calc(var(--space-1) * 7) minmax(0, 1fr) auto;
 }
 
+@utility voice-picker-option-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .composer-input {
   min-height: calc(var(--type-body-size) * var(--type-body-leading));
   max-height: calc(var(--type-body-size) * var(--type-body-leading) * 6);

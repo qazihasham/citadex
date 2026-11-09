@@ -166,7 +166,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
             void saveLineUp(() => window.citadex.lineUp.setHost(host.slot, { voiceId }))
           }}
           roles={roles} roleId={host.roleId} onRoleChange={(roleId) => void saveLineUp(() => window.citadex.lineUp.setHost(host.slot, { roleId }))}
-          previewing={preview.playing === `host-${host.slot}`} onTogglePreview={() => {
+          previewingId={preview.playing === `host-${host.slot}` ? host.voiceId : null} onTogglePreview={() => {
             const voice = voices.find((voice) => voice.id === host.voiceId)
             if (voice) preview.toggle(`host-${host.slot}`, voice.previewUrl)
           }} />)}</List>

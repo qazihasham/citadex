@@ -128,10 +128,10 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-voice-host-row"><h2 className="m-0 text-panel-title font-semibold" id="gallery-voice-host-row">VoiceRow and HostRow</h2>
       <List>{galleryVoices.map(voice => <VoiceRow key={voice.id} voice={voice} playing={playingVoice === voice.id} onTogglePreview={() => setPlayingVoice(current => current === voice.id ? null : voice.id)} />)}</List>
       <List>
-        <HostRow index={1} voices={galleryVoices.map(voice => ({ ...voice, ...(voice.id === 'jess' ? { usedBy: 2 } : {}) }))} voiceId="maya" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewing={false} onTogglePreview={() => {}} actions={[{ label: 'Reset to default', onSelect: () => {} }]} />
-        <HostRow index={2} voices={galleryVoices} voiceId="theo" onVoiceChange={() => {}} roles={galleryRoles} roleId="curious" onRoleChange={() => {}} previewing onTogglePreview={() => {}} />
+        <HostRow index={1} voices={galleryVoices.map(voice => ({ ...voice, ...(voice.id === 'theo' ? { usedBy: 2 } : {}) }))} voiceId="maya" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewingId={playingVoice} onTogglePreview={id => setPlayingVoice(current => current === id ? null : id)} actions={[{ label: 'Reset to default', onSelect: () => {} }]} />
+        <HostRow index={2} voices={galleryVoices} voiceId="theo" onVoiceChange={() => {}} roles={galleryRoles} roleId="curious" onRoleChange={() => {}} previewingId={playingVoice} onTogglePreview={id => setPlayingVoice(current => current === id ? null : id)} />
       </List>
-      <div className="w-full max-w-panel"><List><HostRow index={3} voices={galleryVoices} voiceId="jess" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewing={false} onTogglePreview={() => {}} /></List></div>
+      <div className="w-full max-w-panel"><List><HostRow index={3} voices={galleryVoices} voiceId="jess" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewingId={playingVoice} onTogglePreview={id => setPlayingVoice(current => current === id ? null : id)} /></List></div>
     </section>
     <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-podcast-components"><h2 className="m-0 text-panel-title font-semibold" id="gallery-podcast-components">PodcastPlayer, TranscriptLine and VerificationReport</h2>
       <PodcastPlayer src={galleryAudio} title="Learning and memory" />

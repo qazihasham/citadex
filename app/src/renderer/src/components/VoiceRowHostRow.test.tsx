@@ -2,12 +2,16 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import { renderWithTooltipProvider as render } from './test-utils'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { VoiceRow } from './VoiceRow'
 import { HostRow } from './HostRow'
 import { List } from './ListRow'
 
-afterEach(cleanup)
+beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true }))))
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const voice = { id: 'maya', name: 'Maya', description: 'Warm and measured' }
 
@@ -28,7 +32,7 @@ test('VoiceRow announces preview state, updates its meta line, and toggles by cl
   expect(screen.getByText('Playing preview')).toBeTruthy()
 })
 
-test('HostRow reports choices, disables used Voices, labels preview and group, and exposes optional actions', async () => {
+test('HostRow reports choices, allows used Voices, labels preview and group, and exposes optional actions', async () => {
   const onVoiceChange = vi.fn()
   const onRoleChange = vi.fn()
   const onTogglePreview = vi.fn()
@@ -40,23 +44,27 @@ test('HostRow reports choices, disables used Voices, labels preview and group, a
     voiceId: 'maya', onVoiceChange,
     roles: [{ id: 'lead', name: 'Lead' }, { id: 'curious', name: 'Curious co-host' }],
     roleId: 'lead', onRoleChange,
-    previewing: false, onTogglePreview,
+    previewingId: null, onTogglePreview,
   }
   const { rerender } = render(<HostRow {...props} />)
 
   expect(screen.getByRole('group', { name: 'Host 1' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Play preview of Maya' })).toBeTruthy()
-  await user.click(screen.getByRole('combobox', { name: 'Voice' }))
-  expect(screen.getByRole('option', { name: /Jess.*used by Host 3/ }).getAttribute('aria-disabled')).toBe('true')
-  await user.click(screen.getByRole('option', { name: /Theo.*Clear and thoughtful/ }))
+  await user.click(screen.getByRole('button', { name: 'Play preview of Maya' }))
+  expect(onTogglePreview).toHaveBeenCalledWith('maya')
+  await user.click(screen.getByRole('button', { name: 'Voice' }))
+  const used = screen.getByRole('option', { name: /Jess.*used by Host 3/ })
+  expect(used.getAttribute('aria-disabled')).toBeNull()
+  await user.click(used)
+  expect(screen.getByRole('status').textContent).toBe('Swapped Voices with Host 3')
   await user.click(screen.getByRole('combobox', { name: 'Role' }))
   await user.click(screen.getByRole('option', { name: 'Curious co-host' }))
-  expect(onVoiceChange).toHaveBeenLastCalledWith('theo')
+  expect(onVoiceChange).toHaveBeenLastCalledWith('jess')
   expect(onRoleChange).toHaveBeenLastCalledWith('curious')
   expect(screen.queryByRole('button', { name: 'More actions for Host 1' })).toBeNull()
   expect(screen.queryByRole('menu')).toBeNull()
 
-  rerender(<HostRow {...props} previewing actions={[{ label: 'Reset to default', onSelect: onAction }]} />)
+  rerender(<HostRow {...props} previewingId="maya" actions={[{ label: 'Reset to default', onSelect: onAction }]} />)
   expect(screen.getByRole('button', { name: 'Stop preview of Maya' })).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'More actions for Host 1' }))
   await user.click(screen.getByRole('menuitem', { name: 'Reset to default' }))
@@ -69,7 +77,7 @@ test('Voice rows stay square inside a clipped List and Host preview aligns to th
       <VoiceRow voice={voice} playing={false} onTogglePreview={vi.fn()} />
       <VoiceRow voice={{ id: 'theo', name: 'Theo', description: 'Clear and thoughtful' }} playing={false} onTogglePreview={vi.fn()} />
     </List>
-    <HostRow index={1} voices={[voice]} voiceId="maya" onVoiceChange={vi.fn()} roles={[{ id: 'lead', name: 'Lead' }]} roleId="lead" onRoleChange={vi.fn()} previewing={false} onTogglePreview={vi.fn()} />
+    <HostRow index={1} voices={[voice]} voiceId="maya" onVoiceChange={vi.fn()} roles={[{ id: 'lead', name: 'Lead' }]} roleId="lead" onRoleChange={vi.fn()} previewingId={null} onTogglePreview={vi.fn()} />
   </>)
   const voiceRow = screen.getAllByText('Maya')[0].parentElement?.parentElement
   expect(voiceRow?.className).toContain('rounded-none')
@@ -77,4 +85,22 @@ test('Voice rows stay square inside a clipped List and Host preview aligns to th
   const preview = within(host).getByRole('button', { name: 'Play preview of Maya' })
   expect(preview.parentElement?.className).toContain('h-control-xl')
   expect(preview.parentElement?.className).toContain('place-items-center')
+})
+
+test.each([true, false])('closing HostRow stops a preview only when started inside the list: %s', async (inside) => {
+  const user = userEvent.setup()
+  const onTogglePreview = vi.fn()
+  const props = {
+    index: 1 as const, voices: [voice, { id: 'theo', name: 'Theo', description: 'Clear and thoughtful' }],
+    voiceId: 'maya', onVoiceChange: vi.fn(), roles: [{ id: 'lead', name: 'Lead' }],
+    roleId: 'lead', onRoleChange: vi.fn(), previewingId: null, onTogglePreview,
+  }
+  const { rerender } = render(<HostRow {...props} />)
+  if (!inside) await user.click(screen.getByRole('button', { name: 'Play preview of Maya' }))
+  await user.click(screen.getByRole('button', { name: 'Voice' }))
+  if (inside) await user.click(screen.getByRole('button', { name: 'Play preview of Theo' }))
+  rerender(<HostRow {...props} previewingId={inside ? 'theo' : 'maya'} />)
+  await user.keyboard('{Escape}')
+  expect(onTogglePreview).toHaveBeenCalledTimes(inside ? 2 : 1)
+  expect(onTogglePreview).toHaveBeenLastCalledWith(inside ? 'theo' : 'maya')
 })

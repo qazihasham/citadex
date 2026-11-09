@@ -1,8 +1,10 @@
+import { useRef, useState } from 'react'
 import { IconButton } from './IconButton'
 import { Menu } from './Menu'
 import { Select } from './Select'
+import { VoicePicker, type PickerVoice } from './VoicePicker'
 
-export type HostVoice = { id: string; name: string; description: string; usedBy?: number }
+export type HostVoice = PickerVoice
 export type HostRole = { id: string; name: string }
 export type HostAction = { label: string; onSelect: () => void }
 
@@ -14,19 +16,17 @@ type HostRowProps = {
   roles: HostRole[]
   roleId: string
   onRoleChange: (roleId: string) => void
-  previewing: boolean
-  onTogglePreview: () => void
+  previewingId: string | null
+  onTogglePreview: (id: string) => void
   actions?: HostAction[]
 }
 
-export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, onRoleChange, previewing, onTogglePreview, actions }: HostRowProps) {
+export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, onRoleChange, previewingId, onTogglePreview, actions }: HostRowProps) {
+  const [swapMessage, setSwapMessage] = useState('')
+  const listPreview = useRef<string | null>(null)
   const hostName = `Host ${index}`
   const chosenVoice = voices.find(voice => voice.id === voiceId)
-  const voiceOptions = voices.map(voice => ({
-    value: voice.id,
-    label: voice.usedBy == null ? `${voice.name} · ${voice.description}` : `${voice.name} · used by Host ${voice.usedBy}`,
-    disabled: voice.usedBy != null,
-  }))
+  const previewing = previewingId === voiceId
 
   return <div className="@container/host flex flex-col gap-3 p-4" role="group" aria-labelledby={`host-${index}-label`}>
     <div className="flex min-h-10 items-center justify-between">
@@ -35,12 +35,23 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
     </div>
     <div className="grid grid-cols-2 gap-4 host-narrow:grid-cols-1">
       <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1"><Select label="Voice" value={voiceId} onChange={event => onVoiceChange(event.target.value)} options={voiceOptions} /></div>
+        <div className="min-w-0 flex-1"><VoicePicker label="Voice" voices={voices} value={voiceId} onChange={id => {
+          onVoiceChange(id)
+          const usedBy = voices.find(voice => voice.id === id)?.usedBy
+          setSwapMessage(usedBy == null ? '' : `Swapped Voices with Host ${usedBy}`)
+        }} previewingId={previewingId} onTogglePreview={id => {
+          listPreview.current = id
+          onTogglePreview(id)
+        }} onClose={() => {
+          if (listPreview.current != null && previewingId === listPreview.current) onTogglePreview(listPreview.current)
+          listPreview.current = null
+        }} /></div>
         <div className="grid h-control-xl place-items-center">
-          <IconButton icon={previewing ? 'stop' : 'play'} label={`${previewing ? 'Stop' : 'Play'} preview of ${chosenVoice?.name ?? 'Voice'}`} pressed={previewing} className={previewing ? 'bg-surface-3' : undefined} onClick={onTogglePreview} />
+          <IconButton icon={previewing ? 'stop' : 'play'} label={`${previewing ? 'Stop' : 'Play'} preview of ${chosenVoice?.name ?? 'Voice'}`} pressed={previewing} className={previewing ? 'bg-surface-3' : undefined} onClick={() => onTogglePreview(voiceId)} />
         </div>
       </div>
       <Select label="Role" value={roleId} onChange={event => onRoleChange(event.target.value)} options={roles.map(role => ({ value: role.id, label: role.name }))} />
     </div>
+    <span role="status" aria-live="polite" className="sr-only">{swapMessage}</span>
   </div>
 }
