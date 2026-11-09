@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, Voice } from '../../shared/citadex'
-import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField, VoiceRow } from './components'
+import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
 
 function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string }[] {
@@ -37,7 +37,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     void Promise.all([window.citadex.voices.list(), window.citadex.lineUp.getDefault(), window.citadex.lineUp.hostCountOptions()]).then(([voices, lineUp, options]) => {
       if (active) { setVoices(voices); setDefaultLineUp(lineUp); setHostCountOptions(options) }
     }).catch(() => {
-      if (active) setLineUpError('Could not load the Default Line-up and Voice library. Go Back and open Settings to try again.')
+      if (active) setLineUpError('Could not load the Default Line-up. Go Back and open Settings to try again.')
     })
     void window.citadex.roles.list().then((value) => {
       if (active) { setRoles(value); setLoaded(true) }
@@ -148,11 +148,12 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     <section className="flex flex-col items-stretch gap-6" aria-labelledby="line-up-title">
       <h2 className="cx-text-sheet-title m-0" id="line-up-title">Default Line-up</h2>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
+      {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
       {defaultLineUp && <>
         <div className="flex flex-col items-start gap-2">
           <span className="cx-text-body">Hosts</span>
           <SegmentedControl label="Hosts" value={String(defaultLineUp.effectiveHostCount)} onChange={(value) => {
-            if (preview.playing?.startsWith('host-') && Number(preview.playing.slice(5)) > Number(value)) preview.stop()
+            if (visibleHosts.some((host) => host.slot > Number(value) && preview.playing?.startsWith(`host-${host.slot}:`))) preview.stop()
             void saveLineUp(() => window.citadex.lineUp.setHostCount(Number(value) as HostCount))
           }} options={hostCountOptions.map(({ hosts, allowed, reason }) => ({
             value: String(hosts), label: String(hosts), disabled: !allowed, disabledReason: reason,
@@ -162,20 +163,17 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
         <List role="presentation">{visibleHosts.map((host) => <HostRow key={host.slot}
           index={host.slot} voices={voices.map((voice) => ({ ...voice, usedBy: visibleHosts.find((other) => other.slot !== host.slot && other.voiceId === voice.id)?.slot }))}
           voiceId={host.voiceId} onVoiceChange={(voiceId) => {
-            if (preview.playing === `host-${host.slot}`) preview.stop()
+            if (preview.playing?.startsWith(`host-${host.slot}:`)) preview.stop()
             void saveLineUp(() => window.citadex.lineUp.setHost(host.slot, { voiceId }))
           }}
           roles={roles} roleId={host.roleId} onRoleChange={(roleId) => void saveLineUp(() => window.citadex.lineUp.setHost(host.slot, { roleId }))}
-          previewingId={preview.playing === `host-${host.slot}` ? host.voiceId : null} onTogglePreview={() => {
-            const voice = voices.find((voice) => voice.id === host.voiceId)
-            if (voice) preview.toggle(`host-${host.slot}`, voice.previewUrl)
+          previewingId={voices.find((voice) => preview.playing === `host-${host.slot}:${voice.id}`)?.id ?? null} onTogglePreview={(id) => {
+            const voice = voices.find((voice) => voice.id === id)
+            const previewId = `host-${host.slot}:${id}`
+            if (preview.playing === previewId) preview.stop()
+            else if (voice) preview.toggle(previewId, voice.previewUrl)
           }} />)}</List>
       </>}
-    </section>
-    <section className="mt-8 flex flex-col items-stretch gap-6" aria-labelledby="voices-title">
-      <h2 className="cx-text-sheet-title m-0" id="voices-title">Voice library</h2>
-      {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
-      <List role="presentation">{voices.map((voice) => <VoiceRow key={voice.id} voice={voice} playing={preview.playing === `voice-${voice.id}`} onTogglePreview={() => preview.toggle(`voice-${voice.id}`, voice.previewUrl)} />)}</List>
     </section>
     <section className="mt-8 flex flex-col items-stretch gap-6" aria-labelledby="roles-title">
       <h2 className="cx-text-sheet-title m-0" id="roles-title">Roles</h2>
