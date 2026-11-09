@@ -35,6 +35,11 @@ export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Works
   ipcMain.handle(workspaceChannels.changeProjectColor, (_event, id, color) => { if (typeof id !== 'string') throw new TypeError('Project id must be a string'); return workspace.changeProjectColor(id, validateProjectColor(color)) })
   ipcMain.handle(workspaceChannels.moveToProject, (_event, notebookId, projectId) => { if (typeof notebookId !== 'string' || (projectId !== null && typeof projectId !== 'string')) throw new TypeError('Notebook and Project ids must be strings'); return workspace.moveToProject(notebookId, projectId) })
   ipcMain.handle(workspaceChannels.deleteProject, (_event, id, choice) => { if (typeof id !== 'string') throw new TypeError('Project id must be a string'); if (choice !== 'delete-notebooks' && choice !== 'ungroup') throw new TypeError('Invalid Project deletion choice'); return workspace.deleteProject(id, choice as ProjectDeleteChoice) })
+  ipcMain.handle(workspaceChannels.deleteNotebook, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Notebook id must be a string'); return workspace.deleteNotebook(id) })
+  ipcMain.handle(workspaceChannels.trash, () => workspace.trash())
+  ipcMain.handle(workspaceChannels.restoreTrashItem, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Trash item id must be a string'); return workspace.restoreTrashItem(id) })
+  ipcMain.handle(workspaceChannels.deleteForever, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Trash item id must be a string'); return workspace.deleteForever(id) })
+  ipcMain.handle(workspaceChannels.emptyTrash, () => workspace.emptyTrash())
 }
 
 const validProjectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']

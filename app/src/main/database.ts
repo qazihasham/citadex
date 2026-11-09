@@ -55,6 +55,15 @@ const migrations = [
   INSERT INTO notebooks (id, title, project_id, created, last_opened, last_activity)
     SELECT id, title, project_id, created, last_opened, last_activity FROM notebooks_old;
   DROP TABLE notebooks_old;`,
+  'CREATE INDEX notebooks_deleted_at_idx ON notebooks(deleted_at) WHERE deleted_at IS NOT NULL',
+  `CREATE TABLE trash_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    deleted_at TEXT NOT NULL,
+    parent_notebook_id TEXT
+  );
+  CREATE INDEX trash_items_deleted_at_idx ON trash_items(deleted_at);`,
 ]
 
 export interface AppDatabase {

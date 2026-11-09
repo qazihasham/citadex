@@ -1,5 +1,5 @@
 import type { AppDatabase } from './database'
-import type { Notebook, Project, ProjectColor, ProjectDeleteChoice, Workspace } from '../shared/citadex'
+import type { Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
 
 const projectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
 
@@ -106,6 +106,58 @@ export function createWorkspace(
       if (choice === 'delete-notebooks') database.run('UPDATE notebooks SET deleted_at = ? WHERE project_id = ? AND deleted_at IS NULL', now().toISOString(), id)
       else database.run('UPDATE notebooks SET project_id = NULL WHERE project_id = ?', id)
       database.run('DELETE FROM projects WHERE id = ?', id)
+    },
+    deleteNotebook(id: string): void {
+      if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Notebook not found')
+      database.run('UPDATE notebooks SET deleted_at = ? WHERE id = ?', now().toISOString(), id)
+    },
+    trash(): TrashItem[] {
+      const rows = database.all(`SELECT id, 'Notebook' AS kind, title, deleted_at, NULL AS parent_notebook_id FROM notebooks WHERE deleted_at IS NOT NULL
+        UNION ALL SELECT id, kind, title, deleted_at, parent_notebook_id FROM trash_items
+        ORDER BY deleted_at DESC, id`)
+      return rows.map(row => {
+        const deletedAt = row.deleted_at as string
+        return { id: row.id as string, kind: row.kind as string, title: row.title as string, deletedAt, expiresAt: new Date(new Date(deletedAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(), parentNotebookId: row.parent_notebook_id as string | null }
+      })
+    },
+    restoreTrashItem(id: string): Notebook {
+      if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', id)) {
+        database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', id)
+        return get(id)
+      }
+      const child = database.get('SELECT parent_notebook_id FROM trash_items WHERE id = ?', id)
+      if (!child) throw new Error('Trash item not found')
+      const parentNotebookId = child.parent_notebook_id as string | null
+      if (!parentNotebookId) throw new Error('Trash item has no parent Notebook')
+      if (parentNotebookId && database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', parentNotebookId)) {
+        database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', parentNotebookId)
+      }
+      database.run('DELETE FROM trash_items WHERE id = ?', id)
+      return get(parentNotebookId)
+    },
+    deleteForever(id: string): void {
+      if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', id)) {
+        database.run('DELETE FROM notebooks WHERE id = ?', id)
+        return
+      }
+      if (!database.get('SELECT id FROM trash_items WHERE id = ?', id)) throw new Error('Trash item not found')
+      database.run('DELETE FROM trash_items WHERE id = ?', id)
+    },
+    emptyTrash(): void {
+      database.transaction(() => {
+        database.run('DELETE FROM notebooks WHERE deleted_at IS NOT NULL')
+        database.run('DELETE FROM trash_items')
+      })
+    },
+    purgeExpired(): number {
+      const cutoff = new Date(now().getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()
+      const count = (database.get('SELECT COUNT(*) AS count FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
+        + (database.get('SELECT COUNT(*) AS count FROM trash_items WHERE deleted_at <= ?', cutoff)?.count as number ?? 0)
+      database.transaction(() => {
+        database.run('DELETE FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)
+        database.run('DELETE FROM trash_items WHERE deleted_at <= ?', cutoff)
+      })
+      return count
     },
   }
 }

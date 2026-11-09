@@ -40,6 +40,9 @@ beforeEach(() => {
       changeProjectColor: vi.fn(async (id: string, color: import('../../shared/citadex').ProjectColor) => { const item = projects.find(project => project.id === id)!; item.color = color; return item }),
       moveToProject: vi.fn(async (id: string, projectId: string | null) => { const item = notebooks.find(notebook => notebook.id === id)!; item.projectId = projectId; return item }),
       deleteProject: vi.fn(async (id: string, choice: import('../../shared/citadex').ProjectDeleteChoice) => { const index = projects.findIndex(project => project.id === id); projects.splice(index, 1); if (choice === 'delete-notebooks') for (let i = notebooks.length - 1; i >= 0; i--) if (notebooks[i].projectId === id) notebooks.splice(i, 1) }),
+      deleteNotebook: vi.fn(async (id: string) => { const index = notebooks.findIndex(item => item.id === id); if (index >= 0) notebooks.splice(index, 1) }),
+      trash: vi.fn(async () => []), restoreTrashItem: vi.fn(async () => { throw new Error('No trashed Notebook') }),
+      deleteForever: vi.fn(async () => {}), emptyTrash: vi.fn(async () => {}),
     },
     voices: { list: vi.fn(async () => [
       { id: 'theo', name: 'Theo', description: 'Friendly', previewUrl: 'citadex-media://voices/theo/preview.wav' },

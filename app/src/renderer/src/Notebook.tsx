@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { Notebook } from '../../shared/citadex'
 import { Button, Dialog, IconButton, Menu, TextField } from './components'
 
-export function NotebookScreen({ notebook: initialNotebook, onBack, onRename }: { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void }) {
+export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, onDelete }: { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void }) {
   const [notebook, setNotebook] = useState(initialNotebook)
   const [renaming, setRenaming] = useState(false)
   const [title, setTitle] = useState(initialNotebook.title)
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   async function save() {
     if (!title.trim()) { setError('Enter a Notebook title'); return }
@@ -34,6 +35,8 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename }: 
       <div className="app-bar-end">
         <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
           { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },
+          { type: 'separator' },
+          { label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
         ]} />
       </div>
     </header>
@@ -44,5 +47,6 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename }: 
     </>}>
       <TextField label="Title" disabled={saving} error={error} value={title} onChange={(event) => setTitle(event.currentTarget.value)} />
     </Dialog>}
+    {confirmDelete && <Dialog open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </>
 }

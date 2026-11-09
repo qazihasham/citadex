@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 test('shows Recent Notebooks between Projects and all Notebooks', async () => {
-  render(<Home onSettings={() => {}} onOpen={() => {}} />)
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 
   const recent = await screen.findByRole('region', { name: 'Recent Notebooks' })
   expect(within(recent).getByRole('link', { name: 'Open Recent research' })).toBeDefined()
@@ -46,7 +46,7 @@ test('hides Recent Notebooks when there are no Notebooks', async () => {
     workspace: { list: vi.fn(async () => []), recentNotebooks: vi.fn(async () => []), listProjects: vi.fn(async () => []) },
     settings: { get: vi.fn(async () => 'grid'), set: vi.fn(async () => {}) },
   })
-  render(<Home onSettings={() => {}} onOpen={() => {}} />)
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 
   await screen.findByText('No notebooks yet')
   expect(screen.queryByRole('region', { name: 'Recent Notebooks' })).toBeNull()

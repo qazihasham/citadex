@@ -50,7 +50,9 @@ void app.whenReady().then(async () => {
     }
   })
   registerSettingsHandlers(ipcMain, createSettings(database))
-  registerWorkspaceHandlers(ipcMain, createWorkspace(database))
+  const workspace = createWorkspace(database)
+  workspace.purgeExpired()
+  registerWorkspaceHandlers(ipcMain, workspace)
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerRolesHandlers(ipcMain, lineUp)

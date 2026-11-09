@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Notebook, Project, ProjectColor, ProjectDeleteChoice } from '../../shared/citadex'
 import { AppBar, AppIcon, Button, CardGrid, ColorPicker, Dialog, EmptyState, IconButton, List, ListRow, Menu, NotebookCard, ProjectCard, SegmentedControl, TextField } from './components'
 
-type HomeProps = { onSettings: () => void; onOpen: (notebook: Notebook) => void }
+type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
 type ViewMode = 'grid' | 'list'
 
 function notebookMeta(notebook: Notebook): string {
@@ -12,7 +12,7 @@ function notebookMeta(notebook: Notebook): string {
   return `${lastOpened} · 0 sources`
 }
 
-export function Home({ onSettings, onOpen }: HomeProps) {
+export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
   const [recentNotebooks, setRecentNotebooks] = useState<Notebook[]>([])
   const [projects, setProjects] = useState<Project[]>([])
@@ -30,6 +30,7 @@ export function Home({ onSettings, onOpen }: HomeProps) {
   const [projectColor, setProjectColor] = useState<ProjectColor>('project-ruby')
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [movingNotebook, setMovingNotebook] = useState<Notebook | null>(null)
+  const [deleteNotebookTarget, setDeleteNotebookTarget] = useState<Notebook | null>(null)
 
   useEffect(() => {
     let active = true
@@ -146,6 +147,8 @@ export function Home({ onSettings, onOpen }: HomeProps) {
     return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
       { label: 'Rename', onSelect: () => startRename(notebook) },
       { label: 'Move to project…', onSelect: () => setMovingNotebook(notebook) },
+      { type: 'separator' },
+      { label: 'Delete', danger: true, onSelect: () => setDeleteNotebookTarget(notebook) },
     ]} />
   }
 
@@ -165,7 +168,7 @@ export function Home({ onSettings, onOpen }: HomeProps) {
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{selectedProject.name}</h1>
       </div>
       <div className="app-bar-end">{projectActions(selectedProject)}</div>
-    </header> : <AppBar end={<IconButton icon="settings" label="Settings" onClick={onSettings} />} />}
+    </header> : <AppBar end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
     <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4">
       {!activeProject && <section className="mb-10 flex flex-col gap-6" aria-labelledby="projects-title">
         <div className="flex items-center justify-between gap-4"><h2 id="projects-title" className="cx-text-page-title m-0 min-w-0 flex-1">Projects</h2><Button onClick={() => startProject()}>New project</Button></div>
@@ -213,5 +216,6 @@ export function Home({ onSettings, onOpen }: HomeProps) {
     </Dialog>}
     {deleteTarget && <Dialog open title={`Delete ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteProject('ungroup')}>Keep Notebooks</Button><Button variant="danger" onClick={() => void deleteProject('delete-notebooks')}>Delete Notebooks</Button></>}><p className="m-0 text-body">Delete this Project and either move its Notebooks to no Project or send them to Trash.</p></Dialog>}
     {movingNotebook && <Dialog open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
+    {deleteNotebookTarget && <Dialog open title="Move Notebook to Trash" onClose={() => setDeleteNotebookTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteNotebookTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(deleteNotebookTarget.id).then(() => { setNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setRecentNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setDeleteNotebookTarget(null) }) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </>
 }

@@ -14,6 +14,11 @@ const citadex: Citadex = {
     changeProjectColor: (id, color) => ipcRenderer.invoke(workspaceChannels.changeProjectColor, id, color),
     moveToProject: (notebookId, projectId) => ipcRenderer.invoke(workspaceChannels.moveToProject, notebookId, projectId),
     deleteProject: (id, choice) => ipcRenderer.invoke(workspaceChannels.deleteProject, id, choice),
+    deleteNotebook: (id) => ipcRenderer.invoke(workspaceChannels.deleteNotebook, id),
+    trash: () => ipcRenderer.invoke(workspaceChannels.trash),
+    restoreTrashItem: (id) => ipcRenderer.invoke(workspaceChannels.restoreTrashItem, id),
+    deleteForever: (id) => ipcRenderer.invoke(workspaceChannels.deleteForever, id),
+    emptyTrash: () => ipcRenderer.invoke(workspaceChannels.emptyTrash),
   },
   voices: {
     list: () => ipcRenderer.invoke(voicesChannels.list),

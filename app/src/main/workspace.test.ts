@@ -93,3 +93,52 @@ test.each(['delete-notebooks', 'ungroup'] as const)('deleting a Project supports
   expect(workspace.listProjects()).toEqual([])
   expect(workspace.list()).toEqual(choice === 'ungroup' ? [expect.objectContaining({ id: notebook.id, projectId: null })] : [])
 })
+
+test('moves a Notebook to Trash, restores it, deletes forever, empties Trash and purges after 30 days', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `notebook-${++nextId}`, () => currentTime)
+  const first = workspace.create('First')
+  const second = workspace.create('Second')
+  const old = workspace.create('Old')
+  currentTime = new Date('2026-03-19T12:00:00.000Z')
+  workspace.deleteNotebook(first.id)
+  expect(workspace.list()).toEqual([second, old])
+  expect(workspace.trash()).toMatchObject([{ id: first.id, title: first.title, deletedAt: currentTime.toISOString(), kind: 'Notebook' }])
+  expect(workspace.restoreTrashItem(first.id)).toEqual(first)
+  expect(workspace.trash()).toEqual([])
+
+  workspace.deleteNotebook(second.id)
+  workspace.deleteForever(second.id)
+  expect(workspace.trash()).toEqual([])
+  expect(database.get('SELECT id FROM notebooks WHERE id = ?', second.id)).toBeUndefined()
+
+  workspace.deleteNotebook(first.id)
+  workspace.deleteNotebook(old.id)
+  workspace.emptyTrash()
+  expect(workspace.trash()).toEqual([])
+  expect(database.all('SELECT id FROM notebooks WHERE deleted_at IS NULL')).toEqual([])
+  expect(database.all('SELECT id FROM notebooks WHERE deleted_at IS NOT NULL')).toEqual([])
+})
+
+test('purges Notebooks after 30 days using the injected clock', () => {
+  workspace = createWorkspace(database, () => 'expiring', () => currentTime)
+  const notebook = workspace.create('Expiring')
+  workspace.deleteNotebook(notebook.id)
+  currentTime = new Date('2026-04-17T11:59:59.999Z')
+  expect(workspace.purgeExpired()).toBe(0)
+  currentTime = new Date('2026-04-17T12:00:00.000Z')
+  expect(workspace.purgeExpired()).toBe(1)
+  expect(workspace.trash()).toEqual([])
+  expect(database.get('SELECT id FROM notebooks WHERE id = ?', notebook.id)).toBeUndefined()
+})
+
+test('restoring a child Trash item restores its trashed parent Notebook', () => {
+  const notebook = workspace.create('Parent Notebook')
+  workspace.deleteNotebook(notebook.id)
+  database.run('INSERT INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) VALUES (?, ?, ?, ?, ?)', 'stub-child', 'Chat', 'Research chat', currentTime.toISOString(), notebook.id)
+
+  expect(workspace.trash().map(item => item.kind).sort()).toEqual(['Chat', 'Notebook'])
+  expect(workspace.restoreTrashItem('stub-child')).toEqual(notebook)
+  expect(workspace.list()).toEqual([notebook])
+  expect(workspace.trash()).toEqual([])
+})

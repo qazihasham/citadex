@@ -75,6 +75,8 @@ export interface Notebook {
   lastActivity: string
 }
 
+export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
+
 export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
 export interface Project { id: string; name: string; color: ProjectColor; created: string }
 export type ProjectDeleteChoice = 'delete-notebooks' | 'ungroup'
@@ -96,6 +98,12 @@ export interface Workspace {
   changeProjectColor(id: string, color: ProjectColor): Project
   moveToProject(notebookId: string, projectId: string | null): Notebook
   deleteProject(id: string, choice: ProjectDeleteChoice): void
+  deleteNotebook(id: string): void
+  trash(): TrashItem[]
+  restoreTrashItem(id: string): Notebook
+  deleteForever(id: string): void
+  emptyTrash(): void
+  purgeExpired(): number
 }
 
 export interface Citadex {
@@ -111,6 +119,11 @@ export interface Citadex {
     changeProjectColor(id: string, color: ProjectColor): Promise<Project>
     moveToProject(notebookId: string, projectId: string | null): Promise<Notebook>
     deleteProject(id: string, choice: ProjectDeleteChoice): Promise<void>
+    deleteNotebook(id: string): Promise<void>
+    trash(): Promise<TrashItem[]>
+    restoreTrashItem(id: string): Promise<Notebook>
+    deleteForever(id: string): Promise<void>
+    emptyTrash(): Promise<void>
   }
   voices: {
     list(): Promise<Voice[]>
@@ -148,6 +161,8 @@ export const workspaceChannels = {
   open: 'workspace:open',
   listProjects: 'workspace:list-projects', createProject: 'workspace:create-project', renameProject: 'workspace:rename-project',
   changeProjectColor: 'workspace:change-project-color', moveToProject: 'workspace:move-to-project', deleteProject: 'workspace:delete-project',
+  deleteNotebook: 'workspace:delete-notebook', trash: 'workspace:trash', restoreTrashItem: 'workspace:restore-trash-item',
+  deleteForever: 'workspace:delete-forever', emptyTrash: 'workspace:empty-trash',
 } as const
 
 export const rolesChannels = {
