@@ -38,16 +38,16 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
   const badge = missing ? null : failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : null
   const notebookOnlyLabel = `Notebook-only · read from ${path ?? ''}, not in your Library`
   const fileIcon: IconName = status === 'reading' || status === 'indexing' ? 'loader' : icon
-  return <div role="group" aria-label={name} aria-busy={busy ? 'true' : undefined} className={`source-row-grid grid min-h-11 items-center gap-3 rounded-md px-3 py-2 ${meta || badge ? 'min-h-14' : ''} hover:bg-hover`}>
+  return <div role="group" aria-label={name} aria-busy={busy ? 'true' : undefined} className={`source-row-grid grid min-h-11 items-center gap-3 rounded-md px-3 py-2 ${meta || badge ? 'min-h-14' : ''} fine-hover:bg-hover`}>
     {status === 'reading' || status === 'indexing' ? <span className="grid size-5 place-items-center"><Spinner size={16} label={status === 'reading' ? 'Reading source' : 'Indexing source'} /></span> : <Icon name={fileIcon} size={20} className={failed || status === 'queued' ? 'text-ink-subtle' : 'text-ink-muted'} />}
     <div className="flex min-w-0 flex-col justify-center">
       <div className="flex min-w-0 items-center gap-1">
-        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink hover:underline focus-visible:focus-ring" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
+        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink fine-hover:underline focus-visible:focus-ring" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>
       {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && <span className="min-w-0 truncate">{meta}</span>}</p>}
     </div>
-    <div className="flex items-center gap-2">
+    <div className="source-row-controls flex items-center gap-2">
       {actions}
       {failed && <IconButton icon="retry" label={`Retry ${name}`} onClick={onRetry} />}
       {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:focus-ring"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}

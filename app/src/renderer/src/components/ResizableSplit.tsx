@@ -1,13 +1,27 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { GroupImperativeHandle } from 'react-resizable-panels'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
+import type { GroupImperativeHandle, PanelImperativeHandle } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './ui/resizable'
 
 type ResizableSplitProps = {
+  orientation?: 'vertical'
   top: ReactNode
   bottom: ReactNode
   defaultSize?: number
   minSize?: number
   storageKey: string
+}
+
+type HorizontalSplitProps = {
+  orientation: 'horizontal'
+  left: ReactNode
+  right: ReactNode
+  children: ReactNode
+  rightCollapsed?: boolean
+  storageKey: string
+}
+
+export function ResizableSplit(props: ResizableSplitProps | HorizontalSplitProps) {
+  return props.orientation === 'horizontal' ? <HorizontalSplit {...props} /> : <VerticalSplit {...props} />
 }
 
 function usePanelStacked() {
@@ -32,7 +46,7 @@ function readLayout(storageKey: string): Record<string, number> | undefined {
   return undefined
 }
 
-export function ResizableSplit({ top, bottom, defaultSize = 55, minSize = 20, storageKey }: ResizableSplitProps) {
+function VerticalSplit({ top, bottom, defaultSize = 55, minSize = 20, storageKey }: ResizableSplitProps) {
   const stacked = usePanelStacked()
   const safeMinSize = Math.min(50, Math.max(0, minSize))
   const safeDefaultSize = Math.min(100 - safeMinSize, Math.max(safeMinSize, defaultSize))
@@ -47,8 +61,8 @@ export function ResizableSplit({ top, bottom, defaultSize = 55, minSize = 20, st
   if (stacked) return <div className="flex flex-col gap-4">{top}{bottom}</div>
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <ResizablePanelGroup groupRef={groupRef} orientation="vertical" defaultLayout={layout} onLayoutChange={saveLayout} className="min-h-0 flex-1">
-      <ResizablePanel id="top" defaultSize={`${safeDefaultSize}%`} minSize={`${safeMinSize}%`} className="min-h-0 overflow-y-auto">{top}</ResizablePanel>
+    <ResizablePanelGroup groupRef={groupRef} orientation="vertical" defaultLayout={layout} onLayoutChange={saveLayout} className="min-h-0 flex-1" style={{ overflow: 'visible' }}>
+      <ResizablePanel id="top" defaultSize={`${safeDefaultSize}%`} minSize={`${safeMinSize}%`} className="h-full min-h-0" style={{ overflow: 'visible' }}>{top}</ResizablePanel>
       <ResizableHandle aria-label="Resize Sources and Chats" onKeyDownCapture={event => {
         if (event.key === 'Enter') {
           event.preventDefault()
@@ -58,7 +72,57 @@ export function ResizableSplit({ top, bottom, defaultSize = 55, minSize = 20, st
       }} className="group relative h-3 touch-none cursor-row-resize select-none after:absolute after:inset-x-0 after:h-px after:bg-line hover:after:bg-ink-muted focus-visible:outline-none focus-visible:after:bg-accent">
         <span aria-hidden="true" className="relative z-10 h-1 w-8 rounded-pill bg-line-strong group-hover:bg-ink-muted group-focus-visible:focus-ring" />
       </ResizableHandle>
-      <ResizablePanel id="bottom" defaultSize={`${100 - safeDefaultSize}%`} minSize={`${safeMinSize}%`} className="min-h-0 overflow-y-auto">{bottom}</ResizablePanel>
+      <ResizablePanel id="bottom" defaultSize={`${100 - safeDefaultSize}%`} minSize={`${safeMinSize}%`} className="h-full min-h-0" style={{ overflow: 'visible' }}>{bottom}</ResizablePanel>
     </ResizablePanelGroup>
   </div>
+}
+
+function HorizontalSplit({ left, right, children, rightCollapsed = false, storageKey }: HorizontalSplitProps) {
+  const stacked = usePanelStacked()
+  if (stacked) return <div className="flex min-w-0 flex-col gap-4">{children}{left}{right}</div>
+  return <HorizontalPanels left={left} right={right} rightCollapsed={rightCollapsed} storageKey={storageKey} orientation="horizontal">{children}</HorizontalPanels>
+}
+
+function HorizontalPanels({ left, right, children, rightCollapsed = false, storageKey }: HorizontalSplitProps) {
+  const [tokens] = useState(() => {
+    const styles = getComputedStyle(document.documentElement)
+    const read = (name: string) => parseFloat(styles.getPropertyValue(name))
+    return { min: read('--panel-min'), max: read('--panel-max'), default: read('--panel-w'), rail: read('--panel-rail'), step: read('--space-4') }
+  })
+  const clamp = (width: number) => Math.min(tokens.max, Math.max(tokens.min, width))
+  const readWidth = (side: 'left' | 'right') => {
+    try {
+      const stored = localStorage.getItem(`${storageKey}.${side}`)
+      if (stored !== null && Number.isFinite(Number(stored))) return clamp(Number(stored))
+    } catch { /* Storage may be unavailable. */ }
+    return tokens.default
+  }
+  const [leftWidth, setLeftWidth] = useState(() => readWidth('left'))
+  const [rightWidth, setRightWidth] = useState(() => readWidth('right'))
+  const leftRef = useRef<PanelImperativeHandle>(null)
+  const rightRef = useRef<PanelImperativeHandle>(null)
+  const saveWidth = (side: 'left' | 'right', pixels: number) => {
+    const width = clamp(pixels)
+    if (side === 'left') setLeftWidth(width)
+    else setRightWidth(width)
+    try { localStorage.setItem(`${storageKey}.${side}`, String(width)) } catch { /* Storage may be unavailable. */ }
+  }
+  const handleClass = 'panel-width-handle group h-full w-4 touch-none cursor-col-resize select-none focus-visible:outline-none'
+  const resizeWithKeyboard = (side: 'left' | 'right', event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    event.stopPropagation()
+    const panel = (side === 'left' ? leftRef : rightRef).current
+    if (!panel) return
+    const direction = (event.key === 'ArrowRight' ? 1 : -1) * (side === 'left' ? 1 : -1)
+    panel.resize(clamp(panel.getSize().inPixels + direction * tokens.step))
+  }
+
+  return <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 flex-row">
+    <ResizablePanel id="sources" panelRef={leftRef} defaultSize={leftWidth} minSize={tokens.min} maxSize={tokens.max} groupResizeBehavior="preserve-pixel-size" onResize={size => saveWidth('left', size.inPixels)} className="h-full">{left}</ResizablePanel>
+    <ResizableHandle aria-label="Resize Sources panel" aria-valuetext={`${Math.round(leftWidth)} pixels`} disableDoubleClick onDoubleClick={() => leftRef.current?.resize(tokens.default)} onKeyDownCapture={event => resizeWithKeyboard('left', event)} className={handleClass}><span aria-hidden="true" className="h-8 w-1 rounded-pill bg-line-strong group-focus-visible:focus-ring" /></ResizableHandle>
+    <ResizablePanel id="conversation" minSize={0} className="h-full">{children}</ResizablePanel>
+    <ResizableHandle aria-label="Resize Studio panel" aria-hidden={rightCollapsed || undefined} disabled={rightCollapsed} aria-valuetext={`${Math.round(rightWidth)} pixels`} disableDoubleClick onDoubleClick={() => rightRef.current?.resize(tokens.default)} onKeyDownCapture={event => resizeWithKeyboard('right', event)} className={handleClass}><span aria-hidden="true" className={`h-8 w-1 rounded-pill bg-line-strong group-focus-visible:focus-ring ${rightCollapsed ? 'invisible' : ''}`} /></ResizableHandle>
+    <ResizablePanel id="studio" panelRef={rightRef} defaultSize={rightCollapsed ? tokens.rail : rightWidth} minSize={rightCollapsed ? tokens.rail : tokens.min} maxSize={rightCollapsed ? tokens.rail : tokens.max} groupResizeBehavior="preserve-pixel-size" onResize={size => { if (!rightCollapsed) saveWidth('right', size.inPixels) }} className="h-full">{right}</ResizablePanel>
+  </ResizablePanelGroup>
 }

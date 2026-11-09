@@ -79,6 +79,7 @@ test('fills a height-constrained Panel and resizes and restores its split', asyn
   const split = group.parentElement!
   const body = split.parentElement!
 
+  expect(group.style.overflow).toBe('visible')
   for (const className of ['h-full', 'min-h-0', 'flex', 'flex-col']) expect(panel.classList.contains(className)).toBe(true)
   for (const className of ['min-h-0', 'flex-1', 'flex', 'flex-col', 'overflow-auto']) expect(body.classList.contains(className)).toBe(true)
   for (const className of ['min-h-0', 'flex-1', 'flex', 'flex-col']) expect(split.classList.contains(className)).toBe(true)

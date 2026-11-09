@@ -7,7 +7,7 @@ import type { Chat, Notebook, Source, SourceImportOutcome, SourceStateChange } f
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 
-afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.style.removeProperty('--breakpoint-panel-stack'); document.documentElement.style.removeProperty('--breakpoint-panel-expanded'); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
 
 const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
@@ -43,6 +43,7 @@ function setViewport(width: number) {
 }
 
 beforeEach(() => {
+  for (const [token, value] of Object.entries({ '--panel-min': '280px', '--panel-w': '360px', '--panel-max': '440px', '--panel-rail': '56px', '--space-4': '16px' })) document.documentElement.style.setProperty(token, value)
   document.documentElement.style.setProperty('--breakpoint-panel-stack', '900px')
   document.documentElement.style.setProperty('--breakpoint-panel-expanded', '1280px')
   stackMedia = Object.assign(new EventTarget(), { matches: false, media: '(width < 900px)' })
@@ -274,6 +275,27 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(within(studio).queryByRole('button', { name: 'Explore Studio' })).toBeNull()
   expect(within(screen.getByRole('region', { name: 'Chat' })).queryByRole('button', { name: /Back/ })).toBeNull()
   expect(screen.getByRole('button', { name: 'Back to Home' })).toBeDefined()
+})
+
+test('Notebook exposes both panel width handles and marks the selected compact Chat', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.workspace.listChats).mockResolvedValue([chat('chat-1', 'Latest Chat'), chat('chat-2', 'Earlier Chat')])
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const chats = await screen.findByRole('navigation', { name: 'Chats' })
+  expect(within(chats).getByRole('button', { name: 'Latest Chat', current: 'page' })).toBeDefined()
+  for (const name of ['Resize Sources panel', 'Resize Studio panel']) expect(screen.getByRole('separator', { name }).getAttribute('aria-orientation')).toBe('vertical')
+  await user.click(within(chats).getByRole('button', { name: 'Earlier Chat' }))
+  expect(within(chats).getByRole('button', { name: 'Earlier Chat', current: 'page' })).toBeDefined()
+  expect(within(chats).getByRole('button', { name: 'Latest Chat' }).hasAttribute('aria-current')).toBe(false)
+})
+
+test('Notebook restores side panel widths from the app-wide storage key', async () => {
+  localStorage.setItem('notebook-panel-widths.left', '400')
+  localStorage.setItem('notebook-panel-widths.right', '420')
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  expect(screen.getByRole('separator', { name: 'Resize Sources panel' }).getAttribute('aria-valuetext')).toBe('400 pixels')
+  expect(screen.getByRole('separator', { name: 'Resize Studio panel' }).getAttribute('aria-valuetext')).toBe('420 pixels')
 })
 
 const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, missingOnDisk: false, created: '2026-03-18T12:00:00.000Z', ...overrides })
@@ -560,9 +582,8 @@ test.each([900, 1279])('starts Studio in its 56px rail at %ipx so the Chat keeps
   expect(screen.getByRole('separator', { name: 'Resize Sources and Chats' })).toBeDefined()
   const rail = screen.getByRole('navigation', { name: 'Studio' })
   expect(rail.classList.contains('w-14')).toBe(true)
-  expect(rail.parentElement!.classList.contains('min-panel-stack:flex-none')).toBe(true)
-  expect(rail.parentElement!.classList.contains('min-panel-stack:w-(--panel-rail)')).toBe(true)
-  expect(rail.parentElement!.classList.contains('min-panel-stack:min-w-(--panel-min)')).toBe(false)
+  expect(screen.queryByRole('separator', { name: 'Resize Studio panel' })).toBeNull()
+  expect(screen.getByRole('separator', { name: 'Resize Sources panel' })).toBeDefined()
   const expand = within(rail).getByRole('button', { name: 'Expand Studio' })
   await user.hover(expand)
   expect(await screen.findByRole('tooltip', { name: 'Expand Studio' })).toBeDefined()
@@ -629,12 +650,14 @@ test('fills the desktop viewport with independent columns and a pinned, readable
   const root = layout.parentElement!
   for (const className of ['flex', 'flex-col', 'min-panel-stack:h-screen', 'min-panel-stack:overflow-hidden']) expect(root.classList.contains(className)).toBe(true)
   expect(screen.getByRole('banner').classList.contains('shrink-0')).toBe(true)
-  for (const className of ['min-h-0', 'flex-1', 'gap-4', 'min-panel-stack:flex-row', 'min-panel-stack:overflow-hidden']) expect(layout.classList.contains(className)).toBe(true)
+  for (const className of ['min-h-0', 'flex-1', 'min-panel-stack:overflow-hidden']) expect(layout.classList.contains(className)).toBe(true)
   expect(layout.classList.contains('overflow-auto')).toBe(false)
 
   const chatRegion = screen.getByRole('region', { name: 'Chat' })
-  expect(chatRegion.parentElement).toBe(layout)
-  expect(chatRegion.classList.contains('min-panel-stack:grow')).toBe(true)
+  const columns = screen.getByRole('separator', { name: 'Resize Sources panel' }).parentElement!
+  expect(columns.closest('main')).toBe(layout)
+  expect(chatRegion.closest('[data-panel]')!.parentElement).toBe(columns)
+  expect(chatRegion.classList.contains('h-full')).toBe(true)
   expect(chatRegion.classList.contains('overflow-hidden')).toBe(true)
   const messages = within(chatRegion).getByRole('log', { name: 'Chat messages' })
   for (const className of ['min-h-0', 'flex-1', 'overflow-y-auto']) expect(messages.classList.contains(className)).toBe(true)
@@ -647,9 +670,8 @@ test('fills the desktop viewport with independent columns and a pinned, readable
 
   for (const name of ['Sources', 'Studio']) {
     const panel = screen.getByRole('region', { name })
-    const column = panel.parentElement!
-    expect(column.parentElement).toBe(layout)
-    for (const className of ['flex', 'min-h-0', 'min-panel-stack:basis-(--panel-w)', 'min-panel-stack:min-w-(--panel-min)']) expect(column.classList.contains(className)).toBe(true)
+    expect(panel.closest('[data-panel]')!.parentElement).toBe(columns)
+    expect(screen.getByRole('separator', { name: `Resize ${name} panel` }).getAttribute('aria-orientation')).toBe('vertical')
     expect(panel.style.getPropertyValue('--panel-width')).not.toContain('360px')
   }
 })
@@ -659,12 +681,12 @@ test('stacks the panels below the Chat without a split handle on a compact scree
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   await screen.findByRole('heading', { name: 'Latest Chat' })
 
-  expect(screen.queryByRole('separator', { name: 'Resize Sources and Chats' })).toBeNull()
-  expect(screen.getByRole('region', { name: 'Chat' }).classList.contains('order-1')).toBe(true)
+  expect(screen.queryByRole('separator')).toBeNull()
+  const chatRegion = screen.getByRole('region', { name: 'Chat' })
   const sources = screen.getByRole('region', { name: 'Sources' })
   const studio = screen.getByRole('region', { name: 'Studio' })
-  expect(sources.parentElement!.classList.contains('order-2')).toBe(true)
-  expect(studio.parentElement!.classList.contains('order-3')).toBe(true)
+  expect(chatRegion.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(sources.compareDocumentPosition(studio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   for (const panel of [sources, studio]) {
     expect(panel.classList.contains('max-panel-stack:w-full')).toBe(true)
     expect(panel.classList.contains('max-panel-stack:h-auto')).toBe(true)

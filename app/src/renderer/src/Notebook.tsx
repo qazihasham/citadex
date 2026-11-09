@@ -377,22 +377,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     }
   }
 
-  return <div className="flex min-h-screen min-w-0 flex-col min-panel-stack:h-screen min-panel-stack:min-h-0 min-panel-stack:overflow-hidden">
-    <header className="app-bar shrink-0">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <IconButton icon="arrow-left" label="Back to Home" onClick={onBack} />
-        <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{notebook.title}</h1>
-      </div>
-      <div className="app-bar-end">
-        <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
-          { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },
-          { type: 'separator' },
-          { label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
-        ]} />
-      </div>
-    </header>
-    <main className="flex min-h-0 flex-1 flex-col gap-4 p-4 min-panel-stack:flex-row min-panel-stack:overflow-hidden min-panel-stack:p-6" aria-label={notebook.title}>
-      <section className={`order-1 flex min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg ${openedSource ? 'p-0' : 'p-4'} min-panel-stack:order-2 min-panel-stack:min-h-0 min-panel-stack:basis-(--panel-min) min-panel-stack:grow`} aria-label={openedSource ? 'Source viewer' : 'Chat'}>
+  const conversation = (
+      <section className={`flex h-full min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg ${openedSource ? 'p-0' : 'p-4'} min-panel-stack:min-h-0`} aria-label={openedSource ? 'Source viewer' : 'Chat'}>
         {openedSource && viewerData ? <SourceViewer title={viewerData.title} kind={viewerData.kind} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : <>
         <div className="mx-auto flex w-full max-w-measure shrink-0 items-center gap-2">
           <h2 className="m-0 min-w-0 flex-1 truncate text-panel-title font-semibold text-ink">{chat?.title ?? 'Chat'}</h2>
@@ -415,27 +401,49 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         </div>
         </>}
       </section>
-      <div className="order-2 flex min-h-0 min-w-0 flex-col min-panel-stack:order-1 min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)"><Panel title="Sources" side="left" width="100%" actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection title="Notebook Sources" action={<Button size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[
+  )
+  const sourcesPanel = (
+      <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
             ...(item.notebookOnly && item.missingOnDisk ? [{ label: 'Locate file…', onSelect: () => void locateSource(item) }] : []),
             ...(item.notebookOnly && item.changedOnDisk && !item.missingOnDisk ? [{ label: 'Re-read', onSelect: () => void rereadSource(item) }] : []),
             ...(item.notebookOnly ? [{ label: 'Add to Library', onSelect: () => void addSourceToLibrary(item) }] : []),
             { type: 'separator' },
             { label: 'Remove from Notebook', onSelect: () => void removeSource(item) },
-          ]} />} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
-          <List aria-label="Chats">{chats.map(item => <ListRow key={item.id} title={item.title} onOpen={() => void chooseChat(item)} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
+          ]} />} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection scrollable title="Chats" action={<Button variant="ghost" size="sm" onClick={() => void createChat()}>New chat</Button>}>
+          <List density="compact" aria-label="Chats">{chats.map(item => <ListRow density="compact" current={chat?.id === item.id} key={item.id} title={item.title} onOpen={() => void chooseChat(item)} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
         </PanelSection>} />
       </Panel></div>
-      <div className={`order-3 flex min-h-0 min-w-0 flex-col ${studioCollapsed ? 'min-panel-stack:w-(--panel-rail) min-panel-stack:flex-none' : 'min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)'}`}><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
+  )
+  const studioPanel = (
+      <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection label="Studio tools"><p className="m-0 text-meta text-ink-muted">Studio tools arrive soon.</p></PanelSection>
-        <PanelSection title="Outputs">{jobs.length ? jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon="doc" color="slate"
+        <PanelSection title="Outputs">{jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon="doc" color="slate"
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
             : job.state === 'waiting' ? { state: 'waiting', step: job.step } : { state: job.state }}
-          onCancel={() => void changeJob(job.id, 'cancel')} onRetry={() => void changeJob(job.id, 'retry')} />)
+          onCancel={() => void changeJob(job.id, 'cancel')} onRetry={() => void changeJob(job.id, 'retry')} />)}</div>
           : <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
       </Panel></div>
+  )
+
+  return <div className="flex min-h-screen min-w-0 flex-col min-panel-stack:h-screen min-panel-stack:min-h-0 min-panel-stack:overflow-hidden">
+    <header className="app-bar shrink-0">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <IconButton icon="arrow-left" label="Back to Home" onClick={onBack} />
+        <h1 className="notebook-title cx-text-page-title m-0 min-w-0 flex-1 truncate">{notebook.title}</h1>
+      </div>
+      <div className="app-bar-end">
+        <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
+          { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },
+          { type: 'separator' },
+          { label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
+        ]} />
+      </div>
+    </header>
+    <main className="flex min-h-0 flex-1 flex-col p-4 min-panel-stack:overflow-hidden min-panel-stack:p-6" aria-label={notebook.title}>
+      <ResizableSplit orientation="horizontal" storageKey="notebook-panel-widths" left={sourcesPanel} right={studioPanel} rightCollapsed={studioCollapsed}>{conversation}</ResizableSplit>
     </main>
     {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>
       <Dropzone accept=".pdf,.docx,.pptx,.xlsx" hint="PDF, DOCX, PPTX or XLSX" onFiles={files => { void importPaths(files.map(file => window.citadex.library.getPathForFile(file))) }} />

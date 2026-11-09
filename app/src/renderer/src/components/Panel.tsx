@@ -13,9 +13,10 @@ type PanelProps = {
   onExpand?: () => void
   rail?: Array<{ icon: IconName; label: string; onClick?: () => void }>
   children?: ReactNode
+  scrollable?: boolean
 }
 
-export function Panel({ title, side = 'left', width, actions, footer, onCollapse, collapsed, onExpand, rail = [], children }: PanelProps) {
+export function Panel({ title, side = 'left', width, actions, footer, onCollapse, collapsed, onExpand, rail = [], children, scrollable = true }: PanelProps) {
   const headingId = useId()
   const requestedWidth = width ?? 'var(--panel-w)'
   const panelStyle = { '--panel-width': `min(var(--panel-max), max(min(var(--panel-min), 100%), ${typeof requestedWidth === 'number' ? `${requestedWidth}px` : requestedWidth}))` } as CSSProperties
@@ -31,17 +32,17 @@ export function Panel({ title, side = 'left', width, actions, footer, onCollapse
       <h2 className="m-0 text-panel-title font-semibold text-ink" id={headingId}>{title}</h2>
       {(actions || onCollapse) && <div className="flex flex-none items-center">{actions}{onCollapse && <IconButton icon={toggleIcon} label={`Collapse ${title}`} onClick={onCollapse} />}</div>}
     </div>
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">{children}</div>
+    <div className={`flex min-h-0 flex-1 flex-col gap-4 p-4 ${scrollable ? 'panel-scroll overflow-auto' : 'overflow-hidden'}`}>{children}</div>
     {footer && <div className="flex items-center gap-2 border-t border-line px-4 py-3 *:flex-1">{footer}</div>}
   </section>
 }
 
-type PanelSectionProps = { action?: ReactNode; children?: ReactNode } & ({ title: string; label?: never } | { title?: never; label: string })
+type PanelSectionProps = { action?: ReactNode; children?: ReactNode; scrollable?: boolean } & ({ title: string; label?: never } | { title?: never; label: string })
 
-export function PanelSection({ title, label, action, children }: PanelSectionProps) {
+export function PanelSection({ title, label, action, children, scrollable = false }: PanelSectionProps) {
   const headingId = useId()
-  return <section className="flex min-w-0 flex-col gap-3 not-first:border-t not-first:border-line not-first:pt-4" aria-labelledby={title ? headingId : undefined} aria-label={title ? undefined : label}>
-    {(title || action) && <div className="flex min-h-6 items-center justify-between gap-2">{title && <h3 className="m-0 text-meta font-semibold text-ink-muted" id={headingId}>{title}</h3>}{action}</div>}
-    {children}
+  return <section className={`flex min-w-0 flex-col gap-3 not-first:border-t not-first:border-line not-first:pt-4 ${scrollable ? 'h-full min-h-0' : ''}`} aria-labelledby={title ? headingId : undefined} aria-label={title ? undefined : label}>
+    {(title || action) && <div className="flex min-h-6 shrink-0 items-center justify-between gap-2">{title && <h3 className="m-0 min-w-0 truncate text-meta font-semibold text-ink-muted" id={headingId}>{title}</h3>}{action}</div>}
+    {scrollable ? <div className="panel-section-scroll min-h-0 flex-1 overflow-y-auto">{children}</div> : children}
   </section>
 }

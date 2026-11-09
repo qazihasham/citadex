@@ -54,6 +54,70 @@ textarea,
 @utility overflow-x-scroll { scrollbar-gutter: stable; }
 @utility overflow-y-scroll { scrollbar-gutter: stable; }
 
+.compact-row-actions button {
+  width: calc(var(--space-1) * 7);
+  height: calc(var(--space-1) * 7);
+  min-height: 0;
+  padding: 0;
+}
+
+.compact-row-actions svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.panel-scroll {
+  margin-inline-end: var(--space-1);
+  padding-inline-end: var(--space-1);
+}
+
+.panel-section-scroll {
+  margin-inline: calc(var(--space-3) * -1);
+  padding-inline: var(--space-3) var(--space-1);
+}
+
+.panel-section-scroll > * { margin-inline-end: 0; }
+
+.source-row-controls button {
+  height: calc(var(--space-1) * 7);
+  min-height: 0;
+  padding-block: 0;
+}
+
+@utility output-row-grid {
+  grid-template-columns: calc(var(--space-1) * 7) minmax(0, 1fr) auto;
+}
+
+.composer-input {
+  min-height: calc(var(--type-body-size) * var(--type-body-leading));
+  max-height: calc(var(--type-body-size) * var(--type-body-leading) * 6);
+}
+
+@variant max-compact {
+  .composer-input {
+    font-size: var(--type-panel-title-size);
+    min-height: calc(var(--type-panel-title-size) * var(--type-body-leading));
+    max-height: calc(var(--type-panel-title-size) * var(--type-body-leading) * 6);
+  }
+}
+
+.notebook-title {
+  padding-block: calc(var(--space-1) / 2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .panel-width-handle:hover > span { background: var(--ink-muted); }
+  .compact-list-row:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .compact-list-row .compact-row-actions { opacity: 0; }
+  .compact-list-row:hover .compact-row-actions,
+  .compact-list-row:focus-within .compact-row-actions,
+  .compact-list-row[data-current] .compact-row-actions { opacity: 1; }
+}
+
 .search-field-input::-webkit-search-cancel-button {
   appearance: none;
   -webkit-appearance: none;
@@ -507,6 +571,11 @@ textarea,
 
 @custom-variant host-narrow (@container (width < theme(--host-container)));
 @custom-variant source-viewer-wide (@container source-viewer (width >= theme(--source-viewer-wide)));
+@custom-variant fine-hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { @slot; }
+  }
+}
 
 @utility ease-citadex {
   transition-timing-function: var(--ease-out);

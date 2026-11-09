@@ -11,6 +11,23 @@ import { Button } from './Button'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+test('compact Chats identify only the current Chat and keep its options reachable', async () => {
+  const user = userEvent.setup()
+  const onOpen = vi.fn()
+  const { rerender } = render(<List density="compact" aria-label="Chats"><ListRow density="compact" title="Current Chat" current onOpen={onOpen} trailing={<button>Chat options</button>} /><ListRow density="compact" title="Another Chat" onOpen={onOpen} /></List>)
+  expect(screen.getByRole('navigation', { name: 'Chats' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Current Chat', current: 'page' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Another Chat' }).hasAttribute('aria-current')).toBe(false)
+  await user.tab()
+  await user.keyboard('{Enter}')
+  expect(onOpen).toHaveBeenCalledOnce()
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Chat options' }))
+  rerender(<List density="compact" aria-label="Chats"><ListRow density="compact" title="Current Chat" onOpen={onOpen} /><ListRow density="compact" title="Another Chat" current onOpen={onOpen} /></List>)
+  expect(screen.getByRole('button', { name: 'Another Chat', current: 'page' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Current Chat' }).hasAttribute('aria-current')).toBe(false)
+})
+
 test('renders a ListRow title, meta, leading and trailing slots in a List', () => {
   render(<List><ListRow title="Research notebook" meta="Updated today" leading={<span>Leading slot</span>} trailing={<button>Row action</button>} /></List>)
   const list = screen.getByRole('list')
