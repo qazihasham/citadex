@@ -8,6 +8,7 @@ One Library Source in the Library view: what it is, who wrote it, how it's label
 - **Line 1:** the title (truncates), then the Your-note mark.
 - **Line 2 (meta):** the Badge, then the parts that are known, joined with " · ": authors, year, "Used in 3 Notebooks" ("In no Notebook" when 0, "Used in 1 Notebook"), and "Added Mar 18, 2026".
 - **Tags:** as Tag components in the row's end slot, before the ⋯. At most two show, then "+3" as a Tag. Rows narrower than 480px hide the tags, as the Tag spec says.
+- Without `onCheckedChange`, the row has no tickbox and its grid starts at the icon. The Library view adds the tickbox with multi-select.
 - Clicking the row (outside the tickbox and the ⋯) calls `onOpen`. The tickbox only ticks.
 - A ticked row has the `selected` fill, so the selection is visible beyond the tickbox alone.
 

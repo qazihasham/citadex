@@ -1,11 +1,11 @@
 ---
 id: CIT-91
 title: "M1.5 · Library view: tab on Home, list, sort, search, Open"
-status: Backlog
+status: Todo
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
-blocked_by: [CIT-65, CIT-73, CIT-76, CIT-87, CIT-126]
+blocked_by: [CIT-65, CIT-73, CIT-76, CIT-87, CIT-126, CIT-127]
 blocks: [CIT-94, CIT-95, CIT-96, CIT-97]
 related: []
 duplicate_of: null
@@ -13,36 +13,55 @@ created: 2026-11-08T23:33:08Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:33:08Z
+updated: 2026-11-10T01:50:00Z
 ---
 
 # M1.5 · Library view: tab on Home, list, sort, search, Open
 
-## What to build
+## Goal
 
-Home's app bar gets **Notebooks | Library** tabs. The Library view lists every Library Source as LibraryRows, never Notebook-only ones. Each row shows:
+Home's app bar gets **Notebooks | Library** tabs. The Library view lists every Library Source, so the owner can find, sort, search, open and rename papers without opening a Notebook.
 
-* the Source title;
-* "Used in N Notebooks";
-* the date added.
+## Facts
 
-Authors, year and tags appear here once their tickets land.
-
-You can:
-
-* sort by title or date added;
-* search by title;
-* show an "In no Notebook" filter chip;
-* open a Source from its ⋯ menu, which shows the Source viewer full-screen with Back;
-* rename a Source from its ⋯ menu.
-
-There's also an EmptyState for an empty Library.
+* **Layout, not pixel spec:** the specs give the general layout. Follow the components and tokens.
+* **Where:**
+  * `app/src/renderer/src/Home.tsx`. Its AppBar is at line 171 (`end` holds Trash and Settings).
+  * The views live in `App.tsx`. Keep the Library view inside Home (a tab), not a new App view.
+  * Remember the chosen tab under the localStorage key `home.tab`, with reads and writes in try/catch.
+* **Components** (all from `components/index.ts`):
+  * **Tabs** (CIT-126, `Tabs.md`) with `Notebooks` and `Library`, in the AppBar's `tabs` slot (`AppBar.md`).
+  * **LibraryRow** (CIT-87, `LibraryRow.md`): title, file-type icon, "Used in N Notebooks" / "In no Notebook" and "Added Mar 18, 2026". There are no authors, year or tags yet. The ⋯ menu offers Open and Rename only for now.
+  * **SearchField** ("Search your Library", title search).
+  * **Select** for sort: "Date added" (default) or "Title".
+  * **Chip** (CIT-87) "In no Notebook", a single toggle.
+  * **EmptyState** for an empty Library: icon `book`, title "Your Library is empty", one sentence "Sources you add to a Notebook appear here.", and no action.
+  * For no search results: "No Sources match." with a "Clear search" action.
+  * **Dialog** with **TextField** for Rename, as the Notebook screen's Source rename does (`Notebook.tsx`, `sourceToRename`).
+  * **SourceViewer** for Open: full screen with Back, fed by `library.viewerSource(id)`, as `Notebook.tsx` line 384 does.
+* **Data:** `library.listLibrary({ sort, query, inNoNotebook })` (CIT-127) and `library.rename`.
+  * Re-list when a Source's state changes (`library.onStateChange`).
+  * Debounce the search by 150 ms.
+* **Rows:** the list is a `div[role=grid]` labelled "Library Sources" holding the LibraryRows. Leave the tickboxes out until multi-select (CIT-101): pass no `checked`, and LibraryRow hides the tickbox when `onCheckedChange` is missing. Add that prop rule to LibraryRow if CIT-87 didn't.
 
 ## Acceptance criteria
 
-- [ ] Library module: a listing with sort, title search and the "In no Notebook" filter, tested against a real temporary database (Notebook-only Sources never listed).
-- [ ] Screen tests: tabs, sort, search, chip, Open and Back, Rename, empty state. `npm run check` passes.
-- [ ] (Reviewer) Screenshots at 375, 900 and 1280px with a 30-Source Library.
+- [ ] Screen tests (fake bridge) cover:
+  * the tabs switch views and the choice is remembered
+  * sort, search (debounced) and the chip each call `listLibrary` with the right options
+  * Open shows the Source viewer and Back returns to the Library
+  * Rename calls `library.rename`
+  * the empty Library and no-results states
+- [ ] `npm run check` passes (from `app/`).
+- [ ] (Reviewer) Screenshots at 375, 900 and 1280px with the golden-set Library.
+
+## Out of scope
+
+Authors, year and tags on rows (CIT-96, CIT-97). Multi-select (CIT-101). Delete from Library (CIT-95). Copy to Notebook (CIT-94).
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 
