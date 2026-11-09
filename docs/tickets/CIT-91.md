@@ -5,7 +5,7 @@ status: Backlog
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
-blocked_by: [CIT-65, CIT-73, CIT-76, CIT-87]
+blocked_by: [CIT-65, CIT-73, CIT-76, CIT-87, CIT-126]
 blocks: [CIT-94, CIT-95, CIT-96, CIT-97]
 related: []
 duplicate_of: null
