@@ -48,7 +48,7 @@ Hierarchy comes from size, weight and leading together. Large text is tracked ti
 - `body-lg` (17/1.65) for reading text such as the notebook summary, kept under `measure` (about 72 characters); `body` (15/1.5) for UI text and field labels at 500; `label` (14/1.35, 500) for buttons, tabs, chips and tiles.
 - `meta` (13), `caption` (12, 500, +0.005em), `overline` (12, 600, uppercase, +0.06em) for menu headers, `badge` (11, 600).
 
-Sizes are in `rem`, so the whole interface grows with the reader's text-size setting; controls use `min-height` so they grow with it instead of clipping. Inputs use 16px text so phones do not zoom on focus. Under 600px `display` steps down to 30px and `page-title` to 22px. Bold keywords in long text use weight 600 in `ink`; never colour them.
+Sizes are in `rem`, so the whole interface grows with the reader's text-size setting; controls use `min-height` so they grow with it instead of clipping. Inputs use 16px text on phones so they do not zoom on focus; on desktop they use `body` (15px). Every role above is a named text utility in the app (`text-caption`, `text-meta`, `text-body`, …); the framework's own sizes (`text-sm`, `text-base`, `text-lg`) are never used, and a role with no defined size is a bug, not a fallback. Under 600px `display` steps down to 30px and `page-title` to 22px. Bold keywords in long text use weight 600 in `ink`; never colour them.
 
 ## Space, shape and depth
 
@@ -92,7 +92,7 @@ Sources and Studio are side panels; any new tool that sits beside the conversati
 
 **Size.**
 
-- Default width `panel-w` 360px; resizable between `panel-min` 280px and `panel-max` 440px. Both side panels use the same width so the conversation stays centred.
+- Default width `panel-w` 360px; each side panel is resizable on its own, between `panel-min` 280px and `panel-max` 440px, by a handle on its inner edge (the edge facing the conversation). The conversation column stays centred in whatever space is left. Widths are remembered across launches; a double-click on the handle restores 360px.
 - Below `panel-min`, collapse to a `panel-rail` (56px) rail: the expand button, a short divider, then one IconButton per primary item (each Studio tool, for example), 4px apart. Rail buttons open the item directly and have tooltips.
 - From 900px down, panels stack under the conversation at full width and do not collapse to rails.
 
@@ -102,6 +102,8 @@ Sources and Studio are side panels; any new tool that sits beside the conversati
 - An empty panel or section keeps its header and says what will appear there and how to add it, with the action that adds it.
 - Loading content shows Skeleton rows the height of real rows; never a full-panel spinner.
 - Panels never nest, never scroll sideways, and never contain a second primary button — the screen's primary action lives in the composer or a sheet.
+
+**Scrollbars.** Every scrolling area uses the same thin scrollbar: 8px wide (`scrollbar-width: thin` plus the `::-webkit-scrollbar` equivalent), no arrow buttons, a transparent track, and a `line-strong` thumb with `radius-pill`, 2px clear of the track edges (a transparent border), turning `ink-subtle` on hover. It sits 4px in from the panel's or card's edge, never touching content or the border: scrolling areas reserve its room with `scrollbar-gutter: stable` so content doesn't shift when it appears.
 
 **Checklist for a new panel.** Noun title · collapse button with an "Expand/Collapse …" label · 16px inset everywhere · groups 16px apart, rows flush · sections via PanelSection · at most two header actions · rail items chosen · empty, loading and error states written · tested at 280, 360 and 440px and stacked on a phone.
 
@@ -145,7 +147,7 @@ Each component has a spec in `components/<Name>.md`. The app builds every compon
 - Notebook: left Panel with a ResizableSplit: Sources (SearchField "Search your Library", PanelSection of SourceRows, footer "Add sources") above Chats (a list of Chats and "New chat") · centre view: the Chat (ChatMessages with CitationChips, then the Composer), or the SourceViewer with Back, or the podcast view · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Outputs" of OutputRows, including running jobs).
 - Podcast view (centre): PodcastPlayer → an ordered list of TranscriptLines → VerificationReport, closed.
 - Setup (first run): page title → a List of SetupChecks in run order → one primary "Continue" Button, enabled when every required check has passed.
-- Settings: page title → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Voice library" (VoiceRows), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
+- Settings: page title → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
 - Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer of GenerationEstimate + ghost and primary Buttons. Confirm with a Toast.
 
 **Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.

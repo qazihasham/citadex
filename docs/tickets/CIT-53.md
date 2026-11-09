@@ -1,19 +1,19 @@
 ---
 id: CIT-53
 title: "M0 · Quantize VibeVoice 7B for audio.cpp (Q6_K, Q5_K) and measure peak VRAM"
-status: In Review
+status: Done
 labels: [Feature, human-gate, spike]
 milestone: M0
 parent: CIT-25
 blocked_by: []
 blocks: [CIT-83]
-related: [CIT-54]
+related: [CIT-54, CIT-118]
 duplicate_of: null
 created: 2026-11-08T21:57:04Z
 started: 2026-11-08T23:14:38Z
-completed: null
+completed: 2026-11-09T19:52:00Z
 canceled: null
-updated: 2026-11-09T00:11:32Z
+updated: 2026-11-09T19:52:00Z
 ---
 
 # M0 · Quantize VibeVoice 7B for audio.cpp (Q6_K, Q5_K) and measure peak VRAM
@@ -53,3 +53,7 @@ Review: build passed, committed b17ff28 (gpt-6-luna, effort high, one run).
 - Q6_K 9.00 GB, Q5_K 8.13 GB; backbone projections at q6_k/q5_k, rest q8_0, with biases, norms and conv kernels kept at BF16/F16 because the converter can't k-quantize them. Same model spec and sidecars as the 1.5B.
 - Renders (reviewer, combo and combo-sample, 2 and 4 Hosts): peak about 11.5 GB for both builds, over the 10.5 GB rule. RTF about 0.93, against 0.39 for 1.5B. Numbers are in docs/benchmarks/M0.md.
 - Waiting on the owner's listening verdict (human gate). The source weights stay until then.
+
+### 2026-11-09T19:52:00Z · Muhammad Hasham Qazi
+
+**Owner's listening verdict (2026-11-10):** 7B sounds better than 1.5B. The remaining gripes are with the Voices' design, which the owner will improve later. Both builds still break the GPU rule (about 11.5 GB peak). CIT-118 tries to bring 7B under 10.7 GB; until it does, the voicing stage (CIT-83) uses 1.5B. Source weights and both builds are kept for CIT-118.

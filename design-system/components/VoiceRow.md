@@ -1,6 +1,6 @@
 # VoiceRow
 
-One Voice from the Voice library: a preview button, the Voice's name and its one-line description. Use it to list Voices so people can hear them (the Voice library section in Settings). To choose a Voice for a Host, use HostRow.
+One Voice from the Voice library: a preview button, the Voice's name and its one-line description. Use it to list Voices so people can hear them. To choose a Voice for a Host, use HostRow, whose VoicePicker previews each Voice in its own list.
 
 - Provide `voice` (`{id, name, description}`), `playing` and `onTogglePreview`. The screen owns the single audio player and passes `playing` to the row whose preview is on, so only one preview ever plays.
 - The preview button's label says what it will do and names the Voice: "Play preview of Maya" / "Stop preview of Maya". While playing, the description line reads "Playing preview" so the state shows in words, not just the icon.

@@ -1,19 +1,19 @@
 ---
 id: CIT-39
 title: "M1 · Settings › Default Line-up and Voice library, with previews"
-status: In Review
+status: Done
 labels: [Feature, data, ui]
 milestone: M1
 parent: CIT-25
 blocked_by: [CIT-29, CIT-36, CIT-37]
 blocks: [CIT-40, CIT-41, CIT-42, CIT-43]
-related: [CIT-31, CIT-33, CIT-44]
+related: [CIT-31, CIT-33, CIT-44, CIT-116, CIT-117]
 duplicate_of: null
 created: 2026-11-08T11:59:25Z
 started: 2026-11-08T14:50:21Z
-completed: null
+completed: 2026-11-09T19:52:00Z
 canceled: null
-updated: 2026-11-08T19:39:06Z
+updated: 2026-11-09T19:52:00Z
 ---
 
 # M1 · Settings › Default Line-up and Voice library, with previews
@@ -56,3 +56,10 @@ Live app over DevTools: Settings shows Default Line-up (Hosts 2 / 3 / 4, two Hos
 Carried into CIT-41: the Host-count control needs a visible "Hosts" label (it's only `aria-label` now).
 
 **Human gate:** owner opens Settings and plays previews.
+
+### 2026-11-09T19:52:00Z · Muhammad Hasham Qazi
+
+**Owner's look (2026-11-10): passed, with changes.** The owner said it looks good, and asked for three changes, ticketed as CIT-116 (VoicePicker component) and CIT-117 (Settings):
+1. Remove the Voice library section.
+2. Put a preview button on each Voice in the Host's Voice dropdown, and stop the preview when the dropdown closes.
+3. Let a Voice used by another Host be chosen (still greyed with "used by Host N"), swapping the two.

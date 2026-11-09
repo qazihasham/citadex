@@ -5,7 +5,7 @@ status: Todo
 labels: [Feature, data, ui]
 milestone: M1
 parent: CIT-25
-blocked_by: [CIT-39, CIT-41, CIT-81]
+blocked_by: [CIT-39, CIT-41, CIT-81, CIT-116]
 blocks: [CIT-85]
 related: [CIT-54]
 duplicate_of: null
@@ -13,7 +13,7 @@ created: 2026-11-08T11:59:54Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T22:18:48Z
+updated: 2026-11-09T19:52:00Z
 ---
 
 # M1 · Studio › Deep Dive Line-up picker

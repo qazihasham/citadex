@@ -7,13 +7,13 @@ milestone: M1
 parent: CIT-54
 blocked_by: [CIT-52, CIT-53, CIT-82]
 blocks: [CIT-84]
-related: [CIT-43]
+related: [CIT-43, CIT-118]
 duplicate_of: null
 created: 2026-11-08T22:19:00Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T22:19:00Z
+updated: 2026-11-09T19:52:00Z
 ---
 
 # M1 · Deep Dive voicing stage: VibeVoice in Host order, audio and transcript assembled

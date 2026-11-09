@@ -7,13 +7,13 @@ milestone: M1
 parent: CIT-54
 blocked_by: [CIT-61, CIT-78]
 blocks: [CIT-42, CIT-82]
-related: []
+related: [CIT-115]
 duplicate_of: null
 created: 2026-11-08T22:18:36Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T22:18:48Z
+updated: 2026-11-09T19:52:00Z
 ---
 
 # M1 · Studio panel and Deep Dive Sheet: length, Studio Source selection, start a job
