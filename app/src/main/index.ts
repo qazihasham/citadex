@@ -7,6 +7,9 @@ import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers,
 import { createLineUp } from './line-up'
 import { createDoclingParser } from './docling'
 import { createLibrary } from './library'
+import { createRetriever } from './retrieval'
+import { EngineScheduler } from './engine-scheduler'
+import { LlamaServer, readLlamaPaths } from './llama-server'
 import { libraryChannels } from '../shared/citadex'
 import { readGpuMemoryMiB } from './gpu-memory'
 import { createMediaResponse, resolveVoiceMediaPath } from './media'
@@ -53,6 +56,9 @@ void app.whenReady().then(async () => {
     }
   })
   const settings = createSettings(database)
+  const llamaPaths = readLlamaPaths(settings)
+  const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
+  const scheduler = new EngineScheduler()
   registerSettingsHandlers(ipcMain, settings)
   const workspace = createWorkspace(database)
   workspace.purgeExpired()
@@ -61,10 +67,14 @@ void app.whenReady().then(async () => {
     storageRoot: settings.get('storage.root') ?? 'D:/Citadex',
     workspace,
     parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),
+    retriever: createRetriever(database, {
+      embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
+    }),
     onStateChange: source => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },
   })
+  void library.backfill()
   registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options) }, { readdirSync })
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)

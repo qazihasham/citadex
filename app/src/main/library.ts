@@ -4,8 +4,9 @@ import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
 import type { SourceStateChange } from '../shared/citadex'
+import type { Retriever } from './retrieval'
 
-export type SourceState = 'queued' | 'reading' | 'ready' | 'failed'
+export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
   parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
@@ -21,11 +22,13 @@ export interface Library {
   intake(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
   listNotebookSources(notebookId: string): Source[]
   retry(sourceId: string): Promise<Source>
+  backfill(): Promise<void>
 }
 export interface LibraryOptions {
   storageRoot: string
   workspace: { recordActivity(notebookId: string): unknown; selectNewSourceInAllChats(notebookId: string, sourceId: string): void }
   parser: LibraryParser
+  retriever?: Pick<Retriever, 'indexSource'>
   createId?: () => string
   now?: () => Date
   onStateChange?: (source: SourceStateChange) => void
@@ -64,7 +67,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       database.run('UPDATE sources SET parser_title = ?, property_title = ?, title = ? WHERE id = ?', result.parserTitle, result.propertyTitle, title, sourceId)
       for (const passage of result.passages) insertPassage(sourceId, passage)
     })
-    return changeState(sourceId, 'ready')
+    return get(sourceId)
   }
   function insertPassage(sourceId: string, passage: ParsedPassage): void {
     database.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', createId(), sourceId, passage.locationType, passage.locationNumber, passage.text)
@@ -79,7 +82,17 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         savePassages(id, result)
         results.add(id)
       })
-      for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', 'Docling did not return a result for this Source')
+      for (const source of sources) {
+        if (!results.has(source.id)) { changeState(source.id, 'failed', 'Docling did not return a result for this Source'); continue }
+        if (!options.retriever) { changeState(source.id, 'ready'); continue }
+        try {
+          changeState(source.id, 'indexing')
+          await options.retriever.indexSource(source.id)
+          changeState(source.id, 'ready')
+        } catch (error) {
+          changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))
+        }
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', reason)
@@ -147,10 +160,24 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource)
     },
     async retry(sourceId) {
-      get(sourceId)
-      const reading = changeState(sourceId, 'reading')
-      await read([reading])
+      const source = get(sourceId)
+      await read([source])
       return get(sourceId)
+    },
+    async backfill() {
+      if (!options.retriever) return
+      const sources = database.all(`SELECT DISTINCT s.id FROM sources s JOIN passages p ON p.source_id = s.id
+        WHERE s.state = 'ready' AND NOT EXISTS (SELECT 1 FROM passage_vectors v WHERE v.passage_id = p.id)
+        ORDER BY s.created, s.id`).map(row => get(row.id as string))
+      for (const source of sources) {
+        try {
+          changeState(source.id, 'indexing')
+          await options.retriever.indexSource(source.id)
+          changeState(source.id, 'ready')
+        } catch (error) {
+          changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))
+        }
+      }
     },
   }
 }

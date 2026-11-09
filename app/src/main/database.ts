@@ -1,4 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+const vectorExtensionPath = require.resolve('sqlite-vec-windows-x64/vec0.dll')
 
 const migrations = [
   'CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
@@ -125,6 +129,23 @@ const migrations = [
     SELECT old.chat_id, old.source_id FROM chat_sources_old old JOIN sources s ON s.id = old.source_id;
   DROP TABLE chat_sources_old;
   CREATE INDEX chat_sources_source_id_idx ON chat_sources(source_id);`,
+  `CREATE VIRTUAL TABLE passage_vectors USING vec0(embedding float[768], +passage_id text, +source_id text);`,
+  `CREATE TABLE sources_new (
+    id TEXT PRIMARY KEY NOT NULL,
+    sha256 TEXT NOT NULL UNIQUE,
+    original_filename TEXT NOT NULL,
+    stored_path TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('pdf', 'docx', 'pptx', 'xlsx')),
+    parser_title TEXT,
+    property_title TEXT,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'reading', 'indexing', 'ready', 'failed')),
+    error TEXT,
+    created TEXT NOT NULL
+  );
+  INSERT INTO sources_new SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created FROM sources;
+  DROP TABLE sources;
+  ALTER TABLE sources_new RENAME TO sources;`,
 ]
 
 export interface AppDatabase {
@@ -136,13 +157,15 @@ export interface AppDatabase {
 }
 
 export function openDatabase(path: string): AppDatabase {
-  const database = new DatabaseSync(path)
+  const database = new DatabaseSync(path, { allowExtension: true })
 
   try {
     database.exec('PRAGMA foreign_keys = ON')
     database.exec('PRAGMA journal_mode = WAL')
+    database.loadExtension(vectorExtensionPath)
     const version = database.prepare('PRAGMA user_version').get()!.user_version as number
     for (let index = version; index < migrations.length; index++) {
+      if (index === 10) database.exec('PRAGMA foreign_keys = OFF')
       database.exec('BEGIN')
       try {
         database.exec(migrations[index])
@@ -151,6 +174,8 @@ export function openDatabase(path: string): AppDatabase {
       } catch (error) {
         database.exec('ROLLBACK')
         throw error
+      } finally {
+        if (index === 10) database.exec('PRAGMA foreign_keys = ON')
       }
     }
   } catch (error) {

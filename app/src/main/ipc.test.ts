@@ -18,7 +18,7 @@ test('registered settings and Roles channels work through the explicit preload b
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
     registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
-      import: async () => [], intake: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') },
+      import: async () => [], intake: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') }, backfill: async () => {},
     }, { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
     registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createWorkspace(database, () => 'notebook-1', () => new Date('2026-03-18T12:00:00.000Z')))
     for (const [id, sha256] of [['source-through-ipc', 'ipc-one'], ['source-two', 'ipc-two']]) database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, sha256, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', '2026-03-18T12:00:00.000Z')
@@ -163,7 +163,7 @@ test('Workspace channels validate ids and Notebook titles before invoking Worksp
 
 test('Library channels validate file paths and ids before invoking the Library', async () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const library = { import: vi.fn(async () => []), intake: vi.fn(async () => [{ outcome: 'added' as const }]), listNotebookSources: vi.fn(() => []), retry: vi.fn() }
+  const library = { import: vi.fn(async () => []), intake: vi.fn(async () => [{ outcome: 'added' as const }]), listNotebookSources: vi.fn(() => []), retry: vi.fn(), backfill: vi.fn(async () => {}) }
   registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, library,
     { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
   for (const notebookId of [undefined, null, 12]) expect(() => handlers.get('library:import')!({}, notebookId, ['a.pdf'])).toThrow(TypeError)
@@ -188,7 +188,7 @@ test('Library file dialogs return selected files and recursively enumerate a sel
     showOpenDialog: vi.fn(async (options: { properties: string[] }) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? ['D:/papers'] : ['D:/paper.pdf', 'D:/slides.pptx'] })),
   }
   registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
-    import: async () => [], intake: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') },
+    import: async () => [], intake: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') }, backfill: async () => {},
   }, dialog, {
     readdirSync: vi.fn((path: string) => path === 'D:/papers'
       ? [{ name: 'nested', isDirectory: () => true, isFile: () => false }, { name: 'paper.pdf', isDirectory: () => false, isFile: () => true }, { name: 'readme.txt', isDirectory: () => false, isFile: () => true }]

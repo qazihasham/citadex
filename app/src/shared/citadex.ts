@@ -84,7 +84,7 @@ export interface Chat {
 }
 
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
-export type SourceState = 'queued' | 'reading' | 'ready' | 'failed'
+export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'; progress?: { current: number; total: number }
   parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string

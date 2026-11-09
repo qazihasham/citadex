@@ -121,3 +121,48 @@ test('records Reading then Failed with the parser reason and Retry returns the S
     expect(await library.retry('source')).toMatchObject({ state: 'ready', title: 'paper', error: null })
   } finally { db.close() }
 })
+
+test('records Indexing between Reading and Ready, fails embedding, and Retry indexes the Source', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    const notebook = workspace.create('Research')
+    const file = join(root, 'paper.pdf')
+    writeFileSync(file, 'paper')
+    const states: string[] = []
+    let fail = true
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 4, text: 'Evidence passage' }] }) } },
+      retriever: { indexSource: async () => { if (fail) throw new Error('Embedding failed') } },
+      createId: () => 'source', onStateChange: source => states.push(source.state),
+    })
+
+    const imported = await library.import(notebook.id, [file])
+    expect(imported[0]).toMatchObject({ outcome: 'failed', source: { state: 'failed', error: 'Embedding failed' } })
+    fail = false
+    expect(await library.retry('source')).toMatchObject({ state: 'ready', error: null })
+    expect(states).toEqual(['queued', 'reading', 'indexing', 'failed', 'reading', 'indexing', 'ready'])
+  } finally { db.close() }
+})
+
+test('backfills passages for existing Ready Sources and emits their indexing state', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    workspace.create('Research')
+    db.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('old', 'old', 'old.pdf', 'old.pdf', 'pdf', 'old', 'ready', 'now')")
+    db.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('old-p1', 'old', 'page', 1, 'old passage')")
+    const states: string[] = []
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} },
+      retriever: { indexSource: async () => {} }, onStateChange: source => states.push(source.state),
+    })
+
+    await library.backfill()
+
+    expect(states).toEqual(['indexing', 'ready'])
+  } finally { db.close() }
+})
