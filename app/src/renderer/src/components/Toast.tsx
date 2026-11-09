@@ -26,7 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastPrimitive.Provider duration={2800} swipeDirection="down">
       {children}
       <ToastPrimitive.Viewport aria-label="Notifications" className="pointer-events-none fixed inset-x-0 bottom-24 z-toast flex items-end justify-center px-4">
-        <ToastPrimitive.Root open={toast !== null} onOpenChange={open => { if (!open) setToast(null) }} role="status" className="pointer-events-auto flex max-w-measure items-center gap-3 rounded-pill bg-ink px-5 py-3 text-sm font-medium text-bg shadow-pop toast-motion">
+        <ToastPrimitive.Root open={toast !== null} onOpenChange={open => { if (!open) setToast(null) }} role="status" className="pointer-events-auto flex max-w-measure items-center gap-3 rounded-pill bg-ink px-5 py-3 text-body font-medium text-bg shadow-pop toast-motion">
           {toast && <>
             <Icon name={toast.icon ?? (toast.tone === 'danger' ? 'x-circle' : 'check')} size={16} className={toast.tone === 'danger' ? 'text-danger-fill' : 'text-primary'} />
             <ToastPrimitive.Description className="min-w-0">{toast.message}</ToastPrimitive.Description>

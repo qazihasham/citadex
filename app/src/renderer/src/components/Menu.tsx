@@ -31,7 +31,7 @@ export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start',
         const content = <>
           {item.icon && <Icon name={item.icon} size={18} className="text-ink-muted" />}
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {item.shortcut && <kbd className="ml-auto text-xs text-ink-subtle">{item.shortcut}</kbd>}
+          {item.shortcut && <kbd className="ml-auto text-caption text-ink-subtle">{item.shortcut}</kbd>}
         </>
         const className = item.danger ? 'text-danger focus:text-danger' : undefined
         return item.checked == null

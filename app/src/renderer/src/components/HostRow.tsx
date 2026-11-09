@@ -30,7 +30,7 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
 
   return <div className="@container/host flex flex-col gap-3 p-4" role="group" aria-labelledby={`host-${index}-label`}>
     <div className="flex min-h-10 items-center justify-between">
-      <p className="m-0 text-sm font-semibold text-ink" id={`host-${index}-label`}>{hostName}</p>
+      <p className="m-0 text-label font-semibold text-ink" id={`host-${index}-label`}>{hostName}</p>
       {actions && <Menu label={`More actions for ${hostName}`} triggerIcon="more" triggerLabel={`More actions for ${hostName}`} align="end" items={actions} />}
     </div>
     <div className="grid grid-cols-2 gap-4 @max-host:grid-cols-1">

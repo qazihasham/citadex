@@ -35,7 +35,7 @@ export function Select({ label, hint, error, options, id: suppliedId, className,
   return <div className="flex min-w-0 flex-col gap-2">
     <label className="text-body font-medium text-ink" htmlFor={id}>{label}</label>
     <SelectPrimitive value={selectedValue} onValueChange={handleValueChange} name={props.name} required={props.required} disabled={props.disabled}>
-      <SelectTrigger id={id} className={cn('min-h-13 w-full max-w-full rounded-md border-line-strong bg-bg-well px-4 text-base text-ink shadow-none transition-colors focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg aria-expanded:border-accent disabled:bg-surface-3 disabled:text-ink-muted', className)} aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
+      <SelectTrigger id={id} className={cn('min-h-13 w-full max-w-full rounded-md border-line-strong bg-bg-well px-4 text-body text-ink shadow-none transition-colors focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg aria-expanded:border-accent disabled:bg-surface-3 disabled:text-ink-muted', className)} aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
         <span className="block min-w-0 flex-1 overflow-hidden"><SelectValue><span className="block min-w-0 truncate">{options.find(option => option.value === selectedValue)?.label}</span></SelectValue></span>
       </SelectTrigger>
       <SelectContent className="z-menu max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) rounded-lg border-line-strong bg-surface-3 p-2 text-ink shadow-pop" position="popper" align="start">

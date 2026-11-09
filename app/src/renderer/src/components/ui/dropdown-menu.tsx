@@ -29,15 +29,15 @@ function DropdownMenuGroup(props: React.ComponentProps<typeof DropdownMenuPrimit
 }
 
 function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label>) {
-  return <DropdownMenuPrimitive.Label className={cn('px-3 pb-1 pt-2 text-xs font-semibold tracking-widest text-ink-muted uppercase', className)} {...props} />
+  return <DropdownMenuPrimitive.Label className={cn('px-3 pb-1 pt-2 text-overline font-semibold tracking-widest text-ink-muted uppercase', className)} {...props} />
 }
 
 function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item>) {
-  return <DropdownMenuPrimitive.Item className={cn('flex min-h-11 w-full cursor-default items-center gap-3 rounded-sm px-3 text-base outline-none focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
+  return <DropdownMenuPrimitive.Item className={cn('flex min-h-11 w-full cursor-default items-center gap-3 rounded-sm px-3 text-label outline-none focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
 }
 
 function DropdownMenuCheckboxItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
-  return <DropdownMenuPrimitive.CheckboxItem className={cn('flex min-h-11 w-full cursor-default items-center gap-3 rounded-sm px-3 text-base outline-none focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
+  return <DropdownMenuPrimitive.CheckboxItem className={cn('flex min-h-11 w-full cursor-default items-center gap-3 rounded-sm px-3 text-label outline-none focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
 }
 
 function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {

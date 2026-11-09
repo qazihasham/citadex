@@ -14,7 +14,7 @@ export function NotebookCard({ title, meta, icon = 'notebook', color = 'project-
       {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2" icon="more" label={`Options for ${title}`} onClick={onMenu} />}
     </div>
     <div className="relative z-1 pointer-events-none min-w-0">
-      <h3 className="m-0 mb-1 line-clamp-2 text-lg leading-snug font-medium tracking-tight text-ink">{title}</h3>
+      <h3 className="m-0 mb-1 line-clamp-2 text-card-title leading-snug font-medium tracking-tight text-ink">{title}</h3>
       <p className="m-0 text-label text-ink-subtle">{meta}</p>
     </div>
   </article>

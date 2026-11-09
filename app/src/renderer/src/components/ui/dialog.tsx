@@ -22,11 +22,11 @@ function DialogContent({ className, ...props }: React.ComponentProps<typeof Dial
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn('text-xl font-semibold leading-snug', className)} {...props} />
+  return <DialogPrimitive.Title className={cn('text-sheet-title font-semibold leading-snug', className)} {...props} />
 }
 
 function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return <DialogPrimitive.Description className={cn('text-sm text-ink-muted', className)} {...props} />
+  return <DialogPrimitive.Description className={cn('text-meta text-ink-muted', className)} {...props} />
 }
 
 function DialogClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) {

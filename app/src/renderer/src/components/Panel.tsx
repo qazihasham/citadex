@@ -28,7 +28,7 @@ export function Panel({ title, side = 'left', width, actions, footer, onCollapse
 
   return <section className={`flex h-full min-h-0 w-(--panel-width) min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface-1 max-panel-stack:h-auto max-panel-stack:w-full max-panel-stack:max-w-full ${side === 'right' ? 'ml-auto' : ''}`} aria-labelledby={headingId} style={panelStyle}>
     <div className="flex min-h-14 items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2">
-      <h2 className="m-0 text-base font-semibold tracking-tight text-ink" id={headingId}>{title}</h2>
+      <h2 className="m-0 text-panel-title font-semibold tracking-tight text-ink" id={headingId}>{title}</h2>
       {(actions || onCollapse) && <div className="flex flex-none items-center">{actions}{onCollapse && <IconButton icon={toggleIcon} label={`Collapse ${title}`} onClick={onCollapse} />}</div>}
     </div>
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">{children}</div>

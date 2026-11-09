@@ -25,8 +25,8 @@ export function ProjectCard({ title, count, updated, meta, description, color, p
       {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2 text-on-saturated" icon="more" label={`Options for ${title}`} onClick={onMenu} />}
     </div>
     <div className="pointer-events-none relative z-1 min-w-0">
-      <h3 className="m-0 mb-1 line-clamp-2 text-xl leading-tight font-semibold tracking-tight">{title}</h3>
-      {description && <p className="m-0 mb-2 line-clamp-2 text-sm text-on-saturated/85">{description}</p>}
+      <h3 className="m-0 mb-1 line-clamp-2 text-project-title leading-tight font-semibold tracking-tight">{title}</h3>
+      {description && <p className="m-0 mb-2 line-clamp-2 text-meta text-on-saturated/85">{description}</p>}
       {(meta || updated) && <p className="m-0 text-meta text-on-saturated/80">{meta ?? `Updated ${updated}`}</p>}
     </div>
   </article>
