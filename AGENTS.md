@@ -8,7 +8,7 @@ Claude Code plans and reviews this project. You implement one ticket at a time.
 - Run the full test suite before you finish. Never report a ticket as done without showing the test output.
 - Don't edit planning documents in `docs/`.
 - Don't commit. Claude Code reviews and commits.
-- Tickets come from Linear as an attached file. Never create, edit or comment on Linear issues; Claude Code is the only one who writes there.
+- Tickets come as an attached file, from `docs/tickets/<ID>.md`. Never create, edit or comment on ticket files; Claude Code is the only one who writes them.
 - Use the terms in `docs/GLOSSARY.md` exactly, in code names and UI text.
 - If you hit the same error twice, stop and report what you tried instead of guessing further.
 

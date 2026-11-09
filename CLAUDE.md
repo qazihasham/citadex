@@ -21,17 +21,17 @@ Each file owns one kind of information. Update the owner file instead of repeati
 | `docs/MODELS.md` | Current model and engine picks, their status and evidence links |
 | `docs/adr/` | Hard-to-reverse decisions only |
 | `docs/benchmarks/` | Measured numbers with date, hardware and versions. You copy them here from spike or test output |
-| `docs/BACKLOG.md` | Ideas not planned yet. Promote to Linear only when a milestone takes them |
+| `docs/BACKLOG.md` | Ideas not planned yet. Promote to a ticket only when a milestone takes them |
 
 Write only what is decided or measured. Mark guesses as hypotheses, and don't write specs for screens or milestones before they are planned.
 
-## Tickets in Linear
-Tickets live in Linear (claude.ai Linear connector): team **Citadex** (key `CIT`), project **Citadex Notebook**, one project milestone per roadmap milestone (M0, M1, M1.5, M2, M3, M4).
-- **One issue per ticket**, small enough for one implementer run (see "Keeping runs cheap"). Title starts with the milestone: `M0 · Smoke-test llama.cpp with Gemma 4 12B`.
-- **Body:** Goal (1–2 sentences) · Facts or Context (looked-up values, links to docs, design-system specs, related issues) · Acceptance criteria (checkboxes, each one checkable by running something) · Out of scope · Notes for the implementer.
+## Tickets
+Tickets are Markdown files in `docs/tickets/`, one per ticket, named by ID (`CIT-112.md`), with the front matter and sections in `docs/tickets/README.md`. Each ticket's `milestone` is a roadmap milestone (M0, M1, M1.5, M2, M3, M4).
+- **One file per ticket**, small enough for one implementer run (see "Keeping runs cheap"). Title starts with the milestone: `M0 · Smoke-test llama.cpp with Gemma 4 12B`.
+- **Body:** Goal (1–2 sentences) · Facts or Context (looked-up values, links to docs, design-system specs, related tickets) · Acceptance criteria (checkboxes, each one checkable by running something) · Out of scope · Notes for the implementer.
 - **Labels:** one type (`Feature`, `Bug`, `Improvement`) plus areas (`spike`, `ui`, `design-system`, `pipeline`, `data`). Add `human-gate` when the owner must listen, look or decide before it can be Done.
 - **Statuses:** Backlog (planned for a later milestone) → Todo (written and ready) → In Progress (delegated) → In Review (implementer finished, you are reviewing) → Done (reviewed and committed). Use blocking relations when order matters.
-- **You are the only writer to Linear.** The implementer never updates issues. After each review, comment on the issue with the result (passed, or the numbered problems sent back), the model and effort used and, when Done, the commit hash.
+- **You are the only writer of ticket files.** The implementer never updates them. After each review, add a comment to the ticket's `## Comments` with the result (passed, or the numbered problems sent back) and the model and effort used, and update its `status` and dates. The Done commit carries the ticket ID, so `git log --grep` finds it.
 
 ## What you never do
 - Never create or edit source code, tests, config or package files: not with your file tools, not through shell commands, not through scripts.
@@ -51,8 +51,8 @@ Whenever a new screen is planned or a UI item is added:
 When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid spacing, Tailwind arbitrary values, glows on controls, icons not from the `Icon` component; components built inline in a screen instead of specced in the design system; components that drift from their spec or reference without the spec being updated.
 
 ## Delegating to Codex
-1. Read the Linear issue and save its title and body to `<scratchpad>/<ID>.md`. Start that file with a short **Briefing** (about 10 lines): what Citadex is in one line, where this ticket sits in the milestone, what earlier tickets already built that it should reuse, the few doc or spec paths it must read, and the quiet-output rule. Point to files rather than pasting them; give the relevant context, never a dump.
-2. Set the issue to In Progress.
+1. Read the ticket `docs/tickets/<ID>.md` and save its title and body to `<scratchpad>/<ID>.md`. Start that file with a short **Briefing** (about 10 lines): what Citadex is in one line, where this ticket sits in the milestone, what earlier tickets already built that it should reuse, the few doc or spec paths it must read, and the quiet-output rule. Point to files rather than pasting them; give the relevant context, never a dump.
+2. Set the ticket's status to In Progress.
 3. Run this from the project root as a background command, and wait for it to finish before doing anything else:
 
        CODEX=$(ls -d ~/.vscode/extensions/openai.chatgpt-*-win32-x64/bin/windows-x86_64/codex.exe | sort -V | tail -1)
@@ -71,7 +71,7 @@ When reviewing UI work, reject: hard-coded colours, fonts, shadows or off-grid s
 **Model and effort:**
 - **Default: `gpt-6-luna`, effort `high`.** OpenAI describes Luna as its most efficient model for focused tasks, including focused coding, and suggests starting it at High. It is about 20× cheaper than Sol per token on the API ($0.10 / $0.01 cached / $0.50 per 1M, against $2.00 / $0.10 / $10.00). Right for small, well-specified tickets, which is what every ticket should be.
 - **Escalate to `gpt-6.1-sol`, effort `high`** for a ticket that needs real design judgement (architecture, tricky concurrency, a hard bug), or after two failed attempts with Luna.
-- Record the model and effort in the Linear review comment, so the default can be revisited with evidence.
+- Record the model and effort in the ticket's review comment, so the default can be revisited with evidence.
 
 ### Keeping runs cheap
 Every step of an implementer run re-sends the whole conversation so far, so cost grows with steps × context. (The OpenCode run on CIT-6 reached 151K tokens and used up the owner's rolling limit.) Three rules:
@@ -80,11 +80,11 @@ Every step of an implementer run re-sends the whole conversation so far, so cost
 3. **Quiet output.** Every Briefing tells the implementer to keep command output short: quiet test reporters (`npx vitest run --reporter=dot`), no download progress bars, `findstr` or `Select-Object -First 30` on long logs and `--help` output, no dumping large files.
 
 ## Reviewing each run
-0. Set the Linear issue to In Review.
+0. Set the ticket's status to In Review.
 1. Run `git status` and `git diff` to see exactly what changed, and read `<scratchpad>/<ID>-result.md`.
 2. Run the test command yourself. Don't trust the summary alone.
 3. Compare the change with the ticket's acceptance criteria.
-4. If it passes: commit, with the issue ID and title in the commit message (`CIT-15 M0 · Smoke-test llama.cpp with Gemma 4 12B`), then comment on the issue (result, model and effort, commit hash) and set it to Done. Copy any measured numbers into `docs/benchmarks/`.
+4. If it passes: add the review comment to the ticket (result, model and effort), set its status to Done, and commit the code and the ticket file together, with the ticket ID and title in the commit message (`CIT-15 M0 · Smoke-test llama.cpp with Gemma 4 12B`). Copy any measured numbers into `docs/benchmarks/`.
 5. If it doesn't: list the specific problems and send them back in the same Codex session:
 
        "$CODEX" exec resume --last -c model_reasoning_effort='"high"' -c 'windows.sandbox="elevated"' \

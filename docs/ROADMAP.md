@@ -1,6 +1,6 @@
 # Roadmap
 
-Each milestone's outcome and its binding acceptance checks. The work itself is broken into tickets in Linear (project "Citadex Notebook", one Linear milestone per milestone here). Acceptance for a milestone is written in full when that milestone is planned, so later milestones list scope only.
+Each milestone's outcome and its binding acceptance checks. The work itself is broken into tickets in `docs/tickets/` (each ticket's `milestone` names a milestone here). Acceptance for a milestone is written in full when that milestone is planned, so later milestones list scope only.
 
 ## M0 · Spikes
 
