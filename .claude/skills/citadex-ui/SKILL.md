@@ -60,7 +60,7 @@ The design system grows with the app. A component exists in the design system be
 - Saturated hues fill tiles and covers only, with white icons. Never colour text, buttons, panels or backgrounds with them.
 - **Spacing:** 4px grid. Insets: 16px panels/compact sheets/phone gutters, 20px cards, 24px sheets/desktop gutters. Gaps: 8px label→control and between chips/buttons; 12px between cards; 16px between groups in a panel; 24px between fields in a sheet; 40px between page sections. A title gets at least as much space below it as the inset beside it.
 - **Panels:** build every side panel from `Panel` + `PanelSection` (see BRAND.md › Panels): 56px header with hairline, 16px inset, groups 16px apart, rows flush, at most two header actions plus collapse, optional pinned footer, 360px default width (280–440), 56px rail when collapsed, stacked full-width below 900px.
-- **Sheets:** `Sheet` (or `Dialog` for modal) with the tool's AppIcon, OptionCards/Select/SegmentedControl/TextField in the body, and a footer of `GenerationEstimate` + ghost "Generate later" + primary "Generate now".
+- **Sheets:** `Sheet` (or `Dialog` for modal) with the tool's AppIcon, OptionCards/Select/SegmentedControl/TextField in the body, and a footer of one primary "Generate now" (no "Generate later", no estimate).
 - **Copy:** sentence case; buttons start with a verb ("Add sources"); no emoji; meta joined with " · "; dates "Mar 18, 2026".
 - **Motion:** ease-out `cubic-bezier(.23,1,.32,1)`, press scale .97, never ease-in; respect `prefers-reduced-motion`. Hover styles only inside `@media (hover:hover) and (pointer:fine)`.
 - **Accessibility:** every icon-only button has a label; text meets 4.5:1 on the surfaces its token allows; never signal state with colour alone.
