@@ -662,6 +662,424 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "name": "panel-header",
         "value": "56px",
         "usage": "Minimum height of a panel header."
+      },
+      {
+        "name": "bp-composer-narrow",
+        "value": "480px",
+        "usage": "Below this Composer width the source count hides; the podcast player wraps its time."
+      },
+      {
+        "name": "bp-panel-stack",
+        "value": "900px",
+        "usage": "Below this, side panels stack under the conversation at full width."
+      },
+      {
+        "name": "bp-panel-expanded",
+        "value": "1280px",
+        "usage": "From this width both side panels show expanded beside the conversation."
+      },
+      {
+        "name": "menu-w",
+        "value": "22rem",
+        "usage": "Maximum width of a Menu or VoicePicker list."
+      },
+      {
+        "name": "popover-w",
+        "value": "20rem",
+        "usage": "Width of a hover card or small popover."
+      },
+      {
+        "name": "host-container",
+        "value": "30rem",
+        "usage": "Container width below which a HostRow stacks its fields."
+      },
+      {
+        "name": "source-viewer-wide",
+        "value": "40rem",
+        "usage": "Container width from which the SourceViewer shows its wide layout."
+      },
+      {
+        "name": "hairline",
+        "value": "1px",
+        "usage": "Width of every border and divider."
+      },
+      {
+        "name": "ring-width",
+        "value": "2px",
+        "usage": "Width of the solid accent focus ring."
+      },
+      {
+        "name": "ring-offset",
+        "value": "2px",
+        "usage": "Gap between a control and its focus ring."
+      }
+    ]
+  },
+  "motion": {
+    "tokens": [
+      {
+          "name": "ease-out",
+          "value": "cubic-bezier(.23, 1, .32, 1)",
+          "usage": "Every entrance, press and movement. Never ease-in."
+        },
+      {
+          "name": "ease-standard",
+          "value": "ease",
+          "usage": "Colour and background changes on hover."
+        },
+      {
+          "name": "dur-tooltip",
+          "value": "125ms",
+          "usage": "Tooltips and small popovers."
+        },
+      {
+          "name": "dur-menu",
+          "value": "150ms",
+          "usage": "Menus, Selects and the VoicePicker list opening."
+        },
+      {
+          "name": "dur-press",
+          "value": "160ms",
+          "usage": "Press scale and hover colour."
+        },
+      {
+          "name": "dur-dialog-out",
+          "value": "170ms",
+          "usage": "Dialogs and sheets closing."
+        },
+      {
+          "name": "dur-hover-slow",
+          "value": "220ms",
+          "usage": "Slower hover colour on large surfaces; overlay fades."
+        },
+      {
+          "name": "dur-dialog-in",
+          "value": "300ms",
+          "usage": "Dialogs and sheets opening."
+        },
+      {
+          "name": "dur-toast",
+          "value": "320ms",
+          "usage": "Toasts entering."
+        },
+      {
+          "name": "dur-spin",
+          "value": "720ms",
+          "usage": "One Spinner turn."
+        },
+      {
+          "name": "dur-indeterminate",
+          "value": "1.4s",
+          "usage": "One indeterminate Progress sweep."
+        },
+      {
+          "name": "dur-shimmer",
+          "value": "1.6s",
+          "usage": "One pending-row shimmer sweep."
+        },
+      {
+          "name": "stagger",
+          "value": "35ms",
+          "usage": "Delay per item when a list first loads."
+        },
+      {
+          "name": "press-scale",
+          "value": ".97",
+          "usage": "Scale of a pressed control."
+        },
+      {
+          "name": "press-scale-card",
+          "value": ".985",
+          "usage": "Scale of a pressed card."
+        },
+      {
+          "name": "pop-from-scale",
+          "value": ".96",
+          "usage": "Menus and tooltips grow from this scale."
+        },
+      {
+          "name": "pop-from-y",
+          "value": "-4px",
+          "usage": "Menus and tooltips start this far toward their trigger."
+        },
+      {
+          "name": "dialog-from-scale",
+          "value": ".965",
+          "usage": "Dialogs grow from this scale."
+        },
+      {
+          "name": "dialog-from-y",
+          "value": "12px",
+          "usage": "Dialogs rise from this offset."
+        },
+      {
+          "name": "dialog-from-blur",
+          "value": "4px",
+          "usage": "Dialogs clear from this blur."
+        }
+    ]
+  },
+  "typeScale": {
+    "tokens": [
+      {
+        "name": "type-display-size",
+        "value": "2.5rem",
+        "usage": "display text size."
+      },
+      {
+        "name": "type-display-leading",
+        "value": "1.1",
+        "usage": "display line height."
+      },
+      {
+        "name": "type-display-weight",
+        "value": "600",
+        "usage": "display weight."
+      },
+      {
+        "name": "type-display-tracking",
+        "value": "-0.022em",
+        "usage": "display letter spacing."
+      },
+      {
+        "name": "type-page-title-size",
+        "value": "1.625rem",
+        "usage": "page-title text size."
+      },
+      {
+        "name": "type-page-title-leading",
+        "value": "1.2",
+        "usage": "page-title line height."
+      },
+      {
+        "name": "type-page-title-weight",
+        "value": "600",
+        "usage": "page-title weight."
+      },
+      {
+        "name": "type-page-title-tracking",
+        "value": "-0.018em",
+        "usage": "page-title letter spacing."
+      },
+      {
+        "name": "type-sheet-title-size",
+        "value": "1.25rem",
+        "usage": "sheet-title text size."
+      },
+      {
+        "name": "type-sheet-title-leading",
+        "value": "1.3",
+        "usage": "sheet-title line height."
+      },
+      {
+        "name": "type-sheet-title-weight",
+        "value": "600",
+        "usage": "sheet-title weight."
+      },
+      {
+        "name": "type-sheet-title-tracking",
+        "value": "-0.012em",
+        "usage": "sheet-title letter spacing."
+      },
+      {
+        "name": "type-project-title-size",
+        "value": "1.25rem",
+        "usage": "project-title text size."
+      },
+      {
+        "name": "type-project-title-leading",
+        "value": "1.22",
+        "usage": "project-title line height."
+      },
+      {
+        "name": "type-project-title-weight",
+        "value": "600",
+        "usage": "project-title weight."
+      },
+      {
+        "name": "type-project-title-tracking",
+        "value": "-0.015em",
+        "usage": "project-title letter spacing."
+      },
+      {
+        "name": "type-card-title-size",
+        "value": "1.125rem",
+        "usage": "card-title text size."
+      },
+      {
+        "name": "type-card-title-leading",
+        "value": "1.3",
+        "usage": "card-title line height."
+      },
+      {
+        "name": "type-card-title-weight",
+        "value": "500",
+        "usage": "card-title weight."
+      },
+      {
+        "name": "type-card-title-tracking",
+        "value": "-0.01em",
+        "usage": "card-title letter spacing."
+      },
+      {
+        "name": "type-panel-title-size",
+        "value": "1rem",
+        "usage": "panel-title text size."
+      },
+      {
+        "name": "type-panel-title-leading",
+        "value": "1.3",
+        "usage": "panel-title line height."
+      },
+      {
+        "name": "type-panel-title-weight",
+        "value": "600",
+        "usage": "panel-title weight."
+      },
+      {
+        "name": "type-panel-title-tracking",
+        "value": "-0.008em",
+        "usage": "panel-title letter spacing."
+      },
+      {
+        "name": "type-body-lg-size",
+        "value": "1.0625rem",
+        "usage": "body-lg text size."
+      },
+      {
+        "name": "type-body-lg-leading",
+        "value": "1.65",
+        "usage": "body-lg line height."
+      },
+      {
+        "name": "type-body-lg-weight",
+        "value": "400",
+        "usage": "body-lg weight."
+      },
+      {
+        "name": "type-body-lg-tracking",
+        "value": "0",
+        "usage": "body-lg letter spacing."
+      },
+      {
+        "name": "type-body-size",
+        "value": "0.9375rem",
+        "usage": "body text size."
+      },
+      {
+        "name": "type-body-leading",
+        "value": "1.5",
+        "usage": "body line height."
+      },
+      {
+        "name": "type-body-weight",
+        "value": "400",
+        "usage": "body weight."
+      },
+      {
+        "name": "type-body-tracking",
+        "value": "0",
+        "usage": "body letter spacing."
+      },
+      {
+        "name": "type-label-size",
+        "value": "0.875rem",
+        "usage": "label text size."
+      },
+      {
+        "name": "type-label-leading",
+        "value": "1.35",
+        "usage": "label line height."
+      },
+      {
+        "name": "type-label-weight",
+        "value": "500",
+        "usage": "label weight."
+      },
+      {
+        "name": "type-label-tracking",
+        "value": "0",
+        "usage": "label letter spacing."
+      },
+      {
+        "name": "type-meta-size",
+        "value": "0.8125rem",
+        "usage": "meta text size."
+      },
+      {
+        "name": "type-meta-leading",
+        "value": "1.45",
+        "usage": "meta line height."
+      },
+      {
+        "name": "type-meta-weight",
+        "value": "400",
+        "usage": "meta weight."
+      },
+      {
+        "name": "type-meta-tracking",
+        "value": "0",
+        "usage": "meta letter spacing."
+      },
+      {
+        "name": "type-caption-size",
+        "value": "0.75rem",
+        "usage": "caption text size."
+      },
+      {
+        "name": "type-caption-leading",
+        "value": "1.35",
+        "usage": "caption line height."
+      },
+      {
+        "name": "type-caption-weight",
+        "value": "500",
+        "usage": "caption weight."
+      },
+      {
+        "name": "type-caption-tracking",
+        "value": "0.005em",
+        "usage": "caption letter spacing."
+      },
+      {
+        "name": "type-overline-size",
+        "value": "0.75rem",
+        "usage": "overline text size."
+      },
+      {
+        "name": "type-overline-leading",
+        "value": "1.3",
+        "usage": "overline line height."
+      },
+      {
+        "name": "type-overline-weight",
+        "value": "600",
+        "usage": "overline weight."
+      },
+      {
+        "name": "type-overline-tracking",
+        "value": "0.06em",
+        "usage": "overline letter spacing."
+      },
+      {
+        "name": "type-badge-size",
+        "value": "0.6875rem",
+        "usage": "badge text size."
+      },
+      {
+        "name": "type-badge-leading",
+        "value": "1",
+        "usage": "badge line height."
+      },
+      {
+        "name": "type-badge-weight",
+        "value": "600",
+        "usage": "badge weight."
+      },
+      {
+        "name": "type-badge-tracking",
+        "value": "0.02em",
+        "usage": "badge letter spacing."
       }
     ]
   },

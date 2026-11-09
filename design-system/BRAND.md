@@ -16,6 +16,8 @@ Citadex Navy is the interface of Citadex Notebook, a research notebook that turn
 
 Dark (the navy palette here) is the only theme and is always on. Tokens are written so more named themes can be added later (light and others) by supplying another set of token values, without changing components. Never hard-code a value that only works in dark.
 
+**Tokens only.** Nothing in the app is a literal value: every colour, font, text size, weight, spacing, size, radius, shadow, duration, easing, breakpoint and z-index comes from a design-system token. If a needed value is missing, add the token to the design system first (`design-system/reference/tokens.css.md` and `tokens.json.md`, plus its usage rule in BRAND.md), then reference it. This keeps a theme changer possible.
+
 ## Colour
 
 The palette has four layers. Keep them apart; no colour belongs to more than one.

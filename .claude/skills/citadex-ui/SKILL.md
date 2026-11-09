@@ -46,7 +46,7 @@ The design system grows with the app. A component exists in the design system be
 ## Writing the code
 
 - Tokens are CSS custom properties named as in `reference/tokens.css.md` (`--surface-1`, `--space-4`, `--radius-2xl`, `--ink-muted`) and exposed as Tailwind theme names (`bg-surface-1`, `p-4`, `rounded-2xl`, `text-ink-muted`). Style with those classes, merged with `cn()`, and variants with `cva`.
-- Never hard-code a colour, a pixel value, a font family or a shadow, and never use Tailwind arbitrary values (`bg-[#123]`, `p-[13px]`); lint rejects them. If a value is not a token, it is wrong.
+- Nothing in the app is a literal value: every colour, font, text size, weight, spacing, size, radius, shadow, duration, easing, breakpoint and z-index comes from a design-system token. If a needed value is missing, add the token to the design system first (`design-system/reference/tokens.css.md` and `tokens.json.md`, plus its usage rule in BRAND.md), then reference it. This keeps a theme changer possible. Never use Tailwind arbitrary values (`bg-[#123]`, `p-[13px]`) or Tailwind's default scales (`text-sm`, `shadow`, `rounded`). If a value is not a token, it is wrong.
 - Icons only through the `Icon` component (lucide, 1.75px stroke; names in `components/Icon.md`).
 - No glow: buttons and controls never cast a shadow; focus is a solid 2px `accent` ring. Shadows only on floating surfaces (menus, tooltips, sheets).
 - Dark is the only theme for now. Write nothing that works only in dark (more named themes come later by supplying other token values).
