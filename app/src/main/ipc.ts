@@ -171,6 +171,8 @@ export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Works
   ipcMain.handle(workspaceChannels.deleteChat, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Chat id must be a string'); return workspace.deleteChat(id) })
   ipcMain.handle(workspaceChannels.chatSourceSelection, (_event, chatId) => { if (typeof chatId !== 'string') throw new TypeError('Chat id must be a string'); return workspace.chatSourceSelection(chatId) })
   ipcMain.handle(workspaceChannels.setChatSourceSelection, (_event, chatId, sourceIds) => { if (typeof chatId !== 'string' || !Array.isArray(sourceIds) || sourceIds.some(id => typeof id !== 'string')) throw new TypeError('Chat and Source ids must be strings'); return workspace.setChatSourceSelection(chatId, sourceIds) })
+  ipcMain.handle(workspaceChannels.studioSourceSelection, (_event, notebookId) => { if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string'); return workspace.studioSourceSelection(notebookId) })
+  ipcMain.handle(workspaceChannels.setStudioSourceSelection, (_event, notebookId, sourceIds) => { if (typeof notebookId !== 'string' || !Array.isArray(sourceIds) || sourceIds.some(id => typeof id !== 'string')) throw new TypeError('Notebook and Source ids must be strings'); return workspace.setStudioSourceSelection(notebookId, sourceIds) })
   ipcMain.handle(workspaceChannels.selectNewSourceInAllChats, (_event, notebookId, sourceId) => { if (typeof notebookId !== 'string' || typeof sourceId !== 'string') throw new TypeError('Notebook and Source ids must be strings'); return workspace.selectNewSourceInAllChats(notebookId, sourceId) })
 }
 

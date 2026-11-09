@@ -220,6 +220,11 @@ const migrations = [
     error TEXT,
     PRIMARY KEY (job_id, sort_order)
   );`,
+  `CREATE TABLE studio_source_exclusions (
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    PRIMARY KEY (notebook_id, source_id)
+  );`,
 ]
 
 export interface AppDatabase {

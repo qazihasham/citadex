@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { openDatabase, type AppDatabase } from './database'
+import { createLibrary } from './library'
 import { createWorkspace } from './workspace'
 
 let directory: string
@@ -195,6 +196,55 @@ test('a new Chat selects every Ready Source in its Notebook and excludes other S
   const second = workspace.createChat(notebook.id)
   expect(workspace.chatSourceSelection(second.id)).toEqual(['golden-a', 'golden-b', 'golden-c'])
   expect(workspace.chatSourceSelection(first.id)).toEqual(['golden-a'])
+})
+
+test('a new Notebook Studio selection includes every Source in id order', () => {
+  const notebook = workspace.create('Studio research')
+  for (const id of ['source-z', 'source-a']) {
+    database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, id, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', currentTime.toISOString())
+    database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, id)
+  }
+
+  expect(workspace.studioSourceSelection(notebook.id)).toEqual(['source-a', 'source-z'])
+})
+
+test('Studio unticked Sources persist across reopening and newly added Sources start ticked', () => {
+  const notebook = workspace.create('Studio research')
+  for (const id of ['source-a', 'source-b']) {
+    database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, id, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', currentTime.toISOString())
+    database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, id)
+  }
+  workspace.setStudioSourceSelection(notebook.id, ['source-a'])
+
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  workspace = createWorkspace(database, () => 'notebook-1', () => currentTime)
+  expect(workspace.studioSourceSelection(notebook.id)).toEqual(['source-a'])
+
+  database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('source-c', 'source-c', 'source-c.pdf', 'source-c.pdf', 'pdf', 'source-c', 'ready', 'now')")
+  database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, 'source-c')
+  expect(workspace.studioSourceSelection(notebook.id)).toEqual(['source-a', 'source-c'])
+})
+
+test('Studio Source selection rejects an unknown Notebook', () => {
+  expect(() => workspace.studioSourceSelection('missing')).toThrow('Notebook not found')
+  expect(() => workspace.setStudioSourceSelection('missing', [])).toThrow('Notebook not found')
+})
+
+test('removing and re-adding a Source clears its Studio exclusion', () => {
+  const notebook = workspace.create('Studio research')
+  database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('source-a', 'source-a', 'source-a.pdf', 'source-a.pdf', 'pdf', 'Source A', 'ready', 'now')")
+  database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, 'source-a')
+  workspace.setStudioSourceSelection(notebook.id, [])
+  const library = createLibrary(database, {
+    storageRoot: join(directory, 'storage'), workspace,
+    parser: { readBatch: async () => {} },
+  })
+
+  library.removeFromNotebook(notebook.id, 'source-a')
+  library.addToNotebook(notebook.id, 'source-a')
+
+  expect(workspace.studioSourceSelection(notebook.id)).toEqual(['source-a'])
 })
 
 test('the first question names its Chat at a word boundary', () => {

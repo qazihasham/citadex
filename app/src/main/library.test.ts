@@ -597,10 +597,13 @@ test('Search your Library excludes linked Sources and removing one keeps it in t
     await library.addToNotebook(first.id, candidateId)
     expect(activity.at(-1)).toBe(first.id)
     expect(workspace.chatSourceSelection(chat.id)).toContain(candidateId)
+    workspace.setStudioSourceSelection(first.id, [existingId])
     library.removeFromNotebook(first.id, candidateId)
 
     expect(library.listNotebookSources(first.id).map(source => source.id)).toEqual([existingId])
     expect(library.listNotebookSources(second.id).map(source => source.id)).toContain(candidateId)
     expect(db.get('SELECT id FROM sources WHERE id = ?', candidateId)).toEqual({ id: candidateId })
+    await library.addToNotebook(first.id, candidateId)
+    expect(workspace.studioSourceSelection(first.id)).toContain(candidateId)
   } finally { db.close() }
 })

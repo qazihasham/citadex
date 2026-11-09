@@ -140,6 +140,8 @@ export interface Workspace {
   deleteChat(id: string): void
   chatSourceSelection(chatId: string): string[]
   setChatSourceSelection(chatId: string, sourceIds: string[]): void
+  studioSourceSelection(notebookId: string): string[]
+  setStudioSourceSelection(notebookId: string, sourceIds: string[]): void
   selectNewSourceInAllChats(notebookId: string, sourceId: string): void
   selectNewSourceInAllChats(notebookId: string, sourceId: string): void
 }
@@ -193,6 +195,8 @@ export interface Citadex {
     deleteChat(id: string): Promise<void>
     chatSourceSelection(chatId: string): Promise<string[]>
     setChatSourceSelection(chatId: string, sourceIds: string[]): Promise<void>
+    studioSourceSelection(notebookId: string): Promise<string[]>
+    setStudioSourceSelection(notebookId: string, sourceIds: string[]): Promise<void>
     selectNewSourceInAllChats(notebookId: string, sourceId: string): Promise<void>
   }
   voices: {
@@ -260,6 +264,7 @@ export const workspaceChannels = {
   listChats: 'workspace:list-chats', createChat: 'workspace:create-chat', renameChat: 'workspace:rename-chat',
   setFirstQuestion: 'workspace:set-first-question', deleteChat: 'workspace:delete-chat',
   chatSourceSelection: 'workspace:chat-source-selection', setChatSourceSelection: 'workspace:set-chat-source-selection',
+  studioSourceSelection: 'workspace:studio-source-selection', setStudioSourceSelection: 'workspace:set-studio-source-selection',
   selectNewSourceInAllChats: 'workspace:select-new-source-in-all-chats',
 } as const
 

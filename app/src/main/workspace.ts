@@ -265,6 +265,25 @@ export function createWorkspace(
         for (const sourceId of [...new Set(sourceIds)]) database.run('INSERT INTO chat_sources (chat_id, source_id) VALUES (?, ?)', chatId, sourceId)
       })
     },
+    studioSourceSelection(notebookId: string): string[] {
+      if (!database.get('SELECT id FROM notebooks WHERE id = ?', notebookId)) throw new Error('Notebook not found')
+      return database.all(`SELECT ns.source_id FROM notebook_sources ns
+        WHERE ns.notebook_id = ? AND NOT EXISTS (
+          SELECT 1 FROM studio_source_exclusions e WHERE e.notebook_id = ns.notebook_id AND e.source_id = ns.source_id
+        ) ORDER BY ns.source_id`, notebookId).map(row => row.source_id as string)
+    },
+    setStudioSourceSelection(notebookId: string, sourceIds: string[]): void {
+      if (!database.get('SELECT id FROM notebooks WHERE id = ?', notebookId)) throw new Error('Notebook not found')
+      const selected = new Set(sourceIds)
+      database.transaction(() => {
+        database.run('DELETE FROM studio_source_exclusions WHERE notebook_id = ?', notebookId)
+        const sourceIdsInNotebook = database.all('SELECT source_id FROM notebook_sources WHERE notebook_id = ?', notebookId)
+        for (const row of sourceIdsInNotebook) {
+          const sourceId = row.source_id as string
+          if (!selected.has(sourceId)) database.run('INSERT INTO studio_source_exclusions (notebook_id, source_id) VALUES (?, ?)', notebookId, sourceId)
+        }
+      })
+    },
     selectNewSourceInAllChats(notebookId: string, sourceId: string): void {
       if (!database.get('SELECT id FROM notebooks WHERE id = ?', notebookId)) throw new Error('Notebook not found')
       database.run('INSERT OR IGNORE INTO chat_sources (chat_id, source_id) SELECT id, ? FROM chats WHERE notebook_id = ?', sourceId, notebookId)

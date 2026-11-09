@@ -297,6 +297,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     removeFromNotebook(notebookId, sourceId) {
       database.transaction(() => {
         database.run('DELETE FROM chat_sources WHERE source_id = ? AND chat_id IN (SELECT id FROM chats WHERE notebook_id = ?)', sourceId, notebookId)
+        database.run('DELETE FROM studio_source_exclusions WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
         database.run('DELETE FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
         if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)) {
           database.run('INSERT OR REPLACE INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) SELECT id, \'Source\', title, ?, ? FROM sources WHERE id = ?', now().toISOString(), notebookId, sourceId)

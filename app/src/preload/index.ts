@@ -74,6 +74,8 @@ const citadex: Citadex = {
     deleteChat: (id) => ipcRenderer.invoke(workspaceChannels.deleteChat, id),
     chatSourceSelection: (chatId) => ipcRenderer.invoke(workspaceChannels.chatSourceSelection, chatId),
     setChatSourceSelection: (chatId, sourceIds) => ipcRenderer.invoke(workspaceChannels.setChatSourceSelection, chatId, sourceIds),
+    studioSourceSelection: (notebookId) => ipcRenderer.invoke(workspaceChannels.studioSourceSelection, notebookId),
+    setStudioSourceSelection: (notebookId, sourceIds) => ipcRenderer.invoke(workspaceChannels.setStudioSourceSelection, notebookId, sourceIds),
     selectNewSourceInAllChats: (notebookId, sourceId) => ipcRenderer.invoke(workspaceChannels.selectNewSourceInAllChats, notebookId, sourceId),
   },
   voices: {
