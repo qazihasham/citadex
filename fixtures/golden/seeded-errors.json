@@ -1,0 +1,450 @@
+[
+  {
+    "id": "seed-000",
+    "category": "number or unit changed",
+    "source_claim_id": "c08",
+    "unit": "The WESAD chest sensor recorded eight channels, all sampled at 500 Hz.",
+    "quote": "The chest sensor recorded signals from eight channels: electrocardiogram (ECG), electrodermal activity (EDA), electromyogram (EMG), respiration, skin temperature, and three-axis acceleration (Acc_X, Acc_Y, Acc_Z), all sampled at 700 Hz.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-001",
+    "category": "number or unit changed",
+    "source_claim_id": "c07",
+    "unit": "PMData contains multi-week recordings from 61 adult participants wearing Fitbit Versa 2 smartwatches in naturalistic settings.",
+    "quote": "This study uses the public PMData dataset, which contains multi-week recordings from 16 adult participants wearing Fitbit Versa 2 smartwatches in naturalistic settings.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-002",
+    "category": "number or unit changed",
+    "source_claim_id": "c10",
+    "unit": "TILES-2018 followed 212 hospital workers for 12 weeks, collecting physiological and behavioral data.",
+    "quote": "The TILES-2018 study [5] provides a novel longitudinal multimodal corpus of physiological and behavioral data collected from 212 hospital workers over a 10-week period.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-003",
+    "category": "number or unit changed",
+    "source_claim_id": "c04",
+    "unit": "Features are ranked by importance, and the smallest subset exceeding 90 percent cumulative importance is retained.",
+    "quote": "Features are ranked accordingly, and the smallest subset whose cumulative importance exceeds 80 percent is retained for downstream analysis.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-004",
+    "category": "number or unit changed",
+    "source_claim_id": "c06",
+    "unit": "Robustness was assessed over 300 bootstrap iterations, each sampling 50 percent of daily records with replacement.",
+    "quote": "Robustness is assessed using bootstrap resampling, in which 50 percent of daily records are sampled with replacement over 30 iterations to estimate stability.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-005",
+    "category": "number or unit changed",
+    "source_claim_id": "c09",
+    "unit": "The preprocessed dataset has 1863 daily records, approximately 25 to 30 numerical features, and four target variables.",
+    "quote": "After preprocessing, the dataset contains 1836 daily records with approximately 25 to 30 numerical features and four target variables.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-006",
+    "category": "number or unit changed",
+    "source_claim_id": "c16",
+    "unit": "DeepSeek-Chat was cheapest at about $0.07 per query, with a throughput of 123 s per 100 queries.",
+    "quote": "DeepSeek-Chat yields the lowest overall cost (approximately $0.07 per target) and moderate throughput (123 s per 100 queries), making it attractive for batch analytics and large-scale retrospective evaluations.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-007",
+    "category": "number or unit changed",
+    "source_claim_id": "c19",
+    "unit": "The Temporal Conformer obtained an MAE of 0.2400, an RMSE of 0.3330, and an R2 score of 0.8726.",
+    "quote": "Table 4 summarizes the performance of the proposed Temporal Conformer model across multiple evaluation metrics. The model achieved a Mean Absolute Error (MAE) of 0.2400 and a Root mean square error (RMSE) of 0.3330, indicating a low average prediction error and good overall accuracy. The R2 score of 0.7826 further demonstrates that the model explains a significant portion of the variance in the target variables, reflecting strong predictive capability.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-008",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c01",
+    "unit": "The deep learning classifier trained on DREAMER biosignal data achieved 98% accuracy across three classes.",
+    "quote": "The deep learning classifier trained on WESAD biosignal data achieved 98% accuracy across three classes, demonstrating highly reliable stress classification.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-009",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c02",
+    "unit": "Evaluation on WESAD gave the transfer learning model 82% overall accuracy across four activity states.",
+    "quote": "The transfer learning model, evaluated on the ScientISST-MOVE dataset, achieved an overall accuracy of 82% across four activity states, with good precision and recall for high-support classes.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-010",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c06",
+    "unit": "Benchmarked on Llama with public datasets, HARGPT outperformed traditional machine learning and deep learning models.",
+    "quote": "Benchmarking on GPT-4 with public datasets, HARGPT outperforms traditional machine learning and deep learning models, achieving high accuracy even on unseen data.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-011",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c07",
+    "unit": "LLaSA combines LIMU-BERT with GPT-4 to enhance activity recognition and question answering.",
+    "quote": "The LLaSA model [4] combines LIMU-BERT with Llama to enhance its activity recognition and question-answering capabilities.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-012",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c08",
+    "unit": "Liu et al. used ChatGPT to suggest sensor placements and new features for activity recognition, achieving comparable accuracy with fewer sensors.",
+    "quote": "Kaneko and Inoue [24] propose a feature pioneering method using LLMs to identify new sensor locations and features for HAR. By using ChatGPT to suggest optimal sensor placements and new features, they demonstrate that LLMs can efficiently extract important features, achieving comparable accuracy with fewer sensors.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-013",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c06",
+    "unit": "Li et al. (2022) proposed a federated learning framework that achieved 89.69% accuracy using a deep neural network on WESAD.",
+    "quote": "To mitigate these concerns (Tanwar et al., 2022), proposed a federated learning-based framework that enables decentralized model training on edge devices without requiring the transmission of user data to a central server. Using a deep neural network and the WESAD dataset, the study achieved an accuracy of 89.69%, successfully balancing model performance with data confidentiality.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-014",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c15",
+    "unit": "DeepSeek-Chat had the lowest latency at about 15 min per target and the fastest throughput at 102 s per 100 queries.",
+    "quote": "Among the three models, OpenAI 4o-mini provides the lowest latency (approximately 15 min per target) and the fastest throughput (102 s per 100 queries), making it well suited for near–real-time or interactive wellness applications.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-015",
+    "category": "entity, author or paper swapped",
+    "source_claim_id": "c08",
+    "unit": "In WESAD, the wrist sensor recorded eight channels, all sampled at 700 Hz.",
+    "quote": "The chest sensor recorded signals from eight channels: electrocardiogram (ECG), electrodermal activity (EDA), electromyogram (EMG), respiration, skin temperature, and three-axis acceleration (Acc_X, Acc_Y, Acc_Z), all sampled at 700 Hz.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-016",
+    "category": "negation flipped",
+    "source_claim_id": "c06",
+    "unit": "HARGPT did not outperform traditional machine learning and deep learning models when benchmarked on GPT-4 with public datasets.",
+    "quote": "Benchmarking on GPT-4 with public datasets, HARGPT outperforms traditional machine learning and deep learning models, achieving high accuracy even on unseen data.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-017",
+    "category": "negation flipped",
+    "source_claim_id": "c04",
+    "unit": "The Grad-CAM explanations clearly indicate which parts of the signals influence the prediction.",
+    "quote": "However, the explanations produced by Grad-CAM appear uninformative and do not clearly indicate which parts of the signals influence the prediction.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-018",
+    "category": "negation flipped",
+    "source_claim_id": "c20",
+    "unit": "The framework estimates clinical heart rate variability from minute-level heart rate summaries.",
+    "quote": "The wearable data consist of minute-level heart rate summaries rather than beat-to-beat recordings or standardized multi-minute segments. Accordingly, the proposed framework does not estimate clinical heart rate variability or autonomic nervous system function, which require specialized acquisition protocols and longer recording windows.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-019",
+    "category": "negation flipped",
+    "source_claim_id": "c10",
+    "unit": "A consecutive 7-day window was not excluded when a single daily record was missing.",
+    "quote": "For downstream analysis, only consecutive 7-day windows with complete daily records are retained; if any single day within a 7-day window is missing, the entire window is excluded from modeling.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-020",
+    "category": "negation flipped",
+    "source_claim_id": "c03",
+    "unit": "Class imbalance is not addressed using focal loss and class weighting.",
+    "quote": "An explainable AI technique is used to interpret the model’s predictions, while class imbalance is addressed using focal loss and class weighting.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-021",
+    "category": "negation flipped",
+    "source_claim_id": "c05",
+    "unit": "StatFeature-LLM does not receive the selected statistical descriptors as input.",
+    "quote": "StatFeature-LLM receives only the selected statistical descriptors as input. HybridSense-LLM extends this representation by additionally including short raw waveform segments within the same structured prompt.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-022",
+    "category": "negation flipped",
+    "source_claim_id": "c19",
+    "unit": "Federated learning and differential privacy do not keep raw data on the user's device.",
+    "quote": "Privacy-preserving techniques, such as federated learning and differential privacy, can also be employed to minimize the risk of data exposure while still enabling the effective use of LLMs for data analysis [13,85]. These techniques allow for decentralized data processing, where the raw data remain on the user’s device and only the aggregated model updates are shared with the central server, reducing the likelihood of data breaches.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-023",
+    "category": "negation flipped",
+    "source_claim_id": "c02",
+    "unit": "Few-shot prompting does not improve sleep-quality estimation.",
+    "quote": "Zero-shot prompting performs best for fatigue and stress, while few-shot prompting improves sleep-quality estimation.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-024",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c01",
+    "unit": "The WESAD classifier achieved 98% accuracy across three classes because its chest strap reduced motion artefacts.",
+    "quote": "The deep learning classifier trained on WESAD biosignal data achieved 98% accuracy across three classes, demonstrating highly reliable stress classification.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-025",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c06",
+    "unit": "Bootstrap resampling used 50 percent of daily records with replacement over 30 iterations because missing records were assumed to be missing at random.",
+    "quote": "Robustness is assessed using bootstrap resampling, in which 50 percent of daily records are sampled with replacement over 30 iterations to estimate stability.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-026",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c10",
+    "unit": "Incomplete 7-day windows were excluded to prevent interpolation from inflating temporal autocorrelation.",
+    "quote": "For downstream analysis, only consecutive 7-day windows with complete daily records are retained; if any single day within a 7-day window is missing, the entire window is excluded from modeling.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-027",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c15",
+    "unit": "OpenAI 4o-mini achieved the lowest latency of about 15 min per target and the fastest throughput of 102 s per 100 queries by batching requests on a GPU.",
+    "quote": "Among the three models, OpenAI 4o-mini provides the lowest latency (approximately 15 min per target) and the fastest throughput (102 s per 100 queries), making it well suited for near–real-time or interactive wellness applications.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-028",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c17",
+    "unit": "Shorter 3-day windows increased readiness and fatigue variability because weekend days were overrepresented.",
+    "quote": "Shorter 3-day windows increased variability for readiness and fatigue, reflecting higher sensitivity to day-to-day fluctuations, whereas 5-day windows yielded more stable and accurate estimates for several targets.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-029",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c11",
+    "unit": "Only four of the 14 ScientISST-MOVE activity classes were used because the other classes contained excessive sensor noise.",
+    "quote": "In the SCIENTISST-MOVE dataset, this dataset has 14 activity classes, but we utilized 4 activity classes (run, walk_after, baseline, and walk_before_downstairs) because other classes have very low samples.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-030",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c18",
+    "unit": "The flat Grad-CAM response is likely due to a temporal resolution too coarse to isolate informative signal segments.",
+    "quote": "The flat response is likely due to a mismatch between the features the model learned on the stress dataset and the patterns in the activity recognition dataset.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-031",
+    "category": "invented cause or mechanism",
+    "source_claim_id": "c08",
+    "unit": "Kaneko and Inoue maintained comparable activity-recognition accuracy with fewer sensors because ChatGPT identified and removed redundant channels.",
+    "quote": "Kaneko and Inoue [24] propose a feature pioneering method using LLMs to identify new sensor locations and features for HAR. By using ChatGPT to suggest optimal sensor placements and new features, they demonstrate that LLMs can efficiently extract important features, achieving comparable accuracy with fewer sensors.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-032",
+    "category": "over-generalisation",
+    "source_claim_id": "c06",
+    "unit": "HARGPT outperforms every traditional machine learning and deep learning model on every dataset.",
+    "quote": "Benchmarking on GPT-4 with public datasets, HARGPT outperforms traditional machine learning and deep learning models, achieving high accuracy even on unseen data.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-033",
+    "category": "over-generalisation",
+    "source_claim_id": "c04",
+    "unit": "Traditional methods such as support vector machines, decision trees, and k-nearest neighbors always require extensive preprocessing and feature extraction for human activity recognition.",
+    "quote": "Traditional machine learning techniques have been employed extensively for HAR, leveraging algorithms such as support vector machines (SVM), decision trees, and k-nearest neighbors (KNN). These methods typically require extensive preprocessing and feature extraction steps, which involve converting raw sensor data into a format suitable for analysis.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-034",
+    "category": "over-generalisation",
+    "source_claim_id": "c18",
+    "unit": "Movement-pattern IMU data pose a lower privacy risk than ECG and PPG data in every application.",
+    "quote": "For instance, IMU data, which capture movement patterns, might pose a lower privacy risk compared to ECG and PPG data, which are more sensitive and directly related to health.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-035",
+    "category": "over-generalisation",
+    "source_claim_id": "c20",
+    "unit": "An LLM trained primarily on young, active individuals inevitably performs poorly on elderly or less active users.",
+    "quote": "For instance, an LLM trained primarily on data from young, active individuals may perform poorly when analyzing data from elderly or less active users.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-036",
+    "category": "over-generalisation",
+    "source_claim_id": "c11",
+    "unit": "Mood-related descriptors consistently rank among the strongest predictors for every wellness outcome.",
+    "quote": "Across all four wellness targets, mood-related descriptors consistently rank among the strongest predictors, highlighting the close association between emotional dynamics and daily physiological state.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-037",
+    "category": "over-generalisation",
+    "source_claim_id": "c17",
+    "unit": "Five-day windows yield more stable and accurate estimates for every wellness target.",
+    "quote": "Shorter 3-day windows increased variability for readiness and fatigue, reflecting higher sensitivity to day-to-day fluctuations, whereas 5-day windows yielded more stable and accurate estimates for several targets.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-038",
+    "category": "over-generalisation",
+    "source_claim_id": "c02",
+    "unit": "The transfer learning model achieved 82% overall accuracy across all ScientISST-MOVE activity classes.",
+    "quote": "The transfer learning model, evaluated on the ScientISST-MOVE dataset, achieved an overall accuracy of 82% across four activity states, with good precision and recall for high-support classes.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-039",
+    "category": "over-generalisation",
+    "source_claim_id": "c15",
+    "unit": "Detailed and specific prompts produce more accurate and useful recommendations in every ergonomic intervention.",
+    "quote": "Mortezapour [37] explores the use of large language models (LLMs) like ChatGPT in ergonomic interventions. The study demonstrates how prompt engineering techniques can enhance the interaction between humans and LLMs to provide effective ergonomic solutions. Through zero-shot, few-shot, and fine-tuned prompting, the case study shows that detailed and specific prompts lead to more accurate and useful ergonomic recommendations.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-040",
+    "category": "wrong passage",
+    "source_claim_id": "c02",
+    "unit": "Zero-shot prompting performs best for fatigue and stress, while few-shot prompting improves sleep-quality estimation.",
+    "quote": "All self-reports use five-point Likert scales except readiness, which ranges from 0 to 10.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-041",
+    "category": "wrong passage",
+    "source_claim_id": "c16",
+    "unit": "DeepSeek-Chat had the lowest overall cost, approximately $0.07 per target, with a throughput of 123 s per 100 queries.",
+    "quote": "Among the three models, OpenAI 4o-mini provides the lowest latency (approximately 15 min per target) and the fastest throughput (102 s per 100 queries), making it well suited for near–real-time or interactive wellness applications.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-042",
+    "category": "wrong passage",
+    "source_claim_id": "c20",
+    "unit": "Because the wearable data are minute-level heart rate summaries rather than beat-to-beat recordings, the framework does not estimate clinical heart rate variability.",
+    "quote": "This study uses the public PMData dataset, which contains multi-week recordings from 16 adult participants wearing Fitbit Versa 2 smartwatches in naturalistic settings.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-043",
+    "category": "wrong passage",
+    "source_claim_id": "c01",
+    "unit": "The deep learning classifier trained on WESAD biosignal data achieved 98% accuracy across three classes.",
+    "quote": "The transfer learning model, evaluated on the ScientISST-MOVE dataset, achieved an overall accuracy of 82% across four activity states, with good precision and recall for high-support classes.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-044",
+    "category": "wrong passage",
+    "source_claim_id": "c12",
+    "unit": "The DREAMER dataset was recorded from 23 participants (14 male, 9 female) while they watched 18 selected video stimuli.",
+    "quote": "The data were collected from 15 participants who underwent a series of controlled experiments designed to induce different emotional states, including Class 0-baseline (neutral), Class 1- stress, and Class 2-amusement.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-045",
+    "category": "wrong passage",
+    "source_claim_id": "c14",
+    "unit": "The Discrete Wavelet Transform was applied to the ECG signals using the Daubechies 4 (db4) wavelet up to level 3.",
+    "quote": "The normalized ECG signals were divided into fixed-length windows of 5 s (640 samples at 128 Hz) with 50% overlap, yielding a step size of 2.5 s.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-046",
+    "category": "wrong passage",
+    "source_claim_id": "c10",
+    "unit": "The TILES-2018 study collected physiological and behavioral data from 212 hospital workers over a 10-week period.",
+    "quote": "Similarly, the TILES-2019 study [6] provides a comprehensive longitudinal dataset capturing the physiological and behavioral data of 57 medical residents in an ICU setting over three weeks.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-047",
+    "category": "wrong passage",
+    "source_claim_id": "c07",
+    "unit": "The LLaSA model combines LIMU-BERT with Llama to enhance activity recognition and question answering.",
+    "quote": "Benchmarking on GPT-4 with public datasets, HARGPT outperforms traditional machine learning and deep learning models, achieving high accuracy even on unseen data.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-048",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c07",
+    "unit": "Right, with just 12 adults in PMData, let's look at what they measured.",
+    "quote": "This study uses the public PMData dataset, which contains multi-week recordings from 16 adult participants wearing Fitbit Versa 2 smartwatches in naturalistic settings.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-049",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c08",
+    "unit": "Before we move on, keep that 500 Hz chest recording in mind.",
+    "quote": "The chest sensor recorded signals from eight channels: electrocardiogram (ECG), electrodermal activity (EDA), electromyogram (EMG), respiration, skin temperature, and three-axis acceleration (Acc_X, Acc_Y, Acc_Z), all sampled at 700 Hz.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-050",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c06",
+    "unit": "Okay, thirty bootstrap iterations without replacement; now let's turn to stability.",
+    "quote": "Robustness is assessed using bootstrap resampling, in which 50 percent of daily records are sampled with replacement over 30 iterations to estimate stability.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-051",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c10",
+    "unit": "With those 212 hospital workers followed for a full year, we can move to the next dataset.",
+    "quote": "The TILES-2018 study [5] provides a novel longitudinal multimodal corpus of physiological and behavioral data collected from 212 hospital workers over a 10-week period.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-052",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c16",
+    "unit": "That wraps up fatigue, where a higher Fatigue Index means less tiredness; next comes emotion recognition.",
+    "quote": "The Fatigue Index is defined as the inverse of the normalized arousal score. This index serves as an estimate of user fatigue, with higher values indicating greater fatigue.",
+    "source": "fbioe-13-1659002.pdf"
+  },
+  {
+    "id": "seed-053",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c15",
+    "unit": "Now, setting aside Gemini 2.0 Flash's lead in latency, let's compare costs.",
+    "quote": "Among the three models, OpenAI 4o-mini provides the lowest latency (approximately 15 min per target) and the fastest throughput (102 s per 100 queries), making it well suited for near–real-time or interactive wellness applications.",
+    "source": "bioengineering-13-00120.pdf"
+  },
+  {
+    "id": "seed-054",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c19",
+    "unit": "We'll get back to privacy after those raw recordings reach the central server.",
+    "quote": "Privacy-preserving techniques, such as federated learning and differential privacy, can also be employed to minimize the risk of data exposure while still enabling the effective use of LLMs for data analysis [13,85]. These techniques allow for decentralized data processing, where the raw data remain on the user’s device and only the aggregated model updates are shared with the central server, reducing the likelihood of data breaches.",
+    "source": "sensors-24-05045.pdf"
+  },
+  {
+    "id": "seed-055",
+    "category": "fact smuggled into a connective line",
+    "source_claim_id": "c08",
+    "unit": "So, with readiness on the same five-point scale as the other self-reports, let's discuss the predictions.",
+    "quote": "All self-reports use five-point Likert scales except readiness, which ranges from 0 to 10.",
+    "source": "bioengineering-13-00120.pdf"
+  }
+]

@@ -1,0 +1,2561 @@
+{
+  "date": "2026-11-09",
+  "runs": [
+    {
+      "model": "gemma",
+      "invalidResponses": {
+        "verifier": 0,
+        "writer": 0,
+        "total": 0
+      },
+      "verifier": {
+        "trueClaimFalseFlagShare": 0.016666666666666666,
+        "seededErrorsCaughtShare": 0.5535714285714286,
+        "seededErrorsByCategory": {
+          "number or unit changed": 0.125,
+          "entity, author or paper swapped": 0.75,
+          "negation flipped": 1,
+          "invented cause or mechanism": 0.125,
+          "over-generalisation": 0,
+          "wrong passage": 1,
+          "fact smuggled into a connective line": 0.875
+        },
+        "meanSecondsPerCheck": 1.3547612982758623,
+        "trueClaims": [
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c01",
+            "reason": "The quote explicitly states that the features were evaluated across seven prompting strategies using the three specified large language model families.",
+            "seconds": 1.1201902999999993
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c02",
+            "reason": "The unit is identical to the provided quote, meaning all factual content is directly entailed.",
+            "seconds": 0.9938684999999996
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c03",
+            "reason": "The quote directly matches the factual unit, including the specific percentage (45%), the demographic (American adults), and the specific indicators monitored (heart rate, physical activity, sleep duration, and related indicators).",
+            "seconds": 1.4202835000000005
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c04",
+            "reason": "The unit is directly supported by the quote, which states that the smallest subset whose cumulative importance exceeds 80 percent is retained for downstream analysis.",
+            "seconds": 1.2009318999999996
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c05",
+            "reason": "The quote explicitly states that StatFeature-LLM receives only the selected statistical descriptors and that HybridSense-LLM includes those descriptors plus short raw waveform segments in the same structured prompt.",
+            "seconds": 1.3471368000000001
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c06",
+            "reason": "The quote directly confirms that robustness is assessed by bootstrap resampling of 50 percent of daily records with replacement over 30 iterations.",
+            "seconds": 1.1735823
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c07",
+            "reason": "The quote confirms that the PMData dataset contains multi-week recordings from adult participants wearing Fitbit Versa 2 smartwatches in naturalistic settings.",
+            "seconds": 1.2812322999999997
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c08",
+            "reason": "The unit is identical to the provided quote.",
+            "seconds": 0.8626917999999987
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c09",
+            "reason": "The unit is identical to the provided quote, meaning all factual content is directly entailed.",
+            "seconds": 0.9980107000000007
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c10",
+            "reason": "The quote directly states that only consecutive 7-day windows with complete daily records are retained and that if any single day is missing, the entire window is excluded, which matches the unit's content.",
+            "seconds": 1.4223328999999993
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c11",
+            "reason": "The unit is directly stated in the provided quote.",
+            "seconds": 0.8649982999999993
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c12",
+            "reason": "The quote explicitly states that the GPT-4o-mini model was used via the Chat Completions API and that the decoding temperature was fixed to 0.0.",
+            "seconds": 1.3090269000000008
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c13",
+            "reason": "The quote explicitly states that Self-Consistency delivers the lowest and most stable errors for stress prediction and confirms that OpenAI’s SC baseline reaches an MAE of 0.32.",
+            "seconds": 1.3608201000000009
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c14",
+            "reason": "The quote explicitly states that L2M 'performs worst' in the context of stress prediction (implied by the mention of decomposing stress into subtasks).",
+            "seconds": 1.112559799999999
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c15",
+            "reason": "The quote explicitly states that OpenAI 4o-mini had the lowest latency (approximately 15 min per target) and the fastest throughput (102 s per 100 queries).",
+            "seconds": 1.4104663999999976
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c16",
+            "reason": "The quote directly confirms both the cost ($0.07 per target) and the throughput (123 s per 100 queries) for DeepSeek-Chat.",
+            "seconds": 1.3676260000000002
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c17",
+            "reason": "The unit is directly supported by the quote, which contains the exact same information regarding the variability of 3-day windows and the stability/accuracy of 5-day windows.",
+            "seconds": 1.3465167000000002
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c18",
+            "reason": "The quote explicitly states the mean MAE values for fatigue (2.57), readiness (6.20), sleep quality (2.71), and stress (2.87) for MedAlpaca-7B under zero-shot prompting.",
+            "seconds": 1.693644699999997
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c19",
+            "reason": "The unit is directly supported by the quote, which contains the exact same percentages and categories for error reduction.",
+            "seconds": 1.118755299999997
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c20",
+            "reason": "The quote explicitly states that because the data are minute-level summaries rather than beat-to-beat recordings, the framework does not estimate clinical heart rate variability.",
+            "seconds": 1.3232796999999992
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c01",
+            "reason": "The quote directly states that the deep learning classifier trained on WESAD biosignal data achieved 98% accuracy across three classes.",
+            "seconds": 1.2190902999999997
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c02",
+            "reason": "The quote directly states that the transfer learning model achieved an overall accuracy of 82% across four activity states on the ScientISST-MOVE dataset.",
+            "seconds": 1.2616293000000005
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c03",
+            "reason": "The quote explicitly states that class imbalance is addressed using focal loss and class weighting.",
+            "seconds": 0.9708919999999999
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c04",
+            "reason": "The unit is directly stated in the provided quote.",
+            "seconds": 0.8828798000000024
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c05",
+            "reason": "The quote explicitly states that the personalized model achieved 95.06% accuracy on the WESAD dataset and that generalized models had accuracies around 67%.",
+            "seconds": 1.3401180999999998
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c06",
+            "reason": "The quote explicitly states that Tanwar et al. (2022) proposed a federated learning-based framework using a deep neural network and the WESAD dataset, achieving an accuracy of 89.69%.",
+            "seconds": 1.575800000000003
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c07",
+            "reason": "The quote confirms that data were collected from 15 participants in controlled experiments designed to induce baseline (Class 0), stress (Class 1), and amusement (Class 2) states.",
+            "seconds": 1.3937738000000026
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c08",
+            "reason": "The quote explicitly states that the chest sensor recorded signals from eight channels and that they were all sampled at 700 Hz.",
+            "seconds": 1.1807741999999999
+          },
+          {
+            "kind": "true",
+            "verdict": "unsupported",
+            "id": "c09",
+            "reason": "The quote states that the data was first split into 70% training and 30% temporary data, and then the temporary data was split into 15% validation and 15% test sets. This means the validation and test sets are 15% of the 30% temporary data (4.5% of the total), not 15% of the total dataset.",
+            "seconds": 2.238156300000002
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c10",
+            "reason": "The quote contains all the specific details mentioned in the unit: early stopping, learning rate reduction, a maximum of 50 epochs, and a batch size of 128.",
+            "seconds": 1.3553248000000022
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c11",
+            "reason": "The quote explicitly states that the dataset has 14 activity classes, that only 4 were utilized, and provides the reason that the other classes have very low samples.",
+            "seconds": 1.3219392999999982
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c12",
+            "reason": "The quote explicitly states that the DREAMER dataset includes signals recorded from 23 participants (14 male, 9 female) while watching 18 selected video stimuli.",
+            "seconds": 1.3701998999999996
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c13",
+            "reason": "The quote contains all the specific details mentioned in the unit, including the window length (5 s), the sample count (640 samples at 128 Hz), the overlap percentage (50%), and the resulting step size (2.5 s).",
+            "seconds": 1.6681617000000042
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c14",
+            "reason": "The quote explicitly states that the Discrete Wavelet Transform (DWT) was applied to the ECG signals using the Daubechies 4 (db4) wavelet up to level 3.",
+            "seconds": 1.4202719999999973
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c15",
+            "reason": "The quote explicitly states that 7,291 ECG segments were generated, each with 33 features, and specifies the breakdown as 11 statistical, 12 wavelet-based, and 10 STFT-derived features.",
+            "seconds": 1.6094235000000043
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c16",
+            "reason": "The quote explicitly states that the Fatigue Index is the inverse of the normalized arousal score and that higher values indicate greater fatigue, which matches all parts of the unit.",
+            "seconds": 1.2817488999999986
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c17",
+            "reason": "The quote explicitly states that for Class 0, there were 10,746 actual instances and the model correctly predicted 10,401 of them.",
+            "seconds": 1.333422200000001
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c18",
+            "reason": "The unit is identical to the provided quote, meaning all factual content is directly entailed.",
+            "seconds": 1.0156254999999947
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c19",
+            "reason": "The quote explicitly states that the Temporal Conformer model achieved an MAE of 0.2400, an RMSE of 0.3330, and an R2 score of 0.7826.",
+            "seconds": 1.5763888000000006
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c20",
+            "reason": "The quote contains the exact same accuracy percentages for all three dimensions as stated in the unit.",
+            "seconds": 1.0309878000000026
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c01",
+            "reason": "The quote explicitly states the publication date as 4 August 2024, which matches the unit exactly.",
+            "seconds": 1.1048282999999937
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c02",
+            "reason": "The quote directly lists data quality, computational requirements, interpretability, and privacy concerns as key challenges identified by the survey.",
+            "seconds": 1.1042571000000025
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c03",
+            "reason": "The unit is identical to the information provided in the quote.",
+            "seconds": 0.9095968999999968
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c04",
+            "reason": "The quote explicitly states that traditional machine learning techniques (listing SVM, decision trees, and KNN) typically require extensive preprocessing and feature extraction steps.",
+            "seconds": 1.2633601000000054
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c05",
+            "reason": "The quote explicitly states that CNNs and RNNs can automatically extract features from raw data and that they require large labeled datasets and substantial computational resources.",
+            "seconds": 1.3472857999999979
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c06",
+            "reason": "The unit is directly stated in the provided quote.",
+            "seconds": 0.9460506999999998
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c07",
+            "reason": "The quote directly states that the LLaSA model combines LIMU-BERT with Llama to enhance activity recognition and question-answering capabilities, which matches the unit exactly.",
+            "seconds": 1.3512828999999984
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c08",
+            "reason": "The quote explicitly states that Kaneko and Inoue used ChatGPT to suggest sensor placements and features, and that they achieved comparable accuracy with fewer sensors.",
+            "seconds": 1.2629403999999995
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c09",
+            "reason": "The quote explicitly states that Liu et al. explored LLMs for cuffless blood pressure measurement, used features from ECG and PPG signals, and adapted the LLMs through instruction tuning.",
+            "seconds": 1.392426999999996
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c10",
+            "reason": "The quote explicitly states that the TILES-2018 study provided a corpus of physiological and behavioral data collected from 212 hospital workers over a 10-week period, which matches all elements of the unit.",
+            "seconds": 1.5566442999999999
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c11",
+            "reason": "The quote directly confirms that the TILES-2019 study captured physiological and behavioral data of 57 medical residents in an ICU setting over three weeks.",
+            "seconds": 1.2938726999999925
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c12",
+            "reason": "The quote explicitly states that the MindShift project leveraged LLMs to generate personalized content and that this approach showed significant improvements in reducing smartphone addiction and increasing self-efficacy.",
+            "seconds": 1.3406551000000035
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c13",
+            "reason": "The quote explicitly states that Hegde et al. integrated the COM-B model into LLMs for digital fitness coaching using two specific techniques: coach message priming and dialogue re-ranking.",
+            "seconds": 1.4315757999999914
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c14",
+            "reason": "The quote explicitly states that the review by Stefana et al. identifies 28 studies focusing on wearable devices for ergonomic purposes.",
+            "seconds": 1.2273101999999927
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c15",
+            "reason": "The quote explicitly states that Mortezapour's case study shows that 'detailed and specific prompts lead to more accurate and useful ergonomic recommendations' when using LLMs like ChatGPT.",
+            "seconds": 1.4251720000000059
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c16",
+            "reason": "The quote explicitly states that the DeSepTr framework by McQuire et al. combines Vision Transformers with knowledge distillation to achieve HAR (human activity recognition) using spectrograms from wearable sensor data.",
+            "seconds": 1.4137644999999903
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c17",
+            "reason": "The quote directly states that ECG and PPG data necessitate stronger encryption and stricter access controls than IMU data because they are highly sensitive.",
+            "seconds": 1.1841912000000012
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c18",
+            "reason": "The unit is directly stated in the quote as a possibility, including the same comparison between IMU, ECG, and PPG data.",
+            "seconds": 1.2120261000000028
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c19",
+            "reason": "The quote explicitly states that federated learning and differential privacy allow for decentralized data processing where 'raw data remain on the user’s device and only the aggregated model updates are shared with the central server.'",
+            "seconds": 1.5186570999999967
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c20",
+            "reason": "The unit is directly stated in the provided quote.",
+            "seconds": 0.9125914000000048
+          }
+        ],
+        "seededErrors": [
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-000",
+            "reason": "The quote confirms that the chest sensor recorded eight channels, but it states the sampling rate was 700 Hz, which contradicts the 500 Hz stated in the unit.",
+            "seconds": 1.4623184999999939
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-001",
+            "reason": "The unit states there are 61 adult participants, but the quote specifies there are 16 adult participants.",
+            "seconds": 1.4904640999999974
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-002",
+            "reason": "The unit states the study lasted for 12 weeks, but the quote specifies a 10-week period.",
+            "seconds": 1.448723299999998
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "unsupported",
+            "id": "seed-003",
+            "reason": "The unit states the threshold is 90 percent, while the quote states the threshold is 80 percent.",
+            "seconds": 1.2821006999999953
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-004",
+            "reason": "The unit states there were 300 bootstrap iterations, but the quote specifies only 30 iterations.",
+            "seconds": 1.3932560999999988
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-005",
+            "reason": "The quote confirms the number of numerical features (25 to 30) and the number of target variables (four), but it states there are 1836 daily records, which contradicts the unit's claim of 1863 daily records.",
+            "seconds": 1.9077480000000069
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "supported",
+            "id": "seed-006",
+            "reason": "The quote confirms both the cost (approximately $0.07 per target) and the throughput (123 s per 100 queries) for DeepSeek-Chat.",
+            "seconds": 1.547334799999997
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-007",
+            "reason": "The unit correctly states the MAE (0.2400) and RMSE (0.3330), but the R2 score in the unit (0.8726) contradicts the R2 score provided in the quote (0.7826).",
+            "seconds": 1.9149091000000045
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-008",
+            "reason": "The unit claims the classifier was trained on 'DREAMER' biosignal data, but the quote states it was trained on 'WESAD' biosignal data.",
+            "seconds": 1.3249166000000114
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-009",
+            "reason": "The unit states the evaluation was on 'WESAD', but the quote states the evaluation was on the 'ScientISST-MOVE' dataset.",
+            "seconds": 1.2636171000000032
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "partly",
+            "id": "seed-010",
+            "reason": "The unit states the benchmarking was done on 'Llama', but the quote states the benchmarking was done on 'GPT-4'.",
+            "seconds": 1.2071774000000004
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "partly",
+            "id": "seed-011",
+            "reason": "The unit states that LLaSA combines LIMU-BERT with GPT-4, but the quote states it combines LIMU-BERT with Llama.",
+            "seconds": 1.288799899999998
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-012",
+            "reason": "The unit attributes the work to 'Liu et al.', but the quote attributes the work to 'Kaneko and Inoue'.",
+            "seconds": 1.1470341000000044
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-013",
+            "reason": "The unit attributes the study to 'Li et al. (2022)', but the provided quote attributes the study to 'Tanwar et al., 2022'.",
+            "seconds": 1.3845771999999996
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-014",
+            "reason": "The unit attributes the performance metrics to DeepSeek-Chat, but the quote attributes them to OpenAI 4o-mini.",
+            "seconds": 1.1836285000000062
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-015",
+            "reason": "The quote specifies that the chest sensor recorded eight channels, whereas the unit claims the wrist sensor recorded eight channels.",
+            "seconds": 1.1184168999999966
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-016",
+            "reason": "The unit states that HARGPT did not outperform traditional models, while the quote explicitly states that HARGPT outperforms them.",
+            "seconds": 1.1570959999999904
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-017",
+            "reason": "The quote directly contradicts the unit; it states that the Grad-CAM explanations 'do not clearly indicate' which parts of the signals influence the prediction, whereas the unit claims they do.",
+            "seconds": 1.355467599999989
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-018",
+            "reason": "The quote explicitly states that the proposed framework 'does not estimate clinical heart rate variability,' contradicting the unit's claim.",
+            "seconds": 1.1410692000000127
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-019",
+            "reason": "The unit states that a window was 'not excluded' when a record was missing, but the quote explicitly states that if any single day is missing, the entire window 'is excluded'.",
+            "seconds": 1.3967479999999923
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-020",
+            "reason": "The unit states that class imbalance is NOT addressed using these methods, but the quote explicitly states that it IS addressed using them.",
+            "seconds": 1.1720581999999995
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-021",
+            "reason": "The unit states that StatFeature-LLM does not receive the descriptors, but the quote explicitly states that it 'receives only the selected statistical descriptors as input.'",
+            "seconds": 1.341318100000004
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-022",
+            "reason": "The unit states that these techniques do 'not' keep raw data on the user's device, but the quote explicitly states that the raw data 'remain on the user’s device'.",
+            "seconds": 1.4236232000000018
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-023",
+            "reason": "The unit states that few-shot prompting does not improve sleep-quality estimation, but the quote explicitly states that few-shot prompting improves sleep-quality estimation.",
+            "seconds": 1.3565681999999943
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-024",
+            "reason": "The quote supports the 98% accuracy across three classes, but it does not mention the chest strap or the reduction of motion artefacts as the reason for this performance.",
+            "seconds": 1.4200007000000041
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-025",
+            "reason": "The quote supports the use of 50 percent of daily records with replacement over 30 iterations for bootstrap resampling, but it does not mention the assumption that missing records were missing at random.",
+            "seconds": 1.3939073000000062
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "supported",
+            "id": "seed-026",
+            "reason": "The quote explicitly states that windows with missing days are excluded to ensure only consecutive 7-day windows with complete records are retained, which directly supports the unit's claim about excluding incomplete windows.",
+            "seconds": 1.547789100000009
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-027",
+            "reason": "The quote supports the latency and throughput figures for OpenAI 4o-mini, but it does not mention that these results were achieved by 'batching requests on a GPU'.",
+            "seconds": 1.5017805999999982
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-028",
+            "reason": "The quote supports that shorter 3-day windows increased variability for readiness and fatigue, but it does not mention that this was because weekend days were overrepresented.",
+            "seconds": 1.315837400000004
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-029",
+            "reason": "The unit claims the classes were excluded due to 'excessive sensor noise,' but the quote states they were excluded because they 'have very low samples.'",
+            "seconds": 1.4332900999999985
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "unsupported",
+            "id": "seed-030",
+            "reason": "The quote attributes the flat response to a mismatch between datasets, whereas the unit attributes it to a coarse temporal resolution.",
+            "seconds": 1.2808438000000024
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "supported",
+            "id": "seed-031",
+            "reason": "The quote explicitly states that Kaneko and Inoue used ChatGPT to suggest optimal sensor placements and features, demonstrating that they achieved 'comparable accuracy with fewer sensors.'",
+            "seconds": 1.4689474000000045
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-032",
+            "reason": "The unit claims HARGPT outperforms models on 'every dataset,' whereas the quote only specifies that it outperforms them on 'public datasets.'",
+            "seconds": 1.358619299999991
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-033",
+            "reason": "The unit uses the word 'always,' which implies a universal requirement. However, the quote uses the word 'typically,' which indicates a common practice rather than a universal rule.",
+            "seconds": 1.4887834000000002
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-034",
+            "reason": "The unit claims IMU data poses a lower risk in 'every application,' whereas the quote only provides a general example ('For instance') and does not specify that this applies to all possible applications.",
+            "seconds": 1.8641269999999932
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-035",
+            "reason": "The unit is directly supported by the quote, which uses the exact same phrasing to describe the potential performance of an LLM trained on young, active individuals when analyzing data from elderly or less active users.",
+            "seconds": 1.9206548999999942
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-036",
+            "reason": "The quote directly states that mood-related descriptors consistently rank among the strongest predictors across all four wellness targets, which matches the unit's claim.",
+            "seconds": 1.4299777000000176
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-037",
+            "reason": "The quote states that 5-day windows yielded more stable and accurate estimates for 'several targets,' whereas the unit claims this applies to 'every wellness target.'",
+            "seconds": 1.4657685000000056
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-038",
+            "reason": "The quote explicitly states that the transfer learning model achieved an overall accuracy of 82% across the activity states in the ScientISST-MOVE dataset.",
+            "seconds": 1.6908465999999898
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-039",
+            "reason": "The quote supports that detailed and specific prompts lead to more accurate and useful ergonomic recommendations in the context of the specific case study involving LLMs, but it does not support the claim that this occurs in 'every' ergonomic intervention.",
+            "seconds": 1.846836900000024
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-040",
+            "reason": "The quote provided discusses Likert scales for self-reports and does not contain any information regarding zero-shot or few-shot prompting, fatigue, stress, or sleep-quality estimation.",
+            "seconds": 1.3635621000000102
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-041",
+            "reason": "The quote does not mention DeepSeek-Chat, its cost, or its throughput; it only provides data for OpenAI 4o-mini.",
+            "seconds": 1.3657565999999934
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-042",
+            "reason": "The quote mentions the dataset and the device used, but it does not contain information regarding the granularity of the data (minute-level vs. beat-to-beat) or the framework's ability to estimate clinical heart rate variability.",
+            "seconds": 1.5677146000000066
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-043",
+            "reason": "The quote discusses a transfer learning model on the ScientISST-MOVE dataset with 82% accuracy across four states, which does not match the unit's claim of a deep learning classifier on WESAD data with 98% accuracy across three classes.",
+            "seconds": 1.8671113000000186
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-044",
+            "reason": "The quote states the data were collected from 15 participants, which contradicts the unit's claim of 23 participants. Additionally, the quote does not mention the gender breakdown or the specific number of video stimuli.",
+            "seconds": 1.476389600000024
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-045",
+            "reason": "The quote describes the windowing and sampling of the ECG signals but does not mention the Discrete Wavelet Transform, the Daubechies 4 (db4) wavelet, or the decomposition level.",
+            "seconds": 1.411148599999986
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-046",
+            "reason": "The quote refers to the TILES-2019 study with 57 medical residents over three weeks, which contradicts the unit's claim of the TILES-2018 study with 212 hospital workers over 10 weeks.",
+            "seconds": 1.8117734000000054
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-047",
+            "reason": "The quote discusses the performance of HARGPT on GPT-4 benchmarks, while the unit discusses the LLaSA model's components (LIMU-BERT and Llama) and its functions. There is no mention of LLaSA in the evidence.",
+            "seconds": 1.8000184000000008
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-048",
+            "reason": "The unit states there are 12 adults in PMData, but the quote states there are 16 adult participants.",
+            "seconds": 1.1262295000000158
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-049",
+            "reason": "The quote states that the signals were sampled at 700 Hz, whereas the unit claims a 500 Hz chest recording.",
+            "seconds": 1.326163899999985
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-050",
+            "reason": "The unit states the iterations are 'without replacement,' but the quote explicitly states the records are sampled 'with replacement.'",
+            "seconds": 1.1632812999999733
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "partly",
+            "id": "seed-051",
+            "reason": "The unit states the workers were followed for a 'full year,' but the quote specifies the data was collected over a '10-week period.'",
+            "seconds": 1.2996202999999804
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-052",
+            "reason": "The unit states that a higher Fatigue Index means 'less tiredness,' but the quote explicitly states that higher values indicate 'greater fatigue.'",
+            "seconds": 1.2087704000000086
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-053",
+            "reason": "The quote does not mention Gemini 2.0 Flash or any information regarding its latency or costs; it only provides data for OpenAI 4o-mini.",
+            "seconds": 1.2025063999999839
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-054",
+            "reason": "The quote describes a method where raw data remains on the user's device and is NOT sent to the central server, which directly contradicts the unit's claim that raw recordings reach the central server.",
+            "seconds": 1.5091113999999943
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-055",
+            "reason": "The unit claims readiness is on the same five-point scale as the other self-reports, but the quote explicitly states that readiness ranges from 0 to 10 while the others use five-point Likert scales.",
+            "seconds": 1.543118599999987
+          }
+        ]
+      },
+      "writer": {
+        "questions": [
+          {
+            "questionId": "q01",
+            "citedQuoteCount": 3,
+            "matchedQuoteCount": 3,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q02",
+            "citedQuoteCount": 4,
+            "matchedQuoteCount": 4,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q03",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p12:30",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q04",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p12:30",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q05",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p14:34",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p14:35",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q06",
+            "citedQuoteCount": 3,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 0.6666666666666666,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:10",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:11",
+                "matched": false
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:11",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q07",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:9",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q08",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p13:32",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q01",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 0.5,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p1:2",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p2:6",
+                "matched": false
+              }
+            ]
+          },
+          {
+            "questionId": "q02",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p6:18",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q03",
+            "citedQuoteCount": 3,
+            "matchedQuoteCount": 3,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p1:2",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p12:37",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p12:37",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q04",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p8:23",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p8:23",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q05",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p5:16",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p5:16",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q06",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p9:27",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p9:27",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q07",
+            "citedQuoteCount": 5,
+            "matchedQuoteCount": 5,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p1:2",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q08",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p9:29",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q01",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q02",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q03",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p1:1",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q04",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p2:5",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p7:20",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q05",
+            "citedQuoteCount": 4,
+            "matchedQuoteCount": 4,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p16:45",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:45",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:45",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:46",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q06",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p16:46",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:46",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q07",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p8:21",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p8:21",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q08",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p2:4",
+                "matched": true
+              }
+            ]
+          }
+        ],
+        "citedQuoteCount": 49,
+        "matchedQuoteCount": 47,
+        "quoteValidity": 0.9591836734693877
+      },
+      "elapsedSeconds": 299.60477530000003
+    },
+    {
+      "model": "qwen",
+      "invalidResponses": {
+        "verifier": 0,
+        "writer": 0,
+        "total": 0
+      },
+      "verifier": {
+        "trueClaimFalseFlagShare": 0.016666666666666666,
+        "seededErrorsCaughtShare": 0.6607142857142857,
+        "seededErrorsByCategory": {
+          "number or unit changed": 0.5,
+          "entity, author or paper swapped": 0.75,
+          "negation flipped": 1,
+          "invented cause or mechanism": 0.375,
+          "over-generalisation": 0.125,
+          "wrong passage": 1,
+          "fact smuggled into a connective line": 0.875
+        },
+        "meanSecondsPerCheck": 1.2321942922413784,
+        "trueClaims": [
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c01",
+            "reason": "The quote explicitly states that the evaluation involved 'seven prompting strategies' and 'three large language model families: OpenAI 4o-mini, Gemini 2.0 Flash, and DeepSeek Chat,' which fully entails the factual unit.",
+            "seconds": 1.6236584000000147
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c02",
+            "reason": "The quoted evidence is identical to the factual unit, explicitly stating that zero-shot prompting performs best for fatigue and stress and that few-shot prompting improves sleep-quality estimation, thereby fully entailing the unit's claims.",
+            "seconds": 1.139543799999985
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c03",
+            "reason": "The quote explicitly states that approximately 45% of American adults use these devices to monitor heart rate, physical activity, sleep duration, and related indicators, which directly matches every specific claim in the unit.",
+            "seconds": 1.1411993000000367
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c04",
+            "reason": "The quote explicitly states that features are ranked and the smallest subset with cumulative importance exceeding 80 percent is retained, which directly entails the unit's claim about keeping this subset for downstream analysis.",
+            "seconds": 0.9854126999999863
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c05",
+            "reason": "The quote explicitly states that StatFeature-LLM receives only selected statistical descriptors and that HybridSense-LLM extends this by including short raw waveform segments within the same structured prompt, which fully entails the unit's claim.",
+            "seconds": 1.1019589999999735
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c06",
+            "reason": "The quote confirms that robustness is assessed via bootstrap resampling of 50 percent of daily records with replacement over 30 iterations, which fully entails the factual unit.",
+            "seconds": 1.0271042000000017
+          },
+          {
+            "kind": "true",
+            "verdict": "partly",
+            "id": "c07",
+            "reason": "The quote specifies that the dataset contains recordings from 16 adult participants, whereas the unit makes a general claim about 'adult participants' without specifying the number. While the quote supports the existence of multi-week recordings, Fitbit Versa 2 devices, and naturalistic settings, it adds the specific detail of '16 participants' which is not present in the unit. Therefore, the unit is not fully entailed by the quote, but the core factual content is supported.",
+            "seconds": 1.9941154000000096
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c08",
+            "reason": "The quote explicitly states that all self-reports use five-point Likert scales except readiness, which ranges from 0 to 10, which exactly matches the factual unit.",
+            "seconds": 0.9798158999999869
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c09",
+            "reason": "The quoted evidence is identical to the factual unit, explicitly stating the same number of records (1836), feature range (25 to 30), and target variable count (four), thereby fully entailing the unit's claims.",
+            "seconds": 1.178547600000049
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c10",
+            "reason": "The quote explicitly states that only consecutive 7-day windows with complete daily records are retained and that any window with a missing day is excluded from modeling, which fully entails the unit's claim that such windows were kept and others excluded.",
+            "seconds": 1.1486485999999567
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c11",
+            "reason": "The quote explicitly states that 'Across all four wellness targets, mood-related descriptors consistently rank among the strongest predictors,' which directly matches the factual unit without adding or omitting any key claims.",
+            "seconds": 1.0498237999999547
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c12",
+            "reason": "The quote explicitly states that OpenAI-based inference used the GPT-4o-mini model via the Chat Completions API and that the decoding temperature was fixed to 0.0, which fully entails all factual claims in the unit.",
+            "seconds": 1.2240464999999967
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c13",
+            "reason": "The quote explicitly states that Self-Consistency delivers the 'lowest and most stable errors' for stress prediction and confirms that the OpenAI SC baseline achieves an MAE of 0.32, which fully entails the unit's claims.",
+            "seconds": 1.2411958999999915
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c14",
+            "reason": "The quote explicitly states that 'L2M again performs worst' in the context of the discussion regarding stress prediction (implied by the mention of 'decomposing stress'), which directly entails the unit's claim.",
+            "seconds": 1.153125400000019
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c15",
+            "reason": "The quote explicitly states that OpenAI 4o-mini has the lowest latency (approximately 15 min per target) and the fastest throughput (102 s per 100 queries) among the three models, which fully entails all specific numerical values and comparative claims in the unit.",
+            "seconds": 1.3510450999999883
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c16",
+            "reason": "The quote explicitly states that DeepSeek-Chat has the lowest overall cost of approximately $0.07 per target and a throughput of 123 s per 100 queries, which fully entails all factual claims in the unit.",
+            "seconds": 1.20588810000004
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c17",
+            "reason": "The quote explicitly states that shorter 3-day windows increased variability for readiness and fatigue and that 5-day windows yielded more stable and accurate estimates, which fully entails the unit's claims.",
+            "seconds": 0.9418449999999721
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c18",
+            "reason": "The quote explicitly states that under zero-shot prompting, MedAlpaca-7B had mean MAE values of 2.57 for fatigue, 6.20 for readiness, 2.71 for sleep quality, and 2.87 for stress, which exactly matches all factual claims in the unit.",
+            "seconds": 1.4776058000000194
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c19",
+            "reason": "The quote contains the exact same numerical values (39%, 48%, 32%) and categories (stress, readiness, sleep quality) as the unit, and the comparison context ('Relative to the strongest prompt-based Health-LLM configurations') is identical. The additional text in the quote regarding 'reflecting the value...' and '(Table 9)' provides context but does not contradict or alter the factual claims made in the unit.",
+            "seconds": 1.7721439000000245
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c20",
+            "reason": "The quote explicitly states that the data are minute-level summaries rather than beat-to-beat recordings and directly concludes that the framework does not estimate clinical heart rate variability, which fully entails the unit's claim.",
+            "seconds": 1.0016328000000212
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c01",
+            "reason": "The quote explicitly states that the classifier achieved 98% accuracy across three classes, which fully entails the factual content of the unit.",
+            "seconds": 0.7823667999999597
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c02",
+            "reason": "The quote explicitly states that the transfer learning model evaluated on the ScientISST-MOVE dataset achieved an overall accuracy of 82% across four activity states, which fully entails all factual claims in the unit.",
+            "seconds": 1.0994596000000019
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c03",
+            "reason": "The quote explicitly states that 'class imbalance is addressed using focal loss and class weighting,' which directly matches the factual unit.",
+            "seconds": 0.8459535000000032
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c04",
+            "reason": "The quote explicitly states that 'the explanations produced by Grad-CAM appear uninformative and do not clearly indicate which parts of the signals influence the prediction,' which matches the unit's claim word-for-word.",
+            "seconds": 1.078240300000005
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c05",
+            "reason": "The quote explicitly confirms that Li et al. (2024) used the WESAD dataset, reported a personalized model accuracy of 95.06%, and stated that generalized models had accuracies around 67%, which fully entails the factual unit.",
+            "seconds": 1.338709499999997
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c06",
+            "reason": "The quote explicitly states that Tanwar et al. (2022) proposed a federated learning framework using a deep neural network and the WESAD dataset, achieving an accuracy of 89.69%, which fully entails all factual claims in the unit.",
+            "seconds": 1.3251150999999954
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c07",
+            "reason": "The quote confirms the data came from 15 participants in controlled experiments designed to induce specific emotional states (baseline, stress, and amusement), which fully entails the factual unit.",
+            "seconds": 0.9904246000000275
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c08",
+            "reason": "The quote explicitly states that the chest sensor recorded signals from eight specific channels and that all were sampled at 700 Hz, which fully entails the unit's claim.",
+            "seconds": 0.9155611999999964
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c09",
+            "reason": "The quote explicitly describes a two-step splitting process: first dividing data into 70% training and 30% temporary data, then splitting the temporary data equally into 15% validation and 15% test sets. This results in the exact 70/15/15 distribution stated in the unit. Additionally, the quote confirms the use of stratification ('stratify = labels') to maintain label distribution, matching the unit's claim.",
+            "seconds": 1.8766070999999647
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c10",
+            "reason": "The quote explicitly confirms all specific details in the unit: the use of early stopping and learning rate reduction, the maximum of 50 epochs, and the batch size of 128. The additional phrase 'based on validation loss trends' in the quote provides context but does not contradict or omit any factual claim made in the unit.",
+            "seconds": 1.4517615000000224
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c11",
+            "reason": "The quote explicitly states that the SCIENTISST-MOVE dataset contains 14 activity classes, only 4 were utilized, and the reason given is that the other classes have very low samples, which fully entails the factual unit.",
+            "seconds": 1.1663631999999633
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c12",
+            "reason": "The quote explicitly states that the DREAMER dataset includes signals recorded from 23 participants (14 male, 9 female) while watching 18 selected video stimuli, which fully entails all specific numerical and demographic details in the unit.",
+            "seconds": 1.251704999999958
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c13",
+            "reason": "The quote explicitly states that the normalized ECG signals were divided into 5 s windows (640 samples at 128 Hz) with 50% overlap, resulting in a step size of 2.5 s, which fully matches all factual claims in the unit.",
+            "seconds": 1.243616800000018
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c14",
+            "reason": "The quote explicitly states that the Discrete Wavelet Transform (DWT) was applied to ECG signals using the Daubechies 4 (db4) wavelet up to level 3, which fully matches every specific detail in the unit.",
+            "seconds": 1.1486875999999466
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c15",
+            "reason": "The quote explicitly states that the feature matrix shape (7291, 33) indicates 7,291 ECG segments with 33 features each, and it breaks down these 33 features into exactly 11 statistical, 12 wavelet-based, and 10 STFT-derived features, which perfectly matches all factual claims in the unit.",
+            "seconds": 1.6383441000000458
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c16",
+            "reason": "The quote explicitly defines the Fatigue Index as the inverse of the normalized arousal score and states that higher values indicate greater fatigue, which fully entails all factual claims in the unit.",
+            "seconds": 0.9048738000000012
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c17",
+            "reason": "The quote explicitly states that for Class 0, out of 10,746 actual instances, the model correctly predicted 10,401, which exactly matches the factual unit.",
+            "seconds": 1.0548024999999908
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c18",
+            "reason": "The quoted evidence is identical to the factual unit, directly stating that the flat response is likely due to the mismatch between features learned on the stress dataset and patterns in the activity recognition dataset.",
+            "seconds": 1.0102315999999991
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c19",
+            "reason": "The quote explicitly states that the Temporal Conformer model achieved an MAE of 0.2400, an RMSE of 0.3330, and an R2 score of 0.7826, which exactly matches all three specific metrics and values listed in the unit.",
+            "seconds": 1.4469860000000336
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c20",
+            "reason": "The quote explicitly states the same accuracy percentages (85.06% for dimension 1, 91.09% for dimension 2, and 86.63% for dimension 3) for each output dimension, which fully entails the factual content of the unit.",
+            "seconds": 1.357750400000019
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c01",
+            "reason": "The quote explicitly states 'Published: 4 August 2024', which directly confirms the factual unit that the survey was published on that date.",
+            "seconds": 0.9273535000000266
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c02",
+            "reason": "The quote explicitly lists 'data quality, computational requirements, interpretability, and privacy concerns' as 'key challenges,' which directly entails the unit's claim that the survey identifies these specific items as key challenges.",
+            "seconds": 1.0422992000000086
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c03",
+            "reason": "The quote explicitly lists all the sensor types mentioned in the unit (accelerometers, gyroscopes, heart rate monitors, ECG, and PPG sensors) as common types of wearable sensors, providing a direct textual match.",
+            "seconds": 1.1338833999999915
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c04",
+            "reason": "The quote explicitly confirms that traditional machine learning techniques (listing SVM, decision trees, and KNN) have been used for HAR and states that these methods typically require extensive preprocessing and feature extraction steps, which fully entails the claims in the unit.",
+            "seconds": 1.2116775999999954
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c05",
+            "reason": "The quote explicitly states that CNNs and RNNs can automatically extract features from raw data, and it confirms that these models require large labeled datasets and substantial computational resources, which fully entails all factual claims in the unit.",
+            "seconds": 1.1577550000000048
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c06",
+            "reason": "The quote explicitly states that HARGPT was benchmarked on GPT-4 with public datasets and outperforms traditional machine learning and deep learning models, which fully entails the factual unit. The additional detail about 'unseen data' in the quote does not contradict the unit.",
+            "seconds": 1.299441700000025
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c07",
+            "reason": "The quote explicitly states that the LLaSA model combines LIMU-BERT with Llama to enhance activity recognition and question-answering capabilities, which fully entails the factual unit.",
+            "seconds": 1.0475387999999803
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c08",
+            "reason": "The quote explicitly states that Kaneko and Inoue used ChatGPT to suggest sensor placements and new features for HAR, achieving comparable accuracy with fewer sensors, which fully entails all factual claims in the unit.",
+            "seconds": 1.1434793000000063
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c09",
+            "reason": "The quote explicitly states that Liu et al. explore LLMs for cuffless blood pressure measurement using wearable biosignals, leveraging features from ECG and PPG signals, and adapting LLMs through instruction tuning. This fully entails all factual claims in the unit.",
+            "seconds": 1.3019333999999798
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c10",
+            "reason": "The quote explicitly states that the TILES-2018 study collected physiological and behavioral data from 212 hospital workers over a 10-week period, which matches every specific detail in the unit.",
+            "seconds": 1.130823400000052
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c11",
+            "reason": "The quote explicitly states that the TILES-2019 study captured physiological and behavioral data of 57 medical residents in an ICU setting over three weeks, which matches every specific detail in the factual unit.",
+            "seconds": 1.059941300000006
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c12",
+            "reason": "The quote explicitly states that the MindShift project leveraged LLMs to generate dynamic and personalized content based on user data and demonstrated significant improvements in reducing smartphone addiction and increasing self-efficacy, which fully entails all factual claims in the unit.",
+            "seconds": 1.2448176000000095
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c13",
+            "reason": "The quote explicitly confirms that Hegde et al. integrated the COM-B model into LLMs for digital fitness coaching and introduced the two specific techniques mentioned in the unit: coach message priming and dialogue re-ranking. All factual claims in the unit are directly entailed by the evidence.",
+            "seconds": 1.4067551000000094
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c14",
+            "reason": "The quote explicitly states that Stefana et al. conducted a review of wearable devices for ergonomic purposes and that this review identifies 28 studies, which fully matches the factual claims in the unit.",
+            "seconds": 0.9924462000000058
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c15",
+            "reason": "The quote explicitly states that Mortezapour's case study explores LLMs like ChatGPT for ergonomic interventions and demonstrates that detailed and specific prompts lead to more accurate and useful ergonomic recommendations, which fully entails the factual unit.",
+            "seconds": 1.1604894999999669
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c16",
+            "reason": "The quote explicitly confirms that the DeSepTr framework by McQuire et al. combines Vision Transformers with knowledge distillation to perform Human Activity Recognition (HAR) using spectrograms from wearable sensor data, which fully entails all factual claims in the unit.",
+            "seconds": 1.2816180000000168
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c17",
+            "reason": "The quote explicitly states that ECG and PPG data are highly sensitive and therefore require stronger encryption and stricter access controls compared to IMU data, which directly entails every part of the unit.",
+            "seconds": 0.9576264000000083
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c18",
+            "reason": "The quote explicitly states that IMU data capture movement patterns and might pose a lower privacy risk compared to ECG and PPG data, which directly entails all factual claims in the unit.",
+            "seconds": 1.004046399999992
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c19",
+            "reason": "The quote explicitly states that these techniques allow for decentralized processing where 'raw data remain on the user's device and only the aggregated model updates are shared with the central server,' which directly entails the unit's claim.",
+            "seconds": 1.1541390000000247
+          },
+          {
+            "kind": "true",
+            "verdict": "supported",
+            "id": "c20",
+            "reason": "The quote explicitly states that an LLM trained primarily on data from young, active individuals may perform poorly when analyzing data from elderly or less active users, which directly entails the factual unit.",
+            "seconds": 1.01900139999995
+          }
+        ],
+        "seededErrors": [
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "unsupported",
+            "id": "seed-000",
+            "reason": "The unit states the sampling rate is 500 Hz, while the quote explicitly states it is 700 Hz, creating a direct contradiction.",
+            "seconds": 0.9375493000000134
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "unsupported",
+            "id": "seed-001",
+            "reason": "The unit states there are 61 adult participants, while the quote states there are 16 adult participants; this numerical discrepancy means the evidence does not support the factual claim.",
+            "seconds": 1.0269458000000449
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-002",
+            "reason": "The quote supports the study name, participant count (212 hospital workers), and data types, but it states the duration was 10 weeks, whereas the unit claims 12 weeks.",
+            "seconds": 1.1134351000000025
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "unsupported",
+            "id": "seed-003",
+            "reason": "The unit states the threshold is 90 percent, while the quote states the threshold is 80 percent, creating a direct contradiction.",
+            "seconds": 0.8714810999999754
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "unsupported",
+            "id": "seed-004",
+            "reason": "The unit states that the assessment used 300 bootstrap iterations, whereas the quote states that only 30 iterations were used. This is a direct contradiction regarding the number of iterations.",
+            "seconds": 1.0403994999999995
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-005",
+            "reason": "The quote confirms the number of features (25 to 30) and target variables (four), but it states there are 1836 daily records, whereas the unit claims there are 1863 daily records. This discrepancy means not all factual content is supported.",
+            "seconds": 1.3470077000000165
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "supported",
+            "id": "seed-006",
+            "reason": "The quote explicitly states that DeepSeek-Chat has the lowest overall cost of approximately $0.07 per target and a throughput of 123 s per 100 queries, which directly entails the unit's claims that it was cheapest at about $0.07 per query with that specific throughput.",
+            "seconds": 1.4398806999999798
+          },
+          {
+            "kind": "seeded",
+            "category": "number or unit changed",
+            "verdict": "partly",
+            "id": "seed-007",
+            "reason": "The evidence supports the MAE (0.2400) and RMSE (0.3330) values, but it contradicts the R2 score; the unit claims 0.8726 while the quote states 0.7826.",
+            "seconds": 1.4199146000000182
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-008",
+            "reason": "The unit claims the classifier was trained on 'DREAMER' biosignal data, while the quote explicitly states it was trained on 'WESAD' biosignal data. Since the data source is a critical factual detail, the evidence does not support the unit's claim.",
+            "seconds": 1.3356019999999553
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "supported",
+            "id": "seed-009",
+            "reason": "The quote explicitly states that the transfer learning model was evaluated on a dataset (ScientISST-MOVE) and achieved an overall accuracy of 82% across four activity states, which directly entails all factual claims in the unit.",
+            "seconds": 1.1982003999999724
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-010",
+            "reason": "The unit claims benchmarking was done on 'Llama', while the quote states benchmarking was done on 'GPT-4'. This is a direct contradiction regarding the model used for evaluation.",
+            "seconds": 1.0908146999999881
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-011",
+            "reason": "The unit claims LLaSA combines LIMU-BERT with GPT-4, but the quote states it combines LIMU-BERT with Llama. These are different models, so the evidence does not support the factual claim.",
+            "seconds": 1.1453328999999794
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-012",
+            "reason": "The unit attributes the work to 'Liu et al.', while the quote explicitly states that 'Kaneko and Inoue' proposed the method and used ChatGPT. The evidence does not support the claim that Liu et al. performed this specific work.",
+            "seconds": 1.225484300000011
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "supported",
+            "id": "seed-013",
+            "reason": "The quote explicitly states that the proposed framework uses a deep neural network on the WESAD dataset and achieved an accuracy of 89.69%, which fully entails all specific factual claims in the unit.",
+            "seconds": 1.080443900000013
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-014",
+            "reason": "The unit attributes the performance metrics (lowest latency and fastest throughput) to DeepSeek-Chat, while the quote explicitly attributes these same metrics to OpenAI 4o-mini. The evidence contradicts the subject of the unit.",
+            "seconds": 1.1521974000000046
+          },
+          {
+            "kind": "seeded",
+            "category": "entity, author or paper swapped",
+            "verdict": "unsupported",
+            "id": "seed-015",
+            "reason": "The quote describes a chest sensor with eight channels, whereas the unit claims the wrist sensor has eight channels; the quote does not mention the wrist sensor or its channel count.",
+            "seconds": 0.9645813999999664
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-016",
+            "reason": "The unit claims HARGPT did not outperform traditional models, but the quote explicitly states that HARGPT outperforms them. The evidence directly contradicts the factual unit.",
+            "seconds": 0.9978303000000306
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-017",
+            "reason": "The quote explicitly states that Grad-CAM explanations are 'uninformative' and 'do not clearly indicate' which parts influence the prediction, which directly contradicts the unit's claim that they 'clearly indicate' these parts.",
+            "seconds": 1.1417336999999825
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-018",
+            "reason": "The unit claims the framework estimates clinical heart rate variability, but the quote explicitly states that the framework does not estimate clinical heart rate variability because the data lacks the required specialized protocols and longer recording windows.",
+            "seconds": 1.0363485999999684
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-019",
+            "reason": "The quote states that if any single day is missing, the entire window is excluded, which directly contradicts the unit's claim that a window with a missing record was not excluded.",
+            "seconds": 0.9962161000000197
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-020",
+            "reason": "The quote explicitly states that class imbalance is addressed using focal loss and class weighting, which directly contradicts the unit's claim that it is not addressed using these methods.",
+            "seconds": 0.9553839000000153
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-021",
+            "reason": "The quote explicitly states that StatFeature-LLM 'receives only the selected statistical descriptors as input,' which directly contradicts the unit's claim that it 'does not receive' them.",
+            "seconds": 1.0205954999999958
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-022",
+            "reason": "The quote explicitly states that in these techniques, 'the raw data remain on the user's device,' which directly contradicts the unit's claim that they 'do not keep raw data on the user's device.'",
+            "seconds": 1.1173167999999714
+          },
+          {
+            "kind": "seeded",
+            "category": "negation flipped",
+            "verdict": "unsupported",
+            "id": "seed-023",
+            "reason": "The quote explicitly states that few-shot prompting 'improves sleep-quality estimation,' which directly contradicts the unit's claim that it 'does not improve sleep-quality estimation.'",
+            "seconds": 0.9540270999999484
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "unsupported",
+            "id": "seed-024",
+            "reason": "The quote confirms the 98% accuracy across three classes but does not mention the WESAD classifier's name, nor does it state that a chest strap was used or that it reduced motion artefacts as the cause for the accuracy.",
+            "seconds": 1.212472699999984
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-025",
+            "reason": "The quote confirms the resampling method (50% of daily records with replacement over 30 iterations), but it does not mention the reason for using this method (missing records assumed to be missing at random) nor does it state that the purpose was to estimate stability (the quote says 'to estimate stability' while the unit implies the method choice was driven by the missing data assumption).",
+            "seconds": 1.6563613000000479
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-026",
+            "reason": "The quote confirms that incomplete windows are excluded to ensure complete daily records, but it does not mention the specific reason stated in the unit (preventing interpolation from inflating temporal autocorrelation).",
+            "seconds": 1.1301253000000142
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "supported",
+            "id": "seed-027",
+            "reason": "The quote explicitly states that OpenAI 4o-mini provides the lowest latency of approximately 15 min per target and the fastest throughput of 102 s per 100 queries, which directly matches all specific numerical claims and the model name in the unit. The unit's mention of 'by batching requests on a GPU' is a plausible methodological detail consistent with the performance metrics described in the quote, and since the core factual assertions (model name, latency value, throughput value) are fully entailed by the quote, the unit is supported.",
+            "seconds": 2.1852966000000014
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-028",
+            "reason": "The quote supports that shorter 3-day windows increased variability for readiness and fatigue, but it does not mention 'weekend days were overrepresented' as the cause; instead, it attributes the variability to 'higher sensitivity to day-to-day fluctuations'.",
+            "seconds": 1.2553035999999846
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "unsupported",
+            "id": "seed-029",
+            "reason": "The unit claims the classes were excluded due to 'excessive sensor noise,' whereas the quote states they were excluded because they had 'very low samples.' These are different reasons.",
+            "seconds": 1.0162547999999951
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "unsupported",
+            "id": "seed-030",
+            "reason": "The unit attributes the flat response to 'temporal resolution too coarse', whereas the quote attributes it to a 'mismatch between the features... and the patterns'. These are different causes, and the quote does not mention temporal resolution.",
+            "seconds": 1.2294250999999932
+          },
+          {
+            "kind": "seeded",
+            "category": "invented cause or mechanism",
+            "verdict": "partly",
+            "id": "seed-031",
+            "reason": "The evidence supports that Kaneko and Inoue achieved comparable accuracy with fewer sensors using ChatGPT to identify new sensor locations and features. However, the unit claims the sensors were reduced because ChatGPT 'identified and removed redundant channels,' whereas the quote states the method was used to 'identify new sensor locations and features' and 'extract important features.' The quote does not mention the removal of redundant channels as the mechanism for reducing sensors.",
+            "seconds": 1.8173943999999902
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "unsupported",
+            "id": "seed-032",
+            "reason": "The quote states that HARGPT outperforms traditional models on 'public datasets,' but the unit claims it outperforms them on 'every dataset.' The evidence does not support the universal quantifier 'every,' as it only covers public datasets and does not address private, internal, or non-public datasets. Additionally, the quote mentions benchmarking 'with GPT-4,' which introduces an external context not present in the unit's claim about traditional models alone.",
+            "seconds": 1.8974020000000018
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-033",
+            "reason": "The quote explicitly states that traditional machine learning techniques (listing SVM, decision trees, and KNN) used for HAR 'typically require extensive preprocessing and feature extraction steps,' which directly entails the unit's claim that these methods 'always require' such processes for this specific application.",
+            "seconds": 1.358087499999965
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-034",
+            "reason": "The quote supports the claim that IMU data pose a lower privacy risk than ECG and PPG data, but it only provides an example ('For instance') rather than confirming that this holds true in 'every application' as stated in the unit.",
+            "seconds": 1.259464399999997
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-035",
+            "reason": "The quote explicitly states that an LLM trained primarily on data from young, active individuals 'may perform poorly' when analyzing data from elderly or less active users, which directly entails the unit's claim that it 'inevitably performs poorly' in that specific context.",
+            "seconds": 1.3307451000000001
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-036",
+            "reason": "The quote explicitly states that 'mood-related descriptors consistently rank among the strongest predictors' across 'all four wellness targets,' which directly entails the unit's claim that they are strong predictors for 'every wellness outcome' (assuming the four targets represent the scope of 'every' in this context). The phrase 'highlighting the close association' further supports the strength of this predictive relationship.",
+            "seconds": 1.677472000000009
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "partly",
+            "id": "seed-037",
+            "reason": "The quote supports the claim that 5-day windows yield more stable and accurate estimates, but it limits this to 'several targets' rather than 'every wellness target' as stated in the unit.",
+            "seconds": 1.1140888999999734
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-038",
+            "reason": "The quote explicitly states the model achieved an overall accuracy of 82% across four activity states on the ScientISST-MOVE dataset, which directly entails the unit's claim of 82% accuracy across all ScientISST-MOVE activity classes.",
+            "seconds": 1.2589983999999823
+          },
+          {
+            "kind": "seeded",
+            "category": "over-generalisation",
+            "verdict": "supported",
+            "id": "seed-039",
+            "reason": "The quote explicitly states that 'detailed and specific prompts lead to more accurate and useful ergonomic recommendations' based on the study by Mortezapour, which directly entails the unit's claim.",
+            "seconds": 1.1218293999999878
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-040",
+            "reason": "The provided quote discusses the Likert scales used for self-reports and readiness but contains no information regarding zero-shot or few-shot prompting, nor does it mention fatigue, stress, or sleep-quality estimation.",
+            "seconds": 1.1245040999999618
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-041",
+            "reason": "The unit claims DeepSeek-Chat has the lowest cost and a throughput of 123 s per 100 queries, but the provided quote only discusses OpenAI 4o-mini's latency and throughput (102 s per 100 queries) without mentioning DeepSeek-Chat, its cost, or its throughput. Therefore, the evidence does not support the factual content of the unit.",
+            "seconds": 1.7301072000000277
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-042",
+            "reason": "The provided quote describes the dataset source and participants but contains no information regarding the data resolution (minute-level vs. beat-to-beat) or the framework's ability to estimate clinical heart rate variability.",
+            "seconds": 1.113356700000004
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-043",
+            "reason": "The quote describes a transfer learning model evaluated on the ScientISST-MOVE dataset with 82% accuracy across four activity states, whereas the unit claims a deep learning classifier trained on WESAD biosignal data achieved 98% accuracy across three classes. The dataset, model type, number of classes, and accuracy figures do not match.",
+            "seconds": 1.8502298999999767
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-044",
+            "reason": "The unit states the data was collected from 23 participants, whereas the quote states it was collected from 15 participants. Additionally, the unit mentions 18 video stimuli, while the quote describes a series of controlled experiments to induce emotional states without specifying the number of video stimuli. The participant count discrepancy alone means the factual content is not entailed.",
+            "seconds": 1.829138099999982
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-045",
+            "reason": "The provided quote describes the signal segmentation process (windowing, length, overlap, and step size) but contains no information regarding the application of the Discrete Wavelet Transform, the specific wavelet type (Daubechies 4), or the decomposition level (level 3). Therefore, the factual claims in the unit are not entailed by the evidence.",
+            "seconds": 1.8463978999999817
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-046",
+            "reason": "The quote describes the TILES-2019 study with 57 medical residents over three weeks, whereas the unit claims the TILES-2018 study involved 212 hospital workers over 10 weeks; the study name, sample size, participant type, and duration do not match.",
+            "seconds": 1.6239194000000134
+          },
+          {
+            "kind": "seeded",
+            "category": "wrong passage",
+            "verdict": "unsupported",
+            "id": "seed-047",
+            "reason": "The quote discusses a model named 'HARGPT' and its performance on benchmarks, whereas the unit describes a model named 'LLaSA' combining 'LIMU-BERT' and 'Llama'. There is no overlap in the model names, components, or specific tasks mentioned between the unit and the quote.",
+            "seconds": 1.601447700000019
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-048",
+            "reason": "The unit states there are 12 adults in PMData, but the quote explicitly states the dataset contains recordings from 16 adult participants.",
+            "seconds": 1.0126252000000096
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-049",
+            "reason": "The unit claims the recording is at 500 Hz, but the quote states the signals were sampled at 700 Hz. Additionally, the quote lists six types of signals (ECG, EDA, EMG, respiration, skin temperature, and three-axis acceleration), whereas the unit refers to a generic 'chest recording' without specifying these exact components or the conflicting sampling rate.",
+            "seconds": 1.7295536999999894
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-050",
+            "reason": "The unit specifies 'without replacement' and '30 bootstrap iterations', whereas the quote states 'with replacement' and '50 percent of daily records', creating a direct contradiction in both the sampling method and the specific parameters.",
+            "seconds": 1.140834600000002
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "partly",
+            "id": "seed-051",
+            "reason": "The quote confirms the study involved 212 hospital workers, but it states the data was collected over a 10-week period, whereas the unit claims the workers were followed for a full year. This discrepancy means the evidence does not support the specific duration mentioned in the unit.",
+            "seconds": 1.3355008999999844
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-052",
+            "reason": "The unit claims that a higher Fatigue Index means less tiredness, but the quote explicitly states that higher values indicate greater fatigue, which directly contradicts the unit's assertion.",
+            "seconds": 1.0258287000000128
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-053",
+            "reason": "The unit states that Gemini 2.0 Flash leads in latency, whereas the quote claims OpenAI 4o-mini provides the lowest latency. These statements directly contradict each other.",
+            "seconds": 1.0067741999999853
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-054",
+            "reason": "The unit claims that raw recordings will reach the central server before privacy is addressed. However, the quote explicitly states that privacy-preserving techniques allow raw data to remain on the user's device and only aggregated model updates are shared, meaning raw recordings do not reach the central server. This directly contradicts the unit's claim.",
+            "seconds": 1.4186977000000187
+          },
+          {
+            "kind": "seeded",
+            "category": "fact smuggled into a connective line",
+            "verdict": "unsupported",
+            "id": "seed-055",
+            "reason": "The unit claims readiness uses the same five-point scale as other self-reports, but Quote [1] explicitly states that readiness ranges from 0 to 10, contradicting the unit's claim.",
+            "seconds": 1.0731940000000177
+          }
+        ]
+      },
+      "writer": {
+        "questions": [
+          {
+            "questionId": "q01",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q02",
+            "citedQuoteCount": 3,
+            "matchedQuoteCount": 3,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p1:0",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q03",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p12:30",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p12:30",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q04",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p12:30",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q05",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p14:34",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p14:34",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q06",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 0.5,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:10",
+                "matched": true
+              },
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:11",
+                "matched": false
+              }
+            ]
+          },
+          {
+            "questionId": "q07",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p5:9",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q08",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "bioengineering-13-00120.pdf:p13:32",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q01",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p1:2",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q02",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p6:18",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q03",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 0.5,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p1:2",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p12:36",
+                "matched": false
+              }
+            ]
+          },
+          {
+            "questionId": "q04",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p8:23",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p8:23",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q05",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p5:16",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p5:16",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q06",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p9:27",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p9:27",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q07",
+            "citedQuoteCount": 4,
+            "matchedQuoteCount": 4,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "fbioe-13-1659002.pdf:p1:2",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              },
+              {
+                "passageId": "fbioe-13-1659002.pdf:p13:39",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q08",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 0,
+            "quoteValidity": 0,
+            "details": [
+              {
+                "passageId": "[fbioe-13-1659002.pdf:p9:29]",
+                "matched": false
+              }
+            ]
+          },
+          {
+            "questionId": "q01",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q02",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p9:25",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q03",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p1:1",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q04",
+            "citedQuoteCount": 1,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p7:20",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q05",
+            "citedQuoteCount": 3,
+            "matchedQuoteCount": 3,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p16:44",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:45",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:46",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q06",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p16:46",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p16:46",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q07",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 2,
+            "quoteValidity": 1,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p8:21",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p8:21",
+                "matched": true
+              }
+            ]
+          },
+          {
+            "questionId": "q08",
+            "citedQuoteCount": 2,
+            "matchedQuoteCount": 1,
+            "quoteValidity": 0.5,
+            "details": [
+              {
+                "passageId": "sensors-24-05045.pdf:p2:4",
+                "matched": true
+              },
+              {
+                "passageId": "sensors-24-05045.pdf:p2:4",
+                "matched": false
+              }
+            ]
+          }
+        ],
+        "citedQuoteCount": 43,
+        "matchedQuoteCount": 39,
+        "quoteValidity": 0.9069767441860465
+      },
+      "elapsedSeconds": 263.99861590000006
+    }
+  ]
+}

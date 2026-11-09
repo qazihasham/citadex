@@ -24,7 +24,8 @@
     "smoke:image": "tsx scripts/smoke-image.ts",
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts",
-    "embed:bakeoff": "tsx scripts/embed-bakeoff.ts"
+    "embed:bakeoff": "tsx scripts/embed-bakeoff.ts",
+    "grounding:check": "tsx scripts/grounding-check.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
