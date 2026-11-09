@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import type { Source } from '../../shared/citadex'
 import { DEFAULT_DEEP_DIVE_MINUTES, DEEP_DIVE_MINUTES } from '../../shared/deep-dive'
 import type { DeepDiveInput } from '../../shared/deep-dive'
+import { lineUpFromDefault } from '../../shared/podcast-line-up'
 import { Button, Dialog, SegmentedControl, SourceRow, useToast } from './components'
 
 type DeepDiveSheetProps = {
@@ -33,7 +34,8 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
   async function generate() {
     if (!readySourceIds.length) return
     try {
-      await window.citadex.jobs.startDeepDive(notebookId, { minutes, sourceIds: readySourceIds })
+      const lineUp = lineUpFromDefault(await window.citadex.lineUp.getDefault())
+      await window.citadex.jobs.startDeepDive(notebookId, { minutes, sourceIds: readySourceIds, lineUp })
       onClose()
     } catch { showToast({ message: 'Could not start the Deep Dive. Try again.', tone: 'danger' }) }
   }

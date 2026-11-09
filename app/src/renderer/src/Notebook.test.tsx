@@ -72,6 +72,12 @@ beforeEach(() => {
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   notebookJobs = []
   jobListener = undefined
+  const defaultLineUp = { hostCount: 2 as const, effectiveHostCount: 2 as const, hosts: [
+    { slot: 1 as const, voiceId: 'theo', roleId: 'lead' },
+    { slot: 2 as const, voiceId: 'maya', roleId: 'curious-co-host' },
+    { slot: 3 as const, voiceId: 'ethan', roleId: 'skeptic' },
+    { slot: 4 as const, voiceId: 'isla', roleId: 'practitioner' },
+  ] }
   vi.stubGlobal('citadex', { jobs: {
     startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
       const job = outputJob({ type: 'deep-dive', title: 'Deep Dive Audio', input })
@@ -95,7 +101,7 @@ beforeEach(() => {
     studioSourceSelection: vi.fn(async () => studioSourceSelection), setStudioSourceSelection: vi.fn(async (_id: string, ids: string[]) => { studioSourceSelection = ids }),
     renameChat: vi.fn(async (id: string, input: { title: string }) => chat(id, input.title)), deleteChat: vi.fn(async () => {}),
     rename: vi.fn(async (_id: string, input: { title: string }) => ({ ...notebook, title: input.title })), deleteNotebook: vi.fn(async () => {}),
-  } })
+  }, lineUp: { getDefault: vi.fn(async () => defaultLineUp) } })
 })
 
 function outputJob(overrides: Partial<Job> = {}): Job {
@@ -165,7 +171,12 @@ test('Generate now queues the chosen length and ticked ready Sources in Artifact
   await user.click(within(sheet).getByRole('button', { name: '15' }))
   await user.click(within(sheet).getByRole('checkbox', { name: 'Include Second Source' }))
   await user.click(within(sheet).getByRole('button', { name: 'Generate now' }))
-  expect(window.citadex.jobs.startDeepDive).toHaveBeenCalledWith(notebook.id, { minutes: 15, sourceIds: ['first'] })
+  expect(window.citadex.jobs.startDeepDive).toHaveBeenCalledWith(notebook.id, { minutes: 15, sourceIds: ['first'], lineUp: {
+    hosts: [
+      { slot: 1, voiceId: 'theo', roleId: 'lead' },
+      { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+    ],
+  } })
   expect(screen.queryByRole('dialog', { name: 'Deep Dive Audio' })).toBeNull()
   const row = within(screen.getByRole('region', { name: 'Artifacts' })).getByRole('group', { name: 'Deep Dive Audio' })
   expect(within(row).getByText('Queued')).toBeDefined()

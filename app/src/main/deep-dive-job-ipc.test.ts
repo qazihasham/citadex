@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -9,10 +9,20 @@ import { createJobs } from './jobs'
 import { registerJobsHandlers } from './ipc'
 import { createWorkspace } from './workspace'
 import { jobsChannels } from '../shared/jobs'
+import { createLineUp } from './line-up'
 
 test('starts a Deep Dive job with valid Notebook Sources and fails at the placeholder stage', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-'))
+  writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
+    { id: 'theo', name: 'Theo', description: 'Friendly and relaxed' },
+    { id: 'maya', name: 'Maya', description: 'Warm and upbeat' },
+    { id: 'ethan', name: 'Ethan', description: 'Warm and steady' },
+    { id: 'isla', name: 'Isla', description: 'Warm and articulate' },
+  ] }))
   const database = openDatabase(join(directory, 'citadex.db'))
+  database.run('UPDATE roles SET instructions = ? WHERE id = ?', 'Updated lead instructions', 'lead')
+  database.run('UPDATE roles SET deleted_at = ? WHERE id = ?', new Date().toISOString(), 'skeptic')
+  const lineUp = createLineUp(database, directory, () => 8192)
   const workspace = createWorkspace(database)
   const notebook = workspace.create('Research')
   const sourceId = 'source-in-notebook'
@@ -21,13 +31,21 @@ test('starts a Deep Dive job with valid Notebook Sources and fails at the placeh
   const jobs = createJobs(database, { storageRoot: directory, scheduler: new EngineScheduler(), types: [deepDiveJobType] })
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, jobs, undefined,
-    (notebookId, id) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, id)))
+    (notebookId, id) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, id)), lineUp)
   const start = handlers.get(jobsChannels.startDeepDive)!
 
   try {
-    const input = { minutes: 10, sourceIds: [sourceId] }
+    const input = { minutes: 10, sourceIds: [sourceId], lineUp: { hosts: [
+      { slot: 1, voiceId: 'theo', roleId: 'lead' },
+      { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+    ] } }
     const queued = start({}, notebook.id, input) as Awaited<ReturnType<typeof jobs.enqueue>>
-    expect(queued).toMatchObject({ type: 'deep-dive', title: 'Deep Dive · 10 min', input, state: 'queued' })
+    expect(queued).toMatchObject({ type: 'deep-dive', title: 'Deep Dive · 10 min', state: 'queued', input: {
+      minutes: 10, sourceIds: [sourceId], lineUp: { hosts: [
+        { slot: 1, voiceId: 'theo', voiceName: 'Theo', roleId: 'lead', roleName: 'Lead', roleInstructions: 'Updated lead instructions' },
+        { slot: 2, voiceId: 'maya', voiceName: 'Maya', roleId: 'curious-co-host', roleName: 'Curious co-host', roleInstructions: expect.any(String) },
+      ] },
+    } })
     await jobs.idle()
     expect(handlers.get(jobsChannels.list)!({}, notebook.id)).toMatchObject([{
       id: queued.id, state: 'failed', error: 'Deep Dive script writing is not built yet.',
@@ -40,6 +58,13 @@ test('starts a Deep Dive job with valid Notebook Sources and fails at the placeh
       [notebook.id, { minutes: 10, sourceIds: [] }], [notebook.id, { minutes: 10, sourceIds: [''] }],
       [notebook.id, { minutes: 10, sourceIds: [3] }], [notebook.id, { minutes: 10, sourceIds: ['foreign-source'] }],
     ] as const) expect(() => start({}, badNotebookId, badInput)).toThrow(TypeError)
+    for (const badLineUp of [
+      { hosts: [{ slot: 1, voiceId: 'theo', roleId: 'lead' }, { slot: 2, voiceId: 'maya', roleId: 'lead' }, { slot: 3, voiceId: 'ethan', roleId: 'skeptic' }] },
+      { hosts: [{ slot: 1, voiceId: 'theo', roleId: 'lead' }, { slot: 2, voiceId: 'theo', roleId: 'curious-co-host' }] },
+      { hosts: [{ slot: 1, voiceId: 'missing', roleId: 'lead' }, { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' }] },
+      { hosts: [{ slot: 1, voiceId: 'theo', roleId: 'lead' }, { slot: 2, voiceId: 'maya', roleId: 'skeptic' }] },
+      { hosts: [{ slot: 2, voiceId: 'theo', roleId: 'lead' }, { slot: 1, voiceId: 'maya', roleId: 'curious-co-host' }] },
+    ]) expect(() => start({}, notebook.id, { ...input, lineUp: badLineUp })).toThrow(TypeError)
     expect(() => start({}, notebook.id, input, 'extra')).toThrow(TypeError)
   } finally {
     await jobs.stop()

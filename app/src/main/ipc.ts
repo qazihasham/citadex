@@ -1,4 +1,4 @@
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type HostCount, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
 import type { SetupService } from './setup-service'
 import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
@@ -8,7 +8,7 @@ import { jobsChannels, type Job } from '../shared/jobs'
 import { DEEP_DIVE_MINUTES, type DeepDiveInput } from '../shared/deep-dive'
 import type { Jobs } from './jobs'
 
-export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'> & Pick<Jobs, 'enqueue'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean): void {
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'> & Pick<Jobs, 'enqueue'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>): void {
   const register = (channel: string, action: (id: string) => unknown) => {
     ipcMain.handle(channel, (_event, ...args) => {
       const [id] = args
@@ -28,7 +28,28 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     if (!DEEP_DIVE_MINUTES.includes(input.minutes as DeepDiveInput['minutes'])) throw new TypeError('Deep Dive duration is invalid')
     if (!Array.isArray(input.sourceIds) || input.sourceIds.length === 0 || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Deep Dive Sources are invalid')
     if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
-    return jobs.enqueue({ notebookId, type: 'deep-dive', title: `Deep Dive · ${input.minutes} min`, input: { minutes: input.minutes, sourceIds: input.sourceIds } })
+    if (!lineUp) throw new TypeError('Deep Dive Line-up validation is unavailable')
+    const rawLineUp = input.lineUp
+    if (!rawLineUp || typeof rawLineUp !== 'object' || !Array.isArray(rawLineUp.hosts)) throw new TypeError('Deep Dive Line-up is invalid')
+    const hosts = rawLineUp.hosts as unknown[]
+    const hostCount = hosts.length as HostCount
+    if (hosts.length < 2 || hosts.length > 4 || !lineUp.hostCountOptions().some(option => option.hosts === hostCount && option.allowed)) throw new TypeError('Deep Dive Host count is not available on this GPU')
+    const voices = lineUp.listVoices()
+    const roles = lineUp.listRoles()
+    const usedVoiceIds = new Set<string>()
+    const storedHosts = Array.from(hosts, (host, index) => {
+      if (typeof host !== 'object' || host === null || Array.isArray(host)
+        || !('slot' in host) || host.slot !== index + 1 || !('voiceId' in host) || typeof host.voiceId !== 'string' || !host.voiceId.trim()
+        || !('roleId' in host) || typeof host.roleId !== 'string' || !host.roleId.trim()) throw new TypeError('Deep Dive Line-up Hosts are invalid')
+      if (usedVoiceIds.has(host.voiceId)) throw new TypeError('A Voice can appear only once in a Line-up')
+      usedVoiceIds.add(host.voiceId)
+      const voice = voices.find(item => item.id === host.voiceId)
+      if (!voice) throw new TypeError('Deep Dive Voice was not found')
+      const role = roles.find(item => item.id === host.roleId)
+      if (!role) throw new TypeError('Deep Dive Role was not found')
+      return { slot: host.slot, voiceId: voice.id, voiceName: voice.name, roleId: role.id, roleName: role.name, roleInstructions: role.instructions }
+    })
+    return jobs.enqueue({ notebookId, type: 'deep-dive', title: `Deep Dive · ${input.minutes} min`, input: { minutes: input.minutes, sourceIds: input.sourceIds, lineUp: { hosts: storedHosts } } })
   })
 }
 

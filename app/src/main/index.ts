@@ -64,8 +64,6 @@ void app.whenReady().then(async () => {
     },
     notify: notification => { if (Notification.isSupported()) new Notification(notification).show() },
   })
-  registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,
-    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)))
   let jobsStopped = false
   app.on('before-quit', event => {
     if (jobsStopped) return
@@ -118,6 +116,8 @@ void app.whenReady().then(async () => {
   registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options) }, { readdirSync })
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
+  registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,
+    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp)
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
   createWindow()
