@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Gallery } from './components/Gallery'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { IconButton } from './components/IconButton'
 import { Settings } from './Settings'
 import { TooltipProvider } from './components/ui/tooltip'
+
+const Gallery = import.meta.env.DEV
+  ? lazy(() => import('./components/Gallery').then(module => ({ default: module.Gallery })))
+  : null
 
 export function App() {
   const [view, setView] = useState<'main' | 'settings'>('main')
@@ -24,7 +27,7 @@ export function App() {
     return () => { active = false }
   }, [])
 
-  if (import.meta.env.DEV && window.location.search === '?view=gallery') return <TooltipProvider><Gallery /></TooltipProvider>
+  if (import.meta.env.DEV && Gallery && window.location.search === '?view=gallery') return <TooltipProvider><Suspense fallback={null}><Gallery /></Suspense></TooltipProvider>
   if (view === 'settings') return <TooltipProvider><Settings onBack={() => setView('main')} /></TooltipProvider>
 
   return (

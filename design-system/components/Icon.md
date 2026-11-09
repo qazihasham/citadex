@@ -24,6 +24,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `chevron-down` | `ChevronDown` |
 | `chevron-right` | `ChevronRight` |
 | `chevron-up` | `ChevronUp` |
+| `chevron-up` | `ChevronUp` |
 | `close` | `X` |
 | `doc` | `FileText` (PDF and DOCX Sources) |
 | `edit` | `Pencil` (also a repaired unit) |
@@ -45,6 +46,8 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `stop` | `Square` |
 | `trash` | `Trash2` |
 | `x-circle` | `CircleX` |
+| `zoom-in` | `ZoomIn` |
+| `zoom-out` | `ZoomOut` |
 | `zoom-in` | `ZoomIn` |
 | `zoom-out` | `ZoomOut` |
 

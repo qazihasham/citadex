@@ -22,6 +22,14 @@ export default defineConfig(({ command }) => {
       },
     },
     renderer: {
+      server: {
+        fs: {
+          allow: [
+            fileURLToPath(new URL('.', import.meta.url)),
+            fileURLToPath(new URL('../fixtures/golden', import.meta.url)),
+          ],
+        },
+      },
       resolve: {
         alias: { '@': rendererSrc },
       },
@@ -33,7 +41,7 @@ export default defineConfig(({ command }) => {
           transformIndexHtml(html) {
             return html
               .replace('__CSP_REFRESH__', command === 'serve' ? ` 'sha256-${refreshHash}'` : '')
-              .replace('__CSP_CONNECT__', command === 'serve' ? "'self'" : "'none'")
+              .replace('__CSP_CONNECT__', command === 'serve' ? "'self' citadex-media:" : 'citadex-media:')
           },
         },
       ],

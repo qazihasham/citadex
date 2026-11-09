@@ -30,6 +30,7 @@
   --focus-halo: rgba(143, 169, 216, 0.2);
   --selected: #1f2a3d;
   --selected-line: rgba(143, 169, 216, 0.5);
+  --passage: rgba(143, 169, 216, 0.38);
   --primary: #3a5fd9;
   --primary-hover: #4566de;
   --on-primary: #ffffff;
@@ -170,6 +171,7 @@
   --color-focus-halo: var(--focus-halo);
   --color-selected: var(--selected);
   --color-selected-line: var(--selected-line);
+  --color-passage: var(--passage);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
@@ -285,6 +287,39 @@
 
 @utility source-row-grid {
   grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+}
+
+@utility pdf-page-placeholder {
+  aspect-ratio: 0.707;
+}
+
+/* pdf.js 6 positions text in PDF coordinates; these transforms share the canvas viewport. */
+@utility pdf-text-layer {
+  color-scheme: only light;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+
+  & :is(span, br) {
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0 0;
+  }
+  & > :not(.markedContent), & .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  & .markedContent { display: contents; }
 }
 
 @utility progress-indeterminate {

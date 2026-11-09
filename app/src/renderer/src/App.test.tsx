@@ -81,12 +81,12 @@ test('the setting check is absent and does not use the bridge in production', ()
   expect(window.citadex.settings.get).not.toHaveBeenCalled()
 })
 
-test('opens the component gallery from its development query view', () => {
+test('opens the component gallery from its development query view', async () => {
   vi.stubEnv('DEV', true)
   window.history.replaceState({}, '', '/?view=gallery')
   render(<App />)
 
-  expect(screen.getByRole('heading', { name: 'Component gallery' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Component gallery' })).toBeDefined()
   for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'Panel', 'PanelSection']) {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }

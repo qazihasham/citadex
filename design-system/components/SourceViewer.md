@@ -13,7 +13,7 @@ Shows one Source in the Notebook's centre view, opened at a page with a passage 
 
 ## Reference
 
-- **Built on:** pdf.js (`pdfjs-dist`, Apache-2.0) for PDF pages and their text layer, with its worker bundled locally (no CDN). Text view, header and controls in Tailwind token classes with the app's IconButton, Button, Alert and Skeleton.
+- **Built on:** `pdfjs-dist@6.4.299` (Apache-2.0) for PDF pages and their text layer, with its worker bundled locally (no CDN); `app/src/renderer/src/components/SourceViewer.tsx`. Text view, header and states use the app's IconButton, Button, Alert and Skeleton.
 - **Markup:** `section` with `aria-label="{title}"`. Header: a toolbar (`role="toolbar"`, `aria-label="Source viewer"`). PDF body: a scrolling column of page `div`s, each with a `canvas` and a pdf.js text layer above it for selection and marking. Text body: `h3` per location, `p` per block. The marked passage is a `mark` element (text view) or one or more absolutely placed `mark` boxes over the text layer (PDF).
 - **Styles (tokens only):**
   - The view fills the centre column on `bg`. Header 56px (`panel-header`), `surface-1`, `line` hairline below, inset `space-4`; it stays put while pages scroll.

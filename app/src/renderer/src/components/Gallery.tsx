@@ -29,6 +29,8 @@ import { ToastProvider, useToast } from './Toast'
 import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
+import { SourceViewer } from './SourceViewer'
+import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
 
 const galleryVoices = [
   { id: 'maya', name: 'Maya', description: 'Warm and measured' },
@@ -92,6 +94,13 @@ function GalleryContent() {
       <ChatMessage role="answer" state="done" units={galleryUnits} onOpen={() => {}} />
       <ChatMessage role="answer" state="done" units={[{ text: 'Spaced practice improves long-term recall.' }]} removed={galleryRemoved} />
       <ChatMessage role="answer" state="done" units={[{ text: 'Spaced practice improves long-term recall.' }]} removed={galleryRemoved} defaultRemovedOpen />
+    </section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-viewer"><h2 className="m-0 text-base font-semibold" id="gallery-source-viewer">SourceViewer</h2>
+      <div className="h-96 overflow-hidden rounded-lg border border-line"><SourceViewer title="Wearable sensor survey" kind="pdf" file={goldenPdfUrl} page={1} quote="We also identify key challenges, including data quality, computational requirements, interpretability, and privacy concerns." onBack={() => {}} /></div>
+      <div className="h-96 overflow-hidden rounded-lg border border-line"><SourceViewer title="Extracted source text" kind="text" page={1} quote="We also identify key challenges, including data quality, computational requirements, interpretability, and privacy concerns." onBack={() => {}} blocks={[
+        { location: 'Page 1', text: 'We also identify key challenges, including data quality, computational requirements, interpretability, and privacy concerns.' },
+        { location: 'Page 2', text: 'Common types of wearable sensors include accelerometers, gyroscopes, heart rate monitors, electrocardiograms (ECG), and photoplethysmography (PPG) sensors [5,6].' },
+      ]} /></div>
     </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-list-row"><h2 className="m-0 text-base font-semibold" id="gallery-list-row">ListRow</h2><List>
       <ListRow title="Cognitive science" meta="Updated today · 12 sources" leading={<span className="grid size-12 shrink-0 place-items-center rounded-md bg-surface-2 font-semibold text-ink-muted" aria-hidden="true">C</span>} trailing={<Menu label="Cognitive science actions" triggerIcon="more" triggerLabel="Cognitive science actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
