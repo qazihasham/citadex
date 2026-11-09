@@ -827,6 +827,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "display text size."
       },
       {
+        "name": "ease-linear",
+        "value": "linear",
+        "usage": "Constant motion only: Spinner turns, shimmer and indeterminate sweeps."
+      },
+      {
         "name": "type-display-size-compact",
         "value": "1.875rem",
         "usage": "display size below bp-compact."

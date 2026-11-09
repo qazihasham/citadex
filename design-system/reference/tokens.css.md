@@ -125,6 +125,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   /* Motion (added 2026-11-10) */
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-standard: ease;
+  --ease-linear: linear;
   --dur-tooltip: 125ms;
   --dur-fade: 140ms;
   --dur-menu: 150ms;
