@@ -10,7 +10,7 @@ import { createJobs, type StageContext } from './jobs'
 import { createWorkspace } from './workspace'
 import type { DeepDiveInput } from '../shared/deep-dive'
 import type { Retriever } from './retrieval'
-import type { Unit } from './grounding'
+import type { Unit, VerificationReport } from './grounding'
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -69,6 +69,155 @@ function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
 function section(words: number, text = 'word') {
   return { turns: [{ slot: 1, units: [{ kind: 'connective', text: Array.from({ length: words }, () => text).join(' '), claimIds: [] }] }] }
 }
+
+interface ScriptTurn { slot: number; voiceName: string; units: Unit[] }
+
+function factualUnit(id = 'fact', text = 'The rate was 15%.'): Unit {
+  return { id, kind: 'factual', text, citations: [{ sourceId: 'selected',
+    passage: { page: 1, text: 'The rate was 15%.' }, quote: 'The rate was 15%' }] }
+}
+
+function groundingSetup(turns: ScriptTurn[]) {
+  const result = scriptSetup()
+  const scriptPath = join(result.directory, 'script.json')
+  writeFileSync(scriptPath, JSON.stringify({ turns }))
+  result.ctx.outputPaths.push(scriptPath)
+  vi.mocked(result.engine.chat).mockResolvedValue(reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Quoted.' }))
+  return result
+}
+
+test('repairs an unsupported script Unit and keeps its Verification report', async () => {
+  const original = factualUnit('repair', 'The rate was 90%.')
+  const { type, ctx, engine } = groundingSetup([{ slot: 3, voiceName: 'Sam', units: [original] }])
+  vi.mocked(engine.countChatTokens).mockImplementation(async request => 8192 - request.max_tokens!)
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ claims: [{ claim: original.text, status: 'not stated' }], reason: 'Wrong rate.' }))
+    .mockResolvedValueOnce({ ...reply(undefined), responseText: 'The rate was 15%.' })
+
+  const result = await type.stages[2].run(ctx)
+
+  expect(result).toMatchObject({ json: {
+    turns: [{ slot: 3, voiceName: 'Sam', units: [factualUnit('repair')] }],
+    report: { cuts: [], passedAfterRepair: ['repair'], units: [{ original,
+      outcome: 'shipped', repairs: [{ from: 'The rate was 90%.', to: 'The rate was 15%.' }],
+      attempts: [
+        { text: 'The rate was 90%.', checks: expect.arrayContaining([{ check: 'semantic', passed: false, verdict: 'unsupported', reason: 'Wrong rate.' }]) },
+        { text: 'The rate was 15%.', checks: expect.arrayContaining([{ check: 'semantic', passed: true, verdict: 'supported', reason: 'Quoted.' }]) },
+      ],
+    }] },
+  } })
+})
+
+test('cuts unsupported Units, drops an emptied turn and reports progress in script order', async () => {
+  const cut = factualUnit('cut', 'The rate was 90%.')
+  const keep = factualUnit()
+  const { type, ctx, engine } = groundingSetup([
+    { slot: 3, voiceName: 'Sam', units: [cut] },
+    { slot: 1, voiceName: 'Ada', units: [keep] },
+  ])
+  const unsupported = reply({ claims: [{ claim: cut.text, status: 'not stated' }], reason: 'Wrong rate.' })
+  const unchanged = { ...reply(undefined), responseText: cut.text }
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(unsupported).mockResolvedValueOnce(unchanged)
+    .mockResolvedValueOnce(unsupported).mockResolvedValueOnce(unchanged)
+    .mockResolvedValueOnce(unsupported)
+
+  const result = await type.stages[2].run(ctx)
+
+  expect(result).toMatchObject({ json: { turns: [{ slot: 1, voiceName: 'Ada', units: [keep] }],
+    report: { cuts: ['cut'], passedAfterRepair: [], units: [
+      { original: cut, outcome: 'cut', attempts: [{}, {}, {}], repairs: [{}, {}] },
+      { original: keep, outcome: 'shipped' },
+    ] },
+  } })
+  expect(vi.mocked(ctx.reportProgress).mock.calls).toEqual([
+    [0.5, 'Checking the script'], [1, 'Checking the script'],
+  ])
+})
+
+test.each([{ turns: [] }, { turns: [{ slot: 1, voiceName: 'Ada', units: [
+  { id: 'welcome', kind: 'connective' as const, text: 'Welcome.', citations: [] },
+  { id: 'cut', kind: 'factual' as const, text: 'The rate was 15%.', citations: [] },
+] }] }])('grounding fails when no factual Unit survives (%#)', async ({ turns }) => {
+  const { type, ctx, engine } = groundingSetup(turns)
+  vi.mocked(engine.chat).mockImplementation(async request => request.response_format
+    ? reply({ claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked.' })
+    : { ...reply(undefined), responseText: 'The rate was 15%.' })
+
+  await expect(type.stages[2].run(ctx)).rejects.toThrow('Every line was cut by the checks. Try more Sources or a shorter length.')
+})
+
+test('allows Line-up Voice names in connective Units and checks repetitions across turns', async () => {
+  const first: Unit = { id: 'first', kind: 'connective', text: 'Interesting, Sam.', citations: [] }
+  const last: Unit = { id: 'last', kind: 'connective', text: 'Thank you, Ada.', citations: [] }
+  const turns: ScriptTurn[] = [
+    { slot: 1, voiceName: 'Ada', units: [first, factualUnit()] },
+    { slot: 3, voiceName: 'Sam', units: [factualUnit('repeat')] },
+    { slot: 3, voiceName: 'Sam', units: [last] },
+  ]
+  const { type, ctx, engine } = groundingSetup(turns)
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ claims: [], reason: 'A reaction.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Quoted.' }))
+    .mockResolvedValueOnce(reply({ claims: [], reason: 'A closing.' }))
+
+  const result = await type.stages[2].run(ctx)
+
+  expect(result).toMatchObject({ json: { turns: [turns[0], turns[2]], report: {
+    cuts: ['repeat'], passedAfterRepair: [], units: [
+      { original: first, outcome: 'shipped', repairs: [] },
+      { original: factualUnit(), outcome: 'shipped' },
+      { original: factualUnit('repeat'), outcome: 'cut', attempts: [] },
+      { original: last, outcome: 'shipped', repairs: [] },
+    ],
+  } } })
+  expect(vi.mocked(ctx.reportProgress).mock.calls).toEqual([
+    [0.25, 'Checking the script'], [0.5, 'Checking the script'],
+    [0.75, 'Checking the script'], [1, 'Checking the script'],
+  ])
+})
+
+test.each(['verification', 'repair'])('rejects grounding %s calls that exceed the context', async phase => {
+  const { type, ctx, engine } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [factualUnit()] }])
+  vi.mocked(engine.countChatTokens).mockImplementation(async request =>
+    phase === 'verification' || !request.response_format ? 8193 - request.max_tokens! : 1000)
+  vi.mocked(engine.chat).mockResolvedValue(reply({ claims: [{ claim: 'The rate was 15%.', status: 'not stated' }], reason: 'Unsupported.' }))
+
+  await expect(type.stages[2].run(ctx)).rejects.toThrow('Deep Dive grounding call exceeds the 8192-token context')
+  expect(engine.chat).toHaveBeenCalledTimes(phase === 'verification' ? 0 : 1)
+})
+
+test.each(['verification', 'repair'])('fails on a truncated grounding %s response', async phase => {
+  const { type, ctx, engine } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [factualUnit()] }])
+  const supported = reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Quoted.' })
+  vi.mocked(engine.chat).mockResolvedValue(supported)
+  if (phase === 'repair') {
+    vi.mocked(engine.chat).mockResolvedValueOnce(reply({ claims: [{ claim: 'The rate was 15%.', status: 'not stated' }], reason: 'Unsupported.' }))
+  }
+  vi.mocked(engine.chat).mockResolvedValueOnce({ ...supported, responseText: 'The rate was 15%.', finishReason: 'length' })
+
+  await expect(type.stages[2].run(ctx)).rejects.toThrow('Deep Dive grounding response was truncated')
+  expect(engine.chat).toHaveBeenCalledTimes(phase === 'verification' ? 1 : 2)
+})
+
+test.each(['token counting', 'verification', 'repair', 'progress'])('aborting during grounding %s stops further calls', async phase => {
+  const { type, ctx, engine, controller } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [
+    factualUnit(), factualUnit('next', 'A rate of 15% was reported.'),
+  ] }])
+  if (phase === 'token counting') {
+    vi.mocked(engine.countChatTokens).mockImplementation(async () => { controller.abort(); return 3500 })
+  }
+  if (phase === 'progress') vi.mocked(ctx.reportProgress).mockImplementation(() => controller.abort())
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    if (phase === 'verification' || (phase === 'repair' && !request.response_format)) controller.abort()
+    return request.response_format
+      ? reply({ claims: [{ claim: 'The rate was 15%.', status: phase === 'repair' ? 'not stated' : 'stated' }], reason: 'Checked.' })
+      : { ...reply(undefined), responseText: 'The rate was 15%.' }
+  })
+
+  await expect(type.stages[2].run(ctx)).rejects.toThrow(/abort/i)
+  expect(engine.chat).toHaveBeenCalledTimes(phase === 'token counting' ? 0 : phase === 'repair' ? 2 : 1)
+})
 
 test('script Units cite ledger claims, drop unknown ids and keep only the last three turns for continuity', async () => {
   const { type, ctx, engine } = scriptSetup()
@@ -371,20 +520,25 @@ test('rejects a passage larger than 14,000 characters rather than splitting or s
   expect(engine.chat).not.toHaveBeenCalled()
 })
 
-test('retrying after the script is saved resumes at grounding without another LLM call', async () => {
+test('retrying after the script is saved resumes at grounding and finishes with a Verification report', async () => {
   const { directory, database, scheduler, type, input, engine } = scriptSetup()
   const notebook = createWorkspace(database).create('Research')
   addSource(database, 'selected')
   addPassage(database, 'selected', 'passage', 'The rate was 15%.')
+  const script = { turns: [{ slot: 1, units: [
+    { kind: 'factual', text: 'The rate was 15%.', claimIds: ['c1'] },
+    { kind: 'connective', text: section(370).turns[0].units[0].text, claimIds: [] },
+  ] }] }
   vi.mocked(engine.chat)
     .mockResolvedValueOnce(reply({ claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] }))
-    .mockResolvedValue(reply(section(375)))
+    .mockResolvedValueOnce(reply(script)).mockResolvedValueOnce(reply(script))
+    .mockRejectedValueOnce(new Error('Verifier unavailable'))
   const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [type] })
   cleanups.push(() => jobs.stop())
   const job = jobs.enqueue({ notebookId: notebook.id, type: 'deep-dive', title: 'Deep Dive', input })
   await jobs.idle()
   const failed = jobs.list(notebook.id)[0]
-  expect(failed).toMatchObject({ id: job.id, state: 'failed', currentStage: 'grounding', error: 'Deep Dive grounding is not built yet.', stages: [
+  expect(failed).toMatchObject({ id: job.id, state: 'failed', currentStage: 'grounding', error: 'Verifier unavailable', stages: [
     { name: 'ledger', state: 'done', progress: 1 }, { name: 'script', state: 'done', progress: 1 }, { name: 'grounding', state: 'failed' },
   ] })
   const path = failed.stages[0].outputPath!
@@ -393,20 +547,34 @@ test('retrying after the script is saved resumes at grounding without another LL
   const scriptPath = failed.stages[1].outputPath!
   const savedScript = readFileSync(scriptPath, 'utf8')
   expect(JSON.parse(savedScript)).toMatchObject({ turns: [
-    { slot: 1, voiceName: 'Ada', units: [{ id: expect.any(String), kind: 'connective', citations: [] }] },
-    { slot: 1, voiceName: 'Ada', units: [{ id: expect.any(String), kind: 'connective', citations: [] }] },
+    { slot: 1, voiceName: 'Ada', units: [factualUnit(expect.any(String)), { kind: 'connective', citations: [] }] },
+    { slot: 1, voiceName: 'Ada', units: [factualUnit(expect.any(String)), { kind: 'connective', citations: [] }] },
   ] })
 
+  vi.mocked(engine.chat).mockImplementation(async request => reply({
+    claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }],
+    reason: 'Checked.',
+  }))
   jobs.retry(job.id)
   await jobs.idle()
 
-  expect(jobs.list(notebook.id)[0]).toMatchObject({ state: 'failed', currentStage: 'grounding', stages: [
+  const done = jobs.list(notebook.id)[0]
+  expect(done).toMatchObject({ state: 'done', currentStage: 'grounding', stageCount: 3, stages: [
     { name: 'ledger', state: 'done', outputPath: path }, { name: 'script', state: 'done', outputPath: scriptPath },
-    { name: 'grounding', state: 'failed', error: 'Deep Dive grounding is not built yet.' },
+    { name: 'grounding', state: 'done', progress: 1, error: null },
   ] })
   expect(readFileSync(path, 'utf8')).toBe(saved)
   expect(readFileSync(scriptPath, 'utf8')).toBe(savedScript)
-  expect(engine.chat).toHaveBeenCalledTimes(3)
+  const original = JSON.parse(savedScript) as { turns: ScriptTurn[] }
+  const grounded = JSON.parse(readFileSync(done.stages[2].outputPath!, 'utf8')) as { turns: ScriptTurn[]; report: VerificationReport }
+  expect(grounded.turns).toEqual([original.turns[0]])
+  expect(grounded.report.units.map(unit => unit.outcome)).toEqual(['shipped', 'shipped', 'cut', 'cut'])
+  expect(grounded.report.cuts).toEqual(original.turns[1].units.map(unit => unit.id))
+  expect(grounded.report.passedAfterRepair).toEqual([])
+  expect(engine.chat).toHaveBeenCalledTimes(6)
+  expect(vi.mocked(engine.chat).mock.calls.map(([request]) => request.response_format?.json_schema.name)).toEqual([
+    'claim_ledger', 'deep_dive_script', 'deep_dive_script', 'grounding_verdict', 'grounding_verdict', 'grounding_verdict',
+  ])
 })
 
 test('keeps matching claims while dropping unmatched and unknown passage quotes', async () => {

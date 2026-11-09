@@ -60,6 +60,8 @@ export interface GroundingOptions {
   knownNames?: string[]
   /** When false, verify each Unit once and leave unsupported text unrepaired. */
   repair?: boolean
+  /** Called after each Unit is checked, including Units cut as repetitions. */
+  onProgress?(fraction: number): void
 }
 
 const unitSpellings: Record<string, string> = {
@@ -227,11 +229,12 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
   const knownNames = new Set((options.knownNames ?? []).map((name) => canonical(name).toLowerCase().replaceAll('-', '').replace(/[’']s$/, '')))
   const report: VerificationReport = { units: [], cuts: [], passedAfterRepair: [] }
   const earlierUnits: { kind: Unit['kind']; text: string }[] = []
-  for (const unit of draft) {
+  for (const [index, unit] of draft.entries()) {
     const entry: UnitVerification = { original: unit, attempts: [], repairs: [], outcome: 'cut' }
     report.units.push(entry)
     if (repeatsShippedUnit(unit, earlierUnits)) {
       report.cuts.push(unit.id)
+      options.onProgress?.((index + 1) / draft.length)
       continue
     }
     const quotedText = unit.kind === 'connective' ? [] : unit.citations.map((citation) => citation.quote)
@@ -269,6 +272,7 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
       }
     }
     if (entry.outcome === 'cut') report.cuts.push(unit.id)
+    options.onProgress?.((index + 1) / draft.length)
   }
   return { units, text: units.map((unit) => unit.text.trim()).join(' '), report }
 }

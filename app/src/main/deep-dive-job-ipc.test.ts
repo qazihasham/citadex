@@ -11,7 +11,7 @@ import { createWorkspace } from './workspace'
 import { jobsChannels } from '../shared/jobs'
 import { createLineUp } from './line-up'
 
-test('starts a Deep Dive job with valid Notebook Sources, writes the script and reaches the grounding placeholder', async () => {
+test('starts a Deep Dive job with valid Notebook Sources and finishes after grounding', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-'))
   writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
     { id: 'theo', name: 'Theo', description: 'Friendly and relaxed' },
@@ -35,7 +35,12 @@ test('starts a Deep Dive job with valid Notebook Sources, writes the script and 
     countChatTokens: async () => 100,
     chat: async request => ({ json: request.response_format?.json_schema.name === 'claim_ledger'
       ? { claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] }
-      : { turns: [{ slot: 1, units: [{ kind: 'connective', text: Array.from({ length: 500 }, () => 'word').join(' '), claimIds: [] }] }] },
+      : request.response_format?.json_schema.name === 'grounding_verdict'
+        ? { claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked.' }
+        : { turns: [{ slot: 1, units: [
+          { kind: 'factual', text: 'The rate was 15%.', claimIds: ['c1'] },
+          { kind: 'connective', text: Array.from({ length: 495 }, () => 'word').join(' '), claimIds: [] },
+        ] }] },
       responseText: '', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }),
   } })
   const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [deepDiveJobType] })
@@ -58,11 +63,11 @@ test('starts a Deep Dive job with valid Notebook Sources, writes the script and 
     } })
     await jobs.idle()
     expect(handlers.get(jobsChannels.list)!({}, notebook.id)).toMatchObject([{
-      id: queued.id, state: 'failed', error: 'Deep Dive grounding is not built yet.',
+      id: queued.id, state: 'done', error: null,
       stages: [
         { name: 'ledger', step: 'Reading your Sources', state: 'done', progress: 1 },
         { name: 'script', step: 'Writing the script', state: 'done', progress: 1 },
-        { name: 'grounding', step: 'Checking the script', state: 'failed', error: 'Deep Dive grounding is not built yet.' },
+        { name: 'grounding', step: 'Checking the script', state: 'done', progress: 1, error: null },
       ],
     }])
 

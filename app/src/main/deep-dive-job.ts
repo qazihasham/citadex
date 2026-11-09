@@ -7,6 +7,8 @@ import type { LlamaChatRequest, LlamaServer } from './llama-server'
 import type { Retriever, RetrievedPassage } from './retrieval'
 import type { DeepDiveInput } from '../shared/deep-dive'
 import { findQuote } from '../shared/quote-matching'
+import { groundUnits, type Unit } from './grounding'
+import { createGroundingLlm } from './grounding-eval'
 
 interface DeepDiveDeps {
   database: AppDatabase
@@ -231,7 +233,47 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
       },
     }, {
       name: 'grounding', step: 'Checking the script',
-      run: async () => { throw new Error('Deep Dive grounding is not built yet.') },
+      run: async ctx => {
+        ctx.signal.throwIfAborted()
+        const input = ctx.input as DeepDiveJobInput
+        const { turns } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as {
+          turns: { slot: number; voiceName: string; units: Unit[] }[]
+        }
+        const grounded = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
+          ctx.signal.throwIfAborted()
+          // The stage owns the GPU lane; grounding must not re-enter the scheduler.
+          const withinStage: Pick<EngineScheduler, 'run'> = { run: work => work.execute(work.engine, () => {}) }
+          const groundingEngine: Engine & Pick<LlamaServer, 'chat'> = {
+            id: engine.id, device: engine.device,
+            isRunning: () => engine.isRunning(), start: () => engine.start(), stop: () => engine.stop(),
+            chat: async request => {
+              ctx.signal.throwIfAborted()
+              const promptTokens = await engine.countChatTokens(request)
+              ctx.signal.throwIfAborted()
+              if (promptTokens + request.max_tokens! > 8192) throw new Error('Deep Dive grounding call exceeds the 8192-token context')
+              const response = await engine.chat(request)
+              ctx.signal.throwIfAborted()
+              if (response.finishReason === 'length') throw new Error('Deep Dive grounding response was truncated')
+              return response
+            },
+          }
+          return groundUnits(turns.flatMap(turn => turn.units), createGroundingLlm(withinStage, groundingEngine, 'claims'), {
+            repair: true, knownNames: input.lineUp.hosts.map(host => host.voiceName),
+            onProgress: fraction => {
+              ctx.reportProgress(fraction, 'Checking the script')
+              ctx.signal.throwIfAborted()
+            },
+          })
+        } })
+        ctx.signal.throwIfAborted()
+        if (!grounded.units.some(unit => unit.kind === 'factual')) {
+          throw new Error('Every line was cut by the checks. Try more Sources or a shorter length.')
+        }
+        const units = new Map(grounded.units.map(unit => [unit.id, unit]))
+        return { json: { turns: turns.map(turn => ({ ...turn,
+          units: turn.units.flatMap(unit => units.has(unit.id) ? [units.get(unit.id)!] : []),
+        })).filter(turn => turn.units.length), report: grounded.report } }
+      },
     }],
   }
 }
