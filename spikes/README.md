@@ -16,6 +16,21 @@ Throwaway M0 workspace: measurement code that proves the models fit, run fast en
 - `npm run typecheck` — `tsc --noEmit`
 - `npm run smoke:vram` — sample idle VRAM for 3 seconds and record a result
 
+## VibeVoice 7B quantization
+
+With the complete VibeVoice 7B safetensors source in `models/audio/VibeVoice-7B-src/` and audio.cpp v0.9.4 installed at `C:/Citadex/runtimes/audio.cpp/v0.9.4/`, run this from `spikes/`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vibevoice-7b-quantize.ps1
+```
+
+The script uses audio.cpp's converter and `models/_tools/audio.cpp/model_specs/vibevoice.json` to write:
+
+- `models/audio/VibeVoice-7B-Q6_K-GGUF/vibevoice-7b-q6_k.gguf`
+- `models/audio/VibeVoice-7B-Q5_K-GGUF/vibevoice-7b-q5_k.gguf`
+
+The source repository does not include the Qwen2.5 tokenizer files. Before running the script, place `tokenizer_config.json`, `tokenizer.json`, `vocab.json`, and `merges.txt` from [Qwen2.5-7B](https://huggingface.co/Qwen/Qwen2.5-7B/tree/main) in `models/audio/VibeVoice-7B-src/`. The script checks these files along with the weights, converter, and VibeVoice model spec. It uses q8_0 as the base type and overrides the supported Qwen attention and MLP projection weights under `model.language_model.layers` to q6_k or q5_k. The converter retains BF16 or F16 for tensors it cannot encode as q8_0 (including some tokenizer, connector, and prediction-head tensors), so the output does not force every tensor in those components to q8_0. To build one variant, pass `-Type q6_k` or `-Type q5_k` to the script.
+
 ## Install engines
 
 From `spikes/`, run `npm run engines:install` to download the engines pinned in `spikes/src/engines.ts` to `runtimesDir`, verify their SHA-256 digests, unzip them and write `runtimes.lock.json`. It is safe to re-run. To update an engine, edit its pin in `spikes/src/engines.ts`.

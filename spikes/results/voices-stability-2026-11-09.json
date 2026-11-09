@@ -315,6 +315,174 @@
       "error": null,
       "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-1.5B-GGUF",
       "tag": "prov"
+    },
+    {
+      "id": "2host-2min-combo-q6",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\2host-2min-combo-q6.wav",
+      "hosts": 2,
+      "voices": [
+        "Theo",
+        "Maya"
+      ],
+      "variant": "combo",
+      "settings": "steps=40, guidance=2.0, greedy, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q6_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--text\" \"<script text omitted: 1933 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\2host-2min-combo-q6.wav\"",
+      "script": "two-host-2min.json",
+      "wallTimeMs": 144472,
+      "audioLengthSeconds": 100.8,
+      "realTimeFactor": 1.43325876984127,
+      "peakVramMiB": 11515,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q6_K-GGUF",
+      "tag": "q6"
+    },
+    {
+      "id": "2host-2min-combo-sample-q6",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\2host-2min-combo-sample-q6.wav",
+      "hosts": 2,
+      "voices": [
+        "Theo",
+        "Maya"
+      ],
+      "variant": "combo-sample",
+      "settings": "steps=40, guidance=2.0, sample, temperature=0.9, top_p=0.95, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q6_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--request-option\" \"do_sample=true\" \"--request-option\" \"temperature=0.9\" \"--request-option\" \"top_p=0.95\" \"--text\" \"<script text omitted: 1933 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\2host-2min-combo-sample-q6.wav\"",
+      "script": "two-host-2min.json",
+      "wallTimeMs": 95056,
+      "audioLengthSeconds": 100.8,
+      "realTimeFactor": 0.9430139900793649,
+      "peakVramMiB": 11466,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q6_K-GGUF",
+      "tag": "q6"
+    },
+    {
+      "id": "4host-2min-combo-q6",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\4host-2min-combo-q6.wav",
+      "hosts": 4,
+      "voices": [
+        "Theo",
+        "Maya",
+        "Ethan",
+        "Isla"
+      ],
+      "variant": "combo",
+      "settings": "steps=40, guidance=2.0, greedy, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q6_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\ethan-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\isla-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--text\" \"<script text omitted: 2144 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\4host-2min-combo-q6.wav\"",
+      "script": "four-host-2min.json",
+      "wallTimeMs": 108780,
+      "audioLengthSeconds": 113.06666666666666,
+      "realTimeFactor": 0.9620905418632075,
+      "peakVramMiB": 11618,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q6_K-GGUF",
+      "tag": "q6"
+    },
+    {
+      "id": "4host-2min-combo-sample-q6",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\4host-2min-combo-sample-q6.wav",
+      "hosts": 4,
+      "voices": [
+        "Theo",
+        "Maya",
+        "Ethan",
+        "Isla"
+      ],
+      "variant": "combo-sample",
+      "settings": "steps=40, guidance=2.0, sample, temperature=0.9, top_p=0.95, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q6_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\ethan-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\isla-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--request-option\" \"do_sample=true\" \"--request-option\" \"temperature=0.9\" \"--request-option\" \"top_p=0.95\" \"--text\" \"<script text omitted: 2144 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\4host-2min-combo-sample-q6.wav\"",
+      "script": "four-host-2min.json",
+      "wallTimeMs": 106943,
+      "audioLengthSeconds": 112.53333333333333,
+      "realTimeFactor": 0.9503252781398106,
+      "peakVramMiB": 11580,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q6_K-GGUF",
+      "tag": "q6"
+    },
+    {
+      "id": "2host-2min-combo-q5",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\2host-2min-combo-q5.wav",
+      "hosts": 2,
+      "voices": [
+        "Theo",
+        "Maya"
+      ],
+      "variant": "combo",
+      "settings": "steps=40, guidance=2.0, greedy, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q5_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--text\" \"<script text omitted: 1933 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\2host-2min-combo-q5.wav\"",
+      "script": "two-host-2min.json",
+      "wallTimeMs": 134710,
+      "audioLengthSeconds": 101.86666666666666,
+      "realTimeFactor": 1.3224169682591627,
+      "peakVramMiB": 11533,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q5_K-GGUF",
+      "tag": "q5"
+    },
+    {
+      "id": "2host-2min-combo-sample-q5",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\2host-2min-combo-sample-q5.wav",
+      "hosts": 2,
+      "voices": [
+        "Theo",
+        "Maya"
+      ],
+      "variant": "combo-sample",
+      "settings": "steps=40, guidance=2.0, sample, temperature=0.9, top_p=0.95, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q5_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--request-option\" \"do_sample=true\" \"--request-option\" \"temperature=0.9\" \"--request-option\" \"top_p=0.95\" \"--text\" \"<script text omitted: 1933 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\2host-2min-combo-sample-q5.wav\"",
+      "script": "two-host-2min.json",
+      "wallTimeMs": 94451,
+      "audioLengthSeconds": 101.06666666666666,
+      "realTimeFactor": 0.9345430804749338,
+      "peakVramMiB": 11547,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q5_K-GGUF",
+      "tag": "q5"
+    },
+    {
+      "id": "4host-2min-combo-q5",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\4host-2min-combo-q5.wav",
+      "hosts": 4,
+      "voices": [
+        "Theo",
+        "Maya",
+        "Ethan",
+        "Isla"
+      ],
+      "variant": "combo",
+      "settings": "steps=40, guidance=2.0, greedy, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q5_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\ethan-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\isla-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--text\" \"<script text omitted: 2144 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\4host-2min-combo-q5.wav\"",
+      "script": "four-host-2min.json",
+      "wallTimeMs": 104605,
+      "audioLengthSeconds": 113.33333333333333,
+      "realTimeFactor": 0.9229846473529413,
+      "peakVramMiB": 11599,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q5_K-GGUF",
+      "tag": "q5"
+    },
+    {
+      "id": "4host-2min-combo-sample-q5",
+      "file": "C:\\Citadex\\spike-work\\voices\\stability\\4host-2min-combo-sample-q5.wav",
+      "hosts": 4,
+      "voices": [
+        "Theo",
+        "Maya",
+        "Ethan",
+        "Isla"
+      ],
+      "variant": "combo-sample",
+      "settings": "steps=40, guidance=2.0, sample, temperature=0.9, top_p=0.95, seed=7, reference clips=10 s",
+      "command": "\"C:\\\\Citadex\\\\runtimes\\\\audio.cpp\\\\v0.9.4\\\\audiocpp_cli.exe\" \"--task\" \"tts\" \"--family\" \"vibevoice\" \"--model\" \"D:\\\\Desktop\\\\Local NotebookLM\\\\models\\\\audio\\\\VibeVoice-7B-Q5_K-GGUF\" \"--backend\" \"cuda\" \"--request-option\" \"voice_samples=C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\theo-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\maya-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\ethan-reference.wav,C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\trimmed\\\\isla-reference.wav\" \"--request-option\" \"seed=7\" \"--request-option\" \"num_inference_steps=40\" \"--request-option\" \"guidance_scale=2.0\" \"--request-option\" \"do_sample=true\" \"--request-option\" \"temperature=0.9\" \"--request-option\" \"top_p=0.95\" \"--text\" \"<script text omitted: 2144 characters>\" \"--out\" \"C:\\\\Citadex\\\\spike-work\\\\voices\\\\stability\\\\4host-2min-combo-sample-q5.wav\"",
+      "script": "four-host-2min.json",
+      "wallTimeMs": 104063,
+      "audioLengthSeconds": 112.8,
+      "realTimeFactor": 0.9225438173758866,
+      "peakVramMiB": 11599,
+      "error": null,
+      "model": "D:\\Desktop\\Local NotebookLM\\models\\audio\\VibeVoice-7B-Q5_K-GGUF",
+      "tag": "q5"
     }
   ]
 }
