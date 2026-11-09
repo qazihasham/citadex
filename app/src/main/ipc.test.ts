@@ -18,14 +18,14 @@ test('registered settings and Roles channels work through the explicit preload b
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
     registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
-      import: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') },
-    })
+      import: async () => [], intake: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') },
+    }, { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
     registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createWorkspace(database, () => 'notebook-1', () => new Date('2026-03-18T12:00:00.000Z')))
     for (const [id, sha256] of [['source-through-ipc', 'ipc-one'], ['source-two', 'ipc-two']]) database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, sha256, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', '2026-03-18T12:00:00.000Z')
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['library:import', 'library:list-notebook-sources', 'library:retry', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
+    expect([...handlers.keys()].sort()).toEqual(['library:browse-files', 'library:browse-folder', 'library:import', 'library:list-notebook-sources', 'library:retry', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -46,15 +46,19 @@ test('registered settings and Roles channels work through the explicit preload b
         on(channel: string, listener: (event: unknown, source: unknown) => void) { listeners.set(channel, listener) },
         removeListener(channel: string) { listeners.delete(channel) },
       },
+      webUtils: { getPathForFile: (file: File) => `D:/dropped/${file.name}` },
     }))
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
     expect(Object.keys(bridge!).sort()).toEqual(['library', 'lineUp', 'roles', 'settings', 'voices', 'workspace'])
-    expect(Object.keys(bridge!.library).sort()).toEqual(['import', 'listNotebookSources', 'onStateChange', 'retry'])
+    expect(Object.keys(bridge!.library).sort()).toEqual(['browseFiles', 'browseFolder', 'getPathForFile', 'import', 'listNotebookSources', 'onStateChange', 'retry'])
+    expect(await bridge!.library.browseFiles()).toEqual([])
+    expect(await bridge!.library.browseFolder()).toEqual([])
+    expect(bridge!.library.getPathForFile(new File([''], 'paper.pdf'))).toBe('D:/dropped/paper.pdf')
     const stateChanges: unknown[] = []
     const unsubscribe = bridge!.library.onStateChange(source => stateChanges.push(source))
-    const sourceUpdate = { id: 'source-through-event', state: 'ready' }
+    const sourceUpdate = { id: 'source-through-event', state: 'ready', notebookIds: ['notebook-1', 'notebook-2'] }
     listeners.get('library:state-changed')!({}, sourceUpdate)
     expect(stateChanges).toEqual([sourceUpdate])
     unsubscribe()
@@ -159,20 +163,43 @@ test('Workspace channels validate ids and Notebook titles before invoking Worksp
 
 test('Library channels validate file paths and ids before invoking the Library', async () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const library = { import: vi.fn(async () => []), listNotebookSources: vi.fn(() => []), retry: vi.fn() }
-  registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, library)
+  const library = { import: vi.fn(async () => []), intake: vi.fn(async () => [{ outcome: 'added' as const }]), listNotebookSources: vi.fn(() => []), retry: vi.fn() }
+  registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, library,
+    { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
   for (const notebookId of [undefined, null, 12]) expect(() => handlers.get('library:import')!({}, notebookId, ['a.pdf'])).toThrow(TypeError)
   for (const paths of [undefined, null, 'a.pdf', ['a.pdf', 2]]) expect(() => handlers.get('library:import')!({}, 'notebook-1', paths)).toThrow(TypeError)
   for (const id of [undefined, null, 12]) {
     expect(() => handlers.get('library:list-notebook-sources')!({}, id)).toThrow(TypeError)
     expect(() => handlers.get('library:retry')!({}, id)).toThrow(TypeError)
   }
-  await handlers.get('library:import')!({}, 'notebook-1', ['a.pdf'])
+  expect(library.intake).not.toHaveBeenCalled()
+  expect(await handlers.get('library:import')!({}, 'notebook-1', ['a.pdf'])).toEqual([{ outcome: 'added' }])
   handlers.get('library:list-notebook-sources')!({}, 'notebook-1')
   handlers.get('library:retry')!({}, 'source-1')
-  expect(library.import).toHaveBeenCalledWith('notebook-1', ['a.pdf'])
+  expect(library.intake).toHaveBeenCalledWith('notebook-1', ['a.pdf'])
+  expect(library.import).not.toHaveBeenCalled()
   expect(library.listNotebookSources).toHaveBeenCalledWith('notebook-1')
   expect(library.retry).toHaveBeenCalledWith('source-1')
+})
+
+test('Library file dialogs return selected files and recursively enumerate a selected folder', async () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const dialog = {
+    showOpenDialog: vi.fn(async (options: { properties: string[] }) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? ['D:/papers'] : ['D:/paper.pdf', 'D:/slides.pptx'] })),
+  }
+  registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
+    import: async () => [], intake: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') },
+  }, dialog, {
+    readdirSync: vi.fn((path: string) => path === 'D:/papers'
+      ? [{ name: 'nested', isDirectory: () => true, isFile: () => false }, { name: 'paper.pdf', isDirectory: () => false, isFile: () => true }, { name: 'readme.txt', isDirectory: () => false, isFile: () => true }]
+      : [{ name: 'slides.pptx', isDirectory: () => false, isFile: () => true }]),
+  })
+
+  expect(await handlers.get('library:browse-files')!({})).toEqual(['D:/paper.pdf', 'D:/slides.pptx'])
+  expect(await handlers.get('library:browse-folder')!({})).toEqual([join('D:/papers', 'nested', 'slides.pptx'), join('D:/papers', 'paper.pdf'), join('D:/papers', 'readme.txt')])
+  expect(dialog.showOpenDialog).toHaveBeenNthCalledWith(1, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Supported files', extensions: ['pdf', 'docx', 'pptx', 'xlsx'] }] })
+  expect(dialog.showOpenDialog).toHaveBeenNthCalledWith(2, { properties: ['openDirectory'] })
+  expect(() => handlers.get('library:browse-files')!({}, 'unexpected')).toThrow(TypeError)
 })
 
 test('Project channels validate names, colours, ids and deletion choices', () => {

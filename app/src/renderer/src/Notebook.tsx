@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import type { Chat, Notebook } from '../../shared/citadex'
-import { Button, ChatMessage, Composer, Dialog, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, TextField } from './components'
+import type { Chat, Notebook, Source, SourceImportOutcome } from '../../shared/citadex'
+import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SourceRow, TextField, ToastProvider, useToast } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -17,7 +17,9 @@ function usePanelLayout() {
   return useSyncExternalStore(subscribe, () => queries[0]?.matches ? 'stacked' : queries[1]?.matches ? 'narrow' : 'expanded')
 }
 
-export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, onDelete }: { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void }) {
+type NotebookScreenProps = { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void }
+
+function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete }: NotebookScreenProps) {
   const [notebook, setNotebook] = useState(initialNotebook)
   const [chats, setChats] = useState<Chat[]>([])
   const [chat, setChat] = useState<Chat>()
@@ -30,6 +32,11 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, on
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [sources, setSources] = useState<Source[]>([])
+  const [selectedSources, setSelectedSources] = useState<string[]>([])
+  const [addingSources, setAddingSources] = useState(false)
+  const [skippedFiles, setSkippedFiles] = useState<{ name: string; reason: string }[]>([])
+  const { showToast } = useToast()
   const panelLayout = usePanelLayout()
   const studioStorageKey = `notebook.${notebook.id}.studio-panel`
   const [studioChoice, setStudioChoice] = useState<boolean | undefined>(() => {
@@ -52,7 +59,6 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, on
       if (items.length) {
         setChats(items)
         setChat(items[0])
-        void window.citadex.workspace.chatSourceSelection(items[0].id)
       } else {
         const created = await window.citadex.workspace.createChat(notebook.id)
         if (active) { setChats([created]); setChat(created) }
@@ -60,6 +66,62 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, on
     })
     return () => { active = false }
   }, [notebook.id])
+
+  useEffect(() => {
+    let active = true
+    const unsubscribe = window.citadex.library.onStateChange(updated => {
+      if (!updated.notebookIds.includes(notebook.id)) return
+      setSources(items => items.some(item => item.id === updated.id)
+        ? items.map(item => item.id === updated.id ? updated : item)
+        : [...items, updated])
+    })
+    void window.citadex.library.listNotebookSources(notebook.id).then(items => {
+      if (active) setSources(current => [...new Map([...items, ...current].map(item => [item.id, item])).values()])
+    })
+    return () => { active = false; unsubscribe() }
+  }, [notebook.id])
+
+  const chatId = chat?.id
+  useEffect(() => {
+    if (!chatId) return
+    let active = true
+    void window.citadex.workspace.chatSourceSelection(chatId).then(selection => { if (active) setSelectedSources(selection) })
+    return () => { active = false }
+  }, [chatId, sources.length])
+
+  function chooseChat(item: Chat) {
+    setChat(item)
+    setQuestion('')
+  }
+
+  async function changeSourceSelection(sourceId: string, checked: boolean) {
+    if (!chat) return
+    const next = checked ? [...selectedSources, sourceId] : selectedSources.filter(id => id !== sourceId)
+    setSelectedSources(next)
+    await window.citadex.workspace.setChatSourceSelection(chat.id, next)
+  }
+
+  async function importPaths(paths: string[]) {
+    if (!paths.length) return
+    const outcomes = await window.citadex.library.import(notebook.id, paths)
+    setSkippedFiles(outcomes.flatMap((outcome: SourceImportOutcome, index) => {
+      if (outcome.outcome === 'duplicate') showToast({ message: outcome.message ?? 'Already in your Library · added to this Notebook' })
+      if (outcome.outcome !== 'skipped' && outcome.outcome !== 'failed') return []
+      return [{ name: paths[index]?.split(/[\\/]/).pop() ?? 'Unknown file', reason: outcome.reason ?? 'Could not add this file.' }]
+    }))
+    setSources(items => {
+      const byId = new Map(items.map(item => [item.id, item]))
+      for (const outcome of outcomes) if (outcome.source && !byId.has(outcome.source.id)) byId.set(outcome.source.id, outcome.source)
+      return [...byId.values()]
+    })
+  }
+
+  async function browseFiles() { await importPaths(await window.citadex.library.browseFiles()) }
+  async function browseFolder() { await importPaths(await window.citadex.library.browseFolder()) }
+  async function retrySource(sourceId: string) {
+    const updated = await window.citadex.library.retry(sourceId)
+    setSources(items => items.map(item => item.id === updated.id ? updated : item))
+  }
 
   async function saveNotebookTitle() {
     if (!title.trim()) { setError('Enter a Notebook title'); return }
@@ -79,7 +141,6 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, on
     setChats(items => [created, ...items])
     setChat(created)
     setQuestion('')
-    void window.citadex.workspace.chatSourceSelection(created.id)
   }
 
   async function saveChatTitle() {
@@ -139,22 +200,27 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, on
         </div>
         <div role="log" aria-label="Chat messages" className="min-h-0 flex-1 overflow-y-auto">
           <div className={`mx-auto flex min-h-full w-full max-w-measure flex-col gap-4 ${question ? '' : 'justify-center'}`}>
-            {question ? <ChatMessage role="question" text={question} /> : <EmptyState icon="book" title="Start a Chat" action={<Button disabled variant="tonal">Add sources</Button>}>Add sources, then ask a question about them.</EmptyState>}
+            {question ? <ChatMessage role="question" text={question} /> : sources.length > 0 ? <p className="m-0 text-center text-body text-ink-muted">Ask a question about your Sources.</p> : <EmptyState icon="book" title="Start a Chat" action={<Button variant="tonal" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>Add sources, then ask a question about them.</EmptyState>}
           </div>
         </div>
         <div role="group" aria-label="Chat composer" className="mx-auto w-full max-w-measure shrink-0">
-          <Composer placeholder="Ask a question about your Sources" meta="0 sources" onSend={(text) => { void sendQuestion(text) }} onSettings={false} />
+          <Composer placeholder="Ask a question about your Sources" meta={`${selectedSources.length} ${selectedSources.length === 1 ? 'source' : 'sources'}`} onSend={(text) => { void sendQuestion(text) }} onSettings={false} />
         </div>
       </section>
-      <div className="order-2 flex min-h-0 min-w-0 flex-col min-panel-stack:order-1 min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)"><Panel title="Sources" side="left" width="100%" actions={<Button disabled size="sm">Add sources</Button>}>
-        <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection label="Notebook Sources"><p className="m-0 text-meta text-ink-muted">No Sources yet.</p></PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
-          <List aria-label="Chats">{chats.map(item => <ListRow key={item.id} title={item.title} onOpen={() => { setChat(item); setQuestion(''); void window.citadex.workspace.chatSourceSelection(item.id) }} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
+      <div className="order-2 flex min-h-0 min-w-0 flex-col min-panel-stack:order-1 min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)"><Panel title="Sources" side="left" width="100%" actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
+        <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection label="Notebook Sources">{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
+          <List aria-label="Chats">{chats.map(item => <ListRow key={item.id} title={item.title} onOpen={() => void chooseChat(item)} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
         </PanelSection>} />
       </Panel></div>
       <div className={`order-3 flex min-h-0 min-w-0 flex-col ${studioCollapsed ? 'min-panel-stack:w-(--panel-rail) min-panel-stack:flex-none' : 'min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)'}`}><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection label="Studio tools"><p className="m-0 text-meta text-ink-muted">Studio tools arrive soon.</p></PanelSection>
       </Panel></div>
     </main>
+    {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>
+      <Dropzone accept=".pdf,.docx,.pptx,.xlsx" hint="PDF, DOCX, PPTX or XLSX" onFiles={files => { void importPaths(files.map(file => window.citadex.library.getPathForFile(file))) }} />
+      <div className="flex flex-wrap gap-2"><Button variant="tonal" onClick={() => void browseFiles()}>Browse files</Button><Button variant="tonal" onClick={() => void browseFolder()}>Browse folder</Button></div>
+      {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
+    </Dialog>}
     {renaming && <Dialog open title="Rename Notebook" onClose={saving ? undefined : () => setRenaming(false)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setRenaming(false)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNotebookTitle()}>Save notebook</Button>
@@ -168,4 +234,8 @@ export function NotebookScreen({ notebook: initialNotebook, onBack, onRename, on
     {chatToDelete && <Dialog open title="Move Chat to Trash" onClose={() => setChatToDelete(undefined)} footer={<><Button variant="ghost" onClick={() => setChatToDelete(undefined)}>Cancel</Button><Button variant="danger" onClick={() => void deleteChat(chatToDelete)}>Move to Trash</Button></>}><p className="m-0 text-body">This Chat will stay in Trash for 30 days.</p></Dialog>}
     {confirmDelete && <Dialog open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </div>
+}
+
+export function NotebookScreen(props: NotebookScreenProps) {
+  return <ToastProvider><NotebookView {...props} /></ToastProvider>
 }

@@ -1,9 +1,12 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
   library: {
     import: (notebookId, filePaths) => ipcRenderer.invoke(libraryChannels.import, notebookId, filePaths),
+    browseFiles: () => ipcRenderer.invoke(libraryChannels.browseFiles),
+    browseFolder: () => ipcRenderer.invoke(libraryChannels.browseFolder),
+    getPathForFile: (file) => webUtils.getPathForFile(file),
     listNotebookSources: (notebookId) => ipcRenderer.invoke(libraryChannels.listNotebookSources, notebookId),
     retry: (sourceId) => ipcRenderer.invoke(libraryChannels.retry, sourceId),
     onStateChange: (listener) => {

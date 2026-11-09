@@ -86,9 +86,10 @@ export interface Chat {
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 export type SourceState = 'queued' | 'reading' | 'ready' | 'failed'
 export interface Source {
-  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
+  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'; progress?: { current: number; total: number }
   parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
+export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
 
 export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
@@ -132,9 +133,12 @@ export interface Workspace {
 export interface Citadex {
   library: {
     import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
+    browseFiles(): Promise<string[]>
+    browseFolder(): Promise<string[]>
+    getPathForFile(file: File): string
     listNotebookSources(notebookId: string): Promise<Source[]>
     retry(sourceId: string): Promise<Source>
-    onStateChange(listener: (source: Source) => void): () => void
+    onStateChange(listener: (source: SourceStateChange) => void): () => void
   }
   workspace: {
     create(input: NotebookInput): Promise<Notebook>
@@ -192,6 +196,8 @@ export const settingsChannels = {
 
 export const libraryChannels = {
   import: 'library:import',
+  browseFiles: 'library:browse-files',
+  browseFolder: 'library:browse-folder',
   listNotebookSources: 'library:list-notebook-sources',
   retry: 'library:retry',
   stateChanged: 'library:state-changed',

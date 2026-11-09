@@ -1,14 +1,22 @@
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
 import type { Library } from './library'
+import { join } from 'node:path'
+
+export interface LibraryFileDialogs {
+  showOpenDialog(options: { properties: ('openFile' | 'multiSelections' | 'openDirectory')[]; filters?: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePaths: string[] }>
+}
+export interface DirectoryReader {
+  readdirSync(path: string, options: { withFileTypes: true }): { name: string; isDirectory(): boolean; isFile(): boolean }[]
+}
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void
 }
 
-export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library): void {
+export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, dialogs: LibraryFileDialogs, directories: DirectoryReader): void {
   ipcMain.handle(libraryChannels.import, (_event, notebookId, filePaths) => {
     if (typeof notebookId !== 'string' || !Array.isArray(filePaths) || filePaths.some(path => typeof path !== 'string')) throw new TypeError('Notebook id and file paths must be strings')
-    return library.import(notebookId, filePaths)
+    return library.intake(notebookId, filePaths)
   })
   ipcMain.handle(libraryChannels.listNotebookSources, (_event, notebookId) => {
     if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string')
@@ -17,6 +25,27 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library):
   ipcMain.handle(libraryChannels.retry, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
     return library.retry(sourceId)
+  })
+  ipcMain.handle(libraryChannels.browseFiles, (_event, ...args) => {
+    if (args.length) throw new TypeError('File dialog does not accept arguments')
+    return dialogs.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Supported files', extensions: ['pdf', 'docx', 'pptx', 'xlsx'] }] })
+      .then(result => result.canceled ? [] : result.filePaths)
+  })
+  ipcMain.handle(libraryChannels.browseFolder, (_event, ...args) => {
+    if (args.length) throw new TypeError('Folder dialog does not accept arguments')
+    return dialogs.showOpenDialog({ properties: ['openDirectory'] }).then(result => {
+      if (result.canceled) return []
+      const files: string[] = []
+      const visit = (directory: string) => {
+        for (const entry of directories.readdirSync(directory, { withFileTypes: true })) {
+          const path = join(directory, entry.name)
+          if (entry.isDirectory()) visit(path)
+          else if (entry.isFile()) files.push(path)
+        }
+      }
+      for (const directory of result.filePaths) visit(directory)
+      return files.sort((a, b) => a.localeCompare(b))
+    })
   })
 }
 

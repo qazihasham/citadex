@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
+import type { SourceStateChange } from '../shared/citadex'
 
 export type SourceState = 'queued' | 'reading' | 'ready' | 'failed'
 export interface Source {
@@ -17,6 +18,7 @@ export interface LibraryParser {
 }
 export interface Library {
   import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
+  intake(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
   listNotebookSources(notebookId: string): Source[]
   retry(sourceId: string): Promise<Source>
 }
@@ -26,7 +28,7 @@ export interface LibraryOptions {
   parser: LibraryParser
   createId?: () => string
   now?: () => Date
-  onStateChange?: (source: Source) => void
+  onStateChange?: (source: SourceStateChange) => void
 }
 
 const supported = new Set(['.pdf', '.docx', '.pptx', '.xlsx'])
@@ -47,8 +49,12 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   function changeState(id: string, state: SourceState, error: string | null = null): Source {
     database.run('UPDATE sources SET state = ?, error = ? WHERE id = ?', state, error, id)
     const source = get(id)
-    options.onStateChange?.(source)
+    emitStateChange(source)
     return source
+  }
+  function emitStateChange(source: Source): void {
+    const notebookIds = database.all('SELECT notebook_id FROM notebook_sources WHERE source_id = ? ORDER BY notebook_id', source.id).map(row => row.notebook_id as string)
+    options.onStateChange?.({ ...source, notebookIds })
   }
   function savePassages(sourceId: string, result: DoclingResult): Source {
     const prior = get(sourceId)
@@ -87,8 +93,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       options.workspace.selectNewSourceInAllChats(notebookId, sourceId)
     }
   }
-  return {
-    async import(notebookId, filePaths) {
+  function intake(notebookId: string, filePaths: string[]): { outcomes: SourceImportOutcome[]; reading: Promise<void> } {
       const outcomes: SourceImportOutcome[] = []
       const pending: Source[] = []
       for (const filePath of filePaths) {
@@ -102,6 +107,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
           if (duplicate) {
             const source = mapSource(duplicate)
             link(notebookId, source.id)
+            emitStateChange(source)
             outcomes.push({ outcome: 'duplicate', source, message: 'Already in your Library · added to this Notebook' })
             continue
           }
@@ -111,15 +117,23 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
           copyFileSync(filePath, storedPath)
           const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
           database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created)
-          options.onStateChange?.(source)
           link(notebookId, source.id)
+          emitStateChange(source)
           pending.push(source)
           outcomes.push({ outcome: 'added', source })
         } catch (error) {
           outcomes.push({ outcome: 'failed', reason: error instanceof Error ? error.message : String(error) })
         }
       }
-      await read(pending)
+      return { outcomes, reading: read(pending) }
+  }
+  return {
+    async intake(notebookId, filePaths) {
+      return intake(notebookId, filePaths).outcomes
+    },
+    async import(notebookId, filePaths) {
+      const { outcomes, reading } = intake(notebookId, filePaths)
+      await reading
       for (const outcome of outcomes) if (outcome.source) {
         outcome.source = get(outcome.source.id)
         if (outcome.outcome === 'added' && outcome.source.state === 'failed') {

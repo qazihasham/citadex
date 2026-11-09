@@ -1,5 +1,5 @@
-import { app, BrowserWindow, ipcMain, protocol } from 'electron'
-import { createReadStream, mkdirSync, statSync } from 'node:fs'
+import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
+import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
@@ -65,7 +65,7 @@ void app.whenReady().then(async () => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },
   })
-  registerLibraryHandlers(ipcMain, library)
+  registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options) }, { readdirSync })
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerRolesHandlers(ipcMain, lineUp)

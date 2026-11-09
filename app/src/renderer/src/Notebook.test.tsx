@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
-import type { Chat, Notebook } from '../../shared/citadex'
+import type { Chat, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 
 afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.style.removeProperty('--breakpoint-panel-stack'); document.documentElement.style.removeProperty('--breakpoint-panel-expanded'); vi.unstubAllGlobals() })
@@ -12,6 +12,12 @@ const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: nul
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
 let stackMedia: EventTarget & { matches: boolean; media: string }
 let expandedMedia: EventTarget & { matches: boolean; media: string }
+let notebookSources: Source[]
+let selectedSources: string[]
+let stateListener: ((source: SourceStateChange) => void) | undefined
+let libraryImport: ReturnType<typeof vi.fn>
+let browseFiles: ReturnType<typeof vi.fn>
+let browseFolder: ReturnType<typeof vi.fn>
 
 function setViewport(width: number) {
   act(() => {
@@ -29,9 +35,20 @@ beforeEach(() => {
   expandedMedia = Object.assign(new EventTarget(), { matches: false, media: '(width < 1280px)' })
   vi.stubGlobal('matchMedia', vi.fn((query: string) => query === expandedMedia.media ? expandedMedia : stackMedia))
   const firstChat = chat('chat-1', 'Latest Chat')
-  vi.stubGlobal('citadex', { workspace: {
+  notebookSources = []
+  selectedSources = []
+  stateListener = undefined
+  libraryImport = vi.fn(async () => [] as SourceImportOutcome[])
+  browseFiles = vi.fn(async () => ['D:/papers/selected.pdf'])
+  browseFolder = vi.fn(async () => ['D:/papers/nested/selected.docx'])
+  vi.stubGlobal('citadex', { library: {
+    import: libraryImport, browseFiles, browseFolder,
+    getPathForFile: (file: File) => `D:/dropped/${file.name}`,
+    listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
+    onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
+  }, workspace: {
     listChats: vi.fn(async () => [firstChat]), createChat: vi.fn(async () => chat('chat-2', 'New chat')),
-    chatSourceSelection: vi.fn(async () => []), setFirstQuestion: vi.fn(async (_id: string, question: string) => chat('chat-1', question)),
+    chatSourceSelection: vi.fn(async () => selectedSources), setChatSourceSelection: vi.fn(async (_id: string, ids: string[]) => { selectedSources = ids }), setFirstQuestion: vi.fn(async (_id: string, question: string) => chat('chat-1', question)),
     renameChat: vi.fn(async (id: string, input: { title: string }) => chat(id, input.title)), deleteChat: vi.fn(async () => {}),
     rename: vi.fn(async (_id: string, input: { title: string }) => ({ ...notebook, title: input.title })), deleteNotebook: vi.fn(async () => {}),
   } })
@@ -47,8 +64,8 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(screen.getAllByText('Latest Chat')).toHaveLength(2)
   expect(screen.getByText('Add sources, then ask a question about them.')).toBeDefined()
   const sources = screen.getByRole('region', { name: 'Sources' })
-  const addSources = within(sources).getByRole('button', { name: 'Add sources' })
-  expect(addSources.hasAttribute('disabled')).toBe(true)
+  const addSources = within(sources).getAllByRole('button', { name: 'Add sources' })[0]
+  expect(addSources.hasAttribute('disabled')).toBe(false)
   expect(addSources.closest('section')).toBe(sources)
   const sourceSelection = within(sources).getByRole('region', { name: 'Notebook Sources' })
   expect(sourceSelection.textContent).toBe('No Sources yet.')
@@ -59,6 +76,115 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(within(studio).queryByRole('button', { name: 'Explore Studio' })).toBeNull()
   expect(within(screen.getByRole('region', { name: 'Chat' })).queryByRole('button', { name: /Back/ })).toBeNull()
   expect(screen.getByRole('button', { name: 'Back to Home' })).toBeDefined()
+})
+
+const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', ...overrides })
+
+test.each(['queued', 'ready'] as const)('an empty Chat with %s Sources shows the question hint without Add sources', async (state) => {
+  notebookSources = [source({ state })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('group', { name: 'Methods' })
+  const chat = screen.getByRole('region', { name: 'Chat' })
+  expect(within(chat).getByText('Ask a question about your Sources.')).toBeDefined()
+  expect(within(chat).queryByText('Add sources, then ask a question about them.')).toBeNull()
+  expect(within(chat).queryByRole('heading', { name: 'Start a Chat' })).toBeNull()
+  expect(within(chat).queryByRole('button', { name: 'Add sources' })).toBeNull()
+})
+
+test('adds and selects new Sources from events before import returns, and ignores other Notebooks', async () => {
+  const user = userEvent.setup()
+  let finishIntake!: (outcomes: SourceImportOutcome[]) => void
+  libraryImport.mockReturnValue(new Promise<SourceImportOutcome[]>(resolve => { finishIntake = resolve }))
+  let finishInitialList!: (sources: Source[]) => void
+  vi.mocked(window.citadex.library.listNotebookSources).mockReturnValueOnce(new Promise<Source[]>(resolve => { finishInitialList = resolve }))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('heading', { name: 'Latest Chat' })
+  await user.click(within(screen.getByRole('region', { name: 'Sources' })).getByRole('button', { name: 'Add sources' }))
+  const sheet = screen.getByRole('dialog', { name: 'Add sources' })
+  await user.click(within(sheet).getByRole('button', { name: 'Browse files' }))
+  await waitFor(() => expect(libraryImport).toHaveBeenCalled())
+  await user.click(within(sheet).getByRole('button', { name: 'Done' }))
+
+  act(() => stateListener?.({ ...source({ state: 'queued' }), notebookIds: ['another-notebook'] }))
+  expect(screen.queryByRole('group', { name: 'Methods' })).toBeNull()
+  selectedSources = ['source-1']
+  act(() => stateListener?.({ ...source({ state: 'queued' }), notebookIds: [notebook.id] }))
+  const row = await screen.findByRole('group', { name: 'Methods' })
+  expect(within(row).getByText('Queued')).toBeDefined()
+  const checkbox = within(row).getByRole('checkbox', { name: 'Include Methods' })
+  await waitFor(() => expect(checkbox.getAttribute('aria-checked')).toBe('true'))
+  expect(checkbox.hasAttribute('disabled')).toBe(true)
+  expect(screen.getByText('1 source')).toBeDefined()
+  await act(async () => { finishInitialList([]) })
+  expect(screen.getByRole('group', { name: 'Methods' })).toBe(row)
+
+  act(() => stateListener?.({ ...source({ state: 'reading' }), notebookIds: [notebook.id] }))
+  expect(within(row).getByText('Reading')).toBeDefined()
+  act(() => stateListener?.({ ...source(), notebookIds: [notebook.id] }))
+  act(() => stateListener?.({ ...source({ title: 'Unrelated update' }), notebookIds: ['another-notebook'] }))
+  await act(async () => { finishIntake([{ outcome: 'added', source: source({ state: 'queued' }) }]) })
+  expect(screen.getAllByRole('group', { name: 'Methods' })).toHaveLength(1)
+  expect(screen.queryByRole('group', { name: 'Unrelated update' })).toBeNull()
+  expect(within(row).queryByText('Queued')).toBeNull()
+  expect(within(row).queryByText('Reading')).toBeNull()
+  expect(within(row).getByRole('checkbox', { name: 'Include Methods' }).hasAttribute('disabled')).toBe(false)
+})
+
+test('adds Sources from dropped and browsed files, shows skipped reasons and duplicate confirmation', async () => {
+  const user = userEvent.setup()
+  libraryImport.mockImplementation(async (_notebookId: string, paths: string[]) => {
+    if (paths[0]?.endsWith('selected.pdf')) {
+      notebookSources = [source()]
+      selectedSources = ['source-1']
+      return [{ outcome: 'added', source: source() }]
+    }
+    return [
+      { outcome: 'skipped', reason: 'Not a supported file type' },
+      { outcome: 'duplicate', source: source(), message: 'Already in your Library · added to this Notebook' },
+    ]
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(within(screen.getByRole('region', { name: 'Sources' })).getAllByRole('button', { name: 'Add sources' })[0])
+  const sheet = screen.getByRole('dialog', { name: 'Add sources' })
+  expect(within(sheet).getByText('PDF, DOCX, PPTX or XLSX')).toBeDefined()
+  expect(within(sheet).getByRole('button', { name: 'Browse files' })).toBeDefined()
+  expect(within(sheet).getByRole('button', { name: 'Browse folder' })).toBeDefined()
+  fireEvent.drop(within(sheet).getByRole('button', { name: /Drag and drop your files/ }), { dataTransfer: { files: [new File(['pdf'], 'selected.pdf', { type: 'application/pdf' })] } })
+  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/dropped/selected.pdf']))
+  await user.click(within(sheet).getByRole('button', { name: 'Browse files' }))
+  await waitFor(() => expect(browseFiles).toHaveBeenCalledOnce())
+  await user.click(within(sheet).getByRole('button', { name: 'Browse folder' }))
+  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/papers/nested/selected.docx']))
+  expect(within(sheet).getByRole('alert').textContent).toContain('Not a supported file type')
+  expect(await screen.findByText('Already in your Library · added to this Notebook')).toBeDefined()
+  await user.click(within(sheet).getByRole('button', { name: 'Done' }))
+  expect(screen.queryByRole('dialog', { name: 'Add sources' })).toBeNull()
+  expect(await screen.findByRole('group', { name: 'Methods' })).toBeDefined()
+  expect(screen.getByText('1 source')).toBeDefined()
+  expect(browseFolder).toHaveBeenCalledOnce()
+})
+
+test('shows live Source states, retries failed Sources and saves Chat Source selection', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ state: 'queued' })]
+  selectedSources = []
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await screen.findByRole('group', { name: 'Methods' })
+  const checkbox = within(row).getByRole('checkbox', { name: 'Include Methods' })
+  expect(checkbox.hasAttribute('disabled')).toBe(true)
+  act(() => stateListener?.({ ...source({ state: 'reading' }), notebookIds: [notebook.id] }))
+  expect(within(row).getByText('Reading')).toBeDefined()
+  act(() => stateListener?.({ ...source({ state: 'failed', error: 'Could not read this Source.' }), notebookIds: [notebook.id] }))
+  expect(within(row).getByText('Could not read this Source.')).toBeDefined()
+  await user.click(within(row).getByRole('button', { name: 'Retry Methods' }))
+  expect(window.citadex.library.retry).toHaveBeenCalledWith('source-1')
+  notebookSources = [source({ state: 'ready' })]
+  act(() => stateListener?.({ ...source({ state: 'ready' }), notebookIds: [notebook.id] }))
+  const readyRow = await screen.findByRole('group', { name: 'Methods' })
+  const readyCheckbox = within(readyRow).getByRole('checkbox', { name: 'Include Methods' })
+  await user.click(readyCheckbox)
+  await waitFor(() => expect(window.citadex.workspace.setChatSourceSelection).toHaveBeenCalledWith('chat-1', ['source-1']))
+  expect(screen.getByText('1 source')).toBeDefined()
 })
 
 test.each([900, 1279])('starts Studio in its 56px rail at %ipx so the Chat keeps the remaining width', async (width) => {

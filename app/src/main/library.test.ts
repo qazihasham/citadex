@@ -4,11 +4,58 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { openDatabase } from './database'
 import { createLibrary } from './library'
+import type { SourceImportOutcome, SourceStateChange } from '../shared/citadex'
 import { createWorkspace } from './workspace'
 
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
 function temporaryDirectory() { const path = mkdtempSync(join(tmpdir(), 'citadex-library-')); directories.push(path); return path }
+
+test('intake returns copy outcomes before reading finishes and events identify every linked Notebook', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  let finishReading!: () => void
+  const reading = new Promise<void>(resolve => { finishReading = resolve })
+  let reportReady!: () => void
+  const ready = new Promise<void>(resolve => { reportReady = resolve })
+  try {
+    let id = 0
+    const workspace = createWorkspace(db, () => `notebook-${++id}`)
+    const first = workspace.create('First')
+    const second = workspace.create('Second')
+    const chat = workspace.createChat(first.id)
+    const file = join(root, 'paper.pdf')
+    const unsupported = join(root, 'notes.txt')
+    writeFileSync(file, 'paper bytes')
+    writeFileSync(unsupported, 'notes')
+    const events: SourceStateChange[] = []
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: () => 'source-1',
+      parser: { readBatch: async (items, onResult) => {
+        await reading
+        onResult(items[0].id, { parserTitle: 'Methods', propertyTitle: null, passages: [] })
+      } },
+      onStateChange: event => {
+        events.push(event)
+        if (event.state === 'queued') expect(workspace.chatSourceSelection(chat.id)).toEqual(['source-1'])
+        if (event.state === 'ready') reportReady()
+      },
+    })
+    let outcomes: SourceImportOutcome[] | undefined
+    void library.intake(first.id, [file, unsupported, file]).then(result => { outcomes = result })
+    await expect.poll(() => outcomes).toMatchObject([
+      { outcome: 'added', source: { id: 'source-1', state: 'queued' } },
+      { outcome: 'skipped', reason: 'Not a supported file type' },
+      { outcome: 'duplicate', source: { id: 'source-1' } },
+    ])
+    expect(events[0]).toMatchObject({ id: 'source-1', state: 'queued', notebookIds: [first.id] })
+    expect(library.listNotebookSources(first.id)).toMatchObject([{ id: 'source-1', state: 'reading' }])
+    await library.intake(second.id, [file])
+    finishReading()
+    await ready
+    expect(events.at(-1)).toMatchObject({ id: 'source-1', state: 'ready', title: 'Methods', notebookIds: [first.id, second.id] })
+  } finally { finishReading(); db.close() }
+})
 
 test('imports supported files unchanged, skips other types and deduplicates by content across Notebooks', async () => {
   const root = temporaryDirectory()
