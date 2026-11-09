@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 14 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 15 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -61,14 +61,14 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 14 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 15 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
   expect(reopened.get('PRAGMA journal_mode')).toEqual({ journal_mode: 'wal' })
 })
 
-test('migration 14 preserves existing Source passages, Notebook membership and Chat selection', () => {
+test('migration 15 preserves existing Source passages, Notebook membership and Chat selection', () => {
   const { database, path } = openTemporaryDatabase()
   database.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('notebook', 'Research', 'now', 'now')")
   database.run("INSERT INTO chats (id, notebook_id, title, created, last_activity) VALUES ('chat', 'notebook', 'Chat', 'now', 'now')")
@@ -76,7 +76,7 @@ test('migration 14 preserves existing Source passages, Notebook membership and C
   database.run("INSERT INTO notebook_sources (notebook_id, source_id) VALUES ('notebook', 'source')")
   database.run("INSERT INTO chat_sources (chat_id, source_id) VALUES ('chat', 'source')")
   database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('passage', 'source', 'page', 1, 'Saved evidence')")
-  // Replay migration 14 with populated Sources and their dependent rows.
+  // Replay migration 15 with populated Sources and their dependent rows.
   database.run('PRAGMA user_version = 13')
   database.close()
   databases.splice(databases.indexOf(database), 1)
@@ -89,4 +89,9 @@ test('migration 14 preserves existing Source passages, Notebook membership and C
   expect(reopened.get('SELECT source_id FROM chat_sources WHERE chat_id = ?', 'chat')).toEqual({ source_id: 'source' })
   expect(reopened.all('PRAGMA foreign_key_check')).toEqual([])
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
+})
+
+test('Sources store an AI title independently from parser titles', () => {
+  const { database } = openTemporaryDatabase()
+  expect(database.all('PRAGMA table_info(sources)').map(row => row.name)).toContain('ai_title')
 })

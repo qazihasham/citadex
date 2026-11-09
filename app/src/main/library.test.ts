@@ -7,6 +7,8 @@ import { openDatabase } from './database'
 import { createLibrary } from './library'
 import type { SourceImportOutcome, SourceStateChange } from '../shared/citadex'
 import { createWorkspace } from './workspace'
+import type { Engine, EngineScheduler } from './engine-scheduler'
+import type { LlamaChatRequest, LlamaServer } from './llama-server'
 
 vi.mock('node:fs', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs')>()
@@ -408,6 +410,162 @@ test('Source title uses the user title first and clearing it falls back to the p
     expect(library.rename('source-1', '').title).toBe('Parser title')
     expect(activity).toEqual([notebook.id, notebook.id])
     expect(db.get('SELECT original_filename FROM sources WHERE id = ?', 'source-1')).toEqual({ original_filename: 'paper.pdf' })
+  } finally { db.close() }
+})
+
+test('AI Source titles require a verbatim match in the first two pages and run once per read batch', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const searchNotebook = workspace.create('Search target')
+    const files = ['accepted.pdf', 'paraphrase.pdf', 'case.pdf', 'later.pdf', 'user.pdf'].map(name => join(root, name))
+    for (const file of files) writeFileSync(file, file)
+    const pageText = ['Multi-\nmodal   Retrieval', 'Exact Case Title', 'Third Page Title', 'No title on these pages', 'User Chosen Title']
+    const proposals = ['Multimodal Retrieval', 'A paraphrase title', 'exact case title', 'Later Page Title', 'User Chosen Title']
+    let call = 0
+    const fakeChat = vi.fn(async (request: LlamaChatRequest) => ({ json: { title: proposals[call++] }, responseText: request.messages.map(message => message.content).join('\n') }))
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: fakeChat } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine)) } as unknown as Pick<EngineScheduler, 'run'>
+    const events: SourceStateChange[] = []
+    let number = 0
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: () => `source-${++number}`,
+      parser: { readBatch: async (items, onResult) => items.forEach((item, index) => onResult(item.id, { parserTitle: `Parser ${index + 1}`, propertyTitle: null, passages: [
+        { locationType: 'page', locationNumber: 1, text: pageText[index] },
+        { locationType: 'page', locationNumber: 2, text: 'Second page content' },
+        { locationType: 'page', locationNumber: 3, text: 'Third Page Title' },
+      ] })) },
+      titler: { scheduler: fakeScheduler, engine: fakeEngine }, onStateChange: event => events.push(event),
+    })
+    const imported = await library.import(notebook.id, files)
+
+    expect(fakeScheduler.run).toHaveBeenCalledOnce()
+    expect(fakeChat).toHaveBeenCalledTimes(files.length)
+    expect(imported.map(item => item.source?.title)).toEqual(['Multimodal Retrieval', 'Parser 2', 'Parser 3', 'Parser 4', 'User Chosen Title'])
+    expect(imported[0].source?.aiTitle).toBe('Multimodal Retrieval')
+    expect(imported[1].source?.aiTitle).toBeNull()
+    expect(imported[2].source?.aiTitle).toBeNull()
+    expect(imported[3].source?.aiTitle).toBeNull()
+    expect(imported[4].source?.aiTitle).toBe('User Chosen Title')
+    expect(db.get('SELECT title FROM sources WHERE id = ?', imported[0].source!.id)).toEqual({ title: 'Multimodal Retrieval' })
+    expect(library.searchLibrary(searchNotebook.id, 'Multimodal')).toMatchObject([{ id: imported[0].source!.id, title: 'Multimodal Retrieval' }])
+    expect(events.some(event => event.id === imported[0].source!.id && event.aiTitle === 'Multimodal Retrieval')).toBe(true)
+    expect(fakeChat.mock.calls[0][0]).toMatchObject({ temperature: 0, max_tokens: 128, response_format: { type: 'json_schema' } })
+  } finally { db.close() }
+})
+
+test.each([
+  { label: 'Review', printedTitle: 'Large Language Models for Wearable Sensor-Based ...', parserTitle: 'Large Language Models for Wearable Sensor-Based ...' },
+  { label: 'Perspective', printedTitle: 'From Sensing to Sense-Making: ...', parserTitle: 'Perspective' },
+])('AI Source titles exclude the $label label printed above the title', async ({ label, printedTitle, parserTitle }) => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'labelled.pdf')
+    writeFileSync(file, label)
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: vi.fn(async () => ({ json: { title: `${label} ${printedTitle}` } })) } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine)) } as unknown as Pick<EngineScheduler, 'run'>
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: `${label}\n${printedTitle}` }] })) },
+      titler: { scheduler: fakeScheduler, engine: fakeEngine },
+    })
+
+    const imported = await library.import(notebook.id, [file])
+
+    expect(imported[0]).toMatchObject({ outcome: 'added', source: { state: 'ready', title: printedTitle, aiTitle: printedTitle } })
+  } finally { db.close() }
+})
+
+test('AI title generation starts after indexing and only titles Ready Sources', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const files = ['ready.pdf', 'failed.pdf'].map(name => join(root, name))
+    for (const file of files) writeFileSync(file, file)
+    const fakeChat = vi.fn(async () => ({ json: { title: 'Printed title' } }))
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: fakeChat } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    let statesWhenTitling: string[] = []
+    const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => {
+      statesWhenTitling = library.listNotebookSources(notebook.id).map(source => source.state)
+      return work.execute(fakeEngine)
+    }) } as unknown as Pick<EngineScheduler, 'run'>
+    let indexed = 0
+    let nextId = 0
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: () => `source-${++nextId}`,
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: 'Parser fallback', propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'Printed title' }] })) },
+      retriever: { indexSource: async () => { if (++indexed === 2) throw new Error('Embedding failed') } },
+      titler: { scheduler: fakeScheduler, engine: fakeEngine },
+    })
+
+    const imported = await library.import(notebook.id, files)
+
+    expect(statesWhenTitling).toEqual(['ready', 'failed'])
+    expect(fakeScheduler.run).toHaveBeenCalledOnce()
+    expect(fakeChat).toHaveBeenCalledOnce()
+    expect(imported).toMatchObject([
+      { outcome: 'added', source: { state: 'ready', title: 'Printed title' } },
+      { outcome: 'failed', source: { state: 'failed', title: 'Parser fallback', aiTitle: null } },
+    ])
+  } finally { db.close() }
+})
+
+test('invalid or failed AI title replies leave Sources Ready with their parser title', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    const notebook = workspace.create('Research')
+    const first = join(root, 'invalid.pdf')
+    const second = join(root, 'failed.pdf')
+    writeFileSync(first, 'invalid')
+    writeFileSync(second, 'failed')
+    let call = 0
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: vi.fn(async () => {
+      if (call++ === 0) return { json: { title: 42 } }
+      throw new Error('Model unavailable')
+    }) } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine)) } as unknown as Pick<EngineScheduler, 'run'>
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: 'Parser fallback', propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'Printed title' }] })) },
+      titler: { scheduler: fakeScheduler, engine: fakeEngine }, createId: (() => { let id = 0; return () => `source-${++id}` })(),
+    })
+
+    const imported = await library.import(notebook.id, [first, second])
+
+    expect(imported.map(item => item.source)).toMatchObject([{ title: 'Parser fallback', state: 'ready', aiTitle: null }, { title: 'Parser fallback', state: 'ready', aiTitle: null }])
+    expect(fakeScheduler.run).toHaveBeenCalledOnce()
+  } finally { db.close() }
+})
+
+test('AI title never replaces a user title', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    const notebook = workspace.create('Research')
+    const file = join(root, 'user-title.pdf')
+    writeFileSync(file, 'source')
+    const createId = () => 'source'
+    const parser = { readBatch: async (_items: { id: string }[], onResult: (id: string, result: { parserTitle: string; propertyTitle: null; passages: { locationType: 'page'; locationNumber: number; text: string }[] }) => void) => onResult('source', { parserTitle: 'Parser title', propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'AI title printed here' }] }) }
+    const firstLibrary = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser, createId })
+    await firstLibrary.import(notebook.id, [file])
+    firstLibrary.rename('source', 'My chosen title')
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: vi.fn(async () => ({ json: { title: 'AI title' } })) } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine)) } as unknown as Pick<EngineScheduler, 'run'>
+    const library = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser, createId, titler: { scheduler: fakeScheduler, engine: fakeEngine } })
+
+    await library.retry('source')
+
+    expect(library.listNotebookSources(notebook.id)[0]).toMatchObject({ title: 'My chosen title', userTitle: 'My chosen title', aiTitle: 'AI title' })
   } finally { db.close() }
 })
 

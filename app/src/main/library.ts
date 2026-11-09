@@ -5,13 +5,15 @@ import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
 import type { SourceStateChange } from '../shared/citadex'
 import type { Retriever } from './retrieval'
+import type { Engine, EngineScheduler } from './engine-scheduler'
+import type { LlamaChatResponse, LlamaServer } from './llama-server'
 
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
   notebookOnly: boolean; fileSize: number; modifiedTime: number; changedOnDisk: boolean; missingOnDisk: boolean
   userTitle: string | null
-  parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
+  aiTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
 export interface SourceImportOutcome {
   outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string
@@ -47,6 +49,7 @@ export interface LibraryOptions {
   createId?: () => string
   now?: () => Date
   onStateChange?: (source: SourceStateChange) => void
+  titler?: { scheduler: Pick<EngineScheduler, 'run'>; engine: Engine & Pick<LlamaServer, 'chat'> }
 }
 
 const supported = new Set(['.pdf', '.docx', '.pptx', '.xlsx'])
@@ -56,17 +59,18 @@ function mapSource(row: Record<string, unknown>): Source {
   const parserTitle = row.parser_title as string | null
   const propertyTitle = row.property_title as string | null
   const userTitle = row.user_title as string | null
+  const aiTitle = row.ai_title as string | null
   const storedPath = row.stored_path as string
   const notebookOnly = row.notebook_only === 1
   const changedOnDisk = false
-  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, parserTitle, propertyTitle, title: userTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
+  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
 }
 
 export function createLibrary(database: AppDatabase, options: LibraryOptions): Library {
   const createId = options.createId ?? randomUUID
   const now = options.now ?? (() => new Date())
   const diskStates = new Map<string, Pick<Source, 'changedOnDisk' | 'missingOnDisk'>>()
-  const select = 'SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time FROM sources'
+  const select = 'SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time FROM sources'
   function get(id: string): Source {
     const row = database.get(`${select} WHERE id = ?`, id)
     if (!row) throw new Error('Source not found')
@@ -102,13 +106,55 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   }
   function savePassages(sourceId: string, result: DoclingResult): Source {
     const prior = get(sourceId)
-    const title = result.parserTitle?.trim() || result.propertyTitle?.trim() || basename(prior.originalFilename, extname(prior.originalFilename))
+    const title = prior.userTitle?.trim() || result.parserTitle?.trim() || result.propertyTitle?.trim() || basename(prior.originalFilename, extname(prior.originalFilename))
     database.transaction(() => {
       database.run('DELETE FROM passages WHERE source_id = ?', sourceId)
-      database.run('UPDATE sources SET parser_title = ?, property_title = ?, title = ? WHERE id = ?', result.parserTitle, result.propertyTitle, title, sourceId)
+      database.run('UPDATE sources SET ai_title = NULL, parser_title = ?, property_title = ?, title = ? WHERE id = ?', result.parserTitle, result.propertyTitle, title, sourceId)
       for (const passage of result.passages) insertPassage(sourceId, passage)
     })
     return get(sourceId)
+  }
+  function titleText(source: Source): string {
+    const locationTypes = source.type === 'docx' ? ['document'] : ['page', 'slide', 'sheet']
+    const passages = database.all(`SELECT text FROM passages WHERE source_id = ? AND location_type IN (${locationTypes.map(() => '?').join(', ')}) AND (${source.type === 'docx' ? '1 = 1' : 'location_number IN (1, 2)'}) ORDER BY location_number, rowid`, source.id, ...locationTypes)
+    return passages.map(row => row.text as string).join('\n').slice(0, 6000)
+  }
+  function normalizedTitleText(value: string): string {
+    return value.replace(/-\r?\n\s*/g, '').replace(/\s+/g, ' ').trim()
+  }
+  async function suggestTitles(sources: Source[]): Promise<void> {
+    const titler = options.titler
+    if (!titler || sources.length === 0) return
+    try { await titler.scheduler.run({
+      engine: titler.engine,
+      execute: async engine => {
+        for (const prior of sources) {
+          try {
+            const text = titleText(prior).slice(0, 6000)
+            const response: LlamaChatResponse = await engine.chat({
+              messages: [
+                { role: 'system', content: 'Copy the document title exactly as printed in the supplied text. Do not include article-type or section labels printed near the title (Review, Perspective, Article, Original Research, Research Article, Editorial, Commentary, Brief Report, Open Access), or journal names. If no title is clearly printed there, return null.' },
+                { role: 'user', content: text },
+              ],
+              temperature: 0,
+              max_tokens: 128,
+              response_format: { type: 'json_schema', json_schema: { name: 'source_title', strict: true, schema: { type: 'object', additionalProperties: false, required: ['title'], properties: { title: { type: ['string', 'null'] } } } } },
+            })
+            const proposal = response.json && typeof response.json === 'object' && 'title' in response.json && typeof response.json.title === 'string' ? response.json.title : null
+            let acceptedProposal = typeof proposal === 'string' ? proposal.trim() : ''
+            const normalizedProposal = normalizedTitleText(acceptedProposal)
+            const normalizedInput = normalizedTitleText(text)
+            if (!normalizedProposal || !normalizedInput.includes(normalizedProposal)) continue
+            const strippedProposal = acceptedProposal.replace(/^(?:Review|Perspective|Article|Original\s+Research|Research\s+Article|Editorial|Commentary|Brief\s+Report|Open\s+Access)\s+/i, '').trim()
+            if (strippedProposal && normalizedInput.includes(normalizedTitleText(strippedProposal))) acceptedProposal = strippedProposal
+            const source = get(prior.id)
+            const title = source.userTitle?.trim() || acceptedProposal || source.parserTitle?.trim() || source.propertyTitle?.trim() || basename(source.originalFilename, extname(source.originalFilename))
+            database.run('UPDATE sources SET ai_title = ?, title = ? WHERE id = ?', acceptedProposal, title, source.id)
+            emitStateChange(get(source.id))
+          } catch { /* Title suggestions never affect reading or Source state. */ }
+        }
+      },
+    }) } catch { /* Scheduler failures leave every Source on its existing title fallback. */ }
   }
   function insertPassage(sourceId: string, passage: ParsedPassage): void {
     database.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', createId(), sourceId, passage.locationType, passage.locationNumber, passage.text)
@@ -156,6 +202,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const reason = error instanceof Error ? error.message : String(error)
       for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', reason)
     }
+    await suggestTitles(sources.filter(source => get(source.id).state === 'ready'))
   }
   function link(notebookId: string, sourceId: string): void {
     if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)
@@ -196,7 +243,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
             mkdirSync(join(options.storageRoot, 'Library', id), { recursive: true })
             copyFileSync(filePath, storedPath)
           }
-          const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
+          const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, aiTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
           database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, notebook_only, file_size, modified_time) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created, notebookOnly ? 1 : 0, stats.size, stats.mtimeMs)
           link(notebookId, source.id)
           emitStateChange(source)
@@ -237,7 +284,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     searchLibrary(notebookId, query) {
       const term = query.trim().replace(/[\\%_]/g, character => `\\${character}`)
       if (!term) return []
-      const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
+      const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
       return database.all(`${select} WHERE sources.notebook_only = 0 AND NOT EXISTS (
         SELECT 1 FROM notebook_sources linked WHERE linked.notebook_id = ? AND linked.source_id = sources.id
       ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\')

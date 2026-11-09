@@ -91,7 +91,7 @@ export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'; progress?: { current: number; total: number }
   notebookOnly?: boolean; fileSize?: number; modifiedTime?: number; changedOnDisk?: boolean
   missingOnDisk: boolean
-  userTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
+  userTitle: string | null; aiTitle?: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
 export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }

@@ -67,6 +67,7 @@ void app.whenReady().then(async () => {
     workspace,
     parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),
     retriever,
+    titler: { scheduler, engine: chatEngine },
     onStateChange: source => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },

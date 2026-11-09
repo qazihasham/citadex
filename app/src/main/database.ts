@@ -198,6 +198,7 @@ const migrations = [
   DROP TABLE sources;
   ALTER TABLE sources_new RENAME TO sources;
   CREATE UNIQUE INDEX sources_library_sha256_idx ON sources(sha256) WHERE notebook_only = 0;`,
+  'ALTER TABLE sources ADD COLUMN ai_title TEXT',
 ]
 
 export interface AppDatabase {
