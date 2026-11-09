@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
-import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SourceRow, SourceViewer, TextField, ToastProvider, useToast } from './components'
+import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
+import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -24,7 +25,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [notebook, setNotebook] = useState(initialNotebook)
   const [chats, setChats] = useState<Chat[]>([])
   const [chat, setChat] = useState<Chat>()
-  const [question, setQuestion] = useState('')
+  const [messages, setMessages] = useState<StoredChatMessage[]>([])
+  const [pendingAnswer, setPendingAnswer] = useState<{ question: string; state: 'waiting' | 'steps' | 'failed'; steps: ChatStep[]; waitingFor?: string; error?: string }>()
   const [renaming, setRenaming] = useState(false)
   const [title, setTitle] = useState(initialNotebook.title)
   const [chatTitle, setChatTitle] = useState('')
@@ -35,6 +37,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sources, setSources] = useState<Source[]>([])
   const [openedSource, setOpenedSource] = useState<{ data: ViewerSource; page?: number; quote?: string }>()
+  const chatLog = useRef<HTMLDivElement>(null)
+  const chatScrollPosition = useRef(0)
   const [selectedSources, setSelectedSources] = useState<string[]>([])
   const [addingSources, setAddingSources] = useState(false)
   const [skippedFiles, setSkippedFiles] = useState<{ name: string; reason: string }[]>([])
@@ -87,20 +91,52 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   useEffect(() => {
     if (!chatId) return
     let active = true
+    setPendingAnswer(undefined)
+    setMessages([])
+    void window.citadex.chat.messages(chatId).then(items => { if (active) setMessages(items) })
+    return () => { active = false }
+  }, [chatId])
+
+  useEffect(() => {
+    if (openedSource) return
+    if (chatLog.current) chatLog.current.scrollTop = chatScrollPosition.current
+  }, [openedSource])
+
+  useEffect(() => {
+    const unsubscribe = window.citadex.chat.onProgress((event: ChatProgress) => {
+      if (event.chatId !== chatId) return
+      setPendingAnswer(current => {
+        if (!current) return current
+        if (event.type === 'finding') return { ...current, state: 'steps', steps: [{ label: 'Finding passages', status: 'running' }] }
+        if (event.type === 'writing') return { ...current, state: 'steps', steps: [{ label: 'Finding passages', status: 'done' }, { label: 'Writing', status: 'running' }] }
+        if (event.type === 'checking') return { ...current, state: 'steps', steps: [{ label: 'Finding passages', status: 'done' }, { label: 'Writing', status: 'done' }, { label: `Checking ${event.count} claims`, status: 'running' }] }
+        if (event.type === 'waiting') return { ...current, state: 'waiting', waitingFor: event.message }
+        if (event.type === 'failed') return { ...current, state: 'failed', error: event.message }
+        return current
+      })
+    })
+    return unsubscribe
+  }, [chatId])
+
+  useEffect(() => {
+    if (!chatId) return
+    let active = true
     void window.citadex.workspace.chatSourceSelection(chatId).then(selection => { if (active) setSelectedSources(selection) })
     return () => { active = false }
   }, [chatId, sources.length])
 
   function chooseChat(item: Chat) {
     setChat(item)
-    setQuestion('')
+    setPendingAnswer(undefined)
   }
 
   const openSource = useCallback(async (sourceId: string, page?: number, quote?: string) => {
     try {
       const data = await window.citadex.library.viewerSource(sourceId)
+      if (chatLog.current) chatScrollPosition.current = chatLog.current.scrollTop
       setOpenedSource({ data, page, quote })
     } catch {
+      if (chatLog.current) chatScrollPosition.current = chatLog.current.scrollTop
       setOpenedSource({ data: { kind: 'missing', title: 'Source', fileName: sourceId, message: `Can't find ${sourceId}` }, page, quote })
     }
   }, [])
@@ -165,7 +201,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     const created = await window.citadex.workspace.createChat(notebook.id)
     setChats(items => [created, ...items])
     setChat(created)
-    setQuestion('')
+    setPendingAnswer(undefined)
   }
 
   async function saveChatTitle() {
@@ -186,22 +222,32 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     const remaining = chats.filter(item => item.id !== target.id)
     if (remaining.length) {
       setChats(remaining)
-      if (chat?.id === target.id) { setChat(remaining[0]); setQuestion('') }
+      if (chat?.id === target.id) { setChat(remaining[0]); setPendingAnswer(undefined) }
     } else {
       const next = await window.citadex.workspace.createChat(notebook.id)
       setChats([next])
       setChat(next)
-      setQuestion('')
+      setPendingAnswer(undefined)
     }
     setChatToDelete(undefined)
   }
 
   async function sendQuestion(text: string) {
-    if (!chat) return
-    const updated = await window.citadex.workspace.setFirstQuestion(chat.id, text)
-    setChats(items => items.map(item => item.id === updated.id ? updated : item))
-    setChat(updated)
-    setQuestion(text)
+    if (!chat || pendingAnswer && pendingAnswer.state !== 'failed') return
+    const trimmed = text.trim()
+    setPendingAnswer({ question: trimmed, state: 'steps', steps: [{ label: 'Finding passages', status: 'running' }] })
+    try {
+      const answer = await window.citadex.chat.ask(chat.id, trimmed)
+      setMessages(items => [...items, { ...answer, id: `${answer.id}-question`, role: 'user', text: trimmed }, answer])
+      setPendingAnswer(undefined)
+      const updated = await window.citadex.workspace.listChats(notebook.id).then(items => items.find(item => item.id === chat.id))
+      if (updated) {
+        setChats(items => items.map(item => item.id === updated.id ? updated : item))
+        setChat(current => current?.id === updated.id ? updated : current)
+      }
+    } catch (failure) {
+      setPendingAnswer(current => current ? { ...current, state: 'failed', error: failure instanceof Error ? failure.message : String(failure) } : current)
+    }
   }
 
   return <div className="flex min-h-screen min-w-0 flex-col min-panel-stack:h-screen min-panel-stack:min-h-0 min-panel-stack:overflow-hidden">
@@ -224,13 +270,21 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         <div className="mx-auto flex w-full max-w-measure shrink-0 items-center gap-2">
           <h2 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-ink">{chat?.title ?? 'Chat'}</h2>
         </div>
-        <div role="log" aria-label="Chat messages" className="min-h-0 flex-1 overflow-y-auto">
-          <div className={`mx-auto flex min-h-full w-full max-w-measure flex-col gap-4 ${question ? '' : 'justify-center'}`}>
-            {question ? <ChatMessage role="question" text={question} /> : sources.length > 0 ? <p className="m-0 text-center text-body text-ink-muted">Ask a question about your Sources.</p> : <EmptyState icon="book" title="Start a Chat" action={<Button variant="tonal" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>Add sources, then ask a question about them.</EmptyState>}
+        <div ref={chatLog} role="log" aria-label="Chat messages" className="min-h-0 flex-1 overflow-y-auto">
+          <div className={`mx-auto flex min-h-full w-full max-w-measure flex-col gap-4 ${messages.length || pendingAnswer ? '' : 'justify-center'}`}>
+            {messages.map(message => message.role === 'user'
+              ? <ChatMessage key={message.id} role="question" text={message.text} />
+              : <ChatMessage key={message.id} role="answer" state="done" units={toChatUnits(message)} removed={toRemovedUnits(message)} onOpen={citation => { const stored = citation as Citation & { sourceId: string; pageNumber: number }; void openSource(stored.sourceId, stored.pageNumber, stored.quote) }} />)}
+            {pendingAnswer ? <>
+              <ChatMessage role="question" text={pendingAnswer.question} />
+              <ChatMessage role="answer" state={pendingAnswer.state} steps={pendingAnswer.steps} waitingFor={pendingAnswer.waitingFor} error={pendingAnswer.error} onRetry={() => void sendQuestion(pendingAnswer.question)} />
+            </> : messages.length ? null : sources.length > 0 ? <p className="m-0 text-center text-body text-ink-muted">Ask a question about your Sources.</p> : <EmptyState icon="book" title="Start a Chat" action={<Button variant="tonal" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>Add sources, then ask a question about them.</EmptyState>}
           </div>
         </div>
         <div role="group" aria-label="Chat composer" className="mx-auto w-full max-w-measure shrink-0">
-          <Composer placeholder="Ask a question about your Sources" meta={`${selectedSources.length} ${selectedSources.length === 1 ? 'source' : 'sources'}`} onSend={(text) => { void sendQuestion(text) }} onSettings={false} />
+          <fieldset disabled={Boolean(pendingAnswer && pendingAnswer.state !== 'failed')} className="m-0 min-w-0 border-0 p-0">
+            <Composer placeholder="Ask a question about your Sources" meta={`${selectedSources.length} ${selectedSources.length === 1 ? 'source' : 'sources'}`} onSend={(text) => { void sendQuestion(text) }} onSettings={false} />
+          </fieldset>
         </div>
         </>}
       </section>
@@ -265,4 +319,27 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
 
 export function NotebookScreen(props: NotebookScreenProps) {
   return <ToastProvider><NotebookView {...props} /></ToastProvider>
+}
+
+function toChatUnits(message: StoredChatMessage): ChatUnit[] {
+  const numbers = new Map<string, number>()
+  let nextNumber = 1
+  return message.units.map(unit => ({
+    text: unit.text,
+    citations: unit.citations.map(citation => {
+      const identity = `${citation.sourceId}:${citation.location.type}:${citation.location.number}:${citation.passage.text}`
+      if (!numbers.has(identity)) numbers.set(identity, nextNumber++)
+      const location = citation.location.type === 'page' ? `p. ${citation.location.number}`
+        : citation.location.type === 'slide' ? `Slide ${citation.location.number}`
+          : citation.location.type === 'sheet' ? `Sheet ${citation.location.number}` : `Document ${citation.location.number}`
+      return { id: identity, n: numbers.get(identity)!, quote: citation.quote, sourceTitle: citation.sourceTitle, page: location, sourceId: citation.sourceId, pageNumber: citation.location.number }
+    }),
+  }))
+}
+
+function toRemovedUnits(message: StoredChatMessage) {
+  return message.cutUnits.map(unit => ({
+    text: unit.text,
+    reason: message.report?.units.find(check => check.original.id === unit.id)?.attempts.at(-1)?.checks.find(check => check.check === 'semantic')?.reason ?? 'No supporting passage was found.',
+  }))
 }

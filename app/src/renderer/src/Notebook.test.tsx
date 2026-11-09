@@ -20,6 +20,8 @@ let browseFiles: ReturnType<typeof vi.fn>
 let browseFolder: ReturnType<typeof vi.fn>
 let viewerSource: ReturnType<typeof vi.fn>
 let viewerResult: unknown
+let progressListener: ((event: { chatId: string; type: string; count?: number; message?: string }) => void) | undefined
+let askChat: ReturnType<typeof vi.fn>
 
 function setViewport(width: number) {
   act(() => {
@@ -45,18 +47,117 @@ beforeEach(() => {
   browseFolder = vi.fn(async () => ['D:/papers/nested/selected.docx'])
   viewerResult = { kind: 'text', title: 'Methods', fileName: 'Methods.docx', blocks: [{ location: 'Page 2', text: 'A cited passage from the Source.' }] }
   viewerSource = vi.fn(async () => viewerResult)
+  progressListener = undefined
+  askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   vi.stubGlobal('citadex', { library: {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
     viewerSource,
     listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
     onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
+  }, chat: {
+    ask: askChat, messages: vi.fn(async () => []), onProgress: (listener: typeof progressListener) => { progressListener = listener; return () => { progressListener = undefined } },
   }, workspace: {
     listChats: vi.fn(async () => [firstChat]), createChat: vi.fn(async () => chat('chat-2', 'New chat')),
     chatSourceSelection: vi.fn(async () => selectedSources), setChatSourceSelection: vi.fn(async (_id: string, ids: string[]) => { selectedSources = ids }), setFirstQuestion: vi.fn(async (_id: string, question: string) => chat('chat-1', question)),
     renameChat: vi.fn(async (id: string, input: { title: string }) => chat(id, input.title)), deleteChat: vi.fn(async () => {}),
     rename: vi.fn(async (_id: string, input: { title: string }) => ({ ...notebook, title: input.title })), deleteNotebook: vi.fn(async () => {}),
   } })
+})
+
+test('shows Chat questions and live answer steps while preparing an answer', async () => {
+  const user = userEvent.setup()
+  let finishAsk!: (message: { id: string; chatId: string; role: 'assistant'; text: string; created: string; units: { id: string; kind: 'connective'; text: string; citations: never[] }[]; cutUnits: never[]; report: null }) => void
+  askChat.mockReturnValue(new Promise(resolve => { finishAsk = resolve }))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('heading', { name: 'Latest Chat' })
+  await waitFor(() => expect(window.citadex.chat.messages).toHaveBeenCalledWith('chat-1'))
+  const composer = await screen.findByRole('textbox', { name: /Ask a question/ })
+  expect((composer as HTMLTextAreaElement).disabled).toBe(false)
+  fireEvent.change(composer, { target: { value: 'What did the study find?' } })
+  expect((composer as HTMLTextAreaElement).value).toBe('What did the study find?')
+  expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+
+  expect(askChat).toHaveBeenCalledWith('chat-1', 'What did the study find?')
+  expect(screen.getByRole('article', { name: 'Question' }).textContent).toBe('What did the study find?')
+  act(() => progressListener?.({ chatId: 'chat-1', type: 'finding' }))
+  act(() => progressListener?.({ chatId: 'chat-1', type: 'writing' }))
+  act(() => progressListener?.({ chatId: 'chat-1', type: 'checking', count: 3 }))
+  const steps = screen.getByRole('list', { name: 'Answer steps' })
+  expect(steps.textContent).toBe('Finding passagesWritingChecking 3 claims')
+  expect(composer.matches(':disabled')).toBe(true)
+  await act(async () => finishAsk({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [{ id: 'unit-1', kind: 'connective', text: 'Stored answer', citations: [] }], cutUnits: [], report: null }))
+  expect(screen.getByText('Stored answer')).toBeDefined()
+})
+
+test('updates the open Chat title after its first question', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.workspace.listChats)
+    .mockResolvedValueOnce([chat('chat-1', 'New chat')])
+    .mockResolvedValueOnce([chat('chat-1', 'What did the study find?')])
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  const composer = await screen.findByRole('textbox', { name: /Ask a question/ })
+  fireEvent.change(composer, { target: { value: 'What did the study find?' } })
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+
+  const chatRegion = screen.getByRole('region', { name: 'Chat' })
+  expect(await within(chatRegion).findByRole('heading', { name: 'What did the study find?' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Options for What did the study find?' })).toBeDefined()
+})
+
+test('loads stored Chat turns, numbers citations per answer and opens a cited Source', async () => {
+  const stored = {
+    id: 'answer-stored', chatId: 'chat-1', role: 'assistant' as const, text: 'The study found an effect.', created: '2026-03-18T12:00:00.000Z',
+    units: [
+      { id: 'unit-1', kind: 'factual' as const, text: 'The study found an effect.', citations: [{ sourceId: 'source-1', sourceTitle: 'Methods', location: { type: 'page' as const, number: 2 }, passage: { page: 2, text: 'A cited passage from the Source.' }, quote: 'A cited passage' }] },
+      { id: 'unit-2', kind: 'factual' as const, text: 'It was measured at follow-up.', citations: [{ sourceId: 'source-1', sourceTitle: 'Methods', location: { type: 'page' as const, number: 2 }, passage: { page: 2, text: 'A cited passage from the Source.' }, quote: 'A cited passage' }] },
+    ], cutUnits: [{ id: 'cut-1', kind: 'factual' as const, text: 'A removed unsupported sentence.', citations: [] }],
+    report: { units: [], cuts: ['cut-1'], passedAfterRepair: [] },
+  }
+  vi.mocked(window.citadex.chat.messages).mockResolvedValueOnce([
+    { ...stored, id: 'question-stored', role: 'user', text: 'What happened?', units: [], cutUnits: [], report: null },
+    stored,
+  ])
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  expect(await screen.findByText('What happened?')).toBeDefined()
+  expect(await screen.findByText('The study found an effect.')).toBeDefined()
+  const citations = await screen.findAllByRole('button', { name: 'Citation 1: Methods, p. 2' })
+  expect(citations).toHaveLength(2)
+  await user.hover(citations[0])
+  expect(await screen.findByText('A cited passage')).toBeDefined()
+  expect(screen.getByText('Click to open the Source')).toBeDefined()
+  screen.getByRole('log', { name: 'Chat messages' }).scrollTop = 42
+  await user.click(citations[0])
+  expect(await screen.findByLabelText('Cited passage')).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Source viewer' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Back to chat' }))
+  expect(screen.getByRole('region', { name: 'Chat' })).toBeDefined()
+  expect(screen.getByRole('log', { name: 'Chat messages' }).scrollTop).toBe(42)
+  await user.click(screen.getByRole('button', { name: /1 sentence removed: not supported by your Sources/ }))
+  expect(screen.getByText('A removed unsupported sentence.')).toBeDefined()
+})
+
+test('shows waiting and failure states and retries the failed question', async () => {
+  let rejectAsk!: (reason: Error) => void
+  askChat.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectAsk = reject }))
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('heading', { name: 'Latest Chat' })
+  await waitFor(() => expect(progressListener).toBeDefined())
+  const composer = await screen.findByRole('textbox', { name: /Ask a question/ })
+  fireEvent.change(composer, { target: { value: 'Explain the result' } })
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  act(() => progressListener?.({ chatId: 'chat-1', type: 'waiting', message: 'Waiting for the podcast to finish its current step' }))
+  expect(screen.getByText('Waiting for the podcast to finish its current step')).toBeDefined()
+  await act(async () => rejectAsk(new Error('The answer could not be prepared.')))
+  expect(screen.getByText('The answer could not be prepared.')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(askChat).toHaveBeenCalledTimes(2))
+  expect(askChat).toHaveBeenLastCalledWith('chat-1', 'Explain the result')
 })
 
 test('shows the Sources, resizable Chats and Studio panels with the latest Chat open', async () => {
