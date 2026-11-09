@@ -28,6 +28,7 @@ import { SearchField } from './SearchField'
 import { ToastProvider, useToast } from './Toast'
 import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
+import { ChatMessage } from './ChatMessage'
 
 const galleryVoices = [
   { id: 'maya', name: 'Maya', description: 'Warm and measured' },
@@ -35,6 +36,9 @@ const galleryVoices = [
   { id: 'jess', name: 'Jess', description: 'Bright and quick' },
 ]
 const galleryRoles = [{ id: 'lead', name: 'Lead' }, { id: 'curious', name: 'Curious co-host' }]
+const galleryCitation = { id: 'learning-p5', n: 1, quote: 'Learning improved after spaced practice.', sourceTitle: 'Learning and memory', page: 'p. 5' }
+const galleryUnits = [{ text: 'Spaced practice improves long-term recall', citations: [galleryCitation] }, { text: ', especially when learners revisit ideas over time.', citations: [galleryCitation] }]
+const galleryRemoved = [{ text: 'The method works for every learner.', reason: 'The Sources do not support this claim.' }]
 
 export function Gallery() {
   return <ToastProvider><GalleryContent /></ToastProvider>
@@ -81,6 +85,14 @@ function GalleryContent() {
     </Panel></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-resizable-split"><h2 className="m-0 text-base font-semibold" id="gallery-resizable-split">ResizableSplit</h2><div className="h-96 w-full max-w-panel"><Panel title="Sources"><ResizableSplit storageKey="gallery-sources-chats" top={<PanelSection title="Sources"><p className="m-0 text-meta text-ink-muted">Sources in this Notebook.</p></PanelSection>} bottom={<PanelSection title="Chats"><p className="m-0 text-meta text-ink-muted">Chats in this Notebook.</p></PanelSection>} /></Panel></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-composer"><h2 className="m-0 text-base font-semibold" id="gallery-composer">Composer</h2><div className="flex w-full max-w-measure flex-col gap-4"><Composer meta="3 sources" /><Composer value="What are the main findings?" onChange={() => {}} meta="3 sources" /></div></section>
+    <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-chat-message"><h2 className="m-0 text-base font-semibold" id="gallery-chat-message">ChatMessage and CitationChip</h2>
+      <ChatMessage role="question" text="What helps people remember what they learn?" />
+      <ChatMessage role="answer" state="waiting" />
+      <ChatMessage role="answer" state="steps" steps={[{ label: 'Finding passages', status: 'done' }, { label: 'Writing', status: 'running' }, { label: 'Checking 12 claims', status: 'pending' }]} />
+      <ChatMessage role="answer" state="done" units={galleryUnits} onOpen={() => {}} />
+      <ChatMessage role="answer" state="done" units={[{ text: 'Spaced practice improves long-term recall.' }]} removed={galleryRemoved} />
+      <ChatMessage role="answer" state="done" units={[{ text: 'Spaced practice improves long-term recall.' }]} removed={galleryRemoved} defaultRemovedOpen />
+    </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-list-row"><h2 className="m-0 text-base font-semibold" id="gallery-list-row">ListRow</h2><List>
       <ListRow title="Cognitive science" meta="Updated today · 12 sources" leading={<span className="grid size-12 shrink-0 place-items-center rounded-md bg-surface-2 font-semibold text-ink-muted" aria-hidden="true">C</span>} trailing={<Menu label="Cognitive science actions" triggerIcon="more" triggerLabel="Cognitive science actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
       <ListRow title="Language and learning" meta="Updated yesterday · 8 sources" leading={<span className="grid size-12 shrink-0 place-items-center rounded-md bg-surface-2 font-semibold text-ink-muted" aria-hidden="true">L</span>} trailing={<Menu label="Language and learning actions" triggerIcon="more" triggerLabel="Language and learning actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />

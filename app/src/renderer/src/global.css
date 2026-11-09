@@ -328,6 +328,28 @@
   &[data-state='closed'] { animation: none; display: none; }
 }
 
+@utility citation-preview-width {
+  max-width: calc(100vw - var(--space-8));
+}
+
+@utility citation-chip-state {
+  &[data-state='open'] {
+    border-color: var(--selected-line);
+    background-color: var(--selected);
+    color: var(--ink-on-selected);
+  }
+}
+
+@utility step-state-motion {
+  animation: tooltip-fade 160ms cubic-bezier(.23, 1, .32, 1) both;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+@utility answer-ready-motion {
+  animation: tooltip-fade 200ms cubic-bezier(.23, 1, .32, 1) both;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .popover-motion { animation-name: tooltip-fade; }
 }
