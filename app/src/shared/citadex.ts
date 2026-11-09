@@ -86,6 +86,8 @@ export interface NotebookInput {
 export interface Workspace {
   create(title: string): Notebook
   list(): Notebook[]
+  recentNotebooks(): Notebook[]
+  recordActivity(id: string): Notebook
   rename(id: string, title: string): Notebook
   open(id: string): Notebook
   listProjects(): Project[]
@@ -100,6 +102,7 @@ export interface Citadex {
   workspace: {
     create(input: NotebookInput): Promise<Notebook>
     list(): Promise<Notebook[]>
+    recentNotebooks(): Promise<Notebook[]>
     rename(id: string, input: NotebookInput): Promise<Notebook>
     open(id: string): Promise<Notebook>
     listProjects(): Promise<Project[]>
@@ -140,6 +143,7 @@ export const settingsChannels = {
 export const workspaceChannels = {
   create: 'workspace:create',
   list: 'workspace:list',
+  recentNotebooks: 'workspace:recent-notebooks',
   rename: 'workspace:rename',
   open: 'workspace:open',
   listProjects: 'workspace:list-projects', createProject: 'workspace:create-project', renameProject: 'workspace:rename-project',

@@ -17,6 +17,7 @@ beforeEach(() => {
         return notebook
       }),
       list: vi.fn(async () => [...notebooks]),
+      recentNotebooks: vi.fn(async () => [...notebooks]),
       rename: vi.fn(async (id: string, input: { title: string }) => {
         const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Draft', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' }
         const notebook = { ...current, title: input.title, lastActivity: '2026-03-18T12:00:00.000Z' }
@@ -115,7 +116,7 @@ test('Home creates, opens, renames and returns from a Notebook', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Cognitive science', level: 1 })).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Home' }))
-  expect(await screen.findByRole('link', { name: 'Open Cognitive science' })).toBeDefined()
+  expect(await within(screen.getByRole('region', { name: 'Notebooks' })).findByRole('link', { name: 'Open Cognitive science' })).toBeDefined()
   expect(window.citadex.workspace.create).toHaveBeenCalledWith({ title: 'Cognitive science' })
   expect(window.citadex.workspace.open).toHaveBeenCalledWith('notebook-1')
 })
@@ -127,19 +128,19 @@ test('Home remembers the list choice and renames a Notebook from its card menu',
   ])
   render(<App />)
 
-  await screen.findByRole('link', { name: 'Open Cognitive science' })
+  await within(screen.getByRole('region', { name: 'Notebooks' })).findByRole('link', { name: 'Open Cognitive science' })
   await user.click(screen.getByRole('button', { name: 'List' }))
   expect(window.citadex.settings.set).toHaveBeenCalledWith('home.notebooksView', 'list')
-  await user.click(screen.getByRole('button', { name: 'Options for Cognitive science' }))
+  await user.click(within(screen.getByRole('region', { name: 'Notebooks' })).getByRole('button', { name: 'Options for Cognitive science' }))
   await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
   const renameDialog = within(screen.getByRole('dialog', { name: 'Rename notebook' }))
   await user.clear(renameDialog.getByRole('textbox', { name: 'Title' }))
   await user.type(renameDialog.getByRole('textbox', { name: 'Title' }), 'Learning research')
   await user.click(renameDialog.getByRole('button', { name: 'Save notebook' }))
-  expect(await screen.findByText('Learning research')).toBeDefined()
+  expect(await within(screen.getByRole('region', { name: 'Notebooks' })).findByText('Learning research')).toBeDefined()
   expect(window.citadex.workspace.rename).toHaveBeenCalledWith('notebook-1', { title: 'Learning research' })
 
-  await user.click(screen.getByRole('link', { name: 'Open Learning research' }))
+  await user.click(within(screen.getByRole('region', { name: 'Notebooks' })).getByRole('link', { name: 'Open Learning research' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Learning research' })).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Options for Learning research' }))
   await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
@@ -149,7 +150,7 @@ test('Home remembers the list choice and renames a Notebook from its card menu',
   await user.click(notebookDialog.getByRole('button', { name: 'Save notebook' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Learning and memory' })).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Home' }))
-  expect(await screen.findByRole('link', { name: 'Open Learning and memory' })).toBeDefined()
+  expect(await within(screen.getByRole('region', { name: 'Notebooks' })).findByRole('link', { name: 'Open Learning and memory' })).toBeDefined()
 })
 
 test('Notebook list rows show their Project colour or the ungrouped colour', async () => {
@@ -221,7 +222,7 @@ test('Home moves a Notebook to a Project and offers both deletion choices', asyn
   const notebookDialog = within(screen.getByRole('dialog', { name: 'New notebook' }))
   await user.click(notebookDialog.getByRole('button', { name: 'Create notebook' }))
   await user.click(await screen.findByRole('button', { name: 'Back to Home' }))
-  await user.click(screen.getByRole('button', { name: 'Options for Untitled notebook' }))
+  await user.click(within(screen.getByRole('region', { name: 'Notebooks' })).getByRole('button', { name: 'Options for Untitled notebook' }))
   await user.click(screen.getByRole('menuitem', { name: /Move to project/ }))
   await user.click(within(screen.getByRole('dialog', { name: 'Move to project' })).getByRole('button', { name: 'Research' }))
   expect(window.citadex.workspace.moveToProject).toHaveBeenCalledWith('notebook-1', 'project-1')

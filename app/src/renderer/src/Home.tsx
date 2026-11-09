@@ -14,6 +14,7 @@ function notebookMeta(notebook: Notebook): string {
 
 export function Home({ onSettings, onOpen }: HomeProps) {
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
+  const [recentNotebooks, setRecentNotebooks] = useState<Notebook[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [activeProject, setActiveProject] = useState<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
@@ -32,9 +33,10 @@ export function Home({ onSettings, onOpen }: HomeProps) {
 
   useEffect(() => {
     let active = true
-    void Promise.all([window.citadex.workspace.list(), window.citadex.workspace.listProjects(), window.citadex.settings.get('home.notebooksView')]).then(([items, loadedProjects, savedMode]) => {
+    void Promise.all([window.citadex.workspace.list(), window.citadex.workspace.recentNotebooks(), window.citadex.workspace.listProjects(), window.citadex.settings.get('home.notebooksView')]).then(([items, recentItems, loadedProjects, savedMode]) => {
       if (!active) return
       setNotebooks(items)
+      setRecentNotebooks(recentItems)
       setProjects(loadedProjects)
       if (savedMode === 'grid' || savedMode === 'list') setViewMode(savedMode)
       setLoaded(true)
@@ -46,6 +48,11 @@ export function Home({ onSettings, onOpen }: HomeProps) {
 
   const visibleNotebooks = activeProject ? notebooks.filter(item => item.projectId === activeProject) : notebooks
   const selectedProject = projects.find(item => item.id === activeProject)
+  function updateRecent(notebook: Notebook) {
+    setRecentNotebooks(items => [notebook, ...items.filter(item => item.id !== notebook.id)]
+      .sort((a, b) => b.lastActivity.localeCompare(a.lastActivity) || a.id.localeCompare(b.id))
+      .slice(0, 6))
+  }
   function startProject(project?: Project) {
     setProjectEditor(project ?? 'new')
     setProjectName(project?.name ?? '')
@@ -99,6 +106,7 @@ export function Home({ onSettings, onOpen }: HomeProps) {
       if (editing === 'new') {
         const created = await window.citadex.workspace.create({ title })
         setNotebooks((current) => [created, ...current])
+        updateRecent(created)
         setEditing(null)
         const opened = await window.citadex.workspace.open(created.id)
         setNotebooks((current) => current.map((notebook) => notebook.id === opened.id ? opened : notebook))
@@ -106,6 +114,7 @@ export function Home({ onSettings, onOpen }: HomeProps) {
       } else {
         const updated = await window.citadex.workspace.rename(editing.id, { title })
         setNotebooks((current) => current.map((notebook) => notebook.id === updated.id ? updated : notebook))
+        updateRecent(updated)
         setEditing(null)
       }
     } catch {
@@ -162,6 +171,10 @@ export function Home({ onSettings, onOpen }: HomeProps) {
         <div className="flex items-center justify-between gap-4"><h2 id="projects-title" className="cx-text-page-title m-0 min-w-0 flex-1">Projects</h2><Button onClick={() => startProject()}>New project</Button></div>
         {projects.length > 0 && <CardGrid>{projects.map(project => <ProjectCard key={project.id} title={project.name} color={project.color} count={notebooks.filter(item => item.projectId === project.id).length} href={`/projects/${encodeURIComponent(project.id)}`} onOpen={() => setActiveProject(project.id)} menu={projectActions(project)} />)}</CardGrid>}
       </section>}
+      {!activeProject && loaded && recentNotebooks.length > 0 && <section className="mb-10 flex flex-col gap-6" aria-labelledby="recent-notebooks-title">
+        <h2 id="recent-notebooks-title" className="cx-text-page-title m-0">Recent Notebooks</h2>
+        <CardGrid>{recentNotebooks.map(notebook => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook)} />)}</CardGrid>
+      </section>}
       <section className="flex flex-col gap-6" aria-labelledby="notebooks-title">
         <div className="flex items-center gap-4 max-compact:flex-col max-compact:items-stretch">
           {selectedProject ? <h2 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h2> : <h1 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h1>}
@@ -199,6 +212,6 @@ export function Home({ onSettings, onOpen }: HomeProps) {
       </div>
     </Dialog>}
     {deleteTarget && <Dialog open title={`Delete ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteProject('ungroup')}>Keep Notebooks</Button><Button variant="danger" onClick={() => void deleteProject('delete-notebooks')}>Delete Notebooks</Button></>}><p className="m-0 text-body">Delete this Project and either move its Notebooks to no Project or send them to Trash.</p></Dialog>}
-    {movingNotebook && <Dialog open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
+    {movingNotebook && <Dialog open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
   </>
 }

@@ -49,6 +49,29 @@ test('renaming records activity, while opening records only last opened', () => 
   expect(opened.lastActivity).toBe(renamed.lastActivity)
 })
 
+test('lists the six Notebooks with the latest activity first', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `notebook-${++nextId}`, () => currentTime)
+  const notebooks = Array.from({ length: 8 }, (_, index) => {
+    currentTime = new Date(`2026-03-${String(18 + index).padStart(2, '0')}T12:00:00.000Z`)
+    return workspace.create(`Notebook ${index + 1}`)
+  })
+
+  expect(workspace.recentNotebooks()).toEqual(notebooks.slice(2).reverse())
+
+  currentTime = new Date('2026-04-01T12:00:00.000Z')
+  workspace.open(notebooks[0].id)
+  expect(workspace.recentNotebooks()).toEqual(notebooks.slice(2).reverse())
+})
+
+test('moving a Notebook to a Project records activity', () => {
+  const notebook = workspace.create('Draft')
+  const project = workspace.createProject('Research')
+  currentTime = new Date('2026-03-19T12:00:00.000Z')
+
+  expect(workspace.moveToProject(notebook.id, project.id).lastActivity).toBe('2026-03-19T12:00:00.000Z')
+})
+
 test('projects choose the next unused colour and can move Notebooks in and out', () => {
   let nextId = 0
   workspace = createWorkspace(database, () => `entity-${++nextId}`, () => currentTime)

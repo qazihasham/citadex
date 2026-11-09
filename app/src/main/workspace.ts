@@ -29,6 +29,11 @@ export function createWorkspace(
     if (!row) throw new Error('Notebook not found')
     return mapNotebook(row)
   }
+  function recordActivity(id: string): Notebook {
+    if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Notebook not found')
+    database.run('UPDATE notebooks SET last_activity = ? WHERE id = ?', now().toISOString(), id)
+    return get(id)
+  }
 
   return {
     create(title: string): Notebook {
@@ -43,13 +48,18 @@ export function createWorkspace(
       return database.all('SELECT id, title, project_id, created, last_opened, last_activity FROM notebooks WHERE deleted_at IS NULL ORDER BY created DESC, id')
         .map(mapNotebook)
     },
+    recentNotebooks(): Notebook[] {
+      return database.all('SELECT id, title, project_id, created, last_opened, last_activity FROM notebooks WHERE deleted_at IS NULL ORDER BY last_activity DESC, id LIMIT 6')
+        .map(mapNotebook)
+    },
+    recordActivity,
     rename(id: string, title: string): Notebook {
       const normalizedTitle = title.trim()
       if (!normalizedTitle) throw new Error('Enter a Notebook title')
       const result = database.get('SELECT id FROM notebooks WHERE id = ?', id)
       if (!result) throw new Error('Notebook not found')
-      database.run('UPDATE notebooks SET title = ?, last_activity = ? WHERE id = ?', normalizedTitle, now().toISOString(), id)
-      return get(id)
+      database.run('UPDATE notebooks SET title = ? WHERE id = ?', normalizedTitle, id)
+      return recordActivity(id)
     },
     open(id: string): Notebook {
       const result = database.get('SELECT id FROM notebooks WHERE id = ?', id)
@@ -88,7 +98,7 @@ export function createWorkspace(
       if (projectId !== null && !database.get('SELECT id FROM projects WHERE id = ?', projectId)) throw new Error('Project not found')
       if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', notebookId)) throw new Error('Notebook not found')
       database.run('UPDATE notebooks SET project_id = ? WHERE id = ?', projectId, notebookId)
-      return get(notebookId)
+      return recordActivity(notebookId)
     },
     deleteProject(id: string, choice: ProjectDeleteChoice): void {
       if (choice !== 'delete-notebooks' && choice !== 'ungroup') throw new Error('Choose what to do with the Notebooks')

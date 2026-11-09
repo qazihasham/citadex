@@ -21,7 +21,7 @@ test('registered settings and Roles channels work through the explicit preload b
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:create', 'workspace:create-project', 'workspace:delete-project', 'workspace:list', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:rename', 'workspace:rename-project'])
+    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:create', 'workspace:create-project', 'workspace:delete-project', 'workspace:list', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-project'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -44,10 +44,11 @@ test('registered settings and Roles channels work through the explicit preload b
 
     expect(bridge).toBeDefined()
     expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices', 'workspace'])
-    expect(Object.keys(bridge!.workspace).sort()).toEqual(['changeProjectColor', 'create', 'createProject', 'deleteProject', 'list', 'listProjects', 'moveToProject', 'open', 'rename', 'renameProject'])
+    expect(Object.keys(bridge!.workspace).sort()).toEqual(['changeProjectColor', 'create', 'createProject', 'deleteProject', 'list', 'listProjects', 'moveToProject', 'open', 'recentNotebooks', 'rename', 'renameProject'])
     const notebook = await bridge!.workspace.create({ title: '  Cognitive science  ' })
     expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' })
     expect(await bridge!.workspace.list()).toEqual([notebook])
+    expect(await bridge!.workspace.recentNotebooks()).toEqual([notebook])
     expect(await bridge!.workspace.rename(notebook.id, { title: 'Learning research' })).toMatchObject({ title: 'Learning research' })
     expect(await bridge!.workspace.open(notebook.id)).toMatchObject({ lastOpened: '2026-03-18T12:00:00.000Z' })
     expect(Object.keys(bridge!.voices)).toEqual(['list'])
@@ -87,7 +88,7 @@ test('registered settings and Roles channels work through the explicit preload b
 
 test('Workspace channels validate ids and Notebook titles before invoking Workspace', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const workspace = { list: vi.fn(() => []), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn() }
+  const workspace = { list: vi.fn(() => []), recentNotebooks: vi.fn(() => []), recordActivity: vi.fn(), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn() }
   registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, workspace)
 
   for (const input of [undefined, null, [], 'Notebook', 12, {}, { title: 12 }]) {
@@ -105,7 +106,7 @@ test('Workspace channels validate ids and Notebook titles before invoking Worksp
 
 test('Project channels validate names, colours, ids and deletion choices', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const workspace = { list: vi.fn(() => []), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn() }
+  const workspace = { list: vi.fn(() => []), recentNotebooks: vi.fn(() => []), recordActivity: vi.fn(), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn() }
   registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, workspace)
   expect(() => handlers.get('workspace:create-project')!({}, { name: 'Research', color: 'cobalt' })).toThrow(TypeError)
   expect(() => handlers.get('workspace:rename-project')!({}, 1, { name: 'Research' })).toThrow(TypeError)

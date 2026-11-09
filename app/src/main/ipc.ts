@@ -19,6 +19,7 @@ export function registerSettingsHandlers(ipcMain: IpcMainLike, settings: Setting
 
 export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Workspace): void {
   ipcMain.handle(workspaceChannels.list, () => workspace.list())
+  ipcMain.handle(workspaceChannels.recentNotebooks, () => workspace.recentNotebooks())
   ipcMain.handle(workspaceChannels.create, (_event, input) => workspace.create(validateNotebookInput(input).title))
   ipcMain.handle(workspaceChannels.rename, (_event, id, input) => {
     if (typeof id !== 'string') throw new TypeError('Notebook id must be a string')

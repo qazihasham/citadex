@@ -5,6 +5,7 @@ const citadex: Citadex = {
   workspace: {
     create: (input) => ipcRenderer.invoke(workspaceChannels.create, input),
     list: () => ipcRenderer.invoke(workspaceChannels.list),
+    recentNotebooks: () => ipcRenderer.invoke(workspaceChannels.recentNotebooks),
     rename: (id, input) => ipcRenderer.invoke(workspaceChannels.rename, id, input),
     open: (id) => ipcRenderer.invoke(workspaceChannels.open, id),
     listProjects: () => ipcRenderer.invoke(workspaceChannels.listProjects),
