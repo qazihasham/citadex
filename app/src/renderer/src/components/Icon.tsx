@@ -1,14 +1,14 @@
 import {
-  ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, CircleX, Ellipsis, FileSpreadsheet, FileSymlink, FileText, Image, NotebookText, PanelLeft, PanelRight,
+  ArrowLeft, BookOpen, Check, CircleCheck, ChevronDown, ChevronRight, ChevronUp, CircleX, Ellipsis, FileSpreadsheet, FileSymlink, FileText, Image, NotebookText, PanelLeft, PanelRight,
   ArrowUp, CircleDashed, LoaderCircle, Pause, Pencil, Play, Plus, Presentation, RefreshCw, Scissors, Search, Settings, Square, Trash2, TriangleAlert, Upload, X, ZoomIn, ZoomOut,
   type LucideIcon,
 } from 'lucide-react'
 
-export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'chevron-up', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'arrow-up', 'loader', 'notebook', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload', 'pending', 'scissors', 'zoom-in', 'zoom-out'] as const
+export const ICON_NAMES = ['plus', 'close', 'check', 'check-circle', 'chevron-down', 'chevron-right', 'chevron-up', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'arrow-up', 'loader', 'notebook', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload', 'pending', 'scissors', 'zoom-in', 'zoom-out'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 const icons: Record<IconName, LucideIcon> = {
-  add: Plus, plus: Plus, 'alert-triangle': TriangleAlert, 'arrow-left': ArrowLeft, 'arrow-up': ArrowUp, check: Check,
+  add: Plus, plus: Plus, 'alert-triangle': TriangleAlert, 'arrow-left': ArrowLeft, 'arrow-up': ArrowUp, check: Check, 'check-circle': CircleCheck,
   'chevron-down': ChevronDown, 'chevron-right': ChevronRight, close: X, edit: Pencil, img: Image,
   'chevron-up': ChevronUp, 'zoom-in': ZoomIn, 'zoom-out': ZoomOut,
   more: Ellipsis, 'panel-left': PanelLeft, 'panel-right': PanelRight, pause: Pause, play: Play, scissors: Scissors,

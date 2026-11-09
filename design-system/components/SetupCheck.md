@@ -8,7 +8,7 @@ One check on the first-run Setup screen (and its later "Check again" view): what
 
 ## Reference
 
-- **Built on:** Tailwind token classes; Icon, Spinner and Button from the app's components. A row variant in the ListRow family, not a ListRow itself: it has a status column and an optional fix block.
+- **Built on:** Tailwind token classes; Icon, Spinner and Button from the app's components (`app/src/renderer/src/components/SetupCheck.tsx`). A row variant in the ListRow family, not a ListRow itself: it has a status column and an optional fix block.
 - **Markup:** `li` in a `ul` (inside the List). A grid: a 20px status icon · the body (title `p`, detail `p`) · the status word. When failed, a fix block spans the body and end columns under them: the `fix` text `p` and the action Button.
 - **Styles (tokens only):**
   - Row: `grid-template-columns: 20px minmax(0,1fr) auto`; gap `space-3`; padding `space-3` `space-4`; `min-height` 64px; square rows divided by `line` hairlines like ListRow.

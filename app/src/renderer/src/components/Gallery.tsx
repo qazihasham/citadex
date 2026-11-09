@@ -23,6 +23,7 @@ import { Checkbox } from './Checkbox'
 import { Badge } from './Badge'
 import { Progress } from './Progress'
 import { SourceRow } from './SourceRow'
+import { SetupCheck } from './SetupCheck'
 import { Dropzone } from './Dropzone'
 import { SearchField } from './SearchField'
 import { ToastProvider, useToast } from './Toast'
@@ -133,6 +134,12 @@ function GalleryContent() {
       <VerificationReport counts={galleryVerificationCounts} items={galleryVerificationItems} />
       <VerificationReport counts={{ units: 1, factual: 0, connective: 1, citations: 0, passed: 0, repaired: 0, cut: 0 }} items={[]} />
     </section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-setup-check"><h2 className="m-0 text-base font-semibold" id="gallery-setup-check">SetupCheck</h2><List>
+      <SetupCheck title="Graphics card" status="waiting" detail="Waits for Model files" />
+      <SetupCheck title="Model files" status="running" detail="Checking 7 of 12 files" />
+      <SetupCheck title="Audio engine" status="passed" detail="Ready" />
+      <SetupCheck title="Speech recognition" status="failed" detail="Engine not found" fix="Choose the folder that contains the audio engine." action={{ label: 'Choose folder', onClick: () => {} }} />
+    </List></section>
     <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>
 }

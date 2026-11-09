@@ -8,7 +8,7 @@ afterEach(cleanup)
 
 test('lists all six component modules in the gallery', () => {
   render(<Gallery />)
-  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'TextField', 'Select', 'SegmentedControl', 'Panel', 'PanelSection', 'ListRow']) {
+  for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'TextField', 'Select', 'SegmentedControl', 'Panel', 'PanelSection', 'ListRow', 'SetupCheck']) {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
   for (const name of ['AppBar', 'AppIcon', 'NotebookCard, ProjectCard and CardGrid', 'EmptyState']) expect(screen.getByRole('heading', { name })).toBeDefined()
@@ -34,6 +34,10 @@ test('lists all six component modules in the gallery', () => {
   expect(screen.getByRole('heading', { name: 'OptionCards' })).toBeDefined()
   expect(screen.getByRole('radiogroup', { name: 'Podcast length' })).toBeDefined()
   expect(screen.getByRole('heading', { name: 'OutputRow' })).toBeDefined()
+  expect(screen.getAllByText('Waiting').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('Checking').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('Passed').length).toBeGreaterThan(0)
+  expect(screen.getByRole('button', { name: 'Choose folder' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Cancel Writing the script' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Retry Failed overview' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Open Completed overview' })).toBeDefined()
