@@ -109,7 +109,7 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(listeners.has('library:state-changed')).toBe(false)
     expect(Object.keys(bridge!.workspace).sort()).toEqual(['changeProjectColor', 'chatSourceSelection', 'create', 'createChat', 'createProject', 'deleteChat', 'deleteForever', 'deleteNotebook', 'deleteProject', 'emptyTrash', 'list', 'listChats', 'listProjects', 'moveToProject', 'open', 'recentNotebooks', 'rename', 'renameChat', 'renameProject', 'restoreTrashItem', 'selectNewSourceInAllChats', 'setChatSourceSelection', 'setFirstQuestion', 'trash'])
     const notebook = await bridge!.workspace.create({ title: '  Cognitive science  ' })
-    expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' })
+    expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 })
     expect(await bridge!.workspace.list()).toEqual([notebook])
     expect(await bridge!.workspace.recentNotebooks()).toEqual([notebook])
     expect(await bridge!.workspace.rename(notebook.id, { title: 'Learning research' })).toMatchObject({ title: 'Learning research' })

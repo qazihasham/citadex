@@ -9,7 +9,7 @@ function notebookMeta(notebook: Notebook): string {
   const lastOpened = notebook.lastOpened
     ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(notebook.lastOpened))
     : 'Never opened'
-  return `${lastOpened} · 0 sources`
+  return `${lastOpened} · ${notebook.sourceCount} ${notebook.sourceCount === 1 ? 'source' : 'sources'}`
 }
 
 export function Home({ onSettings, onTrash, onOpen }: HomeProps) {

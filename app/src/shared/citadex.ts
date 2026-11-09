@@ -83,6 +83,7 @@ export interface Notebook {
   created: string
   lastOpened: string | null
   lastActivity: string
+  sourceCount: number
 }
 
 export interface Chat {

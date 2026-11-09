@@ -8,7 +8,7 @@ import { NotebookScreen } from './Notebook'
 
 afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.style.removeProperty('--breakpoint-panel-stack'); document.documentElement.style.removeProperty('--breakpoint-panel-expanded'); vi.unstubAllGlobals() })
 
-const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' }
+const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
 let stackMedia: EventTarget & { matches: boolean; media: string }
 let expandedMedia: EventTarget & { matches: boolean; media: string }

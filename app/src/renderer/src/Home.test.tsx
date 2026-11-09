@@ -14,6 +14,7 @@ const notebook = (id: string, title: string): Notebook => ({
   created: '2026-03-18T12:00:00.000Z',
   lastOpened: null,
   lastActivity: '2026-03-18T12:00:00.000Z',
+  sourceCount: 0,
 })
 
 beforeEach(() => {
@@ -39,6 +40,20 @@ test('shows Recent Notebooks between Projects and all Notebooks', async () => {
   const regions = screen.getAllByRole('region')
   expect(regions.findIndex(region => region.getAttribute('aria-labelledby') === 'projects-title')).toBeLessThan(regions.indexOf(recent))
   expect(regions.indexOf(recent)).toBeLessThan(regions.findIndex(region => region.getAttribute('aria-labelledby') === 'notebooks-title'))
+})
+
+test('shows singular and plural source counts on Notebook cards', async () => {
+  const one = { ...notebook('one', 'One source'), sourceCount: 1 }
+  const three = { ...notebook('three', 'Three sources'), sourceCount: 3 }
+  vi.stubGlobal('citadex', {
+    workspace: { list: vi.fn(async () => [notebook('zero', 'No sources'), one, three]), recentNotebooks: vi.fn(async () => []), listProjects: vi.fn(async () => []) },
+    settings: { get: vi.fn(async () => 'grid'), set: vi.fn(async () => {}) },
+  })
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
+
+  expect((await screen.findAllByText('Never opened · 0 sources')).length).toBeGreaterThan(0)
+  expect(screen.getByText('Never opened · 1 source')).toBeDefined()
+  expect(screen.getByText('Never opened · 3 sources')).toBeDefined()
 })
 
 test('hides Recent Notebooks when there are no Notebooks', async () => {

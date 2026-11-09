@@ -32,8 +32,21 @@ test('creates and lists a Notebook with empty Project and activity timestamps', 
     created: '2026-03-18T12:00:00.000Z',
     lastOpened: null,
     lastActivity: '2026-03-18T12:00:00.000Z',
+    sourceCount: 0,
   })
   expect(workspace.list()).toEqual([notebook])
+})
+
+test('returns each Notebook source count from the Workspace', () => {
+  const notebook = workspace.create('Cognitive science')
+  database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('source-1', 'hash-1', 'one.pdf', 'one.pdf', 'pdf', 'One', 'ready', 'now')")
+  database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('source-2', 'hash-2', 'two.pdf', 'two.pdf', 'pdf', 'Two', 'ready', 'now')")
+  database.run("INSERT INTO notebook_sources (notebook_id, source_id) VALUES ('notebook-1', 'source-1')")
+  database.run("INSERT INTO notebook_sources (notebook_id, source_id) VALUES ('notebook-1', 'source-2')")
+
+  expect(workspace.list()[0].sourceCount).toBe(2)
+  expect(workspace.recentNotebooks()[0].sourceCount).toBe(2)
+  expect(workspace.open(notebook.id).sourceCount).toBe(2)
 })
 
 test('renaming records activity, while opening records only last opened', () => {

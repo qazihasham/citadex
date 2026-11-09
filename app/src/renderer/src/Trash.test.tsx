@@ -31,7 +31,7 @@ test('lists deleted Notebooks, restores an item, and confirms permanent deletion
   const items = [item]
   const workspace = {
     trash: vi.fn(async () => [...items]),
-    restoreTrashItem: vi.fn(async (id: string) => { items.splice(items.findIndex(value => value.id === id), 1); return { id, title: 'Research notes', projectId: null, created: item.deletedAt, lastOpened: null, lastActivity: item.deletedAt } }),
+    restoreTrashItem: vi.fn(async (id: string) => { items.splice(items.findIndex(value => value.id === id), 1); return { id, title: 'Research notes', projectId: null, created: item.deletedAt, lastOpened: null, lastActivity: item.deletedAt, sourceCount: 0 } }),
     deleteForever: vi.fn(async (id: string) => { items.splice(items.findIndex(value => value.id === id), 1) }),
     emptyTrash: vi.fn(async () => { items.length = 0 }),
   }
