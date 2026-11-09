@@ -12,12 +12,13 @@ GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 export type SourceTextBlock = { location: string; text: string }
 type SourceViewerProps = {
   title: string
-  kind: 'pdf' | 'text'
+  kind: 'pdf' | 'text' | 'missing'
   onBack: () => void
   page?: number
   quote?: string
   file?: string
   blocks?: SourceTextBlock[]
+  missingMessage?: string
 }
 
 export function SourceViewer(props: SourceViewerProps) {
@@ -59,20 +60,26 @@ export function SourceViewer(props: SourceViewerProps) {
     })
   }
 
-  return <section aria-label={props.title} className="flex h-full min-h-0 flex-col bg-bg text-ink">
-    <header className="sticky top-0 z-sticky flex min-h-14 items-center gap-3 border-b border-line bg-surface-1 px-4">
-      <IconButton icon="arrow-left" label="Back to chat" onClick={props.onBack} />
-      <h1 className="m-0 min-w-0 flex-1 truncate text-panel-title">{props.title}</h1>
-      {props.kind === 'pdf' && <div role="toolbar" aria-label="Source viewer" className="flex shrink-0 items-center gap-1">
-        <IconButton icon="chevron-up" label="Previous page" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} />
-        <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-meta text-ink-muted">Page {page} of {document?.numPages ?? '…'}</span>
-        <IconButton icon="chevron-down" label="Next page" disabled={page >= maxPage} onClick={() => setPage(value => Math.min(maxPage, value + 1))} />
-        <IconButton icon="zoom-out" label="Zoom out" disabled={zoomIndex === 0} onClick={() => changeZoom(-1)} />
-        <Button variant="ghost" size="sm" onClick={() => setZoom(0)}>{zoom === 0 ? 'Fit width' : `${zoom}%`}</Button>
-        <IconButton icon="zoom-in" label="Zoom in" disabled={zoomIndex === zoomSteps.length - 1} onClick={() => changeZoom(1)} />
+  return <section aria-label={props.title} className="@container/source-viewer flex h-full min-h-0 min-w-0 flex-col bg-bg text-ink">
+    <header className="sticky top-0 z-sticky flex shrink-0 flex-col border-b border-line bg-surface-1 px-4 @source-viewer-wide/source-viewer:flex-row @source-viewer-wide/source-viewer:items-center @source-viewer-wide/source-viewer:gap-3">
+      <div className="flex min-h-14 min-w-0 items-center gap-3 @source-viewer-wide/source-viewer:flex-1">
+        <IconButton icon="arrow-left" label="Back to chat" onClick={props.onBack} />
+        <h1 className="m-0 min-w-0 flex-1 truncate text-panel-title">{props.title}</h1>
+      </div>
+      {props.kind === 'pdf' && <div role="toolbar" aria-label="Source viewer" className="flex min-h-14 flex-wrap items-center justify-between gap-2 pb-2 @source-viewer-wide/source-viewer:shrink-0 @source-viewer-wide/source-viewer:gap-1 @source-viewer-wide/source-viewer:pb-0">
+        <div className="flex shrink-0 items-center gap-1">
+          <IconButton icon="chevron-up" label="Previous page" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} />
+          <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-meta text-ink-muted">Page {page} of {document?.numPages ?? '…'}</span>
+          <IconButton icon="chevron-down" label="Next page" disabled={page >= maxPage} onClick={() => setPage(value => Math.min(maxPage, value + 1))} />
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <IconButton icon="zoom-out" label="Zoom out" disabled={zoomIndex === 0} onClick={() => changeZoom(-1)} />
+          <Button variant="ghost" size="sm" onClick={() => setZoom(0)}>{zoom === 0 ? 'Fit width' : `${zoom}%`}</Button>
+          <IconButton icon="zoom-in" label="Zoom in" disabled={zoomIndex === zoomSteps.length - 1} onClick={() => changeZoom(1)} />
+        </div>
       </div>}
     </header>
-    {props.kind === 'pdf' ? <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onKeyDown={event => {
+    {props.kind === 'missing' ? <div className="p-6"><Alert tone="danger" title={props.missingMessage ?? `Can't find ${props.title}`}>Check that the Source is still in your Library.</Alert></div> : props.kind === 'pdf' ? <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onKeyDown={event => {
       if (event.key === 'PageDown') { event.preventDefault(); setPage(value => Math.min(maxPage, value + 1)) }
       if (event.key === 'PageUp') { event.preventDefault(); setPage(value => Math.max(1, value - 1)) }
       if (event.key === 'Home') { event.preventDefault(); setPage(1) }
@@ -88,8 +95,8 @@ export function SourceViewer(props: SourceViewerProps) {
     </div> : <div className="min-h-0 flex-1 overflow-auto px-4 py-6">
       {props.quote && !textMatch && <div className="mx-auto mb-4 max-w-measure"><Alert tone="warning" title="Couldn't mark the passage on this page. The citation's quote is shown below."><blockquote className="m-0">{props.quote}</blockquote></Alert></div>}
       <div className="mx-auto max-w-measure">
-        {groupBlocks(props.blocks ?? []).map(([location, blocks]) => <section key={location} aria-label={location} className="mb-8">
-          <h2 className="mb-3 mt-8 text-panel-title text-ink">{location}</h2>
+        {groupBlocks(props.blocks ?? []).map(([location, blocks]) => <section key={location || 'unlocated'} aria-label={location || undefined} className={location ? 'mb-8' : ''}>
+          {location && <h2 className="mb-3 mt-8 text-panel-title text-ink">{location}</h2>}
           <div className="flex flex-col gap-4">{blocks.map((block, index) => {
             const match = textMatch?.block === block ? textMatch.match : null
             return <p key={`${location}-${index}`} className="m-0 whitespace-pre-wrap text-body-lg leading-relaxed text-ink">{match && <>{block.text.slice(0, match.start)}<mark aria-label="Cited passage" className="rounded-xs bg-passage px-1 text-inherit underline decoration-accent decoration-2 underline-offset-2">{block.text.slice(match.start, match.end)}</mark>{block.text.slice(match.end)}</>}{!match && block.text}</p>

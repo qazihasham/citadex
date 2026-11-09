@@ -10,7 +10,7 @@ beforeEach(() => {
   const notebooks: Notebook[] = []
   const projects: import('../../shared/citadex').Project[] = []
   vi.stubGlobal('citadex', {
-    library: { import: vi.fn(async () => []), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), retry: vi.fn(), onStateChange: vi.fn(() => () => {}) },
+    library: { import: vi.fn(async () => []), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), retry: vi.fn(), viewerSource: vi.fn(async () => ({ kind: 'missing' as const, title: 'Source', fileName: 'source.pdf', message: "Can't find source.pdf" })), onStateChange: vi.fn(() => () => {}) },
     workspace: {
       create: vi.fn(async (input: { title: string }) => {
         const notebook = { id: 'notebook-1', title: input.title, projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' }

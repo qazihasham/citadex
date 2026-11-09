@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import type { Chat, Notebook, Source, SourceImportOutcome } from '../../shared/citadex'
-import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SourceRow, TextField, ToastProvider, useToast } from './components'
+import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
+import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SourceRow, SourceViewer, TextField, ToastProvider, useToast } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -17,9 +17,10 @@ function usePanelLayout() {
   return useSyncExternalStore(subscribe, () => queries[0]?.matches ? 'stacked' : queries[1]?.matches ? 'narrow' : 'expanded')
 }
 
-type NotebookScreenProps = { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void }
+type SourceLocation = { sourceId: string; page?: number; quote?: string }
+type NotebookScreenProps = { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void; source?: SourceLocation }
 
-function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete }: NotebookScreenProps) {
+function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, source: openAt }: NotebookScreenProps) {
   const [notebook, setNotebook] = useState(initialNotebook)
   const [chats, setChats] = useState<Chat[]>([])
   const [chat, setChat] = useState<Chat>()
@@ -33,6 +34,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete }:
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sources, setSources] = useState<Source[]>([])
+  const [openedSource, setOpenedSource] = useState<{ data: ViewerSource; page?: number; quote?: string }>()
   const [selectedSources, setSelectedSources] = useState<string[]>([])
   const [addingSources, setAddingSources] = useState(false)
   const [skippedFiles, setSkippedFiles] = useState<{ name: string; reason: string }[]>([])
@@ -93,6 +95,29 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete }:
     setChat(item)
     setQuestion('')
   }
+
+  const openSource = useCallback(async (sourceId: string, page?: number, quote?: string) => {
+    try {
+      const data = await window.citadex.library.viewerSource(sourceId)
+      setOpenedSource({ data, page, quote })
+    } catch {
+      setOpenedSource({ data: { kind: 'missing', title: 'Source', fileName: sourceId, message: `Can't find ${sourceId}` }, page, quote })
+    }
+  }, [])
+
+  const openAtSourceId = openAt?.sourceId
+  const openAtPage = openAt?.page
+  const openAtQuote = openAt?.quote
+  useEffect(() => {
+    if (!openAtSourceId) return
+    let active = true
+    void window.citadex.library.viewerSource(openAtSourceId).then(data => {
+      if (active) setOpenedSource({ data, page: openAtPage, quote: openAtQuote })
+    }).catch(() => {
+      if (active) setOpenedSource({ data: { kind: 'missing', title: 'Source', fileName: openAtSourceId, message: `Can't find ${openAtSourceId}` }, page: openAtPage, quote: openAtQuote })
+    })
+    return () => { active = false }
+  }, [openAtPage, openAtQuote, openAtSourceId])
 
   async function changeSourceSelection(sourceId: string, checked: boolean) {
     if (!chat) return
@@ -194,7 +219,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete }:
       </div>
     </header>
     <main className="flex min-h-0 flex-1 flex-col gap-4 p-4 min-panel-stack:flex-row min-panel-stack:overflow-hidden min-panel-stack:p-6" aria-label={notebook.title}>
-      <section className="order-1 flex min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg p-4 min-panel-stack:order-2 min-panel-stack:min-h-0 min-panel-stack:basis-(--panel-min) min-panel-stack:grow" aria-label="Chat">
+      <section className={`order-1 flex min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg ${openedSource ? 'p-0' : 'p-4'} min-panel-stack:order-2 min-panel-stack:min-h-0 min-panel-stack:basis-(--panel-min) min-panel-stack:grow`} aria-label={openedSource ? 'Source viewer' : 'Chat'}>
+        {openedSource ? <SourceViewer title={openedSource.data.title} kind={openedSource.data.kind} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={openedSource.data.kind === 'pdf' ? openedSource.data.url : undefined} blocks={openedSource.data.kind === 'text' ? openedSource.data.blocks : undefined} missingMessage={openedSource.data.kind === 'missing' ? openedSource.data.message : undefined} /> : <>
         <div className="mx-auto flex w-full max-w-measure shrink-0 items-center gap-2">
           <h2 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-ink">{chat?.title ?? 'Chat'}</h2>
         </div>
@@ -206,9 +232,10 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete }:
         <div role="group" aria-label="Chat composer" className="mx-auto w-full max-w-measure shrink-0">
           <Composer placeholder="Ask a question about your Sources" meta={`${selectedSources.length} ${selectedSources.length === 1 ? 'source' : 'sources'}`} onSend={(text) => { void sendQuestion(text) }} onSettings={false} />
         </div>
+        </>}
       </section>
       <div className="order-2 flex min-h-0 min-w-0 flex-col min-panel-stack:order-1 min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)"><Panel title="Sources" side="left" width="100%" actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-        <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection label="Notebook Sources">{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection label="Notebook Sources">{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
           <List aria-label="Chats">{chats.map(item => <ListRow key={item.id} title={item.title} onOpen={() => void chooseChat(item)} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
         </PanelSection>} />
       </Panel></div>

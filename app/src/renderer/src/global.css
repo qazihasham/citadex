@@ -265,6 +265,7 @@
   --font-mono: var(--font-mono);
   --spacing-control-xl: var(--control-xl);
   --container-host: 30rem;
+  --container-source-viewer-wide: 40rem;
 }
 
 @theme static {

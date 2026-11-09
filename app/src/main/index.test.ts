@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 
-test('startup opens citadex.db in userData, registers Settings, Workspace and Roles, and closes on quit', async () => {
+test.each([true, false])('startup registers services and serves media for the renderer origin (packaged: %s)', async (isPackaged) => {
+  vi.resetModules()
+  vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173/renderer/')
+  const rendererOrigin = isPackaged ? 'null' : 'http://localhost:5173'
   const directory = mkdtempSync(join(tmpdir(), 'citadex-startup-'))
   const userData = join(directory, 'userData')
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
@@ -13,11 +16,9 @@ test('startup opens citadex.db in userData, registers Settings, Workspace and Ro
   let quit: (() => void) | undefined
   vi.doMock('electron', () => ({
     app: {
-      whenReady: async () => { expect(registerSchemes).toHaveBeenCalledWith([
-        { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true } },
-      ]) },
+      whenReady: async () => {},
       getAppPath: () => process.cwd(),
-      isPackaged: true,
+      isPackaged,
       getPath(name: string) {
         expect(name).toBe('userData')
         return userData
@@ -32,6 +33,7 @@ test('startup opens citadex.db in userData, registers Settings, Workspace and Ro
         on() {},
       }
       async loadFile() {}
+      async loadURL() {}
     },
     ipcMain: {
       handle(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) {
@@ -47,6 +49,10 @@ test('startup opens citadex.db in userData, registers Settings, Workspace and Ro
 
   try {
     await import('./index')
+
+    expect(registerSchemes).toHaveBeenCalledWith([
+      { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
+    ])
 
     expect(existsSync(join(userData, 'citadex.db'))).toBe(true)
     await handlers.get('settings:set')!({}, 'example', 'Saved at startup')
@@ -69,16 +75,26 @@ test('startup opens citadex.db in userData, registers Settings, Workspace and Ro
     expect(preview.status).toBe(200)
     expect(preview.headers.get('Content-Type')).toBe('audio/wav')
     expect(preview.headers.get('Accept-Ranges')).toBe('bytes')
+    expect(preview.headers.get('Access-Control-Allow-Origin')).toBe(rendererOrigin)
+    expect(preview.headers.get('Access-Control-Expose-Headers')).toBe('Content-Range, Accept-Ranges, Content-Length')
     expect(Number(preview.headers.get('Content-Length'))).toBeGreaterThan(0)
     const rangedPreview = await serveMedia({
       url: 'citadex-media://voices/theo/preview.wav',
       headers: new Headers({ Range: 'bytes=0-3' }),
     })
     expect(rangedPreview.status).toBe(206)
+    expect(rangedPreview.headers.get('Access-Control-Allow-Origin')).toBe(rendererOrigin)
+    expect(rangedPreview.headers.get('Access-Control-Expose-Headers')).toBe('Content-Range, Accept-Ranges, Content-Length')
     expect(rangedPreview.headers.get('Content-Range')).toBe('bytes 0-3/313644')
     expect((await rangedPreview.arrayBuffer()).byteLength).toBe(4)
     expect((await serveMedia({ url: 'citadex-media://voices/%2e%2e/secret.wav', headers: new Headers() })).status).toBe(404)
-    expect((await serveMedia({ url: 'citadex-media://voices/missing/preview.wav', headers: new Headers() })).status).toBe(404)
+    const missingPreview = await serveMedia({ url: 'citadex-media://voices/missing/preview.wav', headers: new Headers({ Origin: 'https://untrusted.example' }) })
+    expect(missingPreview.status).toBe(404)
+    expect(missingPreview.headers.get('Access-Control-Allow-Origin')).toBe(rendererOrigin)
+    const invalidRange = await serveMedia({ url: 'citadex-media://voices/theo/preview.wav', headers: new Headers({ Range: 'bytes=999999-' }) })
+    expect(invalidRange.status).toBe(416)
+    expect(invalidRange.headers.get('Access-Control-Allow-Origin')).toBe(rendererOrigin)
+    expect(invalidRange.headers.get('Access-Control-Expose-Headers')).toBe('Content-Range, Accept-Ranges, Content-Length')
     expect(quit).toBeDefined()
     quit!()
     quit = undefined
@@ -87,6 +103,7 @@ test('startup opens citadex.db in userData, registers Settings, Workspace and Ro
     quit?.()
     vi.doUnmock('electron')
     vi.doUnmock('./gpu-memory')
+    vi.unstubAllEnvs()
     rmSync(directory, { recursive: true })
   }
 })

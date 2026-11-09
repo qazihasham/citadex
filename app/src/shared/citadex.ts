@@ -138,6 +138,7 @@ export interface Citadex {
     getPathForFile(file: File): string
     listNotebookSources(notebookId: string): Promise<Source[]>
     retry(sourceId: string): Promise<Source>
+    viewerSource(sourceId: string): Promise<ViewerSource>
     onStateChange(listener: (source: SourceStateChange) => void): () => void
   }
   workspace: {
@@ -189,6 +190,11 @@ export interface Citadex {
   }
 }
 
+export type ViewerSource =
+  | { kind: 'pdf'; title: string; fileName: string; url: string }
+  | { kind: 'text'; title: string; fileName: string; blocks: { location: string; text: string }[] }
+  | { kind: 'missing'; title: string; fileName: string; message: string }
+
 export const settingsChannels = {
   get: 'settings:get',
   set: 'settings:set',
@@ -200,6 +206,7 @@ export const libraryChannels = {
   browseFolder: 'library:browse-folder',
   listNotebookSources: 'library:list-notebook-sources',
   retry: 'library:retry',
+  viewerSource: 'library:viewer-source',
   stateChanged: 'library:state-changed',
 } as const
 

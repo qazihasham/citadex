@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
@@ -22,8 +22,14 @@ export interface Library {
   intake(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
   listNotebookSources(notebookId: string): Source[]
   retry(sourceId: string): Promise<Source>
+  viewerSource(sourceId: string): SourceViewerData
+  sourceMediaPath(sourceId: string): string | null
   backfill(): Promise<void>
 }
+export type SourceViewerData =
+  | { kind: 'pdf'; title: string; fileName: string; url: string }
+  | { kind: 'text'; title: string; fileName: string; blocks: { location: string; text: string }[] }
+  | { kind: 'missing'; title: string; fileName: string; message: string }
 export interface LibraryOptions {
   storageRoot: string
   workspace: { recordActivity(notebookId: string): unknown; selectNewSourceInAllChats(notebookId: string, sourceId: string): void }
@@ -71,6 +77,18 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   }
   function insertPassage(sourceId: string, passage: ParsedPassage): void {
     database.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', createId(), sourceId, passage.locationType, passage.locationNumber, passage.text)
+  }
+  function viewerSource(sourceId: string): SourceViewerData {
+    const source = get(sourceId)
+    if (!existsSync(source.storedPath)) return { kind: 'missing', title: source.title, fileName: source.originalFilename, message: `Can't find ${source.originalFilename} at ${source.storedPath}` }
+    if (source.type === 'pdf') return { kind: 'pdf', title: source.title, fileName: source.originalFilename, url: `citadex-media://sources/${source.id}` }
+    const blocks = database.all('SELECT location_type, location_number, text FROM passages WHERE source_id = ? ORDER BY rowid', source.id).map(row => {
+      const type = row.location_type as string
+      const number = row.location_number as number
+      const location = type === 'document' ? '' : `${type === 'page' ? 'Page' : type === 'slide' ? 'Slide' : 'Sheet'} ${number}`
+      return { location, text: row.text as string }
+    })
+    return { kind: 'text', title: source.title, fileName: source.originalFilename, blocks }
   }
   async function read(sources: Source[]): Promise<void> {
     if (sources.length === 0) return
@@ -163,6 +181,11 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const source = get(sourceId)
       await read([source])
       return get(sourceId)
+    },
+    viewerSource,
+    sourceMediaPath(sourceId) {
+      const source = get(sourceId)
+      return source.type === 'pdf' ? source.storedPath : null
     },
     async backfill() {
       if (!options.retriever) return

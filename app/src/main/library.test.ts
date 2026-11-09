@@ -99,6 +99,37 @@ test('imports supported files unchanged, skips other types and deduplicates by c
   } finally { db.close() }
 })
 
+test('opens PDF Sources by media URL, and text Sources as location-grouped passages', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook-1')
+    const notebook = workspace.create('Research')
+    const pdf = join(root, 'paper.pdf')
+    const docx = join(root, 'notes.docx')
+    writeFileSync(pdf, 'pdf bytes')
+    writeFileSync(docx, 'docx bytes')
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => {
+        for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [
+          { locationType: item.filename.endsWith('.pdf') ? 'page' : 'document', locationNumber: 1, text: 'A stored passage.' },
+        ] })
+      } },
+      createId: (() => { let id = 0; return () => `source-${++id}` })(),
+    })
+    await library.import(notebook.id, [pdf, docx])
+
+    expect(() => library.viewerSource('missing')).toThrow('Source not found')
+    expect(library.viewerSource('source-1')).toMatchObject({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' })
+    expect(library.viewerSource('source-2')).toMatchObject({ kind: 'text', title: 'notes', fileName: 'notes.docx', blocks: [{ location: '', text: 'A stored passage.' }] })
+    const storedPdf = db.get('SELECT stored_path FROM sources WHERE id = ?', 'source-1')!.stored_path as string
+    rmSync(storedPdf)
+    expect(library.viewerSource('source-1')).toEqual({ kind: 'missing', title: 'paper', fileName: 'paper.pdf', message: `Can't find paper.pdf at ${storedPdf}` })
+    expect(library.sourceMediaPath('source-1')).toBe(storedPdf)
+  } finally { db.close() }
+})
+
 test('records Reading then Failed with the parser reason and Retry returns the Source to Ready', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))

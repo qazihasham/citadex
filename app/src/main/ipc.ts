@@ -26,6 +26,10 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
     return library.retry(sourceId)
   })
+  ipcMain.handle(libraryChannels.viewerSource, (_event, sourceId) => {
+    if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
+    return library.viewerSource(sourceId)
+  })
   ipcMain.handle(libraryChannels.browseFiles, (_event, ...args) => {
     if (args.length) throw new TypeError('File dialog does not accept arguments')
     return dialogs.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Supported files', extensions: ['pdf', 'docx', 'pptx', 'xlsx'] }] })

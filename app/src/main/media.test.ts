@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { createMediaResponse, resolveVoiceMediaPath } from './media'
+import { createMediaResponse, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 
 let directory: string
 
@@ -16,6 +16,14 @@ afterEach(() => { rmSync(directory, { recursive: true }) })
 
 test('resolves a Voice preview inside the Voice library', () => {
   expect(resolveVoiceMediaPath(directory, 'citadex-media://voices/theo/preview.wav')).toBe(join(directory, 'theo/preview.wav'))
+})
+
+test('resolves only PDF media URLs for a known Source', () => {
+  const sourcePath = (sourceId: string) => sourceId === 'source-1' ? 'D:/Library/source-1/paper.pdf' : null
+  expect(resolveSourceMediaPath('citadex-media://sources/source-1', sourcePath)).toBe('D:/Library/source-1/paper.pdf')
+  expect(resolveSourceMediaPath('citadex-media://sources/unknown', sourcePath)).toBeNull()
+  expect(resolveSourceMediaPath('citadex-media://sources/../secret', sourcePath)).toBeNull()
+  expect(resolveSourceMediaPath('file:///D:/Library/source-1/paper.pdf', sourcePath)).toBeNull()
 })
 
 test('serves the full media file with its type, size, and byte-range support', async () => {

@@ -18,6 +18,8 @@ let stateListener: ((source: SourceStateChange) => void) | undefined
 let libraryImport: ReturnType<typeof vi.fn>
 let browseFiles: ReturnType<typeof vi.fn>
 let browseFolder: ReturnType<typeof vi.fn>
+let viewerSource: ReturnType<typeof vi.fn>
+let viewerResult: unknown
 
 function setViewport(width: number) {
   act(() => {
@@ -41,9 +43,12 @@ beforeEach(() => {
   libraryImport = vi.fn(async () => [] as SourceImportOutcome[])
   browseFiles = vi.fn(async () => ['D:/papers/selected.pdf'])
   browseFolder = vi.fn(async () => ['D:/papers/nested/selected.docx'])
+  viewerResult = { kind: 'text', title: 'Methods', fileName: 'Methods.docx', blocks: [{ location: 'Page 2', text: 'A cited passage from the Source.' }] }
+  viewerSource = vi.fn(async () => viewerResult)
   vi.stubGlobal('citadex', { library: {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
+    viewerSource,
     listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
     onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
   }, workspace: {
@@ -79,6 +84,33 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
 })
 
 const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', ...overrides })
+
+test('opens a Source from its title and returns to the Chat with Back', async () => {
+  notebookSources = [source({ type: 'docx' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  await user.click(await screen.findByRole('button', { name: 'Methods' }))
+  expect(viewerSource).toHaveBeenCalledWith('source-1')
+  expect(await screen.findByRole('heading', { name: 'Page 2' })).toBeDefined()
+  expect(screen.getByText('A cited passage from the Source.')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Back to chat' }))
+  expect(screen.getByRole('region', { name: 'Chat' })).toBeDefined()
+})
+
+test('opens a Source with a page and quote, and shows the missing-file Alert', async () => {
+  notebookSources = [source({ type: 'docx' })]
+  const user = userEvent.setup()
+  const citation = { sourceId: 'source-1', page: 2, quote: 'A cited passage from the Source.' }
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} source={citation} />)
+  expect(await screen.findByLabelText('Cited passage')).toBeDefined()
+  expect(viewerSource).toHaveBeenCalledWith('source-1')
+  await user.click(screen.getByRole('button', { name: 'Back to chat' }))
+
+  viewerResult = { kind: 'missing', title: 'Methods', fileName: 'Methods.docx', message: "Can't find Methods.docx at D:/Library/Methods.docx" }
+  await user.click(screen.getByRole('button', { name: 'Methods' }))
+  expect((await screen.findByRole('alert')).textContent).toContain("Can't find Methods.docx at D:/Library/Methods.docx")
+})
 
 test.each(['queued', 'ready'] as const)('an empty Chat with %s Sources shows the question hint without Add sources', async (state) => {
   notebookSources = [source({ state })]

@@ -157,6 +157,33 @@ test('Chats keep independent Source selection and a newly added Source is select
   expect(workspace.chatSourceSelection(second.id)).toEqual(['source-b'])
 })
 
+test('a new Chat selects every Ready Source in its Notebook and excludes other Sources', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `entity-${++nextId}`, () => currentTime)
+  const notebook = workspace.create('Golden set')
+  const otherNotebook = workspace.create('Other Notebook')
+  for (const [id, state, notebookId] of [
+    ['golden-a', 'ready', notebook.id],
+    ['golden-b', 'ready', notebook.id],
+    ['golden-c', 'ready', notebook.id],
+    ['queued', 'queued', notebook.id],
+    ['reading', 'reading', notebook.id],
+    ['indexing', 'indexing', notebook.id],
+    ['failed', 'failed', notebook.id],
+    ['other', 'ready', otherNotebook.id],
+  ]) {
+    database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, id, `${id}.pdf`, `${id}.pdf`, 'pdf', id, state, currentTime.toISOString())
+    database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebookId, id)
+  }
+
+  const first = workspace.createChat(notebook.id)
+  expect(workspace.chatSourceSelection(first.id)).toEqual(['golden-a', 'golden-b', 'golden-c'])
+  workspace.setChatSourceSelection(first.id, ['golden-a'])
+  const second = workspace.createChat(notebook.id)
+  expect(workspace.chatSourceSelection(second.id)).toEqual(['golden-a', 'golden-b', 'golden-c'])
+  expect(workspace.chatSourceSelection(first.id)).toEqual(['golden-a'])
+})
+
 test('the first question names its Chat at a word boundary', () => {
   workspace = createWorkspace(database, () => 'chat-1', () => currentTime)
   const notebook = workspace.create('Research')

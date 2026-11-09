@@ -10,13 +10,22 @@ const contentTypes: Record<string, string> = {
   '.json': 'application/json',
 }
 
+export function mediaCorsHeaders(rendererOrigin: string): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': rendererOrigin,
+    'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+  }
+}
+
 export function createMediaResponse(
   filePath: string,
   size: number,
   rangeHeader: string | null,
   createStream: (start?: number, end?: number) => ReadableStream<Uint8Array>,
+  rendererOrigin = 'null',
 ): Response {
   const headers = new Headers({
+    ...mediaCorsHeaders(rendererOrigin),
     'Content-Type': contentTypes[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
     'Accept-Ranges': 'bytes',
   })
@@ -45,4 +54,10 @@ export function resolveVoiceMediaPath(voicesDirectory: string, url: string): str
   const match = /^citadex-media:\/\/voices\/([a-z0-9-]+)\/([a-z0-9-]+\.wav)$/.exec(url)
   if (!match) return null
   return resolve(voicesDirectory, match[1], match[2])
+}
+
+export function resolveSourceMediaPath(url: string, sourcePath: (sourceId: string) => string | null): string | null {
+  const match = /^citadex-media:\/\/sources\/([a-z0-9-]+)$/.exec(url)
+  if (!match) return null
+  try { return sourcePath(match[1]) } catch { return null }
 }

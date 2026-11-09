@@ -9,6 +9,7 @@ const citadex: Citadex = {
     getPathForFile: (file) => webUtils.getPathForFile(file),
     listNotebookSources: (notebookId) => ipcRenderer.invoke(libraryChannels.listNotebookSources, notebookId),
     retry: (sourceId) => ipcRenderer.invoke(libraryChannels.retry, sourceId),
+    viewerSource: (sourceId) => ipcRenderer.invoke(libraryChannels.viewerSource, sourceId),
     onStateChange: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, source: Parameters<typeof listener>[0]) => listener(source)
       ipcRenderer.on(libraryChannels.stateChanged, handler)

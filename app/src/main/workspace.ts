@@ -185,7 +185,12 @@ export function createWorkspace(
       if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', notebookId)) throw new Error('Notebook not found')
       const timestamp = now().toISOString()
       const id = createId()
-      database.run('INSERT INTO chats (id, notebook_id, title, created, last_activity) VALUES (?, ?, ?, ?, ?)', id, notebookId, 'New chat', timestamp, timestamp)
+      database.transaction(() => {
+        database.run('INSERT INTO chats (id, notebook_id, title, created, last_activity) VALUES (?, ?, ?, ?, ?)', id, notebookId, 'New chat', timestamp, timestamp)
+        database.run(`INSERT INTO chat_sources (chat_id, source_id)
+          SELECT ?, s.id FROM sources s JOIN notebook_sources ns ON ns.source_id = s.id
+          WHERE ns.notebook_id = ? AND s.state = 'ready'`, id, notebookId)
+      })
       recordActivity(notebookId)
       return mapChat(database.get('SELECT id, notebook_id, title, created, last_activity FROM chats WHERE id = ?', id)!)
     },

@@ -12,13 +12,13 @@ import { EngineScheduler } from './engine-scheduler'
 import { LlamaServer, readLlamaPaths } from './llama-server'
 import { libraryChannels } from '../shared/citadex'
 import { readGpuMemoryMiB } from './gpu-memory'
-import { createMediaResponse, resolveVoiceMediaPath } from './media'
+import { createMediaResponse, mediaCorsHeaders, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 import { createWorkspace } from './workspace'
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true } },
+  { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
 function createWindow(): void {
@@ -42,19 +42,6 @@ void app.whenReady().then(async () => {
   const database = openDatabase(join(userData, 'citadex.db'))
   app.on('will-quit', () => database.close())
   const voicesDirectory = join(app.getAppPath(), 'resources/voices')
-  protocol.handle('citadex-media', async (request) => {
-    const path = resolveVoiceMediaPath(voicesDirectory, request.url)
-    if (!path) return new Response(null, { status: 404 })
-    try {
-      const size = statSync(path).size
-      return createMediaResponse(path, size, request.headers.get('range'), (start, end) => {
-        const stream = start === undefined ? createReadStream(path) : createReadStream(path, { start, end })
-        return Readable.toWeb(stream) as ReadableStream<Uint8Array>
-      })
-    } catch {
-      return new Response(null, { status: 404 })
-    }
-  })
   const settings = createSettings(database)
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
@@ -73,6 +60,23 @@ void app.whenReady().then(async () => {
     onStateChange: source => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },
+  })
+  // file: pages have an opaque origin, serialized as "null" in CORS.
+  const rendererOrigin = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+    ? new URL(process.env.ELECTRON_RENDERER_URL).origin
+    : 'null'
+  protocol.handle('citadex-media', async (request) => {
+    const path = resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId)) ?? resolveVoiceMediaPath(voicesDirectory, request.url)
+    if (!path) return new Response(null, { status: 404, headers: mediaCorsHeaders(rendererOrigin) })
+    try {
+      const size = statSync(path).size
+      return createMediaResponse(path, size, request.headers.get('range'), (start, end) => {
+        const stream = start === undefined ? createReadStream(path) : createReadStream(path, { start, end })
+        return Readable.toWeb(stream) as ReadableStream<Uint8Array>
+      }, rendererOrigin)
+    } catch {
+      return new Response(null, { status: 404, headers: mediaCorsHeaders(rendererOrigin) })
+    }
   })
   void library.backfill()
   registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options) }, { readdirSync })

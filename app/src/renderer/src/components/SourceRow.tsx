@@ -21,9 +21,10 @@ type SourceRowProps = {
   notebookOnly?: boolean
   path?: string
   changedOnDisk?: boolean
+  onOpen?: () => void
 }
 
-export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false }: SourceRowProps) {
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, onOpen }: SourceRowProps) {
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
@@ -36,7 +37,7 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
     {status === 'reading' || status === 'indexing' ? <span className="grid size-5 place-items-center"><Spinner size={16} label={status === 'reading' ? 'Reading source' : 'Indexing source'} /></span> : <Icon name={fileIcon} size={20} className={failed || status === 'queued' ? 'text-ink-subtle' : 'text-ink-muted'} />}
     <div className="flex min-w-0 flex-col justify-center">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>
+        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>
       {meta && <p className={`m-0 truncate text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{meta}</p>}
