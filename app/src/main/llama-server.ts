@@ -168,6 +168,13 @@ export class LlamaServer implements Engine {
     }
   }
 
+  async countChatTokens(request: LlamaChatRequest): Promise<number> {
+    const parsed = record(await this.post('/v1/chat/completions/input_tokens', { ...request, stream: false }))
+    const count = finiteNumber(parsed.input_tokens)
+    if (count === null || !Number.isInteger(count) || count < 0) throw new Error('Invalid chat prompt token count')
+    return count
+  }
+
   async chat(request: LlamaChatRequest): Promise<LlamaChatResponse> {
     const parsed = record(await this.post('/v1/chat/completions', { ...request, stream: false }))
     if (!Array.isArray(parsed.choices)) throw new Error('llama chat response has no choices array')

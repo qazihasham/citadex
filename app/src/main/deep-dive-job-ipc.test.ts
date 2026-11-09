@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { openDatabase } from './database'
 import { EngineScheduler } from './engine-scheduler'
-import { deepDiveJobType } from './deep-dive-job'
+import { createDeepDiveJobType } from './deep-dive-job'
 import { createJobs } from './jobs'
 import { registerJobsHandlers } from './ipc'
 import { createWorkspace } from './workspace'
@@ -28,7 +28,15 @@ test('starts a Deep Dive job with valid Notebook Sources and fails at the placeh
   const sourceId = 'source-in-notebook'
   database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, 'pdf', ?, 'ready', ?)", sourceId, 'hash', 'source.pdf', 'source.pdf', 'Source', new Date().toISOString())
   database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, sourceId)
-  const jobs = createJobs(database, { storageRoot: directory, scheduler: new EngineScheduler(), types: [deepDiveJobType] })
+  database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('p', ?, 'page', 1, 'The rate was 15%.')", sourceId)
+  const scheduler = new EngineScheduler()
+  const deepDiveJobType = createDeepDiveJobType({ database, scheduler, retrieve: async () => [], engine: {
+    id: 'fake-llm', device: 'gpu', isRunning: () => true, start: async () => {}, stop: async () => {},
+    countChatTokens: async () => 100,
+    chat: async () => ({ json: { claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] },
+      responseText: '', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }),
+  } })
+  const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [deepDiveJobType] })
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, jobs, undefined,
     (notebookId, id) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, id)), lineUp)
@@ -49,7 +57,10 @@ test('starts a Deep Dive job with valid Notebook Sources and fails at the placeh
     await jobs.idle()
     expect(handlers.get(jobsChannels.list)!({}, notebook.id)).toMatchObject([{
       id: queued.id, state: 'failed', error: 'Deep Dive script writing is not built yet.',
-      stages: [{ name: 'script', step: 'Writing the script', state: 'failed', error: 'Deep Dive script writing is not built yet.' }],
+      stages: [
+        { name: 'ledger', step: 'Reading your Sources', state: 'done', progress: 1 },
+        { name: 'script', step: 'Writing the script', state: 'failed', error: 'Deep Dive script writing is not built yet.' },
+      ],
     }])
 
     for (const [badNotebookId, badInput] of [

@@ -167,6 +167,30 @@ test('returns truncated schema text and finish reason without throwing on malfor
   await engine.stop()
 })
 
+test('counts the full chat prompt with the server template before inference', async () => {
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response('{}'))
+    .mockResolvedValueOnce(Response.json({ object: 'response.input_tokens', input_tokens: 6144 }))
+  const engine = new LlamaServer(chatOptions, { createProcess: () => new FakeProcess(), freePort: async () => 43123, fetch: request })
+  await engine.start()
+  const chatRequest = { messages: [{ role: 'user' as const, content: 'Read these passages.' }], max_tokens: 2048,
+    response_format: { type: 'json_schema' as const, json_schema: { name: 'claims', strict: true, schema: { type: 'object' } } } }
+  expect(await engine.countChatTokens(chatRequest)).toBe(6144)
+  expect(request.mock.calls[1][0]).toBe('http://127.0.0.1:43123/v1/chat/completions/input_tokens')
+  expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({ ...chatRequest, stream: false })
+  await engine.stop()
+})
+
+test.each([-1, 1.5, '6144', null, undefined])('rejects an invalid prompt token count (%s)', async input_tokens => {
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response('{}'))
+    .mockResolvedValueOnce(Response.json({ input_tokens }))
+  const engine = new LlamaServer(chatOptions, { createProcess: () => new FakeProcess(), freePort: async () => 43123, fetch: request })
+  await engine.start()
+  await expect(engine.countChatTokens({ messages: [] })).rejects.toThrow('Invalid chat prompt token count')
+  await engine.stop()
+})
+
 test('rejects unsuccessful completion responses with the HTTP status and server error', async () => {
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response('{}'))

@@ -22,7 +22,7 @@ import { createSetupService } from './setup-service'
 import { createSetupProbes } from './setup-runtime'
 import { createJobs } from './jobs'
 import { demoJobType } from './jobs-demo'
-import { deepDiveJobType } from './deep-dive-job'
+import { createDeepDiveJobType } from './deep-dive-job'
 import { jobsChannels } from '../shared/jobs'
 
 protocol.registerSchemesAsPrivileged([
@@ -55,10 +55,16 @@ void app.whenReady().then(async () => {
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
   const scheduler = new EngineScheduler()
+  const retriever = createRetriever(database, {
+    embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
+  })
+  const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath })
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot: settings.get('storage.root') ?? 'D:/Citadex', scheduler,
-    types: [...(devJobs ? [demoJobType] : []), deepDiveJobType],
+    types: [...(devJobs ? [demoJobType] : []), createDeepDiveJobType({
+      database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request),
+    })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
     },
@@ -75,10 +81,6 @@ void app.whenReady().then(async () => {
   const workspace = createWorkspace(database)
   workspace.purgeExpired()
   registerWorkspaceHandlers(ipcMain, workspace)
-  const retriever = createRetriever(database, {
-    embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
-  })
-  const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath })
   registerChatHandlers(ipcMain, createChat(database, {
     workspace, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request),
     onProgress: event => {

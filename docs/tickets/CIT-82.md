@@ -1,7 +1,7 @@
 ---
 id: CIT-82
 title: "M1 · Deep Dive claim ledger stage"
-status: Todo
+status: Done
 labels: [Feature, pipeline]
 milestone: M1
 parent: CIT-54
@@ -10,10 +10,10 @@ blocks: [CIT-83, CIT-124]
 related: [CIT-43]
 duplicate_of: null
 created: 2026-11-08T22:18:49Z
-started: null
-completed: null
+started: 2026-11-09T23:21:21Z
+completed: 2026-11-10T02:20:00Z
 canceled: null
-updated: 2026-11-10T00:50:00Z
+updated: 2026-11-10T02:20:00Z
 ---
 
 # M1 · Deep Dive claim ledger stage
@@ -52,7 +52,7 @@ The Deep Dive job's first real stage reads the Studio's selected Sources and bui
 
 ## Acceptance criteria
 
-- [ ] Tests (fake LLM, temporary database) cover:
+- [x] Tests (fake LLM, temporary database) cover:
   * batches respect 14,000 characters without splitting passages
   * claims whose quotes don't match are dropped
   * the budget and the round-robin across Sources
@@ -60,7 +60,7 @@ The Deep Dive job's first real stage reads the Studio's selected Sources and bui
   * no kept claims fails with the message
   * a retry after the ledger is done doesn't call the LLM for the ledger again (resume)
   * the abort signal stops the stage between batches
-- [ ] `npm run check` passes (from `app/`).
+- [x] `npm run check` passes (from `app/`).
 
 ## Out of scope
 
@@ -71,3 +71,16 @@ Writing the script (CIT-124), grounding (CIT-125) and voicing (CIT-83).
 ### 2026-11-10T00:50:00Z · Muhammad Hasham Qazi
 
 Split into three tickets so that each fits one implementer run: the claim ledger stage (this ticket), the script stage (CIT-124) and the grounding stage (CIT-125). The real 5-minute run moved to CIT-125.
+
+### 2026-11-10T02:20:00Z · Muhammad Hasham Qazi
+
+**Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`, one run, no fix rounds.
+
+- **Built:**
+  * `createDeepDiveJobType(deps)` with the `ledger` stage: 14,000-character batches, one JSON-schema call per batch, quotes checked with `findQuote`, a `minutes × 8` round-robin budget, per-batch progress and abort checks.
+  * Before each call, it counts prompt tokens with llama-server's `/v1/chat/completions/input_tokens`, so a call over 8192 tokens fails clearly.
+- **Checked:**
+  * Read the diff.
+  * The endpoint string is present in `llama-server-impl.dll` (b12192). Its response shape hasn't been tried against a live server yet; the real run in CIT-125 will exercise it.
+  * Passages are at most about 250 words (`docling.ts`), so the 14,000-character passage guard can't trip in practice.
+  * `npm run check` run by Claude: 69 files, 626 tests passed.
