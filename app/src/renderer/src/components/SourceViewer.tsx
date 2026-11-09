@@ -5,7 +5,7 @@ import { Alert } from './Alert'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
 import { Skeleton } from './Skeleton'
-import { findQuote } from './quote-matching'
+import { findQuote } from '../../../shared/quote-matching'
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 

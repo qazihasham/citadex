@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findQuote } from './quote-matching'
+import { findQuote, normalizeQuote } from '../../../shared/quote-matching'
 
 test('quote matching tolerates pdfium line-break hyphens from a golden claim', () => {
   const quote = 'These methods typically require extensive preprocessing and feature extraction steps'
@@ -14,4 +14,17 @@ test('quote matching collapses whitespace and soft or line-break hyphens', () =>
 
   expect(findQuote(pageText, quote)).not.toBeNull()
   expect(findQuote(`Before ${pageText}`, quote)?.start).toBeGreaterThan(0)
+})
+
+test('the shared normaliser provides the same extracted text for grounding', () => {
+  expect(normalizeQuote('  pre\uFFFE\nprocessing  methods ')).toBe('preprocessing methods')
+})
+
+test('pdfium line-break hyphens also match hyphens that belong to the word', () => {
+  const text = 'The 1D\uFFFE\nCNN was evaluated.'
+  expect(findQuote(text, '1D-CNN')).toEqual({ start: 4, end: text.indexOf(' was') })
+})
+
+test('a quote made only of extraction markers cannot match a Passage', () => {
+  expect(findQuote('A passage.', '\uFFFE\n')).toBeNull()
 })

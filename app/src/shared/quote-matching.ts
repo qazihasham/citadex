@@ -9,6 +9,10 @@ function normalize(value: string): { text: string; offsets: number[] } {
       while (/\s/.test(value[index + 1] ?? '')) index += 1
       continue
     }
+    if (['-', '\u2010', '\u2011'].includes(character)
+      && /[\p{L}\p{N}]/u.test(value[index - 1] ?? '')
+      && /[\p{L}\p{N}]/u.test(value[index + 1] ?? '')
+      && /\p{L}/u.test((value[index - 1] ?? '') + (value[index + 1] ?? ''))) continue
     if ((character === '-' || character === '\u2010' || character === '\u2011') && /\s/.test(value[index + 1] ?? '')) {
       let next = index + 1
       while (/\s/.test(value[next] ?? '')) next += 1
@@ -31,10 +35,15 @@ function normalize(value: string): { text: string; offsets: number[] } {
   return { text: trimmed, offsets: offsets.slice(leading, leading + trimmed.length) }
 }
 
+export function normalizeQuote(value: string): string {
+  return normalize(value).text
+}
+
 export function findQuote(text: string, quote: string): QuoteMatch | null {
   if (!quote.trim()) return null
   const source = normalize(text)
   const target = normalize(quote).text
+  if (!target) return null
   const start = source.text.toLocaleLowerCase().indexOf(target.toLocaleLowerCase())
   if (start < 0) return null
   const originalStart = source.offsets[start]
