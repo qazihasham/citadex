@@ -146,6 +146,35 @@ const migrations = [
   INSERT INTO sources_new SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created FROM sources;
   DROP TABLE sources;
   ALTER TABLE sources_new RENAME TO sources;`,
+  `CREATE TABLE chat_messages (
+    id TEXT PRIMARY KEY NOT NULL,
+    chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    text TEXT NOT NULL,
+    created TEXT NOT NULL,
+    report TEXT,
+    cut_units TEXT NOT NULL DEFAULT '[]'
+  );
+  CREATE INDEX chat_messages_chat_id_idx ON chat_messages(chat_id);
+  CREATE TABLE answer_units (
+    id TEXT PRIMARY KEY NOT NULL,
+    message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('factual', 'connective')),
+    text TEXT NOT NULL,
+    UNIQUE(message_id, sort_order)
+  );
+  CREATE TABLE answer_citations (
+    unit_id TEXT NOT NULL REFERENCES answer_units(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL,
+    source_id TEXT NOT NULL,
+    source_title TEXT NOT NULL,
+    location_type TEXT NOT NULL CHECK (location_type IN ('page', 'slide', 'sheet', 'document')),
+    location_number INTEGER NOT NULL,
+    passage_text TEXT NOT NULL,
+    quote TEXT NOT NULL,
+    PRIMARY KEY(unit_id, sort_order)
+  );`,
 ]
 
 export interface AppDatabase {

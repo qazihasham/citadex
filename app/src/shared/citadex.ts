@@ -1,3 +1,5 @@
+import type { ChatMessage, ChatProgress } from './chat'
+
 export interface Role {
   id: string
   name: string
@@ -131,6 +133,11 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  chat: {
+    ask(chatId: string, question: string): Promise<ChatMessage>
+    messages(chatId: string): Promise<ChatMessage[]>
+    onProgress(listener: (event: ChatProgress) => void): () => void
+  }
   library: {
     import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
     browseFiles(): Promise<string[]>

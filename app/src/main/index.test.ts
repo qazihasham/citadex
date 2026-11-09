@@ -13,6 +13,7 @@ test.each([true, false])('startup registers services and serves media for the re
   const mediaHandlers = new Map<string, (request: { url: string; headers: Headers }) => Promise<Response>>()
   const registerSchemes = vi.fn()
   const readGpuMemory = vi.fn(async () => 12282)
+  const send = vi.fn()
   let quit: (() => void) | undefined
   vi.doMock('electron', () => ({
     app: {
@@ -28,6 +29,7 @@ test.each([true, false])('startup registers services and serves media for the re
       },
     },
     BrowserWindow: class {
+      static getAllWindows() { return [{ webContents: { send } }] }
       webContents = {
         setWindowOpenHandler() {},
         on() {},
@@ -58,8 +60,17 @@ test.each([true, false])('startup registers services and serves media for the re
     await handlers.get('settings:set')!({}, 'example', 'Saved at startup')
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Saved at startup')
     expect(handlers.has('workspace:list')).toBe(true)
+    expect(handlers.has('chat:ask')).toBe(true)
+    expect(handlers.has('chat:messages')).toBe(true)
     expect(handlers.get('workspace:create')!({}, { title: 'Startup Notebook' })).toMatchObject({ title: 'Startup Notebook', projectId: null, lastOpened: null })
     expect(handlers.get('workspace:list')!({})).toHaveLength(1)
+    const notebook = (handlers.get('workspace:list')!({}) as { id: string }[])[0]
+    const chat = handlers.get('workspace:create-chat')!({}, notebook.id) as { id: string }
+    const answer = await handlers.get('chat:ask')!({}, chat.id, 'What can we discuss?')
+    expect(answer).toMatchObject({ text: 'No Sources are selected.' })
+    expect(handlers.get('chat:messages')!({}, chat.id)).toHaveLength(2)
+    expect(send).toHaveBeenCalledWith('chat:progress', { chatId: chat.id, type: 'finding' })
+    expect(send).toHaveBeenCalledWith('chat:progress', { chatId: chat.id, type: 'done' })
     expect(handlers.get('roles:list')!({})).toHaveLength(6)
     const role = handlers.get('roles:add')!({}, { name: 'Historian', instructions: '' })
     expect(role).toMatchObject({ name: 'Historian', predefined: false })

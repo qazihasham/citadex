@@ -1,6 +1,7 @@
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
 import type { Library } from './library'
 import { join } from 'node:path'
+import { chatChannels, type ChatPipeline } from '../shared/chat'
 
 export interface LibraryFileDialogs {
   showOpenDialog(options: { properties: ('openFile' | 'multiSelections' | 'openDirectory')[]; filters?: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePaths: string[] }>
@@ -11,6 +12,17 @@ export interface DirectoryReader {
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void
+}
+
+export function registerChatHandlers(ipcMain: IpcMainLike, chat: ChatPipeline): void {
+  ipcMain.handle(chatChannels.ask, (_event, chatId, question) => {
+    if (typeof chatId !== 'string' || !chatId.trim() || typeof question !== 'string' || !question.trim()) throw new TypeError('Chat id and question must be non-empty strings')
+    return chat.ask(chatId, question)
+  })
+  ipcMain.handle(chatChannels.messages, (_event, chatId) => {
+    if (typeof chatId !== 'string' || !chatId.trim()) throw new TypeError('Chat id must be a non-empty string')
+    return chat.messages(chatId)
+  })
 }
 
 export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, dialogs: LibraryFileDialogs, directories: DirectoryReader): void {

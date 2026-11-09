@@ -1,7 +1,17 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { chatChannels } from '../shared/chat'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
+  chat: {
+    ask: (chatId, question) => ipcRenderer.invoke(chatChannels.ask, chatId, question),
+    messages: (chatId) => ipcRenderer.invoke(chatChannels.messages, chatId),
+    onProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: Parameters<typeof listener>[0]) => listener(progress)
+      ipcRenderer.on(chatChannels.progress, handler)
+      return () => ipcRenderer.removeListener(chatChannels.progress, handler)
+    },
+  },
   library: {
     import: (notebookId, filePaths) => ipcRenderer.invoke(libraryChannels.import, notebookId, filePaths),
     browseFiles: () => ipcRenderer.invoke(libraryChannels.browseFiles),

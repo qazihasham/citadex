@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { groundUnits, type DeterministicIssue, type GroundingLlm, type SemanticResult, type Unit, type VerificationCheck } from './grounding'
-import type { EngineScheduler } from './engine-scheduler'
+import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaServer } from './llama-server'
 import { normalizeQuote } from '../shared/quote-matching'
 
@@ -61,8 +61,8 @@ export function buildGroundingPrompt(
 }
 
 export function createGroundingLlm(
-  scheduler: EngineScheduler,
-  engine: LlamaServer,
+  scheduler: Pick<EngineScheduler, 'run'>,
+  engine: Engine & Pick<LlamaServer, 'chat'>,
   variant: GroundingPromptVariant = 'claims',
 ): GroundingLlm {
   return {

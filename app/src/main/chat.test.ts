@@ -1,0 +1,168 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, test, vi } from 'vitest'
+import { openDatabase, type AppDatabase } from './database'
+import { createWorkspace } from './workspace'
+import { EngineScheduler, type Engine } from './engine-scheduler'
+import type { LlamaChatRequest, LlamaChatResponse } from './llama-server'
+import { createChat } from './chat'
+import type { RetrievalRequest, RetrievedPassage } from './retrieval'
+
+const cleanups: (() => void)[] = []
+afterEach(() => { for (const cleanup of cleanups.splice(0).reverse()) cleanup() })
+
+function setup() {
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-chat-'))
+  const path = join(directory, 'chat.db')
+  const database = openDatabase(path)
+  cleanups.push(() => rmSync(directory, { recursive: true }), () => database.close())
+  const workspace = createWorkspace(database)
+  const notebook = workspace.create('Research')
+  const conversation = workspace.createChat(notebook.id)
+  const scheduler = new EngineScheduler()
+  const engine: Engine & { chat(request: LlamaChatRequest): Promise<LlamaChatResponse> } = {
+    id: 'fake-llm', device: 'gpu', isRunning: () => true,
+    start: async () => {}, stop: async () => {},
+    chat: vi.fn(async () => { throw new Error('Unexpected LLM call') }),
+  }
+  const retrieve = vi.fn<(request: RetrievalRequest) => Promise<RetrievedPassage[]>>().mockResolvedValue([])
+  const events: unknown[] = []
+  const chat = createChat(database, { workspace, scheduler, engine, retrieve, onProgress: event => events.push(event) })
+  return { database, path, workspace, notebook, conversation, scheduler, engine, retrieve, events, chat }
+}
+
+test('a Chat with no selected Sources stores a connective answer without retrieval or an LLM call', async () => {
+  const { chat, conversation, workspace, notebook, retrieve, engine, events } = setup()
+  const answer = await chat.ask(conversation.id, '  What can we discuss?  ')
+  expect(answer).toMatchObject({ role: 'assistant', text: 'No Sources are selected.', units: [
+    { kind: 'connective', text: 'No Sources are selected.', citations: [] },
+  ], cutUnits: [], report: { cuts: [], passedAfterRepair: [] } })
+  expect(chat.messages(conversation.id)).toMatchObject([
+    { role: 'user', text: 'What can we discuss?' }, answer,
+  ])
+  expect(workspace.listChats(notebook.id)[0].title).toBe('What can we discuss?')
+  expect(retrieve).not.toHaveBeenCalled()
+  expect(engine.chat).not.toHaveBeenCalled()
+  expect(events).toEqual([{ chatId: conversation.id, type: 'finding' }, { chatId: conversation.id, type: 'done' }])
+})
+
+function addSource(database: AppDatabase, notebookId: string, id: string, state = 'ready') {
+  database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    id, id, `${id}.pdf`, `${id}.pdf`, 'pdf', `Source ${id}`, state, '2026-11-09')
+  database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebookId, id)
+}
+
+function reply(json: unknown, responseText = ''): LlamaChatResponse {
+  return { json, responseText, reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
+}
+
+test('selected Ready Sources produce checked Units and durable Citations with step events', async () => {
+  const { database, path, chat, conversation, workspace, notebook, retrieve, engine, events } = setup()
+  addSource(database, notebook.id, 'selected')
+  addSource(database, notebook.id, 'unselected')
+  addSource(database, notebook.id, 'reading', 'reading')
+  workspace.setChatSourceSelection(conversation.id, ['selected', 'reading'])
+  retrieve.mockResolvedValue([{ sourceId: 'selected', location: { type: 'slide', number: 3 }, text: 'The rate was 15% after training.' }])
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    if (request.response_format?.json_schema.name === 'cited_answer') {
+      expect(request.messages).toHaveLength(1)
+      expect(request.messages[0].content).toContain('[p1] The rate was 15% after training.')
+      return reply({ units: [
+        { kind: 'factual', text: 'The rate was 15%.', citations: [{ passageId: 'p1', quote: 'The rate was 15%' }] },
+        { kind: 'connective', text: 'Shall we continue?', citations: [] },
+      ] })
+    }
+    return reply({ claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked' })
+  })
+  const answer = await chat.ask(conversation.id, 'What was the rate?')
+  expect(retrieve).toHaveBeenCalledWith({ notebookId: notebook.id, sourceIds: ['selected'], query: 'What was the rate?', limit: 10 })
+  expect(events).toEqual([
+    { chatId: conversation.id, type: 'finding' }, { chatId: conversation.id, type: 'writing' },
+    { chatId: conversation.id, type: 'checking', count: 2 }, { chatId: conversation.id, type: 'done' },
+  ])
+  expect(answer).toMatchObject({ text: 'The rate was 15%. Shall we continue?', cutUnits: [], report: { cuts: [], units: [
+    { outcome: 'shipped', repairs: [] }, { outcome: 'shipped', repairs: [] },
+  ] }, units: [
+    { kind: 'factual', text: 'The rate was 15%.', citations: [{ sourceId: 'selected', sourceTitle: 'Source selected', location: { type: 'slide', number: 3 },
+      passage: { page: 3, text: 'The rate was 15% after training.' }, quote: 'The rate was 15%' }] },
+    { kind: 'connective', text: 'Shall we continue?', citations: [] },
+  ] })
+  database.run('DELETE FROM sources WHERE id = ?', 'selected')
+  const reopened = openDatabase(path)
+  try {
+    const reader = createChat(reopened, { workspace, scheduler: new EngineScheduler(), engine, retrieve })
+    expect(reader.messages(conversation.id)[1]).toEqual(answer)
+  } finally { reopened.close() }
+})
+
+test('a busy GPU emits waiting before writing starts', async () => {
+  const { database, chat, conversation, workspace, notebook, retrieve, engine, scheduler, events } = setup()
+  addSource(database, notebook.id, 'selected')
+  workspace.setChatSourceSelection(conversation.id, ['selected'])
+  retrieve.mockResolvedValue([])
+  vi.mocked(engine.chat).mockResolvedValue(reply({ units: [] }))
+  let release!: () => void
+  const busy = scheduler.run({ engine: { ...engine, id: 'podcast' }, execute: () => new Promise<void>(resolve => { release = resolve }) })
+  const pending = chat.ask(conversation.id, 'What was found?')
+  await vi.waitFor(() => expect(events).toContainEqual({ chatId: conversation.id, type: 'waiting', message: 'Waiting for the podcast to finish its current step' }))
+  expect(engine.chat).not.toHaveBeenCalled()
+  const beforeRelease = [...events]
+  release()
+  await busy
+  await pending
+  expect(beforeRelease).toEqual([
+    { chatId: conversation.id, type: 'finding' },
+    { chatId: conversation.id, type: 'waiting', message: 'Waiting for the podcast to finish its current step' },
+  ])
+  expect(events).toEqual([...beforeRelease, { chatId: conversation.id, type: 'writing' },
+    { chatId: conversation.id, type: 'checking', count: 0 }, { chatId: conversation.id, type: 'done' }])
+})
+
+test('unmatched and unknown Citations are dropped; Units are repaired at most twice then cut', async () => {
+  const { database, chat, conversation, workspace, notebook, retrieve, engine } = setup()
+  addSource(database, notebook.id, 'selected')
+  workspace.setChatSourceSelection(conversation.id, ['selected'])
+  retrieve.mockResolvedValue([{ sourceId: 'selected', location: { type: 'sheet', number: 2 }, text: 'The inter-\nvention helped 15%.' }])
+  const evidence: string[] = []
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    if (request.response_format?.json_schema.name === 'cited_answer') return reply({ units: [
+      { kind: 'factual', text: 'The intervention helped 15%.', citations: [{ passageId: 'p1', quote: 'the intervention helped 15%' }, { passageId: 'p1', quote: 'made up' }] },
+      { kind: 'factual', text: 'The intervention helped 90%.', citations: [{ passageId: 'p1', quote: 'helped 90%' }] },
+      { kind: 'factual', text: 'The intervention helped 60%.', citations: [{ passageId: 'missing', quote: 'helped 15%' }] },
+    ] })
+    evidence.push(request.messages[0].content)
+    if (!request.response_format) return reply(undefined, 'The intervention helped 15%.')
+    return reply({ claims: [{ claim: 'helped', status: 'stated' }], reason: 'Supported' })
+  })
+  const answer = await chat.ask(conversation.id, 'Did the intervention help?')
+  expect(answer.units).toMatchObject([{ citations: [{ quote: 'The inter-\nvention helped 15%', location: { type: 'sheet', number: 2 } }] }])
+  expect(answer.units[0].citations).toHaveLength(1)
+  expect(answer.cutUnits).toMatchObject([
+    { text: 'The intervention helped 90%.', citations: [] }, { text: 'The intervention helped 60%.', citations: [] },
+  ])
+  expect(answer.report).toMatchObject({ cuts: answer.cutUnits.map(unit => unit.id), units: [
+    { outcome: 'shipped', repairs: [] },
+    { outcome: 'cut', repairs: [{ to: 'The intervention helped 15%.' }, { to: 'The intervention helped 15%.' }], attempts: [
+      { checks: expect.arrayContaining([{ check: 'citations', passed: false, issues: ['Factual Units must cite at least one Source and Passage.'] }]) },
+      expect.anything(), expect.anything(),
+    ] },
+    { outcome: 'cut', repairs: [expect.anything(), expect.anything()] },
+  ] })
+  expect(evidence.every(prompt => !prompt.includes('made up') && !prompt.includes('[1] helped 90%'))).toBe(true)
+  expect(chat.messages(conversation.id)[1]).toEqual(answer)
+})
+
+test.each([
+  ['malformed', reply({ units: [{ kind: 'factual', text: 'Uncited', citations: null }] })],
+  ['truncated', { ...reply({ units: [] }), finishReason: 'length' }],
+  ['not JSON', reply(undefined)],
+])('a %s writer response fails without storing an unchecked answer', async (_label, response) => {
+  const { database, chat, conversation, workspace, notebook, engine, events } = setup()
+  addSource(database, notebook.id, 'selected')
+  workspace.setChatSourceSelection(conversation.id, ['selected'])
+  vi.mocked(engine.chat).mockResolvedValue(response)
+  await expect(chat.ask(conversation.id, 'What happened?')).rejects.toThrow(/Writer/)
+  expect(chat.messages(conversation.id)).toEqual([])
+  expect(events.at(-1)).toMatchObject({ chatId: conversation.id, type: 'failed', message: expect.any(String) })
+})

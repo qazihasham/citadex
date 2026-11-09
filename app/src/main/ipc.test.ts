@@ -51,7 +51,7 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['library', 'lineUp', 'roles', 'settings', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'library', 'lineUp', 'roles', 'settings', 'voices', 'workspace'])
     expect(Object.keys(bridge!.library).sort()).toEqual(['browseFiles', 'browseFolder', 'getPathForFile', 'import', 'listNotebookSources', 'onStateChange', 'retry', 'viewerSource'])
     expect(await bridge!.library.browseFiles()).toEqual([])
     expect(await bridge!.library.browseFolder()).toEqual([])

@@ -3,7 +3,9 @@ import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerChatHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
+import { createChat } from './chat'
+import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
 import { createDoclingParser } from './docling'
 import { createLibrary } from './library'
@@ -50,13 +52,21 @@ void app.whenReady().then(async () => {
   const workspace = createWorkspace(database)
   workspace.purgeExpired()
   registerWorkspaceHandlers(ipcMain, workspace)
+  const retriever = createRetriever(database, {
+    embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
+  })
+  const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath })
+  registerChatHandlers(ipcMain, createChat(database, {
+    workspace, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request),
+    onProgress: event => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send(chatChannels.progress, event)
+    },
+  }))
   const library = createLibrary(database, {
     storageRoot: settings.get('storage.root') ?? 'D:/Citadex',
     workspace,
     parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),
-    retriever: createRetriever(database, {
-      embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
-    }),
+    retriever,
     onStateChange: source => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },

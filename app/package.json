@@ -11,6 +11,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "import:dev": "node scripts/import-dev.mjs",
+    "chat:dev": "node scripts/chat-dev.mjs",
     "smoke:llm": "vite build --config smoke.vite.config.ts --logLevel error && node out/smoke/smoke-llm.js",
     "eval:grounding": "vite build --config grounding-eval.vite.config.ts --logLevel error && node out/eval/eval-grounding.js",
     "eval:retrieval": "vite build --config retrieval-eval.vite.config.ts --logLevel error && node out/eval/eval-retrieval.js",
