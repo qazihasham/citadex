@@ -28,6 +28,14 @@ const migrations = [
     (3, 'ethan', 'skeptic'),
     (4, 'isla', 'practitioner');
   INSERT INTO settings (key, value) VALUES ('defaultLineUp.hostCount', '2');`,
+  `CREATE TABLE notebooks (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    project_id TEXT,
+    created TEXT NOT NULL,
+    last_opened TEXT,
+    last_activity TEXT NOT NULL
+  );`,
 ]
 
 export interface AppDatabase {

@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers } from './ipc'
+import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
+import { createWorkspace } from './workspace'
 
 test('registered settings and Roles channels work through the explicit preload bridge', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-ipc-'))
@@ -16,10 +17,11 @@ test('registered settings and Roles channels work through the explicit preload b
     registerSettingsHandlers({
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
+    registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createWorkspace(database, () => 'notebook-1', () => new Date('2026-03-18T12:00:00.000Z')))
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list'])
+    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:create', 'workspace:list', 'workspace:open', 'workspace:rename'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -41,7 +43,13 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices'])
+    expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices', 'workspace'])
+    expect(Object.keys(bridge!.workspace).sort()).toEqual(['create', 'list', 'open', 'rename'])
+    const notebook = await bridge!.workspace.create({ title: '  Cognitive science  ' })
+    expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' })
+    expect(await bridge!.workspace.list()).toEqual([notebook])
+    expect(await bridge!.workspace.rename(notebook.id, { title: 'Learning research' })).toMatchObject({ title: 'Learning research' })
+    expect(await bridge!.workspace.open(notebook.id)).toMatchObject({ lastOpened: '2026-03-18T12:00:00.000Z' })
     expect(Object.keys(bridge!.voices)).toEqual(['list'])
     expect(Object.keys(bridge!.lineUp).sort()).toEqual(['getDefault', 'hostCountOptions', 'setHost', 'setHostCount'])
     expect((await bridge!.voices.list()).map((voice) => voice.id)).toEqual(['theo', 'maya', 'ethan', 'isla', 'sam', 'nora', 'oliver', 'jess'])
@@ -75,6 +83,24 @@ test('registered settings and Roles channels work through the explicit preload b
     database.close()
     rmSync(directory, { recursive: true })
   }
+})
+
+test('Workspace channels validate ids and Notebook titles before invoking Workspace', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const workspace = { list: vi.fn(() => []), create: vi.fn(), rename: vi.fn(), open: vi.fn() }
+  registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, workspace)
+
+  for (const input of [undefined, null, [], 'Notebook', 12, {}, { title: 12 }]) {
+    expect(() => handlers.get('workspace:create')!({}, input)).toThrow(TypeError)
+    expect(() => handlers.get('workspace:rename')!({}, 'notebook-1', input)).toThrow(TypeError)
+  }
+  for (const id of [undefined, null, 12, {}, []]) {
+    expect(() => handlers.get('workspace:rename')!({}, id, { title: 'Draft' })).toThrow(TypeError)
+    expect(() => handlers.get('workspace:open')!({}, id)).toThrow(TypeError)
+  }
+  expect(workspace.create).not.toHaveBeenCalled()
+  expect(workspace.rename).not.toHaveBeenCalled()
+  expect(workspace.open).not.toHaveBeenCalled()
 })
 
 test('Roles channels validate arguments before calling the Line-up module', () => {

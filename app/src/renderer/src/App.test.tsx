@@ -2,12 +2,37 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Citadex, DefaultLineUp } from '../../shared/citadex'
+import type { Citadex, DefaultLineUp, Notebook } from '../../shared/citadex'
 import { App } from './App'
 
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  const notebooks: Notebook[] = []
   vi.stubGlobal('citadex', {
+    workspace: {
+      create: vi.fn(async (input: { title: string }) => {
+        const notebook = { id: 'notebook-1', title: input.title, projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' }
+        notebooks.unshift(notebook)
+        return notebook
+      }),
+      list: vi.fn(async () => [...notebooks]),
+      rename: vi.fn(async (id: string, input: { title: string }) => {
+        const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Draft', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' }
+        const notebook = { ...current, title: input.title, lastActivity: '2026-03-18T12:00:00.000Z' }
+        const index = notebooks.findIndex((item) => item.id === id)
+        if (index < 0) notebooks.push(notebook)
+        else notebooks.splice(index, 1, notebook)
+        return notebook
+      }),
+      open: vi.fn(async (id: string) => {
+        const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' }
+        const notebook = { ...current, lastOpened: '2026-03-18T12:00:00.000Z' }
+        const index = notebooks.findIndex((item) => item.id === id)
+        if (index < 0) notebooks.push(notebook)
+        else notebooks.splice(index, 1, notebook)
+        return notebook
+      }),
+    },
     voices: { list: vi.fn(async () => [
       { id: 'theo', name: 'Theo', description: 'Friendly', previewUrl: 'citadex-media://voices/theo/preview.wav' },
       { id: 'maya', name: 'Maya', description: 'Warm', previewUrl: 'citadex-media://voices/maya/preview.wav' },
@@ -62,23 +87,70 @@ function rolesSection() {
 test('shows Citadex Notebook as the page title', () => {
   render(<App />)
 
-  const title = screen.getByRole('heading', { level: 1, name: 'Citadex Notebook' })
-  expect(title.classList.contains('cx-text-page-title')).toBe(true)
+  const title = screen.getByRole('link', { name: 'Citadex Notebook home' })
+  expect(title).toBeDefined()
 })
 
-test('shows the setting value read through window.citadex', async () => {
+test('Home creates, opens, renames and returns from a Notebook', async () => {
+  const user = userEvent.setup()
   render(<App />)
 
-  expect(await screen.findByText('Setting check · From the bridge')).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Notebooks' })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'No notebooks yet' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'New notebook' }))
+  const createDialog = within(screen.getByRole('dialog', { name: 'New notebook' }))
+  expect(createDialog.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Untitled notebook')
+  await user.clear(createDialog.getByRole('textbox', { name: 'Title' }))
+  await user.type(createDialog.getByRole('textbox', { name: 'Title' }), 'Cognitive science')
+  await user.click(createDialog.getByRole('button', { name: 'Create notebook' }))
+
+  expect(await screen.findByRole('heading', { name: 'Cognitive science', level: 1 })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Back to Home' }))
+  expect(await screen.findByRole('link', { name: 'Open Cognitive science' })).toBeDefined()
+  expect(window.citadex.workspace.create).toHaveBeenCalledWith({ title: 'Cognitive science' })
+  expect(window.citadex.workspace.open).toHaveBeenCalledWith('notebook-1')
 })
 
-test('the setting check is absent and does not use the bridge in production', () => {
-  vi.stubEnv('DEV', false)
+test('Home remembers the list choice and renames a Notebook from its card menu', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.workspace.list).mockResolvedValueOnce([
+    { id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' },
+  ])
   render(<App />)
 
+  await screen.findByRole('link', { name: 'Open Cognitive science' })
+  await user.click(screen.getByRole('button', { name: 'List' }))
+  expect(window.citadex.settings.set).toHaveBeenCalledWith('home.notebooksView', 'list')
+  await user.click(screen.getByRole('button', { name: 'Options for Cognitive science' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  const renameDialog = within(screen.getByRole('dialog', { name: 'Rename notebook' }))
+  await user.clear(renameDialog.getByRole('textbox', { name: 'Title' }))
+  await user.type(renameDialog.getByRole('textbox', { name: 'Title' }), 'Learning research')
+  await user.click(renameDialog.getByRole('button', { name: 'Save notebook' }))
+  expect(await screen.findByText('Learning research')).toBeDefined()
+  expect(window.citadex.workspace.rename).toHaveBeenCalledWith('notebook-1', { title: 'Learning research' })
+
+  await user.click(screen.getByRole('link', { name: 'Open Learning research' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Learning research' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Options for Learning research' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  const notebookDialog = within(screen.getByRole('dialog', { name: 'Rename notebook' }))
+  await user.clear(notebookDialog.getByRole('textbox', { name: 'Title' }))
+  await user.type(notebookDialog.getByRole('textbox', { name: 'Title' }), 'Learning and memory')
+  await user.click(notebookDialog.getByRole('button', { name: 'Save notebook' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Learning and memory' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Back to Home' }))
+  expect(await screen.findByRole('link', { name: 'Open Learning and memory' })).toBeDefined()
+})
+
+test.each([true, false])('Home loads its saved view without the placeholder bridge check (DEV=%s)', async (dev) => {
+  vi.stubEnv('DEV', dev)
+  render(<App />)
+
+  await screen.findByRole('heading', { name: 'No notebooks yet' })
   expect(screen.queryByText(/Setting check/)).toBeNull()
   expect(window.citadex.settings.set).not.toHaveBeenCalled()
-  expect(window.citadex.settings.get).not.toHaveBeenCalled()
+  expect(window.citadex.settings.get).toHaveBeenCalledExactlyOnceWith('home.notebooksView')
 })
 
 test('opens the component gallery from its development query view', async () => {
@@ -106,7 +178,7 @@ test('Settings lists Roles in bridge order with the first line of Role instructi
   expect(within(rows[0]).getByText(/Guide the conversation:/)).toBeDefined()
   expect(screen.queryByText('Keep it grounded.')).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Back' }))
-  expect(screen.getByRole('heading', { name: 'Citadex Notebook' })).toBeDefined()
+  expect(screen.getByRole('link', { name: 'Citadex Notebook home' })).toBeDefined()
 })
 
 test('Add role opens a Dialog with a soft counter and Save adds the Role after the existing Roles', async () => {

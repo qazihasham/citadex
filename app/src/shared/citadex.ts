@@ -66,7 +66,33 @@ export interface Settings {
   set(key: string, value: string): void
 }
 
+export interface Notebook {
+  id: string
+  title: string
+  projectId: string | null
+  created: string
+  lastOpened: string | null
+  lastActivity: string
+}
+
+export interface NotebookInput {
+  title: string
+}
+
+export interface Workspace {
+  create(title: string): Notebook
+  list(): Notebook[]
+  rename(id: string, title: string): Notebook
+  open(id: string): Notebook
+}
+
 export interface Citadex {
+  workspace: {
+    create(input: NotebookInput): Promise<Notebook>
+    list(): Promise<Notebook[]>
+    rename(id: string, input: NotebookInput): Promise<Notebook>
+    open(id: string): Promise<Notebook>
+  }
   voices: {
     list(): Promise<Voice[]>
   }
@@ -93,6 +119,13 @@ export interface Citadex {
 export const settingsChannels = {
   get: 'settings:get',
   set: 'settings:set',
+} as const
+
+export const workspaceChannels = {
+  create: 'workspace:create',
+  list: 'workspace:list',
+  rename: 'workspace:rename',
+  open: 'workspace:open',
 } as const
 
 export const rolesChannels = {

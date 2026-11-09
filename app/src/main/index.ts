@@ -3,12 +3,13 @@ import { createReadStream, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers } from './ipc'
+import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createLineUp } from './line-up'
 import { readGpuMemoryMiB } from './gpu-memory'
 import { createMediaResponse, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
+import { createWorkspace } from './workspace'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true } },
@@ -49,6 +50,7 @@ void app.whenReady().then(async () => {
     }
   })
   registerSettingsHandlers(ipcMain, createSettings(database))
+  registerWorkspaceHandlers(ipcMain, createWorkspace(database))
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerRolesHandlers(ipcMain, lineUp)

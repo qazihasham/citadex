@@ -1,7 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, type Citadex } from '../shared/citadex'
+import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
+  workspace: {
+    create: (input) => ipcRenderer.invoke(workspaceChannels.create, input),
+    list: () => ipcRenderer.invoke(workspaceChannels.list),
+    rename: (id, input) => ipcRenderer.invoke(workspaceChannels.rename, id, input),
+    open: (id) => ipcRenderer.invoke(workspaceChannels.open, id),
+  },
   voices: {
     list: () => ipcRenderer.invoke(voicesChannels.list),
   },

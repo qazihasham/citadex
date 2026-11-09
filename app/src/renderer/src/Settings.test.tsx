@@ -45,6 +45,7 @@ beforeEach(() => {
   ]
   roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
+    workspace: { create: vi.fn(), list: vi.fn(async () => []), rename: vi.fn(), open: vi.fn() },
     voices: { list: vi.fn(async () => voices) },
     lineUp: {
       getDefault: vi.fn(async () => structuredClone(defaultLineUp)),

@@ -1,4 +1,4 @@
-import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, type HostSlot, type LineUp, type RoleInput, type Settings } from '../shared/citadex'
+import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void
@@ -15,6 +15,27 @@ export function registerSettingsHandlers(ipcMain: IpcMainLike, settings: Setting
     }
     settings.set(key, value)
   })
+}
+
+export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Workspace): void {
+  ipcMain.handle(workspaceChannels.list, () => workspace.list())
+  ipcMain.handle(workspaceChannels.create, (_event, input) => workspace.create(validateNotebookInput(input).title))
+  ipcMain.handle(workspaceChannels.rename, (_event, id, input) => {
+    if (typeof id !== 'string') throw new TypeError('Notebook id must be a string')
+    return workspace.rename(id, validateNotebookInput(input).title)
+  })
+  ipcMain.handle(workspaceChannels.open, (_event, id) => {
+    if (typeof id !== 'string') throw new TypeError('Notebook id must be a string')
+    return workspace.open(id)
+  })
+}
+
+function validateNotebookInput(input: unknown): { title: string } {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)
+    || !('title' in input) || typeof input.title !== 'string') {
+    throw new TypeError('Notebook title must be a string')
+  }
+  return { title: input.title }
 }
 
 export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp, 'listRoles' | 'rolesUsage' | 'addRole' | 'updateRole' | 'deleteRole' | 'restoreRoleDefault' | 'restoreAllDefaults'>): void {
