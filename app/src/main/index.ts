@@ -1,12 +1,12 @@
-import { app, BrowserWindow, ipcMain, net, protocol } from 'electron'
-import { mkdirSync } from 'node:fs'
+import { app, BrowserWindow, ipcMain, protocol } from 'electron'
+import { createReadStream, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { Readable } from 'node:stream'
 import { openDatabase } from './database'
 import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers } from './ipc'
 import { createLineUp } from './line-up'
 import { readGpuMemoryMiB } from './gpu-memory'
-import { resolveVoiceMediaPath } from './media'
+import { createMediaResponse, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 
@@ -39,7 +39,11 @@ void app.whenReady().then(async () => {
     const path = resolveVoiceMediaPath(voicesDirectory, request.url)
     if (!path) return new Response(null, { status: 404 })
     try {
-      return await net.fetch(pathToFileURL(path).href)
+      const size = statSync(path).size
+      return createMediaResponse(path, size, request.headers.get('range'), (start, end) => {
+        const stream = start === undefined ? createReadStream(path) : createReadStream(path, { start, end })
+        return Readable.toWeb(stream) as ReadableStream<Uint8Array>
+      })
     } catch {
       return new Response(null, { status: 404 })
     }

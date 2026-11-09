@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { resolveVoiceMediaPath } from './media'
+import { createMediaResponse, resolveVoiceMediaPath } from './media'
 
 let directory: string
 
@@ -17,6 +17,47 @@ afterEach(() => { rmSync(directory, { recursive: true }) })
 test('resolves a Voice preview inside the Voice library', () => {
   expect(resolveVoiceMediaPath(directory, 'citadex-media://voices/theo/preview.wav')).toBe(join(directory, 'theo/preview.wav'))
 })
+
+test('serves the full media file with its type, size, and byte-range support', async () => {
+  const response = createMediaResponse('preview.wav', 4, null, (start, end) => mediaStream(start, end))
+
+  expect(response.status).toBe(200)
+  expect(response.headers.get('Content-Type')).toBe('audio/wav')
+  expect(response.headers.get('Content-Length')).toBe('4')
+  expect(response.headers.get('Accept-Ranges')).toBe('bytes')
+  expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([10, 20, 30, 40])
+})
+
+test.each([
+  ['bytes=1-2', 'bytes 1-2/4', [20, 30]],
+  ['bytes=2-', 'bytes 2-3/4', [30, 40]],
+  ['bytes=-2', 'bytes 2-3/4', [30, 40]],
+])('serves the requested bytes for Range %s', async (range, contentRange, expected) => {
+  const response = createMediaResponse('preview.wav', 4, range, (start, end) => mediaStream(start, end))
+
+  expect(response.status).toBe(206)
+  expect(response.headers.get('Content-Range')).toBe(contentRange)
+  expect(response.headers.get('Content-Length')).toBe(String(expected.length))
+  expect([...new Uint8Array(await response.arrayBuffer())]).toEqual(expected)
+})
+
+test('rejects an unsatisfiable byte range', () => {
+  const response = createMediaResponse('preview.wav', 4, 'bytes=4-', () => mediaStream())
+
+  expect(response.status).toBe(416)
+  expect(response.headers.get('Content-Range')).toBe('bytes */4')
+})
+
+function mediaStream(start?: number, end?: number): ReadableStream<Uint8Array> {
+  const bytes = new Uint8Array([10, 20, 30, 40])
+  const selected = bytes.slice(start, end === undefined ? undefined : end + 1)
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(selected)
+      controller.close()
+    },
+  })
+}
 
 test.each([
   'citadex-media://voices/../secret.wav',

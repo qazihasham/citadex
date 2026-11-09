@@ -1,4 +1,43 @@
-import { resolve } from 'node:path'
+import { extname, resolve } from 'node:path'
+
+const contentTypes: Record<string, string> = {
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.json': 'application/json',
+}
+
+export function createMediaResponse(
+  filePath: string,
+  size: number,
+  rangeHeader: string | null,
+  createStream: (start?: number, end?: number) => ReadableStream<Uint8Array>,
+): Response {
+  const headers = new Headers({
+    'Content-Type': contentTypes[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+  })
+  const range = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader ?? '')
+
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+    const end = range[2] && range[1] ? Math.min(Number(range[2]), size - 1) : size - 1
+    if (start >= size || start > end || size === 0) {
+      headers.set('Content-Range', `bytes */${size}`)
+      headers.set('Content-Length', '0')
+      return new Response(null, { status: 416, headers })
+    }
+    headers.set('Content-Range', `bytes ${start}-${end}/${size}`)
+    headers.set('Content-Length', String(end - start + 1))
+    return new Response(createStream(start, end), { status: 206, headers })
+  }
+
+  headers.set('Content-Length', String(size))
+  return new Response(createStream(), { status: 200, headers })
+}
 
 export function resolveVoiceMediaPath(voicesDirectory: string, url: string): string | null {
   // Match the raw URL before any URL parser can normalise traversal segments.
