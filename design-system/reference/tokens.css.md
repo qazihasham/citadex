@@ -126,6 +126,12 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-standard: ease;
   --ease-linear: linear;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --icon-size: 18px;
+  --icon-stroke: 1.75;
+  --icon-stroke-strong: 2;
   --dur-tooltip: 125ms;
   --dur-fade: 140ms;
   --dur-menu: 150ms;
@@ -139,6 +145,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --dur-spin: 720ms;
   --dur-indeterminate: 1.4s;
   --dur-shimmer: 1.6s;
+  --dur-progress: 300ms;
+  --dur-pulse: 2s;
   --stagger: 35ms;
   --press-scale: .97;
   --press-scale-card: .985;
@@ -148,6 +156,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --dialog-from-y: 12px;
   --dialog-from-blur: 4px;
   --check-from-scale: .5;
+  --shimmer-angle: 100deg;
+  --page-aspect: 0.707;
   /* Type scale (added 2026-11-10): size, leading, weight, tracking per role */
   --type-display-size: 2.5rem; --type-display-size-compact: 1.875rem; --type-display-leading: 1.1; --type-display-weight: 600; --type-display-tracking: -0.022em;
   --type-page-title-size: 1.625rem; --type-page-title-size-compact: 1.375rem; --type-page-title-leading: 1.2; --type-page-title-weight: 600; --type-page-title-tracking: -0.018em;

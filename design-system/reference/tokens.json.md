@@ -827,9 +827,49 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "display text size."
       },
       {
+        "name": "dur-progress",
+        "value": "300ms",
+        "usage": "Progress fill moving to a new value."
+      },
+      {
+        "name": "dur-pulse",
+        "value": "2s",
+        "usage": "One Skeleton pulse."
+      },
+      {
         "name": "ease-linear",
         "value": "linear",
         "usage": "Constant motion only: Spinner turns, shimmer and indeterminate sweeps."
+      },
+      {
+        "name": "weight-regular",
+        "value": "400",
+        "usage": "Regular text weight."
+      },
+      {
+        "name": "weight-medium",
+        "value": "500",
+        "usage": "Medium weight: labels, buttons, row titles."
+      },
+      {
+        "name": "weight-semibold",
+        "value": "600",
+        "usage": "Semibold: titles, badges, emphasis."
+      },
+      {
+        "name": "icon-size",
+        "value": "18px",
+        "usage": "Default Icon size inside controls."
+      },
+      {
+        "name": "icon-stroke",
+        "value": "1.75",
+        "usage": "Icon stroke width."
+      },
+      {
+        "name": "icon-stroke-strong",
+        "value": "2",
+        "usage": "Icon stroke on saturated tiles (white icons)."
       },
       {
         "name": "type-display-size-compact",
@@ -840,6 +880,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "name": "check-from-scale",
         "value": ".5",
         "usage": "The checkbox tick grows from this scale."
+      },
+      {
+        "name": "shimmer-angle",
+        "value": "100deg",
+        "usage": "Angle of the pending-row shimmer gradient."
+      },
+      {
+        "name": "page-aspect",
+        "value": "0.707",
+        "usage": "Width-to-height ratio of a PDF page placeholder (A4)."
       },
       {
         "name": "dur-menu-open",
