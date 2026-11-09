@@ -37,4 +37,8 @@ test('lists all six component modules in the gallery', () => {
   expect(screen.getByRole('button', { name: 'Cancel Writing the script' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Retry Failed overview' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Open Completed overview' })).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'PodcastPlayer, TranscriptLine and VerificationReport' })).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Podcast player: Learning and memory' })).toBeDefined()
+  expect(screen.getByRole('listitem', { current: true })).toBeDefined()
+  expect(screen.getByRole('button', { name: /48 units · 31 factual, 31 checked/ })).toBeDefined()
 })

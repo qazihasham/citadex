@@ -11,3 +11,11 @@ if (typeof Element !== 'undefined') {
     Element.prototype.scrollIntoView = () => undefined
   }
 }
+
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class implements ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}

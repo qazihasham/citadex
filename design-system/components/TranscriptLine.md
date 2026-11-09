@@ -8,7 +8,7 @@ One line of a podcast transcript: the Host who says it, what they say, and Citat
 
 ## Reference
 
-- **Built on:** Tailwind token classes; CitationChip from the app's components.
+- **Built on:** `app/src/renderer/src/components/TranscriptLine.tsx`; CitationChip from the app's components.
 - **Markup:** an `li` in the transcript's `ol`. It holds a `button` (the seek target, `aria-label="Play from {m:ss}, {host}"`) wrapping the Host name and start time, and a `p` of the units with their chips after it. Chips stay outside the seek button so each is its own control.
 - **Styles (tokens only):**
   - Line: a grid of a 96px name column and the text; gap `space-4`; padding `space-3` `space-4`; `radius-lg`. Under 480px the name sits above the text.

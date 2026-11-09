@@ -30,7 +30,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { OptionCards, OutputRow, StudioTile } from './index'
+import { OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport } from './index'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
 
 const galleryVoices = [
@@ -42,6 +42,12 @@ const galleryRoles = [{ id: 'lead', name: 'Lead' }, { id: 'curious', name: 'Curi
 const galleryCitation = { id: 'learning-p5', n: 1, quote: 'Learning improved after spaced practice.', sourceTitle: 'Learning and memory', page: 'p. 5' }
 const galleryUnits = [{ text: 'Spaced practice improves long-term recall', citations: [galleryCitation] }, { text: ', especially when learners revisit ideas over time.', citations: [galleryCitation] }]
 const galleryRemoved = [{ text: 'The method works for every learner.', reason: 'The Sources do not support this claim.' }]
+const galleryAudio = 'citadex-media://voices/ethan/preview.wav'
+const galleryVerificationCounts = { units: 48, factual: 31, connective: 17, citations: 34, passed: 26, repaired: 3, cut: 2 }
+const galleryVerificationItems = [
+  { outcome: 'repaired' as const, text: 'The rate increased by 18%.', finalText: 'The rate increased by 8%.', reason: 'The cited quote says 8%.', check: 'deterministic' as const },
+  { outcome: 'cut' as const, text: 'This proves the approach works for everyone.', reason: 'The Sources do not support this conclusion.', check: 'semantic' as const },
+]
 
 export function Gallery() {
   return <ToastProvider><GalleryContent /></ToastProvider>
@@ -117,6 +123,15 @@ function GalleryContent() {
         <HostRow index={2} voices={galleryVoices} voiceId="theo" onVoiceChange={() => {}} roles={galleryRoles} roleId="curious" onRoleChange={() => {}} previewing onTogglePreview={() => {}} />
       </List>
       <div className="w-full max-w-panel"><List><HostRow index={3} voices={galleryVoices} voiceId="jess" onVoiceChange={() => {}} roles={galleryRoles} roleId="lead" onRoleChange={() => {}} previewing={false} onTogglePreview={() => {}} /></List></div>
+    </section>
+    <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-podcast-components"><h2 className="m-0 text-base font-semibold" id="gallery-podcast-components">PodcastPlayer, TranscriptLine and VerificationReport</h2>
+      <PodcastPlayer src={galleryAudio} title="Learning and memory" />
+      <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Podcast transcript">
+        <TranscriptLine host="Maya" units={galleryUnits} start={0} active onSeek={() => {}} />
+        <TranscriptLine host="Theo" units={[{ text: 'The evidence also points to a practical limit.' }]} start={12} active={false} onSeek={() => {}} />
+      </ol>
+      <VerificationReport counts={galleryVerificationCounts} items={galleryVerificationItems} />
+      <VerificationReport counts={{ units: 1, factual: 0, connective: 1, citations: 0, passed: 0, repaired: 0, cut: 0 }} items={[]} />
     </section>
     <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>

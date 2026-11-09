@@ -12,7 +12,7 @@ The readable view of an Artifact's verification report (GROUNDING.md, point 9): 
 
 ## Reference
 
-- **Built on:** shadcn Collapsible (`collapsible`, Radix Collapsible); Icon from the app's components.
+- **Built on:** `app/src/renderer/src/components/VerificationReport.tsx`; shadcn Collapsible (`collapsible`, Radix Collapsible); Icon from the app's components.
 - **Markup:** `section aria-labelledby` its heading "Verification report". The summary line sits in the Collapsible trigger `button` (`aria-expanded`). Content: two `h4` group headings ("Repaired", "Cut") each followed by a `ul`; an empty group is left out. Repaired original text uses `del`, shipped text `ins` (with no underline).
 - **Styles (tokens only):**
   - Container: `surface-1`, 1px `line` border, `radius-2xl`, padding `space-4` `space-5`.

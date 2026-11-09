@@ -1,0 +1,44 @@
+import { useState } from 'react'
+import { Icon } from './Icon'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
+
+export type VerificationCounts = { units: number; factual: number; connective: number; citations: number; passed: number; repaired: number; cut: number }
+export type VerificationItem = { outcome: 'repaired' | 'cut'; text: string; finalText?: string; reason: string; check: 'deterministic' | 'semantic' }
+type VerificationReportProps = { counts: VerificationCounts; items: VerificationItem[] }
+
+export function VerificationReport({ counts, items }: VerificationReportProps) {
+  const [open, setOpen] = useState(false)
+  const repaired = items.filter(item => item.outcome === 'repaired')
+  const cut = items.filter(item => item.outcome === 'cut')
+  const checked = counts.passed + counts.repaired + counts.cut
+  return <section aria-labelledby="verification-report-heading" className="rounded-2xl border border-line bg-surface-1 p-4 sm:p-5">
+    <h2 id="verification-report-heading" className="m-0 text-panel-title font-semibold text-ink">Verification report</h2>
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger asChild>
+        <button type="button" aria-expanded={open} className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2 text-left text-meta tabular-nums text-ink-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <span>{counts.units} {counts.units === 1 ? 'unit' : 'units'} · {counts.factual} factual, {checked} checked · {counts.repaired} repaired · {counts.cut} cut</span>
+          <Icon name="chevron-down" size={18} className={`shrink-0 transition-transform duration-press ease-citadex ${open ? 'rotate-180' : ''} motion-reduce:transition-none`} />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {repaired.length > 0 && <ReportGroup title="Repaired" items={repaired} />}
+        {cut.length > 0 && <ReportGroup title="Cut" items={cut} />}
+      </CollapsibleContent>
+    </Collapsible>
+  </section>
+}
+
+function ReportGroup({ title, items }: { title: 'Repaired' | 'Cut'; items: VerificationItem[] }) {
+  return <div className="mt-5">
+    <h3 className="mb-2 mt-0 text-overline font-semibold text-ink-muted">{title}</h3>
+    <ul className="m-0 list-none divide-y divide-line p-0">
+      {items.map((item, index) => <li key={`${item.outcome}-${index}`} className="flex gap-3 py-3">
+        <Icon name={item.outcome === 'repaired' ? 'edit' : 'scissors'} size={20} className="mt-0.5 text-ink-muted" />
+        <div className="min-w-0 text-body text-ink">
+          {item.outcome === 'repaired' ? <><span className="sr-only">Removed: </span><del className="text-ink-subtle no-underline">{item.text}</del>{' '}<span className="sr-only">Replaced with: </span><ins className="no-underline">{item.finalText}</ins></> : <><span className="sr-only">Removed: </span><del className="text-ink-subtle no-underline">{item.text}</del></>}
+          <p className="mb-0 mt-1 text-caption text-ink-muted">{item.reason} · {item.check === 'deterministic' ? 'Number check' : 'Meaning check'}</p>
+        </div>
+      </li>)}
+    </ul>
+  </div>
+}
