@@ -156,7 +156,7 @@ test('runs a fake-LLM eval command and writes JSON and Markdown results', async 
 })
 
 test('treats a truncated verifier reply as unsupported and counts it in eval output', async () => {
-  const requests: Array<{ max_tokens?: number; response_format?: unknown }> = []
+  const requests: Array<{ max_tokens?: number; response_format?: unknown; messages?: { content: string }[] }> = []
   const truncatedServer = {
     chat: async (request: { max_tokens?: number; response_format?: unknown }) => {
       requests.push(request)
@@ -170,8 +170,10 @@ test('treats a truncated verifier reply as unsupported and counts it in eval out
   const verdict = await llm.verify({ kind: 'factual', text: 'The study used 12 participants.' }, ['The study used 12 participants.'])
   expect(verdict).toEqual({ verdict: 'unsupported', reason: 'Verifier reply was not valid JSON' })
   expect(requests[0]).toMatchObject({ max_tokens: 1024, response_format: { type: 'json_schema' } })
-  expect(await llm.repair({ kind: 'factual', text: 'The study used 13 participants.' }, ['The study used 12 participants.'])).toBe('repaired text')
+  expect(await llm.repair({ kind: 'factual', text: 'The study used 13 participants.' }, ['The study used 12 participants.'], ['Not in quoted evidence: 13', 'The count is unsupported.'])).toBe('repaired text')
   expect(requests[1].max_tokens).toBe(512)
+  expect(requests[1].messages?.[0].content).toContain('Not in quoted evidence: 13')
+  expect(requests[1].messages?.[0].content).toContain('the study')
 
   const result = await runGroundingEval([items[0]], llm)
   expect(result.invalidReplies).toBe(1)

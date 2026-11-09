@@ -205,6 +205,75 @@ test('a semantic failure is verified again after repair and stops at the first p
   expect(result.report.passedAfterRepair).toEqual(['c02'])
 })
 
+test('passes failed deterministic and semantic issues to repair', async () => {
+  const quote = 'The study evaluated seven prompting strategies.'
+  const unit: Unit = { id: 'hybridsense', kind: 'factual', text: 'HybridSense evaluated seven prompting strategies.', citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  const receivedIssues: string[][] = []
+  await groundUnits([unit], {
+    verify: async () => ({ verdict: 'unsupported', reason: 'The study identity is not supported.' }),
+    repair: async (_candidate, _quotes, issues) => {
+      receivedIssues.push([...issues])
+      return 'The study evaluated seven prompting strategies.'
+    },
+  })
+  expect(receivedIssues[0]).toContain('Not in quoted evidence: hybridsense')
+  expect(receivedIssues[0]).toContain('The study identity is not supported.')
+})
+
+test('drops a Unit that repeats or restates an earlier Unit before verification', async () => {
+  const original = claimUnit('c10')
+  const repeated = { ...original, id: 'repeat' }
+  const restatement = { ...original, id: 'restatement', text: `In summary, ${original.text}` }
+  let checks = 0
+  const result = await groundUnits([original, repeated, restatement], {
+    verify: async () => { checks += 1; return { verdict: 'supported', reason: 'Supported.' } },
+    repair: async (unit) => unit.text,
+  })
+  expect(checks).toBe(1)
+  expect(result.units).toEqual([original])
+  expect(result.report.cuts).toEqual(['repeat', 'restatement'])
+})
+
+test('only a shipped Unit can suppress a later repeat', async () => {
+  const original = claimUnit('c10')
+  const rejected: Unit = { ...original, id: 'rejected', text: `Some additional unsupported context. ${original.text}` }
+  const result = await groundUnits([rejected, original], {
+    verify: async (candidate) => ({
+      verdict: candidate.text === rejected.text ? 'unsupported' : 'supported',
+      reason: 'Checked the claim.',
+    }),
+    repair: async (candidate) => candidate.text,
+  })
+
+  expect(result.units).toEqual([original])
+  expect(result.report.cuts).toEqual(['rejected'])
+  expect(result.report.units[1].attempts).toHaveLength(1)
+})
+
+test('repeat matching requires four words and the same Unit kind', async () => {
+  const connective: Unit = { id: 'connective', kind: 'connective', text: 'Yes.', citations: [] }
+  const eyes: Unit = { id: 'eyes', kind: 'connective', text: 'The word eyes appears here.', citations: [] }
+  const shortConnective: Unit = { id: 'short', kind: 'connective', text: 'the result was', citations: [] }
+  const longerConnective: Unit = { id: 'longer-connective', kind: 'connective', text: 'The result was carefully reviewed today.', citations: [] }
+  const factual: Unit = {
+    id: 'fact', kind: 'factual', text: 'The result was reported in the study.', citations: [
+      { sourceId: 'source', passage: { page: 1, text: 'The result was reported in the study.' }, quote: 'The result was reported in the study.' },
+    ],
+  }
+  const sameWordsDifferentKind: Unit = {
+    id: 'different-kind', kind: 'factual', text: 'The method improves accuracy.', citations: [
+      { sourceId: 'source', passage: { page: 1, text: 'The method improves accuracy.' }, quote: 'The method improves accuracy.' },
+    ],
+  }
+  const longConnective: Unit = { id: 'long-connective', kind: 'connective', text: 'The method improves accuracy.', citations: [] }
+  const result = await groundUnits([connective, eyes, shortConnective, longerConnective, factual, longConnective, sameWordsDifferentKind], supported)
+
+  expect(result.units).toEqual([connective, eyes, shortConnective, longerConnective, factual, longConnective, sameWordsDifferentKind])
+  expect(result.report.cuts).toEqual([])
+})
+
 test.each(['Hello!', 'Welcome!', 'Thanks for joining us.', 'What should we discuss next?', "Let's continue."])('ships an ordinary connective: %s', async (text) => {
   const unit: Unit = { id: 'greeting', kind: 'connective', text, citations: [] }
   expect((await groundUnits([unit], supported)).units).toEqual([unit])
@@ -331,6 +400,30 @@ test.each(['Li', 'Xu', 'Wu'])('checks short proper names such as %s against the 
   const result = await groundUnits([unit], supported, { repair: false })
   expect(result.report.units[0].attempts[0].checks).toContainEqual({
     check: 'deterministic', passed: false, issues: [`Not in quoted evidence: ${name.toLowerCase()}`],
+  })
+})
+
+test('matches a proper name as a whole word inside a hyphenated quote word', async () => {
+  const quote = 'OpenAI-based inference used the GPT-4o-mini model.'
+  const unit: Unit = { id: 'hyphenated-name-part', kind: 'factual', text: 'OpenAI inference used the GPT-4o-mini model.', citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.units).toEqual([unit])
+  expect(result.report.units[0].attempts[0].checks).toContainEqual({ check: 'deterministic', passed: true, issues: [] })
+})
+
+test.each([
+  ['Grad-CAM', 'Grad was evaluated with CAM.', 'gradcam'],
+  ['1D-CNN', 'The 1D approach used a CNN.', 'dcnn'],
+])('still requires the complete hyphenated Unit name %s in the quote', async (name, quote, signal) => {
+  const unit: Unit = { id: 'complete-hyphenated-name', kind: 'factual', text: `The ${name} method was evaluated.`, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.units).toEqual([])
+  expect(result.report.units[0].attempts[0].checks).toContainEqual({
+    check: 'deterministic', passed: false, issues: [`Not in quoted evidence: ${signal}`],
   })
 })
 

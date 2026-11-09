@@ -68,6 +68,8 @@ test('selected Ready Sources produce checked Units and durable Citations with st
     if (request.response_format?.json_schema.name === 'cited_answer') {
       expect(request.messages).toHaveLength(1)
       expect(request.messages[0].content).toContain('[p1] The rate was 15% after training.')
+      expect(request.messages[0].content).toContain('Each cited quote must contain every proper name and number')
+      expect(request.messages[0].content).toContain('do not restate a claim in another Unit')
       return reply({ units: [
         { kind: 'factual', text: 'The rate was 15%.', citations: [{ passageId: 'p1', quote: 'The rate was 15%' }] },
         { kind: 'connective', text: 'Shall we continue?', citations: [] },
@@ -94,6 +96,28 @@ test('selected Ready Sources produce checked Units and durable Citations with st
     const reader = createChat(reopened, { workspace, scheduler: new EngineScheduler(), engine, retrieve })
     expect(reader.messages(conversation.id)[1]).toEqual(answer)
   } finally { reopened.close() }
+})
+
+test('stores a connective when every factual Unit is cut and keeps the cut note', async () => {
+  const { database, chat, conversation, workspace, notebook, retrieve, engine } = setup()
+  addSource(database, notebook.id, 'selected')
+  workspace.setChatSourceSelection(conversation.id, ['selected'])
+  retrieve.mockResolvedValue([{ sourceId: 'selected', location: { type: 'page', number: 1 }, text: 'The study evaluated seven prompting strategies.' }])
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    if (request.response_format?.json_schema.name === 'cited_answer') return reply({ units: [
+      { kind: 'factual', text: 'HybridSense evaluated seven prompting strategies.', citations: [{ passageId: 'p1', quote: 'The study evaluated seven prompting strategies.' }] },
+    ] })
+    if (request.response_format?.json_schema.name === 'grounding_verdict') {
+      return reply({ claims: [{ claim: 'HybridSense evaluated seven prompting strategies.', status: 'not stated' }], reason: 'HybridSense is not named in the quote.' })
+    }
+    return reply(undefined, 'The study evaluated seven prompting strategies.')
+  })
+  const answer = await chat.ask(conversation.id, 'Which LLMs did HybridSense test?')
+  expect(answer.text).toBe("I couldn't find support for an answer in your selected Sources.")
+  expect(answer.units).toMatchObject([{ kind: 'connective', text: "I couldn't find support for an answer in your selected Sources.", citations: [] }])
+  expect(answer.cutUnits).toHaveLength(1)
+  expect(answer.report).toMatchObject({ cuts: [answer.cutUnits[0].id] })
+  expect(chat.messages(conversation.id)[1]).toEqual(answer)
 })
 
 test('a busy GPU emits waiting before writing starts', async () => {

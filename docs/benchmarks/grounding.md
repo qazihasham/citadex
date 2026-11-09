@@ -37,3 +37,14 @@ New deterministic rules: proper names of any length (Li, Xu), rate units ("per t
 | **True claims wrongly flagged** | ≤ 15% | 5/60 (8.3%) |
 
 Every target is met. The five flagged true claims each name something their quote doesn't contain (PMData, WESAD ×2, 1D-CNN, Grad-CAM): the golden claim adds context from the surrounding text, and the contract requires every name to be in the cited quote, so the flag is correct.
+
+## After CIT-112 (2026-11-09)
+
+Same golden set, model and prompt. CIT-112 changed repair (it now gets the failed checks' issues), dropped repeated units, and added two name rules: a sentence-initial word with an internal capital (HybridSense) counts as a name, and a name matches one part of a hyphenated quote word (OpenAI ↔ OpenAI-based).
+
+| Scope | Target | Result |
+| --- | ---: | ---: |
+| Seeded errors, every category | as above | 56/56 (100%) |
+| **True claims wrongly flagged** | ≤ 15% | 6/60 (10.0%) |
+
+Every target is still met. The sixth flag is new: "HybridSense was evaluated…" whose quote says "These features… are evaluated…". The name isn't in the quote, so under the contract the flag is correct.

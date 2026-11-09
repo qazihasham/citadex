@@ -91,12 +91,12 @@ export function createGroundingLlm(
       if (!['supported', 'partly-supported', 'unsupported'].includes(result.verdict ?? '')) return invalidReply
       return result as SemanticResult
     },
-    repair: async (unit, quotes) => {
+    repair: async (unit, quotes, issues) => {
       const evidence = unit.kind === 'connective' ? [] : quotes.map(normalizeQuote)
       const response = await scheduler.run({
         engine,
         execute: (server) => server.chat({
-          messages: [{ role: 'user', content: `Rewrite the unit so every factual claim is supported by the quotes. Keep supported information, remove unsupported information, and return only the revised unit.\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${evidence.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}` }],
+          messages: [{ role: 'user', content: `Repair only the failed issues listed below. Remove unsupported information or rephrase it using only the quoted evidence. If a name or detail is unsupported, use a supported general phrase such as "the study" or "the authors" when the quotes allow it. Do not repeat claims. Return only the revised unit.\n\nFailed issues:\n${issues.map((issue) => `- ${issue}`).join('\n')}\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${evidence.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}` }],
           temperature: 0,
           max_tokens: 512,
         }),

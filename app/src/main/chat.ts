@@ -89,7 +89,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
             execute: async engine => {
               options.onProgress?.({ chatId, type: 'writing' })
               const response = await engine.chat({
-                messages: [{ role: 'user', content: `Answer the question using only these passages. Return concise Units, each a complete sentence. Every factual Unit must cite one or more passage ids and an exact, contiguous quote copied from each passage. Do not add facts unsupported by the quotes. Connective Units carry no facts and no citations. If the passages do not answer the question, return no Units.\n\nQuestion:\n${text}\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}` }],
+                messages: [{ role: 'user', content: `Answer the question using only these passages. Return concise Units, each a complete sentence. Every factual Unit must cite one or more passage ids and an exact, contiguous quote copied from each passage. Each cited quote must contain every proper name and number used by that Unit. Do not add facts unsupported by the quotes, and do not restate a claim in another Unit. Connective Units carry no facts and no citations. If the passages do not answer the question, return no Units.\n\nQuestion:\n${text}\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}` }],
                 temperature: 0, max_tokens: 3072,
                 response_format: { type: 'json_schema', json_schema: { name: 'cited_answer', strict: true, schema: writerSchema } },
               })
@@ -110,7 +110,9 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
               // This entire stage already owns the scheduler's GPU lane. Re-entering it would deadlock.
               const withinStage: Pick<EngineScheduler, 'run'> = { run: work => work.execute(work.engine, () => {}) }
               const grounded = await groundUnits(draft, createGroundingLlm(withinStage, engine, 'claims'), { repair: true, knownNames: [] })
-              units = grounded.units as ChatUnit[]
+              units = grounded.units.some(unit => unit.kind === 'factual')
+                ? grounded.units as ChatUnit[]
+                : [{ id: crypto.randomUUID(), kind: 'connective', text: "I couldn't find support for an answer in your selected Sources.", citations: [] }]
               report = grounded.report
               cutUnits = draft.filter(unit => report.cuts.includes(unit.id))
             },

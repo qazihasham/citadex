@@ -24,7 +24,7 @@ export interface GroundingLlm {
   /** Use a fresh context on every call, with no conversation, other Units or general knowledge as evidence. */
   verify(unit: Readonly<Pick<Unit, 'kind' | 'text'>>, quotes: readonly string[]): Promise<SemanticResult>
   /** Rewrite using only these quotes; preserve the Unit kind. Returns text, never replacement Citations. */
-  repair(unit: Readonly<Pick<Unit, 'kind' | 'text'>>, quotes: readonly string[]): Promise<string>
+  repair(unit: Readonly<Pick<Unit, 'kind' | 'text'>>, quotes: readonly string[], issues: readonly string[]): Promise<string>
 }
 
 export type VerificationCheck =
@@ -161,7 +161,8 @@ function facts(value: string, knownNames?: ReadonlySet<string>): FactSignal[] {
     const attribution = /^\s*(?:et\s+al\b|\(\d{4}\b)/iu.test(text.slice(match.index + word.length))
     const pronoun = /^i(?:['\u2019](?:m|ve|d|ll))?$/i.test(word)
     const name = lower.replaceAll('-', '').replace(/[’']s$/, '')
-    if (/\p{Lu}/u.test(word) && !unitSpellings[lower] && !numberWords[lower] && (!sentenceStart || attribution) && !pronoun && !knownNames?.has(name)) {
+    const internalCapital = /[\p{Ll}][\p{Lu}]/u.test(word)
+    if (/\p{Lu}/u.test(word) && !unitSpellings[lower] && !numberWords[lower] && (!sentenceStart || attribution || internalCapital) && !pronoun && !knownNames?.has(name)) {
       signals.push({ rule: 'proper-name', value: name })
     }
   }
@@ -172,14 +173,41 @@ function facts(value: string, knownNames?: ReadonlySet<string>): FactSignal[] {
 function deterministicIssues(text: string, quotes: readonly string[]): DeterministicIssue[] {
   const evidence = new Set(quotes.flatMap((quote) => {
     const value = canonical(quote).toLowerCase()
+    const hyphenatedParts = [...quote.matchAll(/[\p{L}\p{N}]+(?:[-‐‑][\p{L}\p{N}]+)+/gu)]
+      .flatMap((match) => match[0].split(/[-‐‑]/).map((part) => canonical(part).toLowerCase().replace(/[’']s$/, '')))
     return [...value.matchAll(/[\p{L}][\p{L}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu)].flatMap((match) => {
       const word = match[0]
-      return [word.replaceAll('-', '').replace(/[’']s$/, ''), ...word.split('-').map((part) => unitSpellings[part] ?? numberWords[part] ?? part)]
-    }).concat(numbers(value), rateUnits(value), scopeSignals(value), value.includes('%') ? ['percent'] : [])
+      return [word.replaceAll('-', '').replace(/[’']s$/, ''), ...word.split('-').flatMap((part) => [
+        unitSpellings[part] ?? numberWords[part] ?? part,
+        part.replace(/[’']s$/, ''),
+      ])]
+    }).concat(hyphenatedParts, numbers(value), rateUnits(value), scopeSignals(value), value.includes('%') ? ['percent'] : [])
   }))
   return facts(text).filter((signal) => !evidence.has(signal.value)).map((signal) => ({
     rule: signal.rule, detail: `Not in quoted evidence: ${signal.value}`,
   }))
+}
+
+function comparableUnitText(text: string): string {
+  return normalizeQuote(text).toLocaleLowerCase()
+}
+
+function wordCount(text: string): number {
+  return text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0
+}
+
+function containsWholeText(haystack: string, needle: string): boolean {
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').test(haystack)
+}
+
+function repeatsShippedUnit(unit: Unit, earlierUnits: { kind: Unit['kind']; text: string }[]): boolean {
+  const text = comparableUnitText(unit.text)
+  return earlierUnits.some((earlier) => {
+    if (earlier.kind !== unit.kind) return false
+    const [shorter, longer] = text.length <= earlier.text.length ? [text, earlier.text] : [earlier.text, text]
+    return wordCount(shorter) >= 4 && containsWholeText(longer, shorter)
+  })
 }
 
 function citationIssues(unit: Unit): string[] {
@@ -198,9 +226,14 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
   const units: Unit[] = []
   const knownNames = new Set((options.knownNames ?? []).map((name) => canonical(name).toLowerCase().replaceAll('-', '').replace(/[’']s$/, '')))
   const report: VerificationReport = { units: [], cuts: [], passedAfterRepair: [] }
+  const earlierUnits: { kind: Unit['kind']; text: string }[] = []
   for (const unit of draft) {
     const entry: UnitVerification = { original: unit, attempts: [], repairs: [], outcome: 'cut' }
     report.units.push(entry)
+    if (repeatsShippedUnit(unit, earlierUnits)) {
+      report.cuts.push(unit.id)
+      continue
+    }
     const quotedText = unit.kind === 'connective' ? [] : unit.citations.map((citation) => citation.quote)
     const quotes = quotedText.map(normalizeQuote)
     let text = unit.text
@@ -221,12 +254,16 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
       entry.attempts.push({ text, checks, ...(details.length ? { deterministicIssues: details } : {}) })
       if (checks.every((check) => check.passed)) {
         units.push({ ...unit, text })
+        earlierUnits.push({ kind: unit.kind, text: comparableUnitText(text) })
         entry.outcome = 'shipped'
         if (attempt > 0) report.passedAfterRepair.push(unit.id)
         break
       }
       if (attempt + 1 < maxAttempts) {
-        const repaired = await llm.repair({ kind: unit.kind, text }, quotes)
+        const failedIssues = checks.flatMap((check) => check.passed ? [] : check.check === 'semantic'
+          ? [check.reason]
+          : check.issues)
+        const repaired = await llm.repair({ kind: unit.kind, text }, quotes, failedIssues)
         entry.repairs.push({ from: text, to: repaired })
         text = repaired
       }
