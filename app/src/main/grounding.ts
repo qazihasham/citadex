@@ -53,6 +53,8 @@ export interface GroundingResult {
 export interface GroundingOptions {
   /** Names allowed in connective Units; factual Units still require quoted evidence for them. */
   knownNames?: string[]
+  /** When false, verify each Unit once and leave unsupported text unrepaired. */
+  repair?: boolean
 }
 
 const unitSpellings: Record<string, string> = {
@@ -170,7 +172,8 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
     const entry: UnitVerification = { original: unit, attempts: [], repairs: [], outcome: 'cut' }
     report.units.push(entry)
     let text = unit.text
-    for (let attempt = 0; attempt <= 2; attempt += 1) {
+    const maxAttempts = options.repair === false ? 1 : 3
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const semantic = await llm.verify({ kind: unit.kind, text }, unit.citations.map((citation) => citation.quote))
       const issues = unit.kind === 'connective'
         ? facts(text, knownNames).map((signal) => `Factual content in connective Unit: ${signal}`)
@@ -189,7 +192,7 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
         if (attempt > 0) report.passedAfterRepair.push(unit.id)
         break
       }
-      if (attempt < 2) {
+      if (attempt + 1 < maxAttempts) {
         const repaired = await llm.repair({ kind: unit.kind, text }, unit.citations.map((citation) => citation.quote))
         entry.repairs.push({ from: text, to: repaired })
         text = repaired

@@ -122,7 +122,7 @@ test('requests a chat completion and parses text, reasoning length and timings f
   const engine = new LlamaServer(chatOptions, { createProcess: () => new FakeProcess(), freePort: async () => 43123, fetch: request })
   await engine.start()
   expect(await engine.chat({ messages: [{ role: 'user', content: 'Say ready' }], max_tokens: 8, temperature: 0 })).toEqual({
-    responseText: 'ready', reasoningChars: 8, promptTokens: 2048, promptTokensPerSecond: 123.4,
+    responseText: 'ready', finishReason: 'stop', reasoningChars: 8, promptTokens: 2048, promptTokensPerSecond: 123.4,
     predictedTokens: 256, generationTokensPerSecond: 21.5,
   })
   expect(request.mock.calls[1][0]).toBe('http://127.0.0.1:43123/v1/chat/completions')
@@ -150,6 +150,20 @@ test('sends JSON-schema response_format unchanged and exposes the parsed structu
   expect(result.generationTokensPerSecond).toBeNull()
   expect(result.reasoningChars).toBe(0)
   expect(JSON.parse(String(request.mock.calls[1][1]?.body)).response_format).toEqual(response_format)
+  await engine.stop()
+})
+
+test('returns truncated schema text and finish reason without throwing on malformed JSON', async () => {
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response('{}'))
+    .mockResolvedValueOnce(Response.json({ choices: [{ message: { role: 'assistant', content: '{"verdict":"supported"' }, finish_reason: 'length' }] }))
+  const engine = new LlamaServer(chatOptions, { createProcess: () => new FakeProcess(), freePort: async () => 43123, fetch: request })
+  await engine.start()
+  const response = await engine.chat({ messages: [{ role: 'user', content: 'Verify' }], response_format: {
+    type: 'json_schema', json_schema: { name: 'verdict', schema: { type: 'object' } },
+  } })
+  expect(response).toMatchObject({ responseText: '{"verdict":"supported"', finishReason: 'length' })
+  expect(response.json).toBeUndefined()
   await engine.stop()
 })
 

@@ -18,6 +18,7 @@ export interface LlamaChatRequest {
 
 export interface LlamaChatResponse {
   responseText: string
+  finishReason?: string | null
   reasoningChars: number
   promptTokens: number | null
   promptTokensPerSecond: number | null
@@ -178,14 +179,19 @@ export class LlamaServer implements Engine {
     const message = record(record(parsed.choices[0]).message)
     if (typeof message.content !== 'string') throw new Error('llama chat response has no text content')
     const timings = record(parsed.timings)
+    let json: unknown
+    if (request.response_format) {
+      try { json = JSON.parse(message.content) as unknown } catch { /* Let callers fail closed on malformed schema output. */ }
+    }
     return {
       responseText: message.content,
+      finishReason: typeof record(parsed.choices[0]).finish_reason === 'string' ? record(parsed.choices[0]).finish_reason as string : null,
       reasoningChars: typeof message.reasoning_content === 'string' ? message.reasoning_content.length : 0,
       promptTokens: finiteNumber(timings.prompt_n),
       promptTokensPerSecond: finiteNumber(timings.prompt_per_second),
       predictedTokens: finiteNumber(timings.predicted_n),
       generationTokensPerSecond: finiteNumber(timings.predicted_per_second),
-      ...(request.response_format ? { json: JSON.parse(message.content) as unknown } : {}),
+      ...(json === undefined ? {} : { json }),
     }
   }
 

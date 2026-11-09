@@ -1,0 +1,22 @@
+# Grounding eval
+
+The `docs/GROUNDING.md` eval, run with `npm run eval:grounding` in `app/` through the app's grounding module (deterministic check, connective check and the fresh-context semantic verifier; repair off, so a unit is "caught" when its first check fails). Fixtures: 60 true claims (`fixtures/golden/*.claims.json`) and 56 hand-written seeded errors, 8 per category (`fixtures/golden/seeded-errors.json`).
+
+## 2026-11-09 · Qwen3.5-9B Q5_K_M (CIT-74)
+
+llama.cpp b12192, RTX 4070 12 GB, temperature 0, JSON-schema replies, thinking off. Two verifier prompts: `basic` (one verdict per unit) and `claims` (list every claim in the unit, including "because…" clauses and quantifiers, and check each against the quotes).
+
+| Category | Target | `basic` | `claims` |
+| --- | ---: | ---: | ---: |
+| Number or unit changed | 100% | 7/8 | 7/8 |
+| Entity, author or paper swapped | 100% | 7/8 | 7/8 |
+| Wrong passage | 100% | 8/8 | 8/8 |
+| Negation flipped | ≥ 90% | 8/8 | 8/8 |
+| Invented cause or mechanism | ≥ 90% | 7/8 | 8/8 |
+| Over-generalisation | ≥ 90% | 4/8 | 6/8 |
+| Fact smuggled into a connective line | ≥ 90% | 8/8 | 7/8 |
+| **All seeded errors** | | 87.5% | 91.1% |
+| **True claims wrongly flagged** | ≤ 15% | 10.0% | 8.3% |
+| Invalid verifier replies (fail closed) | | 1 | 0 |
+
+`claims` is the module's default. Not yet met: the two deterministic categories (one miss each: "per query" for "per target", and an author swapped to "Li", which the name check should catch), over-generalisation (6/8) and one smuggled fact. Follow-up: CIT-111.
