@@ -1,7 +1,7 @@
 ---
 id: CIT-90
 title: "DS · FigureGrid and the SourceRow Enriching state"
-status: Backlog
+status: Todo
 labels: [Feature, design-system, ui]
 milestone: M1.5
 parent: CIT-86
@@ -13,7 +13,7 @@ created: 2026-11-08T23:32:49Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:32:49Z
+updated: 2026-11-10T00:05:00Z
 ---
 
 # DS · FigureGrid and the SourceRow Enriching state
@@ -30,12 +30,24 @@ updated: 2026-11-08T23:32:49Z
   * A small spinner sits at the row's end; the file icon and tickbox stay unchanged and enabled.
   * Tooltip: "You can use this Source now. Adding equations, tables and figure descriptions."
 
-Claude writes FigureGrid.md and extends SourceRow.md first.
+
+## Facts
+
+* **Specs (written 2026-11-10):**
+  * `design-system/components/FigureGrid.md` (new)
+  * `design-system/components/SourceRow.md` › `enriching`
+* **New tokens:** `tile-min` (9.5rem) and `thumb-aspect` (4 / 3) were added to `design-system/reference/tokens.css.md`. Add them to the app's `global.css` theme if they aren't there yet.
+* **Existing:** `components/SourceRow.tsx`, Skeleton, Spinner and Tooltip.
+* **Data:** none. These are presentational. CIT-98 and CIT-105 wire them up.
 
 ## Acceptance criteria
 
 - [ ] Both match their specs and appear in the gallery with their states.
 - [ ] Behaviour tests pass (figure click gives its page; the Enriching row stays tickable), and so does `npm run check`.
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 

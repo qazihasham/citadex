@@ -1,7 +1,7 @@
 ---
 id: CIT-89
 title: "DS · NoteEditor and rendered equations"
-status: Backlog
+status: Todo
 labels: [Feature, design-system, ui]
 milestone: M1.5
 parent: CIT-86
@@ -13,7 +13,7 @@ created: 2026-11-08T23:32:48Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:32:48Z
+updated: 2026-11-10T00:05:00Z
 ---
 
 # DS · NoteEditor and rendered equations
@@ -30,7 +30,18 @@ updated: 2026-11-08T23:32:48Z
   * It opens instantly, with no layout jump.
 * **Equation style:** LaTeX rendered with KaTeX 0.19.1 (MIT), with its fonts shipped locally (offline). Used inline and as blocks.
 
-Claude writes NoteEditor.md and the equation style first.
+
+## Facts
+
+* **Specs (written 2026-11-10):**
+  * `design-system/components/NoteEditor.md`
+  * `design-system/components/Equation.md`
+* **Packages** (exact versions; add them to `app/package.json` with `npm.cmd install --save-exact`; this run has network access):
+  * `@tiptap/react@3.33.0`, `@tiptap/starter-kit@3.33.0`, `@tiptap/markdown@3.33.0` (MIT)
+  * `katex@0.19.1` (MIT)
+* **KaTeX CSS:** through `@import` in `app/src/renderer/src/global.css` (AGENTS.md: never import CSS from TypeScript). Its fonts must be bundled locally; no network fetch.
+* **CitationChip** exists (`components/CitationChip.tsx`). The NoteEditor renders chips through `renderCitation(id)` from a `[[cite:<id>]]` marker.
+* **Data:** none. Saving is the `onSave` callback. Notes storage is CIT-93.
 
 ## Acceptance criteria
 
@@ -41,6 +52,10 @@ Claude writes NoteEditor.md and the equation style first.
   * Autosave debounce.
   * Chip hover and click inside the editor.
 - [ ] No network fetch for fonts. `npm run check` passes.
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 

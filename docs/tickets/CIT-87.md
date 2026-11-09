@@ -1,7 +1,7 @@
 ---
 id: CIT-87
 title: "DS · LibraryRow, TagPicker, Tag and Chip"
-status: Backlog
+status: Todo
 labels: [Feature, design-system, ui]
 milestone: M1.5
 parent: CIT-86
@@ -13,7 +13,7 @@ created: 2026-11-08T23:32:46Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:32:46Z
+updated: 2026-11-10T00:05:00Z
 ---
 
 # DS · LibraryRow, TagPicker, Tag and Chip
@@ -24,13 +24,29 @@ updated: 2026-11-08T23:32:46Z
 * **TagPicker:** a popover. Type to filter, tick existing tags, Enter creates a new one.
 * **Tag** and **Chip:** from their existing specs. Tag is the neutral label; Chip is the single-select filter chip.
 
-Claude writes LibraryRow.md and TagPicker.md first (emil-design-eng). It may decide LibraryRow is a ListRow variant.
+
+## Facts
+
+* **Specs (written 2026-11-10):**
+  * `design-system/components/LibraryRow.md`
+  * `design-system/components/TagPicker.md`
+  * `Tag.md` and `Chip.md` (existing)
+* **New Icon:** `note` → lucide `NotebookPen` (added to `Icon.md`).
+* **Patterns to copy:**
+  * VoicePicker (`components/VoicePicker.tsx`, Popover + custom listbox) for TagPicker.
+  * ListRow and SourceRow for LibraryRow's layout.
+* **Data:** none. These are presentational components with callbacks. The Library view (CIT-91) and tags (CIT-96) wire them up.
+* **Layout, not pixel spec:** follow the components and tokens; small differences from the spec's look are fine.
 
 ## Acceptance criteria
 
 - [ ] Each matches its spec and appears in the gallery with its states (ticked, long title, many tags, Badge, "Your note").
 - [ ] TagPicker keyboard: type to filter, arrows, Space ticks, Enter creates, Esc closes and returns focus.
 - [ ] Behaviour tests pass, and so does `npm run check`.
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 

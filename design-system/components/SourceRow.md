@@ -6,6 +6,7 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
 - Long names truncate with an ellipsis; the full name is the accessible label.
 - `status` shows where an import is: `queued`, `reading`, `indexing`, `ready` (default) or `failed`. Only a `ready` Source can be ticked.
 - `progress` (optional, while `reading`): pages or slides done and the total, shown as words.
+- `enriching` (optional, on a `ready` Source): `{ step, done, total }`, e.g. `{ step: 'figures', done: 3, total: 12 }`. The meta line reads "Enriching · figures 3 of 12", and a 16px Spinner sits in the end slot just before the tickbox. The file icon and the tickbox stay unchanged and enabled, because the Source can already be used. The meta line has a Tooltip: "You can use this Source now. Adding equations, tables and figure descriptions." No Badge.
 - `error` (with `failed`): one sentence saying what went wrong, and `onRetry`.
 - `disabledReason`: when the tickbox can't be used, why ("Available when indexing finishes"). The tickbox stays visible, disabled, and the reason shows in a Tooltip and as the row's meta line.
 - `notebookOnly` (with `path`): marks a Notebook-only Source with the `notebook-only` Icon right after its name. Its Tooltip reads "Notebook-only · read from {path}, not in your Library", and the same words are its accessible label, so the mark never relies on the icon alone.
@@ -29,3 +30,4 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
   - Focus: the tickbox's (and Retry's) solid 2px `accent` ring.
 - **Motion:** status changes swap instantly (no animation on frequent state changes); the tickbox keeps its 220ms check draw. Spinner obeys reduced motion.
 - **Keyboard and ARIA:** Tab reaches the ⋯ Menu, then Retry, then the tickbox. Space toggles. The row is `aria-busy="true"` while `queued`, `reading` or `indexing`. Badges are plain text, not controls.
+- **Enriching:** the meta text is `text-meta` in `ink-muted` and is the Tooltip trigger (`tabIndex=0`). The Spinner (size 16, label "Enriching") goes in the end slot after the Menu and before the tickbox. A `failed` status wins over `enriching`.

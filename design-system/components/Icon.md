@@ -15,6 +15,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `add`, `plus` | `Plus` |
 | `alert-triangle` | `TriangleAlert` |
 | `book` | `BookOpen` (a Project's Notebook count) |
+| `note` | `NotebookPen` (a Source made from the person's own Note) |
 | `notebook` | `NotebookText` (a Notebook's default AppIcon; empty Home) |
 | `notebook-only` | `FileSymlink` (a Notebook-only Source, read from its own location) |
 | `arrow-left` | `ArrowLeft` |
