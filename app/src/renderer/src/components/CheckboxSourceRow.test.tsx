@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, screen } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './test-utils'
@@ -70,6 +71,11 @@ test('Badge is plain text and Progress exposes determinate and indeterminate val
   expect(determinate.getAttribute('aria-valuemax')).toBe('50')
   expect(indeterminate.hasAttribute('aria-valuenow')).toBe(false)
   expect(container.querySelectorAll('[data-slot="progress"]')).toHaveLength(2)
+})
+
+test('Progress scales its indicator against max', () => {
+  const markup = renderToStaticMarkup(<Progress value={5} max={5} label="Indexing sources" />)
+  expect(markup).toContain('style="transform:translateX(-0%)"')
 })
 
 test('SourceRow describes reading progress in pages, slides, or sheets', () => {

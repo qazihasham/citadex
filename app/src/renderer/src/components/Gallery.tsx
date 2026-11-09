@@ -23,6 +23,9 @@ import { Checkbox } from './Checkbox'
 import { Badge } from './Badge'
 import { Progress } from './Progress'
 import { SourceRow } from './SourceRow'
+import { Dropzone } from './Dropzone'
+import { SearchField } from './SearchField'
+import { ToastProvider, useToast } from './Toast'
 
 const galleryVoices = [
   { id: 'maya', name: 'Maya', description: 'Warm and measured' },
@@ -32,10 +35,17 @@ const galleryVoices = [
 const galleryRoles = [{ id: 'lead', name: 'Lead' }, { id: 'curious', name: 'Curious co-host' }]
 
 export function Gallery() {
+  return <ToastProvider><GalleryContent /></ToastProvider>
+}
+
+function GalleryContent() {
   const [collapsed, setCollapsed] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [playingVoice, setPlayingVoice] = useState<string | null>('theo')
   const [projectHue, setProjectHue] = useState<ComponentProps<typeof ColorPicker>['value']>('project-ocean')
+  const [search, setSearch] = useState('')
+  const [addedFiles, setAddedFiles] = useState<File[]>([])
+  const { showToast } = useToast()
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-appbar"><h2 className="m-0 text-base font-semibold" id="gallery-appbar">AppBar</h2><AppBar tabs={<div className="flex min-w-max items-center gap-2"><Button variant="tonal" size="sm">Home</Button><Button variant="ghost" size="sm">Library</Button><Button variant="ghost" size="sm">Settings</Button></div>} search={<TextField label="Search your Library" placeholder="Search notebooks" />} end={<IconButton icon="settings" label="Settings" />} /></section>
@@ -49,6 +59,9 @@ export function Gallery() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-badge"><h2 className="m-0 text-base font-semibold" id="gallery-badge">Badge</h2><div className="flex flex-wrap items-center gap-2"><Badge>Neutral</Badge><Badge tone="warning">Changed on disk</Badge><Badge tone="danger">Failed</Badge></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-progress"><h2 className="m-0 text-base font-semibold" id="gallery-progress">Progress</h2><Progress value={42} max={100} label="Source indexing" /><Progress label="Preparing sources" showValue={false} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-row"><h2 className="m-0 text-base font-semibold" id="gallery-source-row">SourceRow</h2><div className="flex flex-col"><SourceRow name="Cognitive science.pdf" icon="doc" /><SourceRow name="Queued chapter.pdf" icon="doc" status="queued" /><SourceRow name="Presentation.pptx" icon="slides" status="reading" progress={{ current: 4, total: 18 }} /><SourceRow name="Spreadsheet.xlsx" icon="spreadsheet" status="indexing" /><SourceRow name="Notebook-only source with a very long title that truncates.pdf" icon="doc" notebookOnly path="C:/Research/notebook-only.pdf" changedOnDisk /><SourceRow name="Failed import.xlsx" icon="spreadsheet" status="failed" error="The spreadsheet could not be read." onRetry={() => {}} /></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-dropzone"><h2 className="m-0 text-base font-semibold" id="gallery-dropzone">Dropzone</h2><Dropzone title="Add Sources" hint="PDF, DOCX, PPTX or XLSX" accept=".pdf,.docx,.pptx,.xlsx" files={addedFiles} maxFiles={5} onFiles={incoming => setAddedFiles(current => [...current, ...incoming])} /></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-toast"><h2 className="m-0 text-base font-semibold" id="gallery-toast">Toast</h2><div className="flex flex-wrap gap-2"><Button onClick={() => showToast({ message: 'Saved to notes' })}>Show default</Button><Button onClick={() => showToast({ message: 'Could not save the note', tone: 'danger' })}>Show danger</Button><Button onClick={() => showToast({ message: 'Saved to notes', action: 'Undo', onAction: () => showToast({ message: 'Change undone' }) })}>Show with Undo</Button></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-search-field"><h2 className="m-0 text-base font-semibold" id="gallery-search-field">SearchField</h2><SearchField label="Search notebooks" value={search} onChange={setSearch} /><SearchField label="Search notebooks" value="Cognitive science" onChange={() => {}} /><Button variant="ghost" onClick={() => setSearch('No matching notebooks')}>Show no-match state</Button>{search && !['Cognitive science', 'Language learning'].some(title => title.toLowerCase().includes(search.toLowerCase())) && <EmptyState icon="search" title="No notebooks found" action={<Button variant="tonal" onClick={() => setSearch('')}>Clear search</Button>}>Try a different search to find a Notebook.</EmptyState>}</section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-button"><h2 className="m-0 text-base font-semibold" id="gallery-button">Button</h2><div className="flex flex-wrap items-center gap-2">
       <Button variant="primary" size="lg" icon="plus">Add source</Button><Button variant="tonal" iconRight="chevron-right">Continue</Button><Button variant="ghost" size="sm">Cancel</Button><Button variant="danger">Delete</Button><Button disabled>Disabled</Button><Button loading>Saving</Button>
     </div></section>

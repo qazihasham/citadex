@@ -35,6 +35,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `pending` | `CircleDashed` (a check not run yet) |
 | `play` | `Play` |
 | `retry` | `RefreshCw` |
+| `upload` | `Upload` (Dropzone) |
 | `search` | `Search` |
 | `scissors` | `Scissors` (a cut unit) |
 | `settings` | `Settings` |

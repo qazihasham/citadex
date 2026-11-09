@@ -12,7 +12,11 @@ test('lists all six component modules in the gallery', () => {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
   for (const name of ['AppBar', 'AppIcon', 'NotebookCard, ProjectCard and CardGrid', 'EmptyState']) expect(screen.getByRole('heading', { name })).toBeDefined()
-  for (const name of ['Checkbox', 'Badge', 'Progress', 'SourceRow']) expect(screen.getByRole('heading', { name })).toBeDefined()
+  for (const name of ['Checkbox', 'Badge', 'Progress', 'SourceRow', 'Dropzone', 'Toast', 'SearchField']) expect(screen.getByRole('heading', { name })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Show default' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Show danger' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Show with Undo' })).toBeDefined()
+  expect(screen.getAllByRole('searchbox', { name: 'Search notebooks' })).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Retry Failed import.xlsx' })).toBeDefined()
   expect(screen.getByRole('img', { name: 'Notebook-only · read from C:/Research/notebook-only.pdf, not in your Library' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'Open Cognitive science' })).toBeDefined()

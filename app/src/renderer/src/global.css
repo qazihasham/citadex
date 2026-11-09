@@ -237,6 +237,7 @@
   --text-meta--line-height: 1.45;
 
   --z-index-menu: var(--z-menu);
+  --z-index-toast: var(--z-toast);
   --z-index-dialog: var(--z-dialog);
   --breakpoint-compact: 600px;
   --breakpoint-medium: 1024px;
@@ -296,6 +297,22 @@
 
 @utility animate-spin-720 {
   animation: spin 720ms linear infinite;
+}
+
+@utility toast-motion {
+  animation: toast-enter 320ms cubic-bezier(.23, 1, .32, 1) both;
+  &[data-state='closed'] { animation: none; }
+  @media (prefers-reduced-motion: reduce) { animation: toast-fade 140ms ease both; }
+}
+
+@keyframes toast-enter {
+  from { opacity: 0; transform: translateY(var(--space-3)) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toast-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes tooltip-in {

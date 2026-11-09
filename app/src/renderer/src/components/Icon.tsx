@@ -1,10 +1,10 @@
 import {
   ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, CircleX, Ellipsis, FileSpreadsheet, FileSymlink, FileText, Image, NotebookText, PanelLeft, PanelRight,
-  LoaderCircle, Pause, Pencil, Play, Plus, Presentation, RefreshCw, Search, Settings, Square, Trash2, TriangleAlert, X,
+  LoaderCircle, Pause, Pencil, Play, Plus, Presentation, RefreshCw, Search, Settings, Square, Trash2, TriangleAlert, Upload, X,
   type LucideIcon,
 } from 'lucide-react'
 
-export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'loader', 'notebook', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry'] as const
+export const ICON_NAMES = ['plus', 'close', 'check', 'chevron-down', 'chevron-right', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'loader', 'notebook', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 const icons: Record<IconName, LucideIcon> = {
@@ -13,7 +13,7 @@ const icons: Record<IconName, LucideIcon> = {
   more: Ellipsis, 'panel-left': PanelLeft, 'panel-right': PanelRight, pause: Pause, play: Play,
   settings: Settings, stop: Square, trash: Trash2, 'x-circle': CircleX, loader: LoaderCircle,
   notebook: NotebookText, book: BookOpen, search: Search, doc: FileText, slides: Presentation,
-  spreadsheet: FileSpreadsheet, 'notebook-only': FileSymlink, retry: RefreshCw,
+  spreadsheet: FileSpreadsheet, 'notebook-only': FileSymlink, retry: RefreshCw, upload: Upload,
 }
 
 type IconProps = { name: IconName; size?: 16 | 18 | 20 | 24; label?: string; className?: string }
