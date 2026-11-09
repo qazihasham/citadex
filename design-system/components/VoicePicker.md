@@ -19,7 +19,7 @@ Choose a Voice for a Host, hearing any Voice before choosing it. It looks like a
     - The end has, in order: "used by Host N" (`caption`, `ink-subtle`) when `usedBy`, a `check` Icon when chosen, then the preview IconButton.
   - The preview IconButton is 28px with a 16px `play` or `stop` icon. Its `aria-label` is "Play preview of Theo" or "Stop preview of Theo".
 - **Styles (tokens only):**
-  - List: the same as Select's. That is `surface-3`, a 1px `line-strong` border, `radius-lg`, `shadow-pop` and padding `space-2`. It is at least as wide as the trigger and at most 28rem. Its height is capped to fit the viewport, and it scrolls with the standard thin scrollbar.
+  - List: the same as Select's. That is `surface-3`, a `hairline` `line-strong` border, `radius-lg`, `shadow-pop` and padding `space-2`. It is at least as wide as the trigger and at most `menu-w`. Its height is capped to fit the viewport, and it scrolls with the standard thin scrollbar.
   - Option: `min-height: control-md` (40px), padding `0 space-1 0 space-3`, `radius-sm`, gap `space-2`.
   - Used Voice: the name is `ink-muted`. It is not disabled: no `aria-disabled`, and it keeps its pointer cursor.
 - **States:**
