@@ -31,9 +31,12 @@ export interface JobsApi {
   retry(id: string): Promise<Job>
   onStateChange(listener: (job: Job) => void): () => void
   startDemo?(notebookId: string): Promise<Job>
+  startDeepDive(notebookId: string, input: DeepDiveInput): Promise<Job>
 }
 
 export const jobsChannels = {
   list: 'jobs:list', cancel: 'jobs:cancel', retry: 'jobs:retry',
-  stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo',
+  stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo', startDeepDive: 'jobs:start-deep-dive',
 } as const
+import type { DeepDiveInput } from './deep-dive'
+

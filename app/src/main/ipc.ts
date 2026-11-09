@@ -5,9 +5,10 @@ import type { Library } from './library'
 import { join } from 'node:path'
 import { chatChannels, type ChatPipeline } from '../shared/chat'
 import { jobsChannels, type Job } from '../shared/jobs'
+import { DEEP_DIVE_MINUTES, type DeepDiveInput } from '../shared/deep-dive'
 import type { Jobs } from './jobs'
 
-export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'>, startDemo?: (notebookId: string) => Job): void {
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'> & Pick<Jobs, 'enqueue'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean): void {
   const register = (channel: string, action: (id: string) => unknown) => {
     ipcMain.handle(channel, (_event, ...args) => {
       const [id] = args
@@ -19,6 +20,16 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
   register(jobsChannels.cancel, id => jobs.cancel(id))
   register(jobsChannels.retry, id => jobs.retry(id))
   if (startDemo) register(jobsChannels.startDemo, startDemo)
+  if (isNotebookSource) ipcMain.handle(jobsChannels.startDeepDive, (_event, ...args) => {
+    const [notebookId, rawInput] = args
+    if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be a non-empty string')
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Deep Dive input is invalid')
+    const input = rawInput as Partial<DeepDiveInput>
+    if (!DEEP_DIVE_MINUTES.includes(input.minutes as DeepDiveInput['minutes'])) throw new TypeError('Deep Dive duration is invalid')
+    if (!Array.isArray(input.sourceIds) || input.sourceIds.length === 0 || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Deep Dive Sources are invalid')
+    if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
+    return jobs.enqueue({ notebookId, type: 'deep-dive', title: `Deep Dive · ${input.minutes} min`, input: { minutes: input.minutes, sourceIds: input.sourceIds } })
+  })
 }
 
 export interface LibraryFileDialogs {

@@ -22,6 +22,7 @@ import { createSetupService } from './setup-service'
 import { createSetupProbes } from './setup-runtime'
 import { createJobs } from './jobs'
 import { demoJobType } from './jobs-demo'
+import { deepDiveJobType } from './deep-dive-job'
 import { jobsChannels } from '../shared/jobs'
 
 protocol.registerSchemesAsPrivileged([
@@ -57,13 +58,14 @@ void app.whenReady().then(async () => {
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot: settings.get('storage.root') ?? 'D:/Citadex', scheduler,
-    types: devJobs ? [demoJobType] : [],
+    types: [...(devJobs ? [demoJobType] : []), deepDiveJobType],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
     },
     notify: notification => { if (Notification.isSupported()) new Notification(notification).show() },
   })
-  registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined)
+  registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,
+    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)))
   let jobsStopped = false
   app.on('before-quit', event => {
     if (jobsStopped) return

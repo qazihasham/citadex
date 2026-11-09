@@ -14,6 +14,7 @@ const citadex: Citadex = {
       return () => ipcRenderer.removeListener(jobsChannels.stateChanged, handler)
     },
     ...(import.meta.env.DEV ? { startDemo: (notebookId: string) => ipcRenderer.invoke(jobsChannels.startDemo, notebookId) } : {}),
+    startDeepDive: (notebookId, input) => ipcRenderer.invoke(jobsChannels.startDeepDive, notebookId, input),
   },
   setup: {
     paths: () => ipcRenderer.invoke(setupChannels.paths),
