@@ -175,6 +175,7 @@ const migrations = [
     quote TEXT NOT NULL,
     PRIMARY KEY(unit_id, sort_order)
   );`,
+  'ALTER TABLE sources ADD COLUMN user_title TEXT',
 ]
 
 export interface AppDatabase {

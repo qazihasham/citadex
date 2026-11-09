@@ -89,7 +89,7 @@ export interface TrashItem { id: string; kind: string; title: string; deletedAt:
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'; progress?: { current: number; total: number }
-  parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
+  userTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
 export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
@@ -144,6 +144,10 @@ export interface Citadex {
     browseFolder(): Promise<string[]>
     getPathForFile(file: File): string
     listNotebookSources(notebookId: string): Promise<Source[]>
+    rename(sourceId: string, title: string): Promise<Source>
+    searchLibrary(notebookId: string, query: string): Promise<Source[]>
+    addToNotebook(notebookId: string, sourceId: string): Promise<Source>
+    removeFromNotebook(notebookId: string, sourceId: string): Promise<void>
     retry(sourceId: string): Promise<Source>
     viewerSource(sourceId: string): Promise<ViewerSource>
     onStateChange(listener: (source: SourceStateChange) => void): () => void
@@ -212,6 +216,10 @@ export const libraryChannels = {
   browseFiles: 'library:browse-files',
   browseFolder: 'library:browse-folder',
   listNotebookSources: 'library:list-notebook-sources',
+  rename: 'library:rename',
+  searchLibrary: 'library:search-library',
+  addToNotebook: 'library:add-to-notebook',
+  removeFromNotebook: 'library:remove-from-notebook',
   retry: 'library:retry',
   viewerSource: 'library:viewer-source',
   stateChanged: 'library:state-changed',

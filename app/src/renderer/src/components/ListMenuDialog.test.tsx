@@ -94,6 +94,19 @@ test('Dialog traps focus, closes on Escape and Cancel, and confirms the action',
   expect(document.activeElement).toBe(opener)
 })
 
+test('Dialog focuses the element marked with data-autofocus when it opens', async () => {
+  const user = userEvent.setup()
+  function Example() {
+    const [open, setOpen] = useState(false)
+    return <><button onClick={() => setOpen(true)}>Open dialog</button><Dialog open={open} title="Search your Library" onClose={() => setOpen(false)}><input aria-label="Search your Library" data-autofocus /></Dialog></>
+  }
+  render(<Example />)
+  await user.click(screen.getByRole('button', { name: 'Open dialog' }))
+  const target = document.querySelector('[data-autofocus]')
+  expect(target).not.toBeNull()
+  expect(document.activeElement).toBe(target)
+})
+
 test('Dialog hides background content from assistive technology while it is open', async () => {
   const user = userEvent.setup()
   function Example() {

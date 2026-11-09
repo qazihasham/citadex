@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
-import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -41,6 +41,11 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const chatScrollPosition = useRef(0)
   const [selectedSources, setSelectedSources] = useState<string[]>([])
   const [addingSources, setAddingSources] = useState(false)
+  const [sourceToRename, setSourceToRename] = useState<Source>()
+  const [sourceTitle, setSourceTitle] = useState('')
+  const [searchingLibrary, setSearchingLibrary] = useState(false)
+  const [libraryQuery, setLibraryQuery] = useState('')
+  const [libraryResults, setLibraryResults] = useState<Source[]>([])
   const [skippedFiles, setSkippedFiles] = useState<{ name: string; reason: string }[]>([])
   const { showToast } = useToast()
   const panelLayout = usePanelLayout()
@@ -72,6 +77,16 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     })
     return () => { active = false }
   }, [notebook.id])
+
+  useEffect(() => {
+    if (!searchingLibrary) return
+    let active = true
+    if (!libraryQuery.trim()) { setLibraryResults([]); return () => { active = false } }
+    void window.citadex.library.searchLibrary(notebook.id, libraryQuery).then(items => {
+      if (active) setLibraryResults(items)
+    }).catch(() => { if (active) setLibraryResults([]) })
+    return () => { active = false }
+  }, [libraryQuery, notebook.id, searchingLibrary])
 
   useEffect(() => {
     let active = true
@@ -184,6 +199,32 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     setSources(items => items.map(item => item.id === updated.id ? updated : item))
   }
 
+  async function saveSourceTitle() {
+    if (!sourceToRename) return
+    try {
+      const updated = await window.citadex.library.rename(sourceToRename.id, sourceTitle)
+      setSources(items => items.map(item => item.id === updated.id ? updated : item))
+      setSourceToRename(undefined)
+      showToast({ message: 'Source title saved' })
+    } catch { setError('Could not rename the Source. Try again.') }
+  }
+
+  async function addLibrarySource(source: Source) {
+    try {
+      const added = await window.citadex.library.addToNotebook(notebook.id, source.id)
+      setSources(items => items.some(item => item.id === added.id) ? items : [...items, added])
+      setLibraryResults(items => items.filter(item => item.id !== added.id))
+      showToast({ message: 'Added to this Notebook' })
+    } catch { showToast({ message: 'Could not add this Source', tone: 'danger' }) }
+  }
+
+  async function removeSource(source: Source) {
+    await window.citadex.library.removeFromNotebook(notebook.id, source.id)
+    setSources(items => items.filter(item => item.id !== source.id))
+    setSelectedSources(items => items.filter(id => id !== source.id))
+    showToast({ message: 'Removed from this Notebook' })
+  }
+
   async function saveNotebookTitle() {
     if (!title.trim()) { setError('Enter a Notebook title'); return }
     setError(undefined)
@@ -289,7 +330,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         </>}
       </section>
       <div className="order-2 flex min-h-0 min-w-0 flex-col min-panel-stack:order-1 min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)"><Panel title="Sources" side="left" width="100%" actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection label="Notebook Sources">{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection title="Notebook Sources" action={<Button size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } }, { type: 'separator' }, { label: 'Remove from Notebook', onSelect: () => void removeSource(item) }]} />} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
           <List aria-label="Chats">{chats.map(item => <ListRow key={item.id} title={item.title} onOpen={() => void chooseChat(item)} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
         </PanelSection>} />
       </Panel></div>
@@ -302,6 +343,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <div className="flex flex-wrap gap-2"><Button variant="tonal" onClick={() => void browseFiles()}>Browse files</Button><Button variant="tonal" onClick={() => void browseFolder()}>Browse folder</Button></div>
       {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
     </Dialog>}
+    {searchingLibrary && <Dialog open title="Search your Library" onClose={() => setSearchingLibrary(false)} width="var(--measure)">
+      <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />
+      {libraryResults.length ? <List aria-label="Library Sources">{libraryResults.map(item => <ListRow key={item.id} title={item.title} trailing={<Button size="sm" onClick={() => void addLibrarySource(item)}>Add</Button>} />)}</List> : <p className="m-0 text-meta text-ink-muted">{libraryQuery.trim() ? 'No matching Sources.' : 'Search by Source title.'}</p>}
+    </Dialog>}
+    {sourceToRename && <Dialog open title="Rename Source" onClose={() => setSourceToRename(undefined)} footer={<>
+      <Button variant="ghost" onClick={() => setSourceToRename(undefined)}>Cancel</Button>
+      <Button variant="primary" onClick={() => void saveSourceTitle()}>Save source title</Button>
+    </>}><TextField label="Source title" value={sourceTitle} onChange={event => setSourceTitle(event.currentTarget.value)} /></Dialog>}
     {renaming && <Dialog open title="Rename Notebook" onClose={saving ? undefined : () => setRenaming(false)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setRenaming(false)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNotebookTitle()}>Save notebook</Button>

@@ -197,3 +197,75 @@ test('backfills passages for existing Ready Sources and emits their indexing sta
     expect(states).toEqual(['indexing', 'ready'])
   } finally { db.close() }
 })
+
+test('Source title uses the user title first and clearing it falls back to the parser title', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    const notebook = workspace.create('Research')
+    const file = join(root, 'paper.pdf')
+    const propertyFile = join(root, 'property.pdf')
+    const filenameFile = join(root, 'filename-only.pdf')
+    writeFileSync(file, 'paper')
+    writeFileSync(propertyFile, 'property')
+    writeFileSync(filenameFile, 'filename')
+    let sourceNumber = 0
+    const activity: string[] = []
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace: { recordActivity: id => { activity.push(id); workspace.recordActivity(id) }, selectNewSourceInAllChats: workspace.selectNewSourceInAllChats },
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, {
+        parserTitle: item.filename === 'paper.pdf' ? 'Parser title' : null,
+        propertyTitle: item.filename === 'property.pdf' ? 'File property title' : null,
+        passages: [],
+      }) } },
+      createId: () => `source-${++sourceNumber}`,
+    })
+    await library.import(notebook.id, [file, propertyFile, filenameFile])
+
+    expect(library.listNotebookSources(notebook.id)[0].title).toBe('Parser title')
+    expect(library.listNotebookSources(notebook.id)[1].title).toBe('File property title')
+    expect(library.listNotebookSources(notebook.id)[2].title).toBe('filename-only')
+    activity.length = 0
+    expect(library.rename('source-1', 'My title').title).toBe('My title')
+    expect(library.rename('source-1', '').title).toBe('Parser title')
+    expect(activity).toEqual([notebook.id, notebook.id])
+    expect(db.get('SELECT original_filename FROM sources WHERE id = ?', 'source-1')).toEqual({ original_filename: 'paper.pdf' })
+  } finally { db.close() }
+})
+
+test('Search your Library excludes linked Sources and removing one keeps it in the Library and other Notebooks', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    let id = 0
+    const workspace = createWorkspace(db, () => `notebook-${++id}`)
+    const first = workspace.create('First')
+    const second = workspace.create('Second')
+    const chat = workspace.createChat(first.id)
+    const activity: string[] = []
+    const firstFile = join(root, 'methods-paper.pdf')
+    const secondFile = join(root, 'other-paper.pdf')
+    writeFileSync(firstFile, 'methods bytes')
+    writeFileSync(secondFile, 'other bytes')
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace: { recordActivity: notebookId => { activity.push(notebookId); workspace.recordActivity(notebookId) }, selectNewSourceInAllChats: workspace.selectNewSourceInAllChats },
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, { parserTitle: item.filename.startsWith('methods') ? 'Methods for learning' : 'Methods in another study', propertyTitle: null, passages: [] }) } },
+      createId: () => `source-${++id}`,
+    })
+    const existingId = (await library.import(first.id, [firstFile]))[0].source!.id
+    const candidateId = (await library.import(second.id, [secondFile]))[0].source!.id
+
+    expect(library.searchLibrary(first.id, 'meth')).toMatchObject([{ id: candidateId, title: 'Methods in another study' }])
+    expect(library.searchLibrary(first.id, 'thod')).toEqual([])
+    expect(library.searchLibrary(first.id, 'learning')).toEqual([])
+    await library.addToNotebook(first.id, candidateId)
+    expect(activity.at(-1)).toBe(first.id)
+    expect(workspace.chatSourceSelection(chat.id)).toContain(candidateId)
+    library.removeFromNotebook(first.id, candidateId)
+
+    expect(library.listNotebookSources(first.id).map(source => source.id)).toEqual([existingId])
+    expect(library.listNotebookSources(second.id).map(source => source.id)).toContain(candidateId)
+    expect(db.get('SELECT id FROM sources WHERE id = ?', candidateId)).toEqual({ id: candidateId })
+  } finally { db.close() }
+})

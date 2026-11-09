@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
@@ -22,9 +23,10 @@ type SourceRowProps = {
   path?: string
   changedOnDisk?: boolean
   onOpen?: () => void
+  actions?: ReactNode
 }
 
-export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, onOpen }: SourceRowProps) {
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, onOpen, actions }: SourceRowProps) {
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
@@ -43,6 +45,7 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
       {meta && <p className={`m-0 truncate text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{meta}</p>}
     </div>
     <div className="flex items-center gap-2">
+      {actions}
       {failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : null}
       {failed && <IconButton icon="retry" label={`Retry ${name}`} onClick={onRetry} />}
       {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}

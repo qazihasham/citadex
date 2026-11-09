@@ -19,6 +19,10 @@ let libraryImport: ReturnType<typeof vi.fn>
 let browseFiles: ReturnType<typeof vi.fn>
 let browseFolder: ReturnType<typeof vi.fn>
 let viewerSource: ReturnType<typeof vi.fn>
+let searchLibrary: ReturnType<typeof vi.fn>
+let addToNotebook: ReturnType<typeof vi.fn>
+let renameSource: ReturnType<typeof vi.fn>
+let removeFromNotebook: ReturnType<typeof vi.fn>
 let viewerResult: unknown
 let progressListener: ((event: { chatId: string; type: string; count?: number; message?: string }) => void) | undefined
 let askChat: ReturnType<typeof vi.fn>
@@ -47,12 +51,17 @@ beforeEach(() => {
   browseFolder = vi.fn(async () => ['D:/papers/nested/selected.docx'])
   viewerResult = { kind: 'text', title: 'Methods', fileName: 'Methods.docx', blocks: [{ location: 'Page 2', text: 'A cited passage from the Source.' }] }
   viewerSource = vi.fn(async () => viewerResult)
+  searchLibrary = vi.fn(async () => [] as Source[])
+  addToNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = [...selectedSources, sourceId]; return source({ id: sourceId, title: 'Added Source' }) })
+  renameSource = vi.fn(async (sourceId: string, title: string) => source({ id: sourceId, userTitle: title || null, title: title || 'Methods' }))
+  removeFromNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = selectedSources.filter(id => id !== sourceId) })
   progressListener = undefined
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   vi.stubGlobal('citadex', { library: {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
     viewerSource,
+    searchLibrary, addToNotebook, rename: renameSource, removeFromNotebook,
     listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
     onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
   }, chat: {
@@ -174,8 +183,8 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(addSources.hasAttribute('disabled')).toBe(false)
   expect(addSources.closest('section')).toBe(sources)
   const sourceSelection = within(sources).getByRole('region', { name: 'Notebook Sources' })
-  expect(sourceSelection.textContent).toBe('No Sources yet.')
-  expect(within(sourceSelection).queryByRole('heading')).toBeNull()
+  expect(sourceSelection.textContent).toContain('No Sources yet.')
+  expect(within(sourceSelection).getByRole('heading', { name: 'Notebook Sources' })).toBeDefined()
   const studio = screen.getByRole('region', { name: 'Studio' })
   expect(within(studio).getByText('Studio tools arrive soon.')).toBeDefined()
   expect(within(studio).getByRole('button', { name: 'Collapse Studio' })).toBeDefined()
@@ -184,7 +193,54 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(screen.getByRole('button', { name: 'Back to Home' })).toBeDefined()
 })
 
-const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', ...overrides })
+const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', ...overrides })
+
+test('Search your Library adds a matching Source to this Notebook', async () => {
+  const user = userEvent.setup()
+  const result = source({ id: 'source-2', title: 'Methods in learning' })
+  searchLibrary.mockResolvedValue([result])
+  addToNotebook.mockResolvedValue(result)
+  notebookSources = []
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const sources = within(screen.getByRole('region', { name: 'Sources' }))
+  await user.click(sources.getByRole('button', { name: 'Search your Library' }))
+  const dialog = screen.getByRole('dialog', { name: 'Search your Library' })
+  const search = within(dialog).getByRole('searchbox', { name: 'Search your Library' })
+  expect(document.activeElement).toBe(search)
+  await user.type(search, 'method')
+
+  const resultRow = (await within(dialog).findByText('Methods in learning')).closest('[role="listitem"]') as HTMLElement
+  await user.click(within(resultRow).getByRole('button', { name: 'Add' }))
+
+  expect(searchLibrary).toHaveBeenLastCalledWith(notebook.id, 'method')
+  expect(addToNotebook).toHaveBeenCalledWith(notebook.id, result.id)
+  await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+  expect(await screen.findByRole('group', { name: 'Methods in learning' })).toBeDefined()
+  expect(await screen.findByText('Added to this Notebook')).toBeDefined()
+})
+
+test('Rename saves a user title and Remove from Notebook clears membership and selection', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  selectedSources = ['source-1']
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await screen.findByRole('group', { name: 'Methods' })
+  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+  const dialog = screen.getByRole('dialog', { name: 'Rename Source' })
+  await user.clear(within(dialog).getByRole('textbox', { name: 'Source title' }))
+  await user.type(within(dialog).getByRole('textbox', { name: 'Source title' }), 'My methods')
+  await user.click(within(dialog).getByRole('button', { name: 'Save source title' }))
+  expect(renameSource).toHaveBeenCalledWith('source-1', 'My methods')
+  expect(await screen.findByRole('group', { name: 'My methods' })).toBeDefined()
+
+  const renamedRow = screen.getByRole('group', { name: 'My methods' })
+  await user.click(within(renamedRow).getByRole('button', { name: 'Options for My methods' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Remove from Notebook' }))
+  await waitFor(() => expect(removeFromNotebook).toHaveBeenCalledWith(notebook.id, 'source-1'))
+  expect(screen.queryByRole('group', { name: 'My methods' })).toBeNull()
+  expect(screen.getByText('0 sources')).toBeDefined()
+})
 
 test('opens a Source from its title and returns to the Chat with Back', async () => {
   notebookSources = [source({ type: 'docx' })]

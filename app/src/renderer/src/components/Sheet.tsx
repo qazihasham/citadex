@@ -12,7 +12,7 @@ export function Sheet({ title, children, footer, onClose, width }: SheetProps) {
       <DialogTitle className="min-w-0 flex-1" id={headingId}>{title}</DialogTitle>
       {onClose && <DialogClose asChild><IconButton icon="close" label="Close" variant="round" onClick={onClose} /></DialogClose>}
     </header>
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto px-4 pb-4 sm:px-6 sm:pb-6 max-compact:gap-5">{children}</div>
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto px-4 pt-1 pb-4 sm:px-6 sm:pb-6 max-compact:gap-5">{children}</div>
     {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-sheet-foot px-4 py-3 sm:px-6 sm:py-4">{footer}</footer>}
   </section>
 }

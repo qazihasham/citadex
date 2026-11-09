@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 12 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 13 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -35,6 +35,7 @@ test('opening a fresh database applies the Library migration and links Chat sour
     .toEqual({ name: 'trash_items' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'sources'"))
     .toEqual({ name: 'sources' })
+  expect(database.all('PRAGMA table_info(sources)').map(row => row.name)).toContain('user_title')
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'passages_fts'"))
     .toEqual({ name: 'passages_fts' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'passage_vectors'"))
@@ -60,7 +61,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 12 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 13 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })

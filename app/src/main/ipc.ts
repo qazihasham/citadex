@@ -34,6 +34,22 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
     if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string')
     return library.listNotebookSources(notebookId)
   })
+  ipcMain.handle(libraryChannels.rename, (_event, sourceId, title) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim() || typeof title !== 'string') throw new TypeError('Source id and title must be strings')
+    return library.rename(sourceId, title)
+  })
+  ipcMain.handle(libraryChannels.searchLibrary, (_event, notebookId, query) => {
+    if (typeof notebookId !== 'string' || !notebookId.trim() || typeof query !== 'string') throw new TypeError('Notebook id and search query must be strings')
+    return library.searchLibrary(notebookId, query)
+  })
+  ipcMain.handle(libraryChannels.addToNotebook, (_event, notebookId, sourceId) => {
+    if (typeof notebookId !== 'string' || !notebookId.trim() || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Notebook and Source ids must be strings')
+    return library.addToNotebook(notebookId, sourceId)
+  })
+  ipcMain.handle(libraryChannels.removeFromNotebook, (_event, notebookId, sourceId) => {
+    if (typeof notebookId !== 'string' || !notebookId.trim() || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Notebook and Source ids must be strings')
+    return library.removeFromNotebook(notebookId, sourceId)
+  })
   ipcMain.handle(libraryChannels.retry, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
     return library.retry(sourceId)
