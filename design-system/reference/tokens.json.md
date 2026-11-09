@@ -827,6 +827,31 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "display text size."
       },
       {
+        "name": "type-display-size-compact",
+        "value": "1.875rem",
+        "usage": "display size below bp-compact."
+      },
+      {
+        "name": "check-from-scale",
+        "value": ".5",
+        "usage": "The checkbox tick grows from this scale."
+      },
+      {
+        "name": "dur-menu-open",
+        "value": "180ms",
+        "usage": "Dropdown menus opening."
+      },
+      {
+        "name": "dur-fade-slow",
+        "value": "200ms",
+        "usage": "Tooltip fades on slower surfaces."
+      },
+      {
+        "name": "dur-fade",
+        "value": "140ms",
+        "usage": "Short opacity fades: the checkbox tick, reduced-motion toasts."
+      },
+      {
         "name": "type-display-leading",
         "value": "1.1",
         "usage": "display line height."
@@ -845,6 +870,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "name": "type-page-title-size",
         "value": "1.625rem",
         "usage": "page-title text size."
+      },
+      {
+        "name": "type-page-title-size-compact",
+        "value": "1.375rem",
+        "usage": "page-title size below bp-compact."
       },
       {
         "name": "type-page-title-leading",

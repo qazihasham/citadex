@@ -126,8 +126,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-standard: ease;
   --dur-tooltip: 125ms;
+  --dur-fade: 140ms;
   --dur-menu: 150ms;
   --dur-press: 160ms;
+  --dur-menu-open: 180ms;
+  --dur-fade-slow: 200ms;
   --dur-dialog-out: 170ms;
   --dur-hover-slow: 220ms;
   --dur-dialog-in: 300ms;
@@ -143,9 +146,10 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --dialog-from-scale: .965;
   --dialog-from-y: 12px;
   --dialog-from-blur: 4px;
+  --check-from-scale: .5;
   /* Type scale (added 2026-11-10): size, leading, weight, tracking per role */
-  --type-display-size: 2.5rem; --type-display-leading: 1.1; --type-display-weight: 600; --type-display-tracking: -0.022em;
-  --type-page-title-size: 1.625rem; --type-page-title-leading: 1.2; --type-page-title-weight: 600; --type-page-title-tracking: -0.018em;
+  --type-display-size: 2.5rem; --type-display-size-compact: 1.875rem; --type-display-leading: 1.1; --type-display-weight: 600; --type-display-tracking: -0.022em;
+  --type-page-title-size: 1.625rem; --type-page-title-size-compact: 1.375rem; --type-page-title-leading: 1.2; --type-page-title-weight: 600; --type-page-title-tracking: -0.018em;
   --type-sheet-title-size: 1.25rem; --type-sheet-title-leading: 1.3; --type-sheet-title-weight: 600; --type-sheet-title-tracking: -0.012em;
   --type-project-title-size: 1.25rem; --type-project-title-leading: 1.22; --type-project-title-weight: 600; --type-project-title-tracking: -0.015em;
   --type-card-title-size: 1.125rem; --type-card-title-leading: 1.3; --type-card-title-weight: 500; --type-card-title-tracking: -0.01em;
