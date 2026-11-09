@@ -2,7 +2,7 @@
 
 One check on the first-run Setup screen (and its later "Check again" view): what is being checked, whether it passed, and on failure how to fix it.
 
-- Provide `title` ("Graphics card", "Model files", "Audio engine"), `status` (`waiting`, `running`, `passed`, `failed`), `detail` (one line: "RTX 4070 · 12 GB", "Checking 7 of 12 files") and, when `failed`, `fix` (what to do, in a sentence) and an optional `action` (`{ label, onClick }`, such as "Choose folder" or "Check again").
+- Provide `title` ("Graphics card", "Model files", "Audio engine"), `status` (`waiting`, `running`, `passed`, `failed`), `detail` (one line: "RTX 4070 · 12 GB", "Checking 7 of 12 files") and, when `failed`, `fix` (what to do, in a sentence; one line per item when there are several, such as each missing model file with its full path, and line breaks are kept) and an optional `action` (`{ label, onClick }`, such as "Choose folder" or "Check again").
 - The status always shows as an icon and a word, never colour alone: Waiting, Checking, Passed, Failed.
 - Checks sit in a List, in the order they run. A failed check doesn't stop the ones after it from running, unless they depend on it; those stay `waiting` with the detail "Waits for {title}".
 
