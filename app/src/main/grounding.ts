@@ -31,9 +31,14 @@ export type VerificationCheck =
   | { check: 'citations' | 'deterministic' | 'connective'; passed: boolean; issues: string[] }
   | { check: 'semantic'; passed: boolean; verdict: SemanticResult['verdict']; reason: string }
 
+export interface DeterministicIssue {
+  rule: 'number' | 'unit' | 'proper-name' | 'rate' | 'quantifier' | 'text'
+  detail: string
+}
+
 export interface UnitVerification {
   original: Unit
-  attempts: { text: string; checks: VerificationCheck[] }[]
+  attempts: { text: string; checks: VerificationCheck[]; deterministicIssues?: DeterministicIssue[] }[]
   repairs: { from: string; to: string }[]
   outcome: 'shipped' | 'cut'
 }
@@ -112,6 +117,22 @@ function numbers(text: string): string[] {
   })
 }
 
+function rateUnits(text: string): string[] {
+  // A measured rate needs a quantity before "per"; "evaluated per dimension" is distributive wording.
+  const rates = /(?<![\p{L}\p{N}])\d+(?:\.\d+)?\s*(?:[\p{L}%]+\s+)?per\s+(?:(\d+(?:\.\d+)?)\s+)?([\p{L}][\p{L}\p{N}-]*)/giu
+  return [...text.matchAll(rates)].map((match) => {
+    const word = match[2].toLowerCase()
+    const noun = unitSpellings[word] ?? word.replace(/ies$/, 'y').replace(/(?<!s)s$/, '')
+    return `per:${match[1] ?? '1'}:${noun}`
+  })
+}
+
+function scopeSignals(text: string): string[] {
+  const equivalents: Record<string, string> = { all: 'all', every: 'all', each: 'all' }
+  const quantifiers = /\b(every|all|each|always|never|any|inevitably|consistently|invariably)\b/giu
+  return [...text.matchAll(quantifiers)].map((match) => `scope:${equivalents[match[0].toLowerCase()] ?? match[0].toLowerCase()}`)
+}
+
 function canonical(value: string): string {
   return normalizeQuote(writtenNumbers(value))
     .replace(/\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b/g, (number) => number.replaceAll(',', ''))
@@ -120,36 +141,45 @@ function canonical(value: string): string {
     .replace(/\bper cent\b/gi, 'percent')
 }
 
-function facts(value: string, knownNames?: ReadonlySet<string>): string[] {
+interface FactSignal { rule: DeterministicIssue['rule']; value: string }
+
+function facts(value: string, knownNames?: ReadonlySet<string>): FactSignal[] {
   const text = canonical(value)
-  const signals = numbers(text)
+  const signals: FactSignal[] = [
+    ...numbers(text).map((value): FactSignal => ({ rule: 'number', value })),
+    ...rateUnits(text).map((value): FactSignal => ({ rule: 'rate', value })),
+    ...scopeSignals(text).map((value): FactSignal => ({ rule: 'quantifier', value })),
+  ]
   for (const match of text.matchAll(/[\p{L}][\p{L}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu)) {
     const word = match[0]
     const lower = word.toLowerCase()
     for (const part of lower.split('-')) {
-      if (unitSpellings[part]) signals.push(unitSpellings[part])
-      if (numberWords[part]) signals.push(numberWords[part])
+      if (unitSpellings[part]) signals.push({ rule: 'unit', value: unitSpellings[part] })
+      if (numberWords[part]) signals.push({ rule: 'number', value: numberWords[part] })
     }
     const sentenceStart = /(?:^|[.!?:("'\u201c\u2018[{])\s*$/u.test(text.slice(0, match.index))
+    const attribution = /^\s*(?:et\s+al\b|\(\d{4}\b)/iu.test(text.slice(match.index + word.length))
     const pronoun = /^i(?:['\u2019](?:m|ve|d|ll))?$/i.test(word)
     const name = lower.replaceAll('-', '').replace(/[’']s$/, '')
-    if (/\p{Lu}/u.test(word) && !unitSpellings[lower] && !numberWords[lower] && !sentenceStart && !pronoun && !knownNames?.has(name)) {
-      signals.push(name)
+    if (/\p{Lu}/u.test(word) && !unitSpellings[lower] && !numberWords[lower] && (!sentenceStart || attribution) && !pronoun && !knownNames?.has(name)) {
+      signals.push({ rule: 'proper-name', value: name })
     }
   }
-  if (text.includes('%')) signals.push('percent')
-  return [...new Set(signals)]
+  if (text.includes('%')) signals.push({ rule: 'unit', value: 'percent' })
+  return [...new Map(signals.map((signal) => [`${signal.rule}:${signal.value}`, signal])).values()]
 }
 
-function deterministicIssues(text: string, quotes: readonly string[]): string[] {
+function deterministicIssues(text: string, quotes: readonly string[]): DeterministicIssue[] {
   const evidence = new Set(quotes.flatMap((quote) => {
     const value = canonical(quote).toLowerCase()
     return [...value.matchAll(/[\p{L}][\p{L}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu)].flatMap((match) => {
       const word = match[0]
       return [word.replaceAll('-', '').replace(/[’']s$/, ''), ...word.split('-').map((part) => unitSpellings[part] ?? numberWords[part] ?? part)]
-    }).concat(numbers(value), value.includes('%') ? ['percent'] : [])
+    }).concat(numbers(value), rateUnits(value), scopeSignals(value), value.includes('%') ? ['percent'] : [])
   }))
-  return facts(text).filter((signal) => !evidence.has(signal)).map((signal) => `Not in quoted evidence: ${signal}`)
+  return facts(text).filter((signal) => !evidence.has(signal.value)).map((signal) => ({
+    rule: signal.rule, detail: `Not in quoted evidence: ${signal.value}`,
+  }))
 }
 
 function citationIssues(unit: Unit): string[] {
@@ -171,21 +201,24 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
   for (const unit of draft) {
     const entry: UnitVerification = { original: unit, attempts: [], repairs: [], outcome: 'cut' }
     report.units.push(entry)
+    const quotedText = unit.kind === 'connective' ? [] : unit.citations.map((citation) => citation.quote)
+    const quotes = quotedText.map(normalizeQuote)
     let text = unit.text
     const maxAttempts = options.repair === false ? 1 : 3
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const semantic = await llm.verify({ kind: unit.kind, text }, unit.citations.map((citation) => citation.quote))
-      const issues = unit.kind === 'connective'
-        ? facts(text, knownNames).map((signal) => `Factual content in connective Unit: ${signal}`)
-        : deterministicIssues(text, unit.citations.map((citation) => citation.quote))
-      if (!normalizeQuote(text)) issues.push('A Unit must contain text.')
+      const semantic = await llm.verify({ kind: unit.kind, text }, quotes)
+      const details: DeterministicIssue[] = unit.kind === 'connective'
+        ? facts(text, knownNames).map((signal) => ({ rule: signal.rule, detail: `Factual content in connective Unit: ${signal.value}` }))
+        : deterministicIssues(text, quotedText)
+      if (!normalizeQuote(text)) details.push({ rule: 'text', detail: 'A Unit must contain text.' })
+      const issues = details.map((issue) => issue.detail)
       const citations = citationIssues(unit)
       const checks: VerificationCheck[] = [
         { check: 'citations', passed: citations.length === 0, issues: citations },
         { check: unit.kind === 'connective' ? 'connective' : 'deterministic', passed: issues.length === 0, issues },
         { check: 'semantic', passed: semantic.verdict === 'supported', ...semantic },
       ]
-      entry.attempts.push({ text, checks })
+      entry.attempts.push({ text, checks, ...(details.length ? { deterministicIssues: details } : {}) })
       if (checks.every((check) => check.passed)) {
         units.push({ ...unit, text })
         entry.outcome = 'shipped'
@@ -193,7 +226,7 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
         break
       }
       if (attempt + 1 < maxAttempts) {
-        const repaired = await llm.repair({ kind: unit.kind, text }, unit.citations.map((citation) => citation.quote))
+        const repaired = await llm.repair({ kind: unit.kind, text }, quotes)
         entry.repairs.push({ from: text, to: repaired })
         text = repaired
       }

@@ -106,6 +106,24 @@ test('accepts real golden quotes with whitespace and pdfium U+FFFE line wrapping
   expect(result.report.units[0].repairs).toEqual([])
 })
 
+test('preserves written quantity evidence while normalising quotes for the verifier', async () => {
+  const quote = 'The study used twenty-five participants.'
+  const unit: Unit = { id: 'written-evidence', kind: 'factual', text: 'The study used 25 participants.', citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
+})
+
+test.each(['al\uFFFE\nways', 'al-\nways'])(
+  'normalises PDF artifacts before checking the quoted quantifier %s', async (quantifier) => {
+    const quote = `The method ${quantifier} reports the result.`
+    const unit: Unit = { id: 'normalised-scope', kind: 'factual', text: 'The method always reports the result.', citations: [
+      { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+    ] }
+    expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
+  },
+)
+
 test.each(['missing', 'empty quote', 'wrong Passage', 'missing Source', 'invalid page'])('cuts factual Units with %s Citations', async (problem) => {
   const unit = claimUnit('c02')
   const citation = structuredClone(unit.citations[0])
@@ -215,6 +233,21 @@ test('a connective Unit cannot carry Citations even when the text contains no fa
   expect(result.report.units[0].attempts[0].checks).toContainEqual({ check: 'citations', passed: false, issues: ['Connective Units must carry no Citations.'] })
 })
 
+test('neither verifier nor repair receives quotes from an incorrectly cited connective Unit', async () => {
+  const unit: Unit = { ...claimUnit('c02'), kind: 'connective', text: 'Let us discuss the results.' }
+  const result = await groundUnits([unit], {
+    verify: async (_unit, quotes) => {
+      expect(quotes).toEqual([])
+      return { verdict: 'unsupported', reason: 'Try again.' }
+    },
+    repair: async (_unit, quotes) => {
+      expect(quotes).toEqual([])
+      return unit.text
+    },
+  })
+  expect(result.report.cuts).toEqual([unit.id])
+})
+
 test('LLM failures reject the operation instead of returning unchecked Units', async () => {
   await expect(groundUnits([claimUnit('c02')], {
     ...supported, verify: async () => { throw new Error('Verifier unavailable') },
@@ -288,4 +321,102 @@ test('known names are optional and only exempt names in connective Units', async
   expect((await groundUnits([unit], supported, {})).report.cuts).toEqual(['thanks'])
   const citadex = { ...unit, text: 'Welcome to Citadex.' }
   expect((await groundUnits([citadex], supported, { knownNames: ['Citadex'] })).units).toEqual([citadex])
+})
+
+test.each(['Li', 'Xu', 'Wu'])('checks short proper names such as %s against the quoted evidence', async (name) => {
+  const quote = 'The authors were Tanwar et al. (2022).'
+  const unit: Unit = { id: 'short-name', kind: 'factual', text: `The authors were ${name} et al. (2022).`, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.report.units[0].attempts[0].checks).toContainEqual({
+    check: 'deterministic', passed: false, issues: [`Not in quoted evidence: ${name.toLowerCase()}`],
+  })
+})
+
+test.each(['Xu et al. (2021)', 'Wu (2020)', 'Ng et al.'])('checks a sentence-initial author attribution: %s', async (author) => {
+  const quote = 'The study by Chen used 12 participants in 2020 and 2021.'
+  const unit: Unit = { id: 'initial-author', kind: 'factual', text: `${author} used 12 participants.`, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.report.units[0].attempts[0].deterministicIssues).toContainEqual({
+    rule: 'proper-name', detail: `Not in quoted evidence: ${author.split(' ')[0].toLowerCase()}`,
+  })
+})
+
+test.each(['The study was reported by X\uFFFE\nu in 2021.', 'The study was reported by X-\nu in 2021.'])(
+  'normalises PDF artifacts before checking a quoted author: %s', async (quote) => {
+    const unit: Unit = { id: 'normalised-author', kind: 'factual', text: 'Xu (2021) reported the study.', citations: [
+      { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+    ] }
+    expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
+  },
+)
+
+test('does not treat an ordinary sentence-initial word as a proper name', async () => {
+  const quote = 'The method uses 12 participants.'
+  const unit: Unit = { id: 'opening', kind: 'factual', text: quote, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
+})
+
+test.each([
+  ['per target', 'per query; queries were logged'],
+  ['per 100 queries', 'per 100 targets; queries were logged'],
+  ['per day', 'per week; days were measured'],
+])('compares the noun in rate expression "%s" with the quoted rate unit', async (claimedRate, quoteRate) => {
+  const quote = `The rate was $0.07 ${quoteRate}.`
+  const unit: Unit = { id: 'rate-unit', kind: 'factual', text: `The rate was $0.07 ${claimedRate}.`, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.report.units[0].attempts[0].checks).toContainEqual(expect.objectContaining({
+    check: 'deterministic', passed: false,
+  }))
+})
+
+test('accepts a rate expression when the quote uses its plural form', async () => {
+  const quote = 'The rate was $0.07 per queries.'
+  const unit: Unit = { id: 'rate-plural', kind: 'factual', text: 'The rate was $0.07 per query.', citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
+})
+
+test.each([
+  ['The cost was $2 per request, with 4 seconds per 100 requests.', 'The cost was $2 per batch, with 4 seconds per 100 requests.', false],
+  ['The cost was $2 per request.', 'The cost was $2 per requests.', true],
+  ['The report compares results per region.', 'The report compares results for each region.', true],
+  ['The rate was 4 seconds per 100 targets.', 'The rate was 4 seconds per 100 tar-\ngets.', true],
+  ['The rate was 4 seconds per 100 targets.', 'The rate was 4 seconds per 100 tar\uFFFE\ngets.', true],
+])('checks quantitative rate denominators without treating distributive wording as a rate: %s', async (text, quote, passes) => {
+  const unit: Unit = { id: 'rate-context', kind: 'factual', text, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  expect((await groundUnits([unit], supported, { repair: false })).units).toHaveLength(passes ? 1 : 0)
+})
+
+test.each(['every', 'all', 'always', 'never', 'any', 'inevitably', 'consistently', 'invariably'])(
+  'flags unsupported universal quantifier %s', async (quantifier) => {
+    const quote = 'The method can improve performance in some cases.'
+    const unit: Unit = { id: 'scope', kind: 'factual', text: `The method ${quantifier} improves performance.`, citations: [
+      { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+    ] }
+    const result = await groundUnits([unit], supported, { repair: false })
+    expect(result.report.units[0].attempts[0].checks).toContainEqual(expect.objectContaining({
+      check: 'deterministic', passed: false,
+    }))
+  },
+)
+
+test.each([
+  ['Every participant completed the task.', 'Every participant completed the task.'],
+  ['All participants completed the task.', 'Every participant completed the task.'],
+])('accepts supported universal scope in "%s"', async (claim, quote) => {
+  const unit: Unit = { id: 'supported-scope', kind: 'factual', text: claim, citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
 })

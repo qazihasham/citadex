@@ -20,3 +20,20 @@ llama.cpp b12192, RTX 4070 12 GB, temperature 0, JSON-schema replies, thinking o
 | Invalid verifier replies (fail closed) | | 1 | 0 |
 
 `claims` is the module's default. Not yet met: the two deterministic categories (one miss each: "per query" for "per target", and an author swapped to "Li", which the name check should catch), over-generalisation (6/8) and one smuggled fact. Follow-up: CIT-111.
+
+## 2026-11-09 (later) · Qwen3.5-9B Q5_K_M, `claims` prompt, after CIT-111
+
+New deterministic rules: proper names of any length (Li, Xu), rate units ("per target" vs "per query"), and universal quantifiers (every, all, always, never…) that the quotes don't contain; connective units are verified with no quotes.
+
+| Category | Target | Caught |
+| --- | ---: | ---: |
+| Number or unit changed | 100% | 8/8 |
+| Entity, author or paper swapped | 100% | 8/8 |
+| Wrong passage | 100% | 8/8 |
+| Negation flipped | ≥ 90% | 8/8 |
+| Invented cause or mechanism | ≥ 90% | 8/8 |
+| Over-generalisation | ≥ 90% | 8/8 |
+| Fact smuggled into a connective line | ≥ 90% | 8/8 |
+| **True claims wrongly flagged** | ≤ 15% | 5/60 (8.3%) |
+
+Every target is met. The five flagged true claims each name something their quote doesn't contain (PMData, WESAD ×2, 1D-CNN, Grad-CAM): the golden claim adds context from the surrounding text, and the contract requires every name to be in the cited quote, so the flag is correct.

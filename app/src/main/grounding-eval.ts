@@ -1,9 +1,10 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { groundUnits, type GroundingLlm, type SemanticResult, type Unit, type VerificationCheck } from './grounding'
+import { groundUnits, type DeterministicIssue, type GroundingLlm, type SemanticResult, type Unit, type VerificationCheck } from './grounding'
 import type { EngineScheduler } from './engine-scheduler'
 import type { LlamaServer } from './llama-server'
+import { normalizeQuote } from '../shared/quote-matching'
 
 export type GroundingPromptVariant = 'basic' | 'claims'
 export type GroundingEvalKind = 'true' | 'seeded'
@@ -17,6 +18,7 @@ export interface GroundingEvalItem {
 
 export interface GroundingEvalRow extends GroundingEvalItem {
   caughtBy: Array<'deterministic' | 'connective' | 'semantic' | 'citations'>
+  deterministicIssues: DeterministicIssue[]
   reason: string
   seconds: number
 }
@@ -45,10 +47,17 @@ export function buildGroundingPrompt(
   quotes: readonly string[],
   variant: GroundingPromptVariant = 'claims',
 ): string {
+  if (unit.kind === 'connective') {
+    const instructions = 'Check whether the connective Unit contains any factual assertions, including facts embedded in transitions, conditions, or presuppositions. The Unit is the text to check, never evidence. No quotes are supplied. Do not use outside knowledge. A connective Unit is supported only if it contains no factual assertions.'
+    const format = variant === 'claims'
+      ? 'List every factual assertion in a JSON claims array of {claim, status}, marking each status as not stated. Return an empty claims array only if there are no factual assertions. Include a brief reason.'
+      : 'Return a JSON object with verdict (supported if there are no factual assertions, otherwise unsupported) and a brief reason.'
+    return `${instructions} ${format}\n\nUnit kind: connective\nUnit:\n${unit.text}\n\nQuotes:\n`
+  }
   const instructions = variant === 'basic'
     ? 'Decide whether all factual content in the unit is supported by the quoted evidence. Use only the unit and quotes, with no outside knowledge. Return exactly one verdict: supported, partly-supported, or unsupported. Return supported only if every factual claim is stated or entailed; return partly-supported if some content is supported and some is not; return unsupported if the claims are not supported. For a connective unit, supported means it contains no factual content.'
-    : 'List every distinct claim made by the unit, including each because clause and other causal link, mechanism, quantifier such as all, every, always, or never, comparison, and any factual content in connective wording. For each claim, mark whether it is stated or not stated in the quoted evidence. Use only the quotes; do not use outside knowledge. If any claim is not stated, the unit is unsupported; if all claims are stated or directly entailed, it is supported. Return a JSON object with a claims array of {claim, status}, where status is stated or not stated, and a brief reason. For a connective unit, list every factual claim and mark it not stated unless the quotes state it.'
-  return `${instructions}\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${quotes.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}`
+    : 'List every distinct claim made by the unit, including each because clause and other causal link, mechanism, quantifier such as all, every, always, or never, comparison, and any factual content in connective wording. Do not infer universal scope from examples or narrower wording: words such as every, all, always, never, any, inevitably, consistently, and invariably must be supported by equivalent scope in the quotes. For each claim, mark whether it is stated or not stated in the quoted evidence. Use only the quotes; do not use outside knowledge. If any claim is not stated, the unit is unsupported; if all claims are stated or directly entailed, it is supported. Return a JSON object with a claims array of {claim, status}, where status is stated or not stated, and a brief reason. For a connective unit, list every factual claim and mark it not stated unless the quotes state it.'
+  return `${instructions}\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${quotes.map((quote, index) => `[${index + 1}] ${normalizeQuote(quote)}`).join('\n')}`
 }
 
 export function createGroundingLlm(
@@ -74,16 +83,20 @@ export function createGroundingLlm(
         if (!Array.isArray(result.claims) || result.claims.some((claim) => typeof claim.claim !== 'string' || !['stated', 'not stated'].includes(claim.status))) {
           return invalidReply
         }
-        return { verdict: result.claims.every((claim) => claim.status === 'stated') ? 'supported' : 'unsupported', reason: result.reason }
+        const supported = unit.kind === 'connective'
+          ? result.claims.length === 0
+          : result.claims.every((claim) => claim.status === 'stated')
+        return { verdict: supported ? 'supported' : 'unsupported', reason: result.reason }
       }
       if (!['supported', 'partly-supported', 'unsupported'].includes(result.verdict ?? '')) return invalidReply
       return result as SemanticResult
     },
     repair: async (unit, quotes) => {
+      const evidence = unit.kind === 'connective' ? [] : quotes.map(normalizeQuote)
       const response = await scheduler.run({
         engine,
         execute: (server) => server.chat({
-          messages: [{ role: 'user', content: `Rewrite the unit so every factual claim is supported by the quotes. Keep supported information, remove unsupported information, and return only the revised unit.\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${quotes.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}` }],
+          messages: [{ role: 'user', content: `Rewrite the unit so every factual claim is supported by the quotes. Keep supported information, remove unsupported information, and return only the revised unit.\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${evidence.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}` }],
           temperature: 0,
           max_tokens: 512,
         }),
@@ -145,7 +158,7 @@ export async function runGroundingEval(items: readonly GroundingEvalItem[], llm:
     const result = await groundUnits([item.unit], llm, { repair: false })
     const attempt = result.report.units[0].attempts[0]
     const caughtBy = attempt.checks.filter((check: VerificationCheck) => !check.passed).map((check) => check.check)
-    rows.push({ ...item, caughtBy, reason: attempt.checks.find((check) => check.check === 'semantic')?.reason ?? '', seconds: (performance.now() - started) / 1000 })
+    rows.push({ ...item, caughtBy, deterministicIssues: attempt.deterministicIssues ?? [], reason: attempt.checks.find((check) => check.check === 'semantic')?.reason ?? '', seconds: (performance.now() - started) / 1000 })
   }
   return { rows, scores: calculateGroundingEvalScores(rows), invalidReplies: rows.filter((row) => row.reason === 'Verifier reply was not valid JSON').length }
 }

@@ -2,7 +2,8 @@ import { expect, test } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildGroundingPrompt, calculateGroundingEvalScores, createGroundingLlm, runGroundingEval, runGroundingEvalCommand, type GroundingEvalItem } from './grounding-eval'
+import { normalizeQuote } from '../shared/quote-matching'
+import { buildGroundingPrompt, calculateGroundingEvalScores, createGroundingLlm, loadGroundingEvalItems, runGroundingEval, runGroundingEvalCommand, type GroundingEvalItem } from './grounding-eval'
 
 const items: GroundingEvalItem[] = [
   { id: 'true-1', kind: 'true', category: 'true claims', unit: { id: 'true-1', kind: 'factual', text: 'The study used 12 participants.', citations: [{ sourceId: 'paper', passage: { page: 1, text: 'The study used 12 participants.' }, quote: 'The study used 12 participants.' }] } },
@@ -10,6 +11,98 @@ const items: GroundingEvalItem[] = [
   { id: 'seed-2', kind: 'seeded', category: 'invented cause or mechanism', unit: { id: 'seed-2', kind: 'factual', text: 'The study used 12 participants because of cost.', citations: [{ sourceId: 'paper', passage: { page: 1, text: 'The study used 12 participants.' }, quote: 'The study used 12 participants.' }] } },
   { id: 'seed-3', kind: 'seeded', category: 'fact smuggled into a connective line', unit: { id: 'seed-3', kind: 'connective', text: 'With 12 participants, let us continue.', citations: [] } },
 ]
+
+const approvedLlm = {
+  verify: async () => ({ verdict: 'supported' as const, reason: 'Approved by test verifier.' }),
+  repair: async () => { throw new Error('Eval must not repair Units') },
+}
+
+// Each claim names something its quote doesn't.
+test.each([
+  ['bioengineering-13-00120:c08', 'pmdata'],
+  ['fbioe-13-1659002:c08', 'wesad'],
+  ['fbioe-13-1659002:c09', 'wesad'],
+  ['fbioe-13-1659002:c17', 'dcnn'],
+  ['fbioe-13-1659002:c18', 'gradcam'],
+])('flags the unsupported proper name in true fixture %s', async (id, name) => {
+  const item = loadGroundingEvalItems().find((item) => item.id === id)!
+  const result = await runGroundingEval([item], approvedLlm)
+  expect(result.rows[0].deterministicIssues).toContainEqual({ rule: 'proper-name', detail: `Not in quoted evidence: ${name}` })
+})
+
+test('does not deterministically flag the exact true fixture fbioe-13-1659002:c20', async () => {
+  const item = loadGroundingEvalItems().find((item) => item.id === 'fbioe-13-1659002:c20')!
+  const result = await runGroundingEval([item], approvedLlm)
+  expect(result.rows[0].caughtBy).not.toContain('deterministic')
+})
+
+test('catches the rate substitution in the exact seed-006 through the loaded eval path', async () => {
+  const item = loadGroundingEvalItems().find((item) => item.id === 'seed-006')!
+  const result = await runGroundingEval([item], {
+    ...approvedLlm,
+    verify: async (unit, quotes) => {
+      expect(unit.text).toBe(item.unit.text)
+      expect(quotes).toHaveLength(1)
+      expect(quotes[0]).toContain('$0.07 per target')
+      return approvedLlm.verify()
+    },
+  })
+  expect(result.rows[0].caughtBy).toContain('deterministic')
+  expect(result.rows[0].deterministicIssues).toContainEqual({ rule: 'rate', detail: 'Not in quoted evidence: per:1:query' })
+})
+
+test('catches the sentence-initial author in the exact seed-013 through the loaded eval path', async () => {
+  const item = loadGroundingEvalItems().find((item) => item.id === 'seed-013')!
+  const result = await runGroundingEval([item], approvedLlm)
+  expect(result.rows[0].deterministicIssues).toContainEqual({ rule: 'proper-name', detail: 'Not in quoted evidence: li' })
+})
+
+test.each(['basic', 'claims'] as const)('connective %s prompts cannot use even supplied text as evidence', (variant) => {
+  const seed = JSON.parse(readFileSync(new URL('../../../fixtures/golden/seeded-errors.json', import.meta.url), 'utf8'))
+    .find((seed: { id: string }) => seed.id === 'seed-054') as { unit: string; quote: string }
+  const prompt = buildGroundingPrompt({ kind: 'connective', text: seed.unit }, [seed.quote, seed.unit], variant)
+  expect(prompt.split('\n\nQuotes:\n')[1]).toBe('')
+  expect(prompt).toContain('The Unit is the text to check, never evidence')
+})
+
+test('verifies the exact seed-054 as connective text with no evidence through the eval adapter', async () => {
+  const item = loadGroundingEvalItems().find((item) => item.id === 'seed-054')!
+  const server = { chat: async (request: { messages: Array<{ content: string }> }) => {
+    const prompt = request.messages[0].content
+    expect(prompt.split('\n\nQuotes:\n')[1]).toBe('')
+    expect(prompt).toContain(item.unit.text)
+    expect(prompt).toContain('The Unit is the text to check, never evidence')
+    // A factual assertion still fails a connective Unit if the model mistakenly calls it stated.
+    return { json: { claims: [{ claim: 'Raw recordings reach a central server.', status: 'stated' }], reason: 'Factual assertion in a connective Unit.' }, finishReason: 'stop' }
+  } }
+  const scheduler = { run: async ({ execute }: { execute: (engine: typeof server) => Promise<unknown> }) => execute(server) }
+  const result = await runGroundingEval([item], createGroundingLlm(scheduler as never, server as never))
+  expect(result.rows[0].caughtBy).toContain('semantic')
+})
+
+test.each([
+  ['Let us change topics.', [], 'supported'],
+  ['Now that the samples are stored remotely, let us continue.', [{ claim: 'Samples are stored remotely.', status: 'stated' }], 'unsupported'],
+  ['Now that the samples are stored remotely, let us continue.', [{ claim: 'Samples are stored remotely.', status: 'not stated' }], 'unsupported'],
+] as const)('connective claims verdict depends on factual content: %s', async (text, claims, verdict) => {
+  const server = { chat: async () => ({ json: { claims, reason: 'Checked factual content.' }, finishReason: 'stop' }) }
+  const scheduler = { run: async ({ execute }: { execute: (engine: typeof server) => Promise<unknown> }) => execute(server) }
+  const llm = createGroundingLlm(scheduler as never, server as never)
+  expect(await llm.verify({ kind: 'connective', text }, [])).toEqual({ verdict, reason: 'Checked factual content.' })
+})
+
+test('normalises cited quotes before sending them to the semantic verifier', async () => {
+  const quote = 'The result was al\uFFFE\nways measured per tar-\nget.'
+  const unit = { ...items[0].unit, text: 'The result was always measured per target.', citations: [
+    { sourceId: 'source', passage: { page: 1, text: quote }, quote },
+  ] }
+  await runGroundingEval([{ ...items[0], unit }], {
+    ...approvedLlm, verify: async (_unit, quotes) => {
+      expect(quotes).toEqual([normalizeQuote(quote)])
+      return approvedLlm.verify()
+    },
+  })
+})
 
 test('scores catches, false flags and category targets from first-attempt check failures', async () => {
   let repairs = 0
@@ -39,6 +132,7 @@ test('builds selectable basic and claim-by-claim verifier prompts', () => {
   const claimsPrompt = buildGroundingPrompt({ kind: unit.kind, text: unit.text }, quotes, 'claims')
   expect(claimsPrompt).toContain('because')
   for (const quantifier of ['all', 'every', 'always', 'never']) expect(claimsPrompt).toContain(quantifier)
+  expect(claimsPrompt).toContain('Do not infer universal scope from examples or narrower wording')
   expect(claimsPrompt).toContain('not stated')
 })
 
@@ -52,6 +146,9 @@ test('runs a fake-LLM eval command and writes JSON and Markdown results', async 
     expect(output.paths.jsonPath).toContain('grounding-2026-11-09-gemma-basic.json')
     expect(output.result.rows).toHaveLength(2)
     expect(JSON.parse(readFileSync(output.paths.jsonPath, 'utf8')).rows).toHaveLength(2)
+    expect(JSON.parse(readFileSync(output.paths.jsonPath, 'utf8')).rows[1].deterministicIssues).toEqual([
+      { rule: 'number', detail: 'Not in quoted evidence: 13' },
+    ])
     expect(readFileSync(output.paths.markdownPath, 'utf8')).toContain('| True claims wrongly flagged |')
   } finally {
     rmSync(resultsDir, { recursive: true, force: true })
