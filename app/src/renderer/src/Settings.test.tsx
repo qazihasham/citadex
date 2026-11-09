@@ -45,7 +45,7 @@ beforeEach(() => {
   ]
   roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
-    workspace: { create: vi.fn(), list: vi.fn(async () => []), recentNotebooks: vi.fn(async () => []), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(async () => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(async () => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn() },
+    workspace: { create: vi.fn(), list: vi.fn(async () => []), recentNotebooks: vi.fn(async () => []), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(async () => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(async () => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), listChats: vi.fn(async () => []), createChat: vi.fn(), renameChat: vi.fn(), setFirstQuestion: vi.fn(), deleteChat: vi.fn(), chatSourceSelection: vi.fn(async () => []), setChatSourceSelection: vi.fn(), selectNewSourceInAllChats: vi.fn() },
     voices: { list: vi.fn(async () => voices) },
     lineUp: {
       getDefault: vi.fn(async () => structuredClone(defaultLineUp)),

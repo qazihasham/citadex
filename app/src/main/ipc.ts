@@ -40,7 +40,17 @@ export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Works
   ipcMain.handle(workspaceChannels.restoreTrashItem, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Trash item id must be a string'); return workspace.restoreTrashItem(id) })
   ipcMain.handle(workspaceChannels.deleteForever, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Trash item id must be a string'); return workspace.deleteForever(id) })
   ipcMain.handle(workspaceChannels.emptyTrash, () => workspace.emptyTrash())
+  ipcMain.handle(workspaceChannels.listChats, (_event, notebookId) => { if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string'); return workspace.listChats(notebookId) })
+  ipcMain.handle(workspaceChannels.createChat, (_event, notebookId) => { if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string'); return workspace.createChat(notebookId) })
+  ipcMain.handle(workspaceChannels.renameChat, (_event, id, input) => { if (typeof id !== 'string') throw new TypeError('Chat id must be a string'); return workspace.renameChat(id, chatTitle(input)) })
+  ipcMain.handle(workspaceChannels.setFirstQuestion, (_event, id, question) => { if (typeof id !== 'string' || typeof question !== 'string') throw new TypeError('Chat id and question must be strings'); return workspace.setFirstQuestion(id, question) })
+  ipcMain.handle(workspaceChannels.deleteChat, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Chat id must be a string'); return workspace.deleteChat(id) })
+  ipcMain.handle(workspaceChannels.chatSourceSelection, (_event, chatId) => { if (typeof chatId !== 'string') throw new TypeError('Chat id must be a string'); return workspace.chatSourceSelection(chatId) })
+  ipcMain.handle(workspaceChannels.setChatSourceSelection, (_event, chatId, sourceIds) => { if (typeof chatId !== 'string' || !Array.isArray(sourceIds) || sourceIds.some(id => typeof id !== 'string')) throw new TypeError('Chat and Source ids must be strings'); return workspace.setChatSourceSelection(chatId, sourceIds) })
+  ipcMain.handle(workspaceChannels.selectNewSourceInAllChats, (_event, notebookId, sourceId) => { if (typeof notebookId !== 'string' || typeof sourceId !== 'string') throw new TypeError('Notebook and Source ids must be strings'); return workspace.selectNewSourceInAllChats(notebookId, sourceId) })
 }
+
+function chatTitle(input: unknown): string { if (typeof input !== 'object' || input === null || Array.isArray(input) || !('title' in input) || typeof input.title !== 'string') throw new TypeError('Chat title must be a string'); return input.title }
 
 const validProjectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
 function validateProjectColor(value: unknown): ProjectColor { if (typeof value !== 'string' || !validProjectColors.includes(value as ProjectColor)) throw new TypeError('Invalid Project colour'); return value as ProjectColor }

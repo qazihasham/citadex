@@ -21,7 +21,7 @@ test('registered settings and Roles channels work through the explicit preload b
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:create', 'workspace:create-project', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:trash'])
+    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -44,13 +44,25 @@ test('registered settings and Roles channels work through the explicit preload b
 
     expect(bridge).toBeDefined()
     expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices', 'workspace'])
-    expect(Object.keys(bridge!.workspace).sort()).toEqual(['changeProjectColor', 'create', 'createProject', 'deleteForever', 'deleteNotebook', 'deleteProject', 'emptyTrash', 'list', 'listProjects', 'moveToProject', 'open', 'recentNotebooks', 'rename', 'renameProject', 'restoreTrashItem', 'trash'])
+    expect(Object.keys(bridge!.workspace).sort()).toEqual(['changeProjectColor', 'chatSourceSelection', 'create', 'createChat', 'createProject', 'deleteChat', 'deleteForever', 'deleteNotebook', 'deleteProject', 'emptyTrash', 'list', 'listChats', 'listProjects', 'moveToProject', 'open', 'recentNotebooks', 'rename', 'renameChat', 'renameProject', 'restoreTrashItem', 'selectNewSourceInAllChats', 'setChatSourceSelection', 'setFirstQuestion', 'trash'])
     const notebook = await bridge!.workspace.create({ title: '  Cognitive science  ' })
     expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' })
     expect(await bridge!.workspace.list()).toEqual([notebook])
     expect(await bridge!.workspace.recentNotebooks()).toEqual([notebook])
     expect(await bridge!.workspace.rename(notebook.id, { title: 'Learning research' })).toMatchObject({ title: 'Learning research' })
     expect(await bridge!.workspace.open(notebook.id)).toMatchObject({ lastOpened: '2026-03-18T12:00:00.000Z' })
+    const chat = await bridge!.workspace.createChat(notebook.id)
+    expect(await bridge!.workspace.listChats(notebook.id)).toEqual([chat])
+    await bridge!.workspace.selectNewSourceInAllChats(notebook.id, 'source-through-ipc')
+    expect(await bridge!.workspace.chatSourceSelection(chat.id)).toEqual(['source-through-ipc'])
+    await bridge!.workspace.setChatSourceSelection(chat.id, ['source-two'])
+    expect(await bridge!.workspace.chatSourceSelection(chat.id)).toEqual(['source-two'])
+    expect(await bridge!.workspace.setFirstQuestion(chat.id, 'How does language shape memory?')).toMatchObject({ title: 'How does language shape memory?' })
+    expect(await bridge!.workspace.renameChat(chat.id, { title: 'Memory and language' })).toMatchObject({ title: 'Memory and language' })
+    await bridge!.workspace.deleteChat(chat.id)
+    expect(await bridge!.workspace.trash()).toMatchObject([{ id: chat.id, kind: 'Chat', title: 'Memory and language' }])
+    await bridge!.workspace.restoreTrashItem(chat.id)
+    expect(await bridge!.workspace.listChats(notebook.id)).toHaveLength(1)
     await bridge!.workspace.deleteNotebook(notebook.id)
     expect(await bridge!.workspace.trash()).toMatchObject([{ id: notebook.id, kind: 'Notebook', title: 'Learning research' }])
     await bridge!.workspace.restoreTrashItem(notebook.id)
@@ -94,7 +106,7 @@ test('registered settings and Roles channels work through the explicit preload b
 
 test('Workspace channels validate ids and Notebook titles before invoking Workspace', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const workspace = { list: vi.fn(() => []), recentNotebooks: vi.fn(() => []), recordActivity: vi.fn(), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(() => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), purgeExpired: vi.fn() }
+  const workspace = { list: vi.fn(() => []), recentNotebooks: vi.fn(() => []), recordActivity: vi.fn(), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(() => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), purgeExpired: vi.fn(), listChats: vi.fn(() => []), createChat: vi.fn(), renameChat: vi.fn(), setFirstQuestion: vi.fn(), deleteChat: vi.fn(), chatSourceSelection: vi.fn(() => []), setChatSourceSelection: vi.fn(), selectNewSourceInAllChats: vi.fn() }
   registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, workspace)
 
   for (const input of [undefined, null, [], 'Notebook', 12, {}, { title: 12 }]) {
@@ -107,15 +119,32 @@ test('Workspace channels validate ids and Notebook titles before invoking Worksp
     expect(() => handlers.get('workspace:delete-notebook')!({}, id)).toThrow(TypeError)
     expect(() => handlers.get('workspace:restore-trash-item')!({}, id)).toThrow(TypeError)
     expect(() => handlers.get('workspace:delete-forever')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('workspace:list-chats')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('workspace:create-chat')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('workspace:delete-chat')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('workspace:chat-source-selection')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('workspace:rename-chat')!({}, id, { title: 'Draft' })).toThrow(TypeError)
+    expect(() => handlers.get('workspace:set-first-question')!({}, id, 'Question')).toThrow(TypeError)
+    expect(() => handlers.get('workspace:set-chat-source-selection')!({}, id, ['source-1'])).toThrow(TypeError)
+    expect(() => handlers.get('workspace:select-new-source-in-all-chats')!({}, id, 'source-1')).toThrow(TypeError)
   }
+  for (const input of [undefined, null, [], 'Chat', 12, {}, { title: 12 }]) expect(() => handlers.get('workspace:rename-chat')!({}, 'chat-1', input)).toThrow(TypeError)
+  for (const ids of [undefined, null, {}, ['source-1', 2]]) expect(() => handlers.get('workspace:set-chat-source-selection')!({}, 'chat-1', ids)).toThrow(TypeError)
+  expect(() => handlers.get('workspace:select-new-source-in-all-chats')!({}, 'notebook-1', 4)).toThrow(TypeError)
   expect(workspace.create).not.toHaveBeenCalled()
   expect(workspace.rename).not.toHaveBeenCalled()
   expect(workspace.open).not.toHaveBeenCalled()
+  expect(workspace.createChat).not.toHaveBeenCalled()
+  expect(workspace.renameChat).not.toHaveBeenCalled()
+  expect(workspace.setFirstQuestion).not.toHaveBeenCalled()
+  expect(workspace.deleteChat).not.toHaveBeenCalled()
+  expect(workspace.setChatSourceSelection).not.toHaveBeenCalled()
+  expect(workspace.selectNewSourceInAllChats).not.toHaveBeenCalled()
 })
 
 test('Project channels validate names, colours, ids and deletion choices', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const workspace = { list: vi.fn(() => []), recentNotebooks: vi.fn(() => []), recordActivity: vi.fn(), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(() => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), purgeExpired: vi.fn() }
+  const workspace = { list: vi.fn(() => []), recentNotebooks: vi.fn(() => []), recordActivity: vi.fn(), create: vi.fn(), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(() => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(() => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), purgeExpired: vi.fn(), listChats: vi.fn(() => []), createChat: vi.fn(), renameChat: vi.fn(), setFirstQuestion: vi.fn(), deleteChat: vi.fn(), chatSourceSelection: vi.fn(() => []), setChatSourceSelection: vi.fn(), selectNewSourceInAllChats: vi.fn() }
   registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, workspace)
   expect(() => handlers.get('workspace:create-project')!({}, { name: 'Research', color: 'cobalt' })).toThrow(TypeError)
   expect(() => handlers.get('workspace:rename-project')!({}, 1, { name: 'Research' })).toThrow(TypeError)

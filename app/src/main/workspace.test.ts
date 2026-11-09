@@ -142,3 +142,40 @@ test('restoring a child Trash item restores its trashed parent Notebook', () => 
   expect(workspace.list()).toEqual([notebook])
   expect(workspace.trash()).toEqual([])
 })
+
+test('Chats keep independent Source selection and a newly added Source is selected in every Chat', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `chat-${++nextId}`, () => currentTime)
+  const notebook = workspace.create('Research')
+  const first = workspace.createChat(notebook.id)
+  const second = workspace.createChat(notebook.id)
+  workspace.setChatSourceSelection(first.id, ['source-a'])
+  workspace.selectNewSourceInAllChats(notebook.id, 'source-b')
+
+  expect(workspace.chatSourceSelection(first.id)).toEqual(['source-a', 'source-b'])
+  expect(workspace.chatSourceSelection(second.id)).toEqual(['source-b'])
+})
+
+test('the first question names its Chat at a word boundary', () => {
+  workspace = createWorkspace(database, () => 'chat-1', () => currentTime)
+  const notebook = workspace.create('Research')
+  const chat = workspace.createChat(notebook.id)
+  const question = 'Explain the relationship between language, memory, and learning in the studied population with evidence'
+  const updated = workspace.setFirstQuestion(chat.id, question)
+
+  expect(updated.title).toBe('Explain the relationship between language, memory, and')
+})
+
+test('deleting a Chat sends it to Trash and restoring it restores its trashed Notebook', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `entity-${++nextId}`, () => currentTime)
+  const notebook = workspace.create('Research')
+  const chat = workspace.createChat(notebook.id)
+  workspace.deleteChat(chat.id)
+  workspace.deleteNotebook(notebook.id)
+
+  expect(workspace.trash()).toMatchObject([{ id: notebook.id, kind: 'Notebook' }, { id: chat.id, kind: 'Chat', parentNotebookId: notebook.id }])
+  expect(workspace.restoreTrashItem(chat.id)).toEqual(notebook)
+  expect(workspace.list()).toEqual([notebook])
+  expect(workspace.listChats(notebook.id)).toEqual([expect.objectContaining({ id: chat.id, title: 'New chat' })])
+})

@@ -11,11 +11,14 @@ export type MenuItem =
 type MenuProps = { label: string; items: MenuItem[]; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void }
 
 export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start', open, defaultOpen = false, onOpenChange }: MenuProps) {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen)
+  const menuOpen = open ?? internalOpen
+  const changeOpen = (nextOpen: boolean) => { setInternalOpen(nextOpen); onOpenChange?.(nextOpen) }
   const trigger = triggerIcon
-    ? <IconButton icon={triggerIcon} label={triggerLabel || label} aria-haspopup="menu" />
-    : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu">{triggerLabel || label}</Button>
+    ? <IconButton icon={triggerIcon} label={triggerLabel || label} aria-haspopup="menu" onClick={() => changeOpen(true)} />
+    : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>
 
-  return <DropdownMenu open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+  return <DropdownMenu open={menuOpen} onOpenChange={changeOpen}>
     <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
     <DropdownMenuContent align={align} aria-label={label} onOpenAutoFocus={(event) => {
       event.preventDefault()
@@ -40,3 +43,4 @@ export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start',
     </DropdownMenuContent>
   </DropdownMenu>
 }
+import { useState } from 'react'

@@ -64,6 +64,20 @@ const migrations = [
     parent_notebook_id TEXT
   );
   CREATE INDEX trash_items_deleted_at_idx ON trash_items(deleted_at);`,
+  `CREATE TABLE chats (
+    id TEXT PRIMARY KEY NOT NULL,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    created TEXT NOT NULL,
+    last_activity TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX chats_notebook_id_idx ON chats(notebook_id, deleted_at, last_activity DESC);
+  CREATE TABLE chat_sources (
+    chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL,
+    PRIMARY KEY (chat_id, source_id)
+  );`,
 ]
 
 export interface AppDatabase {

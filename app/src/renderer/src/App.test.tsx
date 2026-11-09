@@ -43,6 +43,10 @@ beforeEach(() => {
       deleteNotebook: vi.fn(async (id: string) => { const index = notebooks.findIndex(item => item.id === id); if (index >= 0) notebooks.splice(index, 1) }),
       trash: vi.fn(async () => []), restoreTrashItem: vi.fn(async () => { throw new Error('No trashed Notebook') }),
       deleteForever: vi.fn(async () => {}), emptyTrash: vi.fn(async () => {}),
+      listChats: vi.fn(async () => []), createChat: vi.fn(async (notebookId: string) => ({ id: 'chat-1', notebookId, title: 'New chat', created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })),
+      renameChat: vi.fn(async (id: string, input: { title: string }) => ({ id, notebookId: 'notebook-1', title: input.title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })),
+      setFirstQuestion: vi.fn(async (id: string, question: string) => ({ id, notebookId: 'notebook-1', title: question, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })),
+      deleteChat: vi.fn(async () => {}), chatSourceSelection: vi.fn(async () => []), setChatSourceSelection: vi.fn(async () => {}), selectNewSourceInAllChats: vi.fn(async () => {}),
     },
     voices: { list: vi.fn(async () => [
       { id: 'theo', name: 'Theo', description: 'Friendly', previewUrl: 'citadex-media://voices/theo/preview.wav' },
@@ -147,7 +151,7 @@ test('Home remembers the list choice and renames a Notebook from its card menu',
   expect(await screen.findByRole('heading', { level: 1, name: 'Learning research' })).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Options for Learning research' }))
   await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
-  const notebookDialog = within(screen.getByRole('dialog', { name: 'Rename notebook' }))
+  const notebookDialog = within(screen.getByRole('dialog', { name: 'Rename Notebook' }))
   await user.clear(notebookDialog.getByRole('textbox', { name: 'Title' }))
   await user.type(notebookDialog.getByRole('textbox', { name: 'Title' }), 'Learning and memory')
   await user.click(notebookDialog.getByRole('button', { name: 'Save notebook' }))

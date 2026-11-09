@@ -75,6 +75,14 @@ export interface Notebook {
   lastActivity: string
 }
 
+export interface Chat {
+  id: string
+  notebookId: string
+  title: string
+  created: string
+  lastActivity: string
+}
+
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 
 export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
@@ -104,6 +112,15 @@ export interface Workspace {
   deleteForever(id: string): void
   emptyTrash(): void
   purgeExpired(): number
+  listChats(notebookId: string): Chat[]
+  createChat(notebookId: string): Chat
+  renameChat(id: string, title: string): Chat
+  setFirstQuestion(id: string, question: string): Chat
+  deleteChat(id: string): void
+  chatSourceSelection(chatId: string): string[]
+  setChatSourceSelection(chatId: string, sourceIds: string[]): void
+  selectNewSourceInAllChats(notebookId: string, sourceId: string): void
+  selectNewSourceInAllChats(notebookId: string, sourceId: string): void
 }
 
 export interface Citadex {
@@ -124,6 +141,14 @@ export interface Citadex {
     restoreTrashItem(id: string): Promise<Notebook>
     deleteForever(id: string): Promise<void>
     emptyTrash(): Promise<void>
+    listChats(notebookId: string): Promise<Chat[]>
+    createChat(notebookId: string): Promise<Chat>
+    renameChat(id: string, input: { title: string }): Promise<Chat>
+    setFirstQuestion(id: string, question: string): Promise<Chat>
+    deleteChat(id: string): Promise<void>
+    chatSourceSelection(chatId: string): Promise<string[]>
+    setChatSourceSelection(chatId: string, sourceIds: string[]): Promise<void>
+    selectNewSourceInAllChats(notebookId: string, sourceId: string): Promise<void>
   }
   voices: {
     list(): Promise<Voice[]>
@@ -163,6 +188,10 @@ export const workspaceChannels = {
   changeProjectColor: 'workspace:change-project-color', moveToProject: 'workspace:move-to-project', deleteProject: 'workspace:delete-project',
   deleteNotebook: 'workspace:delete-notebook', trash: 'workspace:trash', restoreTrashItem: 'workspace:restore-trash-item',
   deleteForever: 'workspace:delete-forever', emptyTrash: 'workspace:empty-trash',
+  listChats: 'workspace:list-chats', createChat: 'workspace:create-chat', renameChat: 'workspace:rename-chat',
+  setFirstQuestion: 'workspace:set-first-question', deleteChat: 'workspace:delete-chat',
+  chatSourceSelection: 'workspace:chat-source-selection', setChatSourceSelection: 'workspace:set-chat-source-selection',
+  selectNewSourceInAllChats: 'workspace:select-new-source-in-all-chats',
 } as const
 
 export const rolesChannels = {
