@@ -51,6 +51,12 @@ beforeEach(() => {
   stackMedia = Object.assign(new EventTarget(), { matches: false, media: '(width < 900px)' })
   expandedMedia = Object.assign(new EventTarget(), { matches: false, media: '(width < 1280px)' })
   vi.stubGlobal('matchMedia', vi.fn((query: string) => query === expandedMedia.media ? expandedMedia : stackMedia))
+  vi.stubGlobal('Audio', class extends EventTarget {
+    src = ''
+    currentTime = 0
+    pause = vi.fn()
+    play = vi.fn(async () => {})
+  })
   const firstChat = chat('chat-1', 'Latest Chat')
   notebookSources = []
   selectedSources = []
@@ -101,7 +107,11 @@ beforeEach(() => {
     studioSourceSelection: vi.fn(async () => studioSourceSelection), setStudioSourceSelection: vi.fn(async (_id: string, ids: string[]) => { studioSourceSelection = ids }),
     renameChat: vi.fn(async (id: string, input: { title: string }) => chat(id, input.title)), deleteChat: vi.fn(async () => {}),
     rename: vi.fn(async (_id: string, input: { title: string }) => ({ ...notebook, title: input.title })), deleteNotebook: vi.fn(async () => {}),
-  }, lineUp: { getDefault: vi.fn(async () => defaultLineUp) } })
+  }, lineUp: {
+    getDefault: vi.fn(async () => defaultLineUp),
+    hostCountOptions: vi.fn(async () => [{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }]),
+  }, voices: { list: vi.fn(async () => defaultLineUp.hosts.map(host => ({ id: host.voiceId, name: host.voiceId, description: '', previewUrl: `citadex-media://voices/${host.voiceId}/preview.wav` }))) },
+  roles: { list: vi.fn(async () => defaultLineUp.hosts.map(host => ({ id: host.roleId, name: host.roleId, instructions: '', predefined: true }))) } })
 })
 
 function outputJob(overrides: Partial<Job> = {}): Job {
