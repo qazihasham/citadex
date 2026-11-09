@@ -1,0 +1,50 @@
+import { Badge } from './Badge'
+import { Checkbox } from './Checkbox'
+import { Icon } from './Icon'
+import type { IconName } from './Icon'
+import { IconButton } from './IconButton'
+import { Spinner } from './Spinner'
+import { Tooltip } from './Tooltip'
+
+type SourceStatus = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
+type SourceRowProps = {
+  name: string
+  icon: 'doc' | 'slides' | 'spreadsheet'
+  checked?: boolean
+  defaultChecked?: boolean
+  onChange?: (checked: boolean) => void
+  status?: SourceStatus
+  progress?: { current: number; total: number }
+  error?: string
+  onRetry?: () => void
+  disabledReason?: string
+  notebookOnly?: boolean
+  path?: string
+  changedOnDisk?: boolean
+}
+
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false }: SourceRowProps) {
+  const busy = status === 'queued' || status === 'reading' || status === 'indexing'
+  const failed = status === 'failed'
+  const isDisabled = status !== 'ready' || Boolean(disabledReason)
+  const reason = failed ? 'Import failed' : disabledReason ?? (status === 'queued' ? 'Queued' : status === 'reading' ? 'Reading in progress' : status === 'indexing' ? 'Indexing in progress' : undefined)
+  const pages = icon === 'slides' ? 'slides' : icon === 'spreadsheet' ? 'sheets' : 'pages'
+  const meta = status === 'failed' ? error ?? 'The Source could not be read.' : status === 'queued' ? 'Queued' : status === 'reading' ? (progress ? `Reading · ${progress.current} of ${progress.total} ${pages}` : 'Reading') : status === 'indexing' ? 'Indexing' : disabledReason
+  const notebookOnlyLabel = `Notebook-only · read from ${path ?? ''}, not in your Library`
+  const fileIcon: IconName = status === 'reading' || status === 'indexing' ? 'loader' : icon
+  return <div role="group" aria-label={name} aria-busy={busy ? 'true' : undefined} className={`source-row-grid grid min-h-11 items-center gap-3 rounded-md px-3 py-2 ${meta ? 'min-h-14' : ''} hover:bg-hover`}>
+    {status === 'reading' || status === 'indexing' ? <span className="grid size-5 place-items-center"><Spinner size={16} label={status === 'reading' ? 'Reading source' : 'Indexing source'} /></span> : <Icon name={fileIcon} size={20} className={failed || status === 'queued' ? 'text-ink-subtle' : 'text-ink-muted'} />}
+    <div className="flex min-w-0 flex-col justify-center">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>
+        {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
+      </div>
+      {meta && <p className={`m-0 truncate text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{meta}</p>}
+    </div>
+    <div className="flex items-center gap-2">
+      {failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : null}
+      {failed && <IconButton icon="retry" label={`Retry ${name}`} onClick={onRetry} />}
+      {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}
+    </div>
+  </div>
+}

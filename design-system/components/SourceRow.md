@@ -14,7 +14,7 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
 
 ## Reference
 
-- **Built on:** the app's Checkbox (Radix Checkbox) for the tickbox, Tooltip, Badge, Spinner and IconButton; layout in Tailwind token classes.
+- **Built on:** `app/src/renderer/src/components/SourceRow.tsx`; the app's Checkbox (Radix Checkbox) for the tickbox, Tooltip, Badge, Spinner and IconButton; layout in Tailwind token classes.
 - **Markup:** `div.cx-srcrow` (a grid: icon · body · end) where the body holds the name (`p`, one line, followed by the Notebook-only mark when set: a 16px `notebook-only` Icon in `ink-muted`, `space-1` after the name, wrapped in a Tooltip trigger with `role="img"` and its label; the name truncates before the mark, which never wraps or hides) and, when there is something to say, a meta line (`p`, one line). The end slot holds, in order: the Badge (if any), a Retry IconButton (`failed` only), then the tickbox. The tickbox's accessible name is "Include {name}".
 - **Styles (tokens only):** `grid-template-columns: 20px minmax(0,1fr) auto; gap: space-3; align-items: center; min-height: 44px` (56px when a meta line shows); padding `space-2` `space-3`; `radius-md`. Name `label` size (0.875rem, 500, `ink`); meta `caption` size (0.75rem, `ink-subtle`). The file-type Icon is 20px `ink-muted`. Inside a Panel the row extends `space-3` past the content edge (as today's reference).
 - **States:**

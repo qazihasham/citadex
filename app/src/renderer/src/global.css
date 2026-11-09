@@ -268,6 +268,32 @@
   transition-duration: 160ms;
 }
 
+@utility checkbox-indicator-motion {
+  transition: opacity 140ms ease, transform 220ms cubic-bezier(.23, 1, .32, 1);
+  &[data-state='unchecked'] { opacity: 0; transform: scale(.5); }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+
+@utility checkbox-root-state {
+  &[data-state='checked'] > [data-slot='checkbox-box'] { border-color: var(--accent); background-color: var(--accent); }
+  &:disabled > [data-slot='checkbox-box'] { border-color: var(--line); background-color: var(--surface-3); color: var(--ink-muted); }
+}
+
+@utility source-row-grid {
+  grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+}
+
+@utility progress-indeterminate {
+  width: 40%;
+  animation: progress-indeterminate 1.4s cubic-bezier(.23, 1, .32, 1) infinite;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+@keyframes progress-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
 @utility animate-spin-720 {
   animation: spin 720ms linear infinite;
 }

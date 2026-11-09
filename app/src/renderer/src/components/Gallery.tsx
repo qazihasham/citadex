@@ -19,6 +19,10 @@ import { EmptyState } from './EmptyState'
 import { NotebookCard } from './NotebookCard'
 import { ProjectCard } from './ProjectCard'
 import { ColorPicker } from './ColorPicker'
+import { Checkbox } from './Checkbox'
+import { Badge } from './Badge'
+import { Progress } from './Progress'
+import { SourceRow } from './SourceRow'
 
 const galleryVoices = [
   { id: 'maya', name: 'Maya', description: 'Warm and measured' },
@@ -41,6 +45,10 @@ export function Gallery() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-empty-state"><h2 className="m-0 text-base font-semibold" id="gallery-empty-state">EmptyState</h2><EmptyState icon="search" title="No notebooks yet" action={<Button variant="primary" icon="plus">New notebook</Button>}>Create a Notebook to keep your Sources and Chats together.</EmptyState></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-icon"><h2 className="m-0 text-base font-semibold" id="gallery-icon">Icon</h2><div className="flex flex-wrap items-center gap-2"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-spinner"><h2 className="m-0 text-base font-semibold" id="gallery-spinner">Spinner</h2><div className="flex flex-wrap items-center gap-2"><Spinner /><Spinner size={24} label="Loading sources" /></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-checkbox"><h2 className="m-0 text-base font-semibold" id="gallery-checkbox">Checkbox</h2><div className="flex flex-col"><Checkbox defaultChecked>Include source</Checkbox><Checkbox>Unchecked source</Checkbox><Checkbox disabled>Unavailable source</Checkbox></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-badge"><h2 className="m-0 text-base font-semibold" id="gallery-badge">Badge</h2><div className="flex flex-wrap items-center gap-2"><Badge>Neutral</Badge><Badge tone="warning">Changed on disk</Badge><Badge tone="danger">Failed</Badge></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-progress"><h2 className="m-0 text-base font-semibold" id="gallery-progress">Progress</h2><Progress value={42} max={100} label="Source indexing" /><Progress label="Preparing sources" showValue={false} /></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-row"><h2 className="m-0 text-base font-semibold" id="gallery-source-row">SourceRow</h2><div className="flex flex-col"><SourceRow name="Cognitive science.pdf" icon="doc" /><SourceRow name="Queued chapter.pdf" icon="doc" status="queued" /><SourceRow name="Presentation.pptx" icon="slides" status="reading" progress={{ current: 4, total: 18 }} /><SourceRow name="Spreadsheet.xlsx" icon="spreadsheet" status="indexing" /><SourceRow name="Notebook-only source with a very long title that truncates.pdf" icon="doc" notebookOnly path="C:/Research/notebook-only.pdf" changedOnDisk /><SourceRow name="Failed import.xlsx" icon="spreadsheet" status="failed" error="The spreadsheet could not be read." onRetry={() => {}} /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-button"><h2 className="m-0 text-base font-semibold" id="gallery-button">Button</h2><div className="flex flex-wrap items-center gap-2">
       <Button variant="primary" size="lg" icon="plus">Add source</Button><Button variant="tonal" iconRight="chevron-right">Continue</Button><Button variant="ghost" size="sm">Cancel</Button><Button variant="danger">Delete</Button><Button disabled>Disabled</Button><Button loading>Saving</Button>
     </div></section>

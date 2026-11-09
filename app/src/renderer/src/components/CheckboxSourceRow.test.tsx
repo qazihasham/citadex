@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { cleanup, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import { renderWithTooltipProvider as render } from './test-utils'
+import { Checkbox } from './Checkbox'
+import { SourceRow } from './SourceRow'
+import { Badge } from './Badge'
+import { Progress } from './Progress'
+
+afterEach(cleanup)
+
+test('an unchecked Checkbox keeps its visible box when toggled', async () => {
+  const user = userEvent.setup()
+  render(<Checkbox>Include source</Checkbox>)
+  const checkbox = screen.getByRole('checkbox', { name: 'Include source' })
+  const box = checkbox.querySelector('[data-slot="checkbox-box"]')
+  expect(checkbox.getAttribute('aria-checked')).toBe('false')
+  expect(box).not.toBeNull()
+  expect(box?.classList.contains('border')).toBe(true)
+  await user.click(checkbox)
+  await user.click(checkbox)
+  expect(checkbox.getAttribute('aria-checked')).toBe('false')
+  expect(checkbox.querySelector('[data-slot="checkbox-box"]')).toBe(box)
+})
+
+test('Checkbox toggles with Space and does not toggle when disabled', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  render(<><Checkbox onChange={onChange}>Include source</Checkbox><Checkbox disabled>Unavailable</Checkbox></>)
+  const checkbox = screen.getByRole('checkbox', { name: 'Include source' })
+  await user.tab()
+  await user.keyboard(' ')
+  expect(checkbox.getAttribute('aria-checked')).toBe('true')
+  await user.tab()
+  await user.keyboard(' ')
+  expect((screen.getByRole('checkbox', { name: 'Unavailable' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(onChange).toHaveBeenCalledWith(true)
+})
+
+test('SourceRow exposes the include name, busy states, disabled reason, retry, and one status badge', async () => {
+  const user = userEvent.setup()
+  const onRetry = vi.fn()
+  const { rerender } = render(<SourceRow name="Study.pdf" icon="doc" status="reading" progress={{ current: 4, total: 18 }} />)
+  expect(screen.getByRole('group', { name: 'Study.pdf' }).getAttribute('aria-busy')).toBe('true')
+  expect(screen.getByText('Reading · 4 of 18 pages')).toBeDefined()
+  expect((screen.getByRole('checkbox', { name: 'Include Study.pdf' }) as HTMLButtonElement).disabled).toBe(true)
+
+  rerender(<SourceRow name="Study.pdf" icon="doc" status="ready" disabledReason="Available when indexing finishes" />)
+  expect(screen.getByText('Available when indexing finishes')).toBeDefined()
+  const disabledCheckbox = screen.getByRole('checkbox', { name: 'Include Study.pdf' })
+  expect((disabledCheckbox as HTMLButtonElement).disabled).toBe(true)
+  await user.hover(disabledCheckbox)
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Available when indexing finishes')
+
+  rerender(<SourceRow name="Study.pdf" icon="doc" status="failed" error="The PDF could not be read." onRetry={onRetry} notebookOnly path="C:/Research/Study.pdf" changedOnDisk />)
+  expect(screen.getByRole('group', { name: 'Study.pdf' }).getAttribute('aria-busy')).toBe(null)
+  expect(screen.getByRole('button', { name: 'Retry Study.pdf' })).toBeDefined()
+  expect(screen.getAllByText(/^(Failed|Changed on disk)$/)).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Retry Study.pdf' }))
+  expect(onRetry).toHaveBeenCalledOnce()
+})
+
+test('Badge is plain text and Progress exposes determinate and indeterminate values', () => {
+  const { container } = render(<><Badge tone="warning">Changed on disk</Badge><Progress value={25} max={50} label="Indexing sources" /><Progress label="Preparing sources" /></>)
+  expect(screen.getByText('Changed on disk').tagName).toBe('SPAN')
+  expect(screen.queryByRole('button')).toBeNull()
+  const [determinate, indeterminate] = screen.getAllByRole('progressbar')
+  expect(determinate.getAttribute('aria-valuenow')).toBe('25')
+  expect(determinate.getAttribute('aria-valuemax')).toBe('50')
+  expect(indeterminate.hasAttribute('aria-valuenow')).toBe(false)
+  expect(container.querySelectorAll('[data-slot="progress"]')).toHaveLength(2)
+})
+
+test('SourceRow describes reading progress in pages, slides, or sheets', () => {
+  render(<><SourceRow name="Paper.pdf" icon="doc" status="reading" progress={{ current: 4, total: 18 }} /><SourceRow name="Deck.pptx" icon="slides" status="reading" progress={{ current: 4, total: 18 }} /><SourceRow name="Data.xlsx" icon="spreadsheet" status="reading" progress={{ current: 4, total: 18 }} /></>)
+  expect(screen.getByText('Reading · 4 of 18 pages')).toBeDefined()
+  expect(screen.getByText('Reading · 4 of 18 slides')).toBeDefined()
+  expect(screen.getByText('Reading · 4 of 18 sheets')).toBeDefined()
+})
+
+test('Notebook-only SourceRow keeps its mark accessible beside a long truncated name', async () => {
+  const user = userEvent.setup()
+  render(<SourceRow name="A very long academic source title that should truncate.pdf" icon="doc" notebookOnly path="C:/Research/source.pdf" />)
+  const mark = screen.getByRole('img', { name: 'Notebook-only · read from C:/Research/source.pdf, not in your Library' })
+  expect(mark).toBeDefined()
+  expect(mark.getAttribute('aria-label')).toBe('Notebook-only · read from C:/Research/source.pdf, not in your Library')
+  await user.hover(mark)
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Notebook-only · read from C:/Research/source.pdf, not in your Library')
+  expect(screen.getByRole('checkbox', { name: 'Include A very long academic source title that should truncate.pdf' })).toBeDefined()
+})
