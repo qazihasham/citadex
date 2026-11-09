@@ -7,7 +7,7 @@ The current pick for each slot. Every pick is a **Hypothesis** until M0 (or the 
 | Slot | Pick | Challenger | Engine | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | LLM (chat, scripts, figures) | Gemma 4 12B QAT Q4_0 + projector (7.2 GB) | Qwen3.5-9B Q5_K_M + projector (7.5 GB) | llama.cpp | Hypothesis, M0. Speed and VRAM measured: both pass; Qwen faster and lighter. Quality check (CIT-13) pending | `docs/benchmarks/M0.md` (CIT-8, CIT-19) |
-| Embeddings | EmbeddingGemma 2 Q8_0 (text and images in one index) | Qwen3-Embedding-0.6B Q8_0 | llama.cpp, CPU | Hypothesis, M0 | — |
+| Embeddings | EmbeddingGemma 2 Q8_0 (text and images in one index) | Qwen3-Embedding-0.6B Q8_0 | llama.cpp, CPU | Accepted, M0: recall@5 0.71 vs 0.25 on the 24 golden questions, and 2× faster on CPU (about 54 passages/s, 1.3 s per paper). Qwen's low score may be a setup issue (hypothesis); its files are kept until CIT-77 confirms retrieval | `docs/benchmarks/M0.md` (CIT-12) |
 | Reranker | Qwen3-Reranker-0.6B, or rerank with the LLM | — | llama.cpp | Hypothesis, M1. Not downloaded | — |
 | Podcast voices | VibeVoice 1.5B Q8_0 (3.2 GB) | — | audio.cpp | Accepted, M0: owner preferred it in the blind test (CIT-23); 5.0 GB peak, RTF 0.27 on a 12-minute render | `docs/benchmarks/M0.md` (CIT-21, CIT-22, CIT-23) |
 | Presenter voice | Bake-off: Qwen3-TTS 1.7B, Ming-3.0-TTS-0.5B, VoxCPM2, Chatterbox Turbo | Phonon-31M (CPU fallback) | audio.cpp | Hypothesis, M2 spike | — |

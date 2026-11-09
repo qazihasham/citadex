@@ -31,6 +31,18 @@ describe('buildLlamaServerArgs', () => {
       '-np', '1', '--no-cache-prompt',
     ]);
   });
+
+  it('allows embedding servers to stay on CPU', () => {
+    expect(buildLlamaServerArgs({
+      modelPath: 'model.gguf', port: 43123, contextSize: 4096, batchSize: 4096, gpuLayers: 0,
+      extraArgs: ['--embedding', '--pooling', 'mean'],
+    })).toEqual([
+      '-m', 'model.gguf', '-ngl', '0', '-c', '4096',
+      '-b', '4096', '-ub', '4096',
+      '--host', '127.0.0.1', '--port', '43123', '--no-webui', '--reasoning', 'off',
+      '--embedding', '--pooling', 'mean',
+    ]);
+  });
 });
 
 describe('parseLlamaChatResponse', () => {

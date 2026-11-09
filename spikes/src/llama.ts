@@ -1,8 +1,10 @@
 export interface LlamaServerArgsOptions {
   modelPath: string;
-  projectorPath: string;
+  projectorPath?: string;
   port: number;
   contextSize?: number;
+  batchSize?: number;
+  gpuLayers?: number;
   extraArgs?: string[];
 }
 
@@ -43,9 +45,10 @@ export async function waitForLlamaReady(url: string, timeoutMs = 300_000): Promi
 export function buildLlamaServerArgs(options: LlamaServerArgsOptions): string[] {
   return [
     '-m', options.modelPath,
-    '--mmproj', options.projectorPath,
-    '-ngl', '99',
+    ...(options.projectorPath ? ['--mmproj', options.projectorPath] : []),
+    '-ngl', String(options.gpuLayers ?? 99),
     '-c', String(options.contextSize ?? 4096),
+    ...(options.batchSize === undefined ? [] : ['-b', String(options.batchSize), '-ub', String(options.batchSize)]),
     '--host', '127.0.0.1',
     '--port', String(options.port),
     '--no-webui',

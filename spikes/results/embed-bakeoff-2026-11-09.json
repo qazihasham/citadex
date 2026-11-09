@@ -1,0 +1,407 @@
+{
+  "date": "2026-11-09",
+  "server": "llama.cpp b12192",
+  "cpuOnly": true,
+  "golden": {
+    "sourceCount": 3,
+    "questionCount": 24,
+    "passageCount": 220
+  },
+  "models": [
+    {
+      "id": "embeddinggemma-2",
+      "label": "EmbeddingGemma 2",
+      "modelPath": "D:\\Desktop\\Local NotebookLM\\models\\embed\\embeddinggemma-2\\embeddinggemma-2-Q8_0.gguf",
+      "pooling": "mean",
+      "queryPrefix": "task: search result | query: ",
+      "documentPrefix": "title: none | text: ",
+      "embeddingGemmaFormatNote": "Used the supplied EmbeddingGemma task format (query: task: search result | query: ; document: title: none | text: ). The local GGUF metadata sidecar is a download hash record, not model metadata; no alternate v2 format was exposed there.",
+      "metrics": {
+        "questionCount": 24,
+        "recallAt5": 0.7083333333333334,
+        "mrrAt10": 0.5190972222222222
+      },
+      "questions": [
+        {
+          "questionId": "bioengineering-13-00120:q01",
+          "firstRelevantRank": 8
+        },
+        {
+          "questionId": "bioengineering-13-00120:q02",
+          "firstRelevantRank": 23
+        },
+        {
+          "questionId": "bioengineering-13-00120:q03",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "bioengineering-13-00120:q04",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "bioengineering-13-00120:q05",
+          "firstRelevantRank": 4
+        },
+        {
+          "questionId": "bioengineering-13-00120:q06",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "bioengineering-13-00120:q07",
+          "firstRelevantRank": 3
+        },
+        {
+          "questionId": "bioengineering-13-00120:q08",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "fbioe-13-1659002:q01",
+          "firstRelevantRank": 6
+        },
+        {
+          "questionId": "fbioe-13-1659002:q02",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "fbioe-13-1659002:q03",
+          "firstRelevantRank": 3
+        },
+        {
+          "questionId": "fbioe-13-1659002:q04",
+          "firstRelevantRank": 2
+        },
+        {
+          "questionId": "fbioe-13-1659002:q05",
+          "firstRelevantRank": 2
+        },
+        {
+          "questionId": "fbioe-13-1659002:q06",
+          "firstRelevantRank": 2
+        },
+        {
+          "questionId": "fbioe-13-1659002:q07",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "fbioe-13-1659002:q08",
+          "firstRelevantRank": 2
+        },
+        {
+          "questionId": "sensors-24-05045:q01",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "sensors-24-05045:q02",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "sensors-24-05045:q03",
+          "firstRelevantRank": 4
+        },
+        {
+          "questionId": "sensors-24-05045:q04",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "sensors-24-05045:q05",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "sensors-24-05045:q06",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "sensors-24-05045:q07",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "sensors-24-05045:q08",
+          "firstRelevantRank": 1
+        }
+      ],
+      "speed": [
+        {
+          "passages": 76,
+          "seconds": 1.4901630999999997,
+          "passagesPerSecond": 51.00112866839879,
+          "paper": "paper-01"
+        },
+        {
+          "passages": 94,
+          "seconds": 1.8540770999999996,
+          "passagesPerSecond": 50.69907826378958,
+          "paper": "paper-02"
+        },
+        {
+          "passages": 47,
+          "seconds": 0.9534215999999996,
+          "passagesPerSecond": 49.296135099099935,
+          "paper": "paper-03"
+        },
+        {
+          "passages": 87,
+          "seconds": 1.6935136999999996,
+          "passagesPerSecond": 51.37248077768726,
+          "paper": "paper-04"
+        },
+        {
+          "passages": 98,
+          "seconds": 1.7973365000000012,
+          "passagesPerSecond": 54.525126485774884,
+          "paper": "paper-05"
+        },
+        {
+          "passages": 25,
+          "seconds": 0.5091823000000004,
+          "passagesPerSecond": 49.09832883036189,
+          "paper": "paper-06"
+        },
+        {
+          "passages": 82,
+          "seconds": 1.5233093000000009,
+          "passagesPerSecond": 53.83017093114311,
+          "paper": "paper-07"
+        },
+        {
+          "passages": 24,
+          "seconds": 0.42647869999999966,
+          "passagesPerSecond": 56.274791683617536,
+          "paper": "paper-08"
+        },
+        {
+          "passages": 61,
+          "seconds": 1.1039442,
+          "passagesPerSecond": 55.25641603986868,
+          "paper": "paper-09"
+        },
+        {
+          "passages": 77,
+          "seconds": 1.3076460999999981,
+          "passagesPerSecond": 58.884433639958175,
+          "paper": "paper-10"
+        },
+        {
+          "passages": 82,
+          "seconds": 1.424734199999999,
+          "passagesPerSecond": 57.55459509570281,
+          "paper": "paper-11"
+        },
+        {
+          "passages": 83,
+          "seconds": 1.4552992999999987,
+          "passagesPerSecond": 57.03294160864372,
+          "paper": "paper-12"
+        },
+        {
+          "passages": 93,
+          "seconds": 1.5757496000000029,
+          "passagesPerSecond": 59.0195294988492,
+          "paper": "paper-13"
+        }
+      ],
+      "speedTotals": {
+        "passages": 929,
+        "seconds": 17.1148557,
+        "passagesPerSecond": 54.28032910613439,
+        "secondsPerPaper": 1.3165273615384616
+      }
+    },
+    {
+      "id": "qwen3-embedding-0.6b",
+      "label": "Qwen3-Embedding-0.6B",
+      "modelPath": "D:\\Desktop\\Local NotebookLM\\models\\embed\\qwen3-embedding-0.6b\\Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "pooling": "last",
+      "queryPrefix": "Instruct: Given a question, retrieve passages that answer it\nQuery: ",
+      "documentPrefix": "",
+      "metrics": {
+        "questionCount": 24,
+        "recallAt5": 0.25,
+        "mrrAt10": 0.20461309523809526
+      },
+      "questions": [
+        {
+          "questionId": "bioengineering-13-00120:q01",
+          "firstRelevantRank": 11
+        },
+        {
+          "questionId": "bioengineering-13-00120:q02",
+          "firstRelevantRank": 30
+        },
+        {
+          "questionId": "bioengineering-13-00120:q03",
+          "firstRelevantRank": 7
+        },
+        {
+          "questionId": "bioengineering-13-00120:q04",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "bioengineering-13-00120:q05",
+          "firstRelevantRank": 2
+        },
+        {
+          "questionId": "bioengineering-13-00120:q06",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "bioengineering-13-00120:q07",
+          "firstRelevantRank": 2
+        },
+        {
+          "questionId": "bioengineering-13-00120:q08",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "fbioe-13-1659002:q01",
+          "firstRelevantRank": 11
+        },
+        {
+          "questionId": "fbioe-13-1659002:q02",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "fbioe-13-1659002:q03",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "fbioe-13-1659002:q04",
+          "firstRelevantRank": 15
+        },
+        {
+          "questionId": "fbioe-13-1659002:q05",
+          "firstRelevantRank": 48
+        },
+        {
+          "questionId": "fbioe-13-1659002:q06",
+          "firstRelevantRank": 3
+        },
+        {
+          "questionId": "fbioe-13-1659002:q07",
+          "firstRelevantRank": 1
+        },
+        {
+          "questionId": "fbioe-13-1659002:q08",
+          "firstRelevantRank": 8
+        },
+        {
+          "questionId": "sensors-24-05045:q01",
+          "firstRelevantRank": 7
+        },
+        {
+          "questionId": "sensors-24-05045:q02",
+          "firstRelevantRank": 140
+        },
+        {
+          "questionId": "sensors-24-05045:q03",
+          "firstRelevantRank": 23
+        },
+        {
+          "questionId": "sensors-24-05045:q04",
+          "firstRelevantRank": 111
+        },
+        {
+          "questionId": "sensors-24-05045:q05",
+          "firstRelevantRank": 6
+        },
+        {
+          "questionId": "sensors-24-05045:q06",
+          "firstRelevantRank": null
+        },
+        {
+          "questionId": "sensors-24-05045:q07",
+          "firstRelevantRank": 42
+        },
+        {
+          "questionId": "sensors-24-05045:q08",
+          "firstRelevantRank": 62
+        }
+      ],
+      "speed": [
+        {
+          "passages": 76,
+          "seconds": 2.955328999999998,
+          "passagesPerSecond": 25.716256971728036,
+          "paper": "paper-01"
+        },
+        {
+          "passages": 94,
+          "seconds": 3.6583156999999993,
+          "passagesPerSecond": 25.694884670560285,
+          "paper": "paper-02"
+        },
+        {
+          "passages": 47,
+          "seconds": 1.9611987999999982,
+          "passagesPerSecond": 23.964934100510384,
+          "paper": "paper-03"
+        },
+        {
+          "passages": 87,
+          "seconds": 3.4127756000000007,
+          "passagesPerSecond": 25.4924466759549,
+          "paper": "paper-04"
+        },
+        {
+          "passages": 98,
+          "seconds": 3.602129399999998,
+          "passagesPerSecond": 27.206129796447637,
+          "paper": "paper-05"
+        },
+        {
+          "passages": 25,
+          "seconds": 1.0634068000000043,
+          "passagesPerSecond": 23.50934750464253,
+          "paper": "paper-06"
+        },
+        {
+          "passages": 82,
+          "seconds": 3.2174124999999987,
+          "passagesPerSecond": 25.486318586752564,
+          "paper": "paper-07"
+        },
+        {
+          "passages": 24,
+          "seconds": 0.8415650000000023,
+          "passagesPerSecond": 28.51829626945029,
+          "paper": "paper-08"
+        },
+        {
+          "passages": 61,
+          "seconds": 2.445300200000005,
+          "passagesPerSecond": 24.945812379191672,
+          "paper": "paper-09"
+        },
+        {
+          "passages": 77,
+          "seconds": 2.756202899999997,
+          "passagesPerSecond": 27.93698533587643,
+          "paper": "paper-10"
+        },
+        {
+          "passages": 82,
+          "seconds": 2.9857756999999983,
+          "passagesPerSecond": 27.463549924396546,
+          "paper": "paper-11"
+        },
+        {
+          "passages": 83,
+          "seconds": 3.0660696000000027,
+          "passagesPerSecond": 27.070487897600213,
+          "paper": "paper-12"
+        },
+        {
+          "passages": 93,
+          "seconds": 3.2499340999999986,
+          "passagesPerSecond": 28.61596485910285,
+          "paper": "paper-13"
+        }
+      ],
+      "speedTotals": {
+        "passages": 929,
+        "seconds": 35.215415300000004,
+        "passagesPerSecond": 26.38049252254594,
+        "secondsPerPaper": 2.7088781
+      }
+    }
+  ]
+}

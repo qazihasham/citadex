@@ -15,6 +15,10 @@ Throwaway M0 workspace: measurement code that proves the models fit, run fast en
 - `npm test` — vitest suite
 - `npm run typecheck` — `tsc --noEmit`
 - `npm run smoke:vram` — sample idle VRAM for 3 seconds and record a result
+- `npm run embed:bakeoff` — compare EmbeddingGemma 2 and Qwen3-Embedding-0.6B on the 24 golden-set questions using CPU llama-server embeddings
+- `npm run embed:bakeoff -- --speed fixtures/private` — also measure CPU indexing speed for the private PDF corpus
+
+The embedding bake-off reuses Docling JSON already under `C:/Citadex/spike-work/parse-bench/` or `C:/Citadex/spike-work/embed-bakeoff/`; missing parses are generated offline into the latter directory. It writes `results/embed-bakeoff-<date>.json` and `.md`. The JSON includes question-level first relevant ranks; the Markdown summarizes recall@5, MRR@10 and, when `--speed` is given, seconds per Source and passages per second for each model. Both models run with llama.cpp b12192, `--embedding`, their specified pooling mode, `-ngl 0` and context 2048. Retrieval uses cosine similarity; a hit requires an answer-claim quote in a passage or that passage and its same-page neighbour after whitespace/U+FFFE line-break-hyphen normalization.
 
 ## VibeVoice 7B quantization
 
