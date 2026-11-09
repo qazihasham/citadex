@@ -1,0 +1,7 @@
+[
+  { "path": "llm/qwen3.5-9b/Qwen3.5-9B-Q5_K_M.gguf", "bytes": 6577841376 },
+  { "path": "llm/qwen3.5-9b/mmproj-F16.gguf", "bytes": 918166080 },
+  { "path": "embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf", "bytes": 309855456 },
+  { "path": "embed/embeddinggemma-2/mmproj-embeddinggemma-2-Q8_0.gguf", "bytes": 554821056 },
+  { "path": "audio/VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf", "bytes": 3224706114 }
+]

@@ -45,6 +45,7 @@ beforeEach(() => {
   ]
   roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
+    setup: { paths: vi.fn(), check: vi.fn(async () => []), complete: vi.fn(async () => {}) },
     chat: { ask: vi.fn(), messages: vi.fn(async () => []), onProgress: vi.fn(() => () => {}) },
     library: { import: vi.fn(async () => []), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), rename: vi.fn(), searchLibrary: vi.fn(async () => []), addToNotebook: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), viewerSource: vi.fn(async () => ({ kind: 'missing' as const, title: 'Source', fileName: 'source.pdf', message: "Can't find source.pdf" })), onStateChange: vi.fn(() => () => {}) },
     workspace: { create: vi.fn(), list: vi.fn(async () => []), recentNotebooks: vi.fn(async () => []), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(async () => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(async () => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), listChats: vi.fn(async () => []), createChat: vi.fn(), renameChat: vi.fn(), setFirstQuestion: vi.fn(), deleteChat: vi.fn(), chatSourceSelection: vi.fn(async () => []), setChatSourceSelection: vi.fn(), selectNewSourceInAllChats: vi.fn() },
@@ -134,9 +135,17 @@ test('a refused delete shows the minimum Role message in the confirmation', asyn
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+test('Settings opens Setup again from its Setup section', async () => {
+  const user = userEvent.setup()
+  const onRunSetup = vi.fn()
+  render(<Settings onBack={() => {}} onRunSetup={onRunSetup} />)
+  await user.click(screen.getByRole('button', { name: 'Run Setup again' }))
+  expect(onRunSetup).toHaveBeenCalledOnce()
+})
+
 test('Settings shows Default Line-up, Voice library and Roles in order with the saved Host count', async () => {
   render(<Settings onBack={() => {}} />)
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Default Line-up', 'Voice library', 'Roles'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Default Line-up', 'Voice library', 'Roles'])
   await screen.findByRole('group', { name: 'Host 1' })
   const lineUp = within(screen.getByRole('region', { name: 'Default Line-up' }))
   expect(lineUp.getByRole('group', { name: 'Hosts' })).toBeDefined()

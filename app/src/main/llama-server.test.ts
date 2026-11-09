@@ -29,8 +29,8 @@ test.each([
 test('resolves engine paths from settings with the M0 defaults in one place', () => {
   expect(readLlamaPaths({ get: () => null })).toEqual({
     executablePath: 'C:/Citadex/runtimes/llama.cpp/b12192/llama-server.exe',
-    chatModelPath: 'D:/Desktop/Local NotebookLM/models/llm/qwen3.5-9b/Qwen3.5-9B-Q5_K_M.gguf',
-    embeddingModelPath: 'D:/Desktop/Local NotebookLM/models/embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf',
+    chatModelPath: 'C:/Citadex/models/llm/qwen3.5-9b/Qwen3.5-9B-Q5_K_M.gguf',
+    embeddingModelPath: 'C:/Citadex/models/embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf',
   })
   const stored = new Map([
     ['engines.llamaServerPath', 'C:/custom/llama-server.exe'],

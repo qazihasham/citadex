@@ -4,10 +4,12 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerWorkspaceHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
 import { createWorkspace } from './workspace'
+import { createSetupService } from './setup-service'
+import { defaultSetupPaths } from './setup'
 
 test('Library title and Notebook membership channels validate inputs and delegate', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
@@ -49,6 +51,10 @@ test('registered settings and Roles channels work through the explicit preload b
     registerSettingsHandlers({
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
+    registerSetupHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createSetupService(createSettings(database), () => ({
+      gpuMemoryMiB: async () => 12282, freeBytes: async () => 100 * 1024 ** 3, fileSize: async () => 1,
+      selfTest: async () => ({ passed: true, detail: 'Ready' }),
+    }), { mkdir: () => {} }))
     registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
       import: async () => [], intake: async () => [], listNotebookSources: () => [], rename: () => ({} as never), searchLibrary: () => [], addToNotebook: () => ({} as never), removeFromNotebook: () => {}, retry: async () => { throw new Error('unused') }, reread: async () => ({} as never), locate: () => ({} as never), addToLibrary: () => ({} as never), viewerSource: () => ({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' }), sourceMediaPath: () => null, backfill: async () => {},
     }, { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
@@ -57,7 +63,8 @@ test('registered settings and Roles channels work through the explicit preload b
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['library:add-to-library', 'library:add-to-notebook', 'library:browse-files', 'library:browse-folder', 'library:import', 'library:list-notebook-sources', 'library:locate', 'library:remove-from-notebook', 'library:rename', 'library:reread', 'library:retry', 'library:search-library', 'library:viewer-source', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
+    expect([...handlers.keys()].sort()).toEqual(['library:add-to-library', 'library:add-to-notebook', 'library:browse-files', 'library:browse-folder', 'library:import', 'library:list-notebook-sources', 'library:locate', 'library:remove-from-notebook', 'library:rename', 'library:reread', 'library:retry', 'library:search-library', 'library:viewer-source', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'setup:check', 'setup:complete', 'setup:paths', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
+    expect(await handlers.get('setup:paths')!({})).toEqual(defaultSetupPaths)
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
@@ -83,7 +90,11 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'library', 'lineUp', 'roles', 'settings', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'library', 'lineUp', 'roles', 'settings', 'setup', 'voices', 'workspace'])
+    expect(await bridge!.setup.paths()).toEqual(defaultSetupPaths)
+    expect(await bridge!.setup.check(defaultSetupPaths)).toHaveLength(6)
+    await bridge!.setup.complete(defaultSetupPaths, false)
+    expect(await bridge!.settings.get('setup.completedAt')).toBeTruthy()
     expect(Object.keys(bridge!.library).sort()).toEqual(['addToLibrary', 'addToNotebook', 'browseFiles', 'browseFolder', 'getPathForFile', 'import', 'listNotebookSources', 'locate', 'onStateChange', 'removeFromNotebook', 'rename', 'reread', 'retry', 'searchLibrary', 'viewerSource'])
     expect(await bridge!.library.browseFiles()).toEqual([])
     expect(await bridge!.library.browseFolder()).toEqual([])

@@ -10,6 +10,18 @@ beforeEach(() => {
   const notebooks: Notebook[] = []
   const projects: import('../../shared/citadex').Project[] = []
   vi.stubGlobal('citadex', {
+    setup: {
+      paths: vi.fn(async () => ({ storageRoot: 'D:/Citadex', appDataRoot: 'C:/Citadex', modelsRoot: 'C:/Citadex/models', doclingProject: 'D:/Desktop/Local NotebookLM/spikes/parse' })),
+      check: vi.fn(async () => [
+        { title: 'Graphics card', status: 'passed' as const, detail: '12,282 MiB VRAM' },
+        { title: 'Disk space', status: 'passed' as const, detail: 'Enough free space' },
+        { title: 'Model files', status: 'passed' as const, detail: '5 of 5 files checked' },
+        { title: 'llama-server', status: 'passed' as const, detail: 'Ready' },
+        { title: 'audio.cpp', status: 'passed' as const, detail: 'Ready' },
+        { title: 'Docling', status: 'passed' as const, detail: 'Ready' },
+      ]),
+      complete: vi.fn(async () => {}),
+    },
     chat: { ask: vi.fn(), messages: vi.fn(async () => []), onProgress: vi.fn(() => () => {}) },
     library: { import: vi.fn(async () => []), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), rename: vi.fn(), searchLibrary: vi.fn(async () => []), addToNotebook: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), viewerSource: vi.fn(async () => ({ kind: 'missing' as const, title: 'Source', fileName: 'source.pdf', message: "Can't find source.pdf" })), onStateChange: vi.fn(() => () => {}) },
     workspace: {
@@ -128,6 +140,21 @@ test('Home creates, opens, renames and returns from a Notebook', async () => {
   expect(await within(screen.getByRole('region', { name: 'Notebooks' })).findByRole('link', { name: 'Open Cognitive science' })).toBeDefined()
   expect(window.citadex.workspace.create).toHaveBeenCalledWith({ title: 'Cognitive science' })
   expect(window.citadex.workspace.open).toHaveBeenCalledWith('notebook-1')
+})
+
+test('first launch opens Setup, then Home, and Settings can open Setup again', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.settings.get).mockImplementation(async key => key === 'setup.completedAt' ? null : 'From the bridge')
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Setup' })).toBeDefined()
+  await screen.findByText('5 of 5 files checked')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await user.click(screen.getByRole('button', { name: 'Finish Setup' }))
+  expect(await screen.findByRole('heading', { name: 'Notebooks' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await user.click(screen.getByRole('button', { name: 'Run Setup again' }))
+  expect(await screen.findByRole('heading', { name: 'Setup' })).toBeDefined()
 })
 
 test('Home remembers the list choice and renames a Notebook from its card menu', async () => {
@@ -250,7 +277,8 @@ test.each([true, false])('Home loads its saved view without the placeholder brid
   await screen.findByRole('heading', { name: 'No notebooks yet' })
   expect(screen.queryByText(/Setting check/)).toBeNull()
   expect(window.citadex.settings.set).not.toHaveBeenCalled()
-  expect(window.citadex.settings.get).toHaveBeenCalledExactlyOnceWith('home.notebooksView')
+  expect(window.citadex.settings.get).toHaveBeenCalledWith('setup.completedAt')
+  expect(window.citadex.settings.get).toHaveBeenCalledWith('home.notebooksView')
 })
 
 test('opens the component gallery from its development query view', async () => {

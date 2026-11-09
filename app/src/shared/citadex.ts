@@ -68,6 +68,14 @@ export interface Settings {
   set(key: string, value: string): void
 }
 
+export interface SetupPaths { storageRoot: string; appDataRoot: string; modelsRoot: string; doclingProject: string }
+export interface SetupCheck { title: string; status: 'waiting' | 'running' | 'passed' | 'failed'; detail: string; fix?: string }
+export interface SetupApi {
+  paths(): Promise<SetupPaths>
+  check(paths: SetupPaths): Promise<SetupCheck[]>
+  complete(paths: SetupPaths, createStorageRoot: boolean): Promise<void>
+}
+
 export interface Notebook {
   id: string
   title: string
@@ -135,6 +143,7 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  setup: SetupApi
   chat: {
     ask(chatId: string, question: string): Promise<ChatMessage>
     messages(chatId: string): Promise<ChatMessage[]>
@@ -215,6 +224,8 @@ export const settingsChannels = {
   get: 'settings:get',
   set: 'settings:set',
 } as const
+
+export const setupChannels = { paths: 'setup:paths', check: 'setup:check', complete: 'setup:complete' } as const
 
 export const libraryChannels = {
   import: 'library:import',

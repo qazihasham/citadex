@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Engine } from './engine-scheduler'
 import { EngineProcess, type EngineProcessHandle } from './engine-process'
 import type { Settings } from '../shared/citadex'
+import { defaultLlamaPaths } from './setup'
 
 export type LlamaMode = 'chat' | 'embedding'
 
@@ -42,18 +43,12 @@ export interface LlamaPaths {
   embeddingModelPath: string
 }
 
-const defaultPaths: LlamaPaths = {
-  executablePath: 'C:/Citadex/runtimes/llama.cpp/b12192/llama-server.exe',
-  chatModelPath: 'D:/Desktop/Local NotebookLM/models/llm/qwen3.5-9b/Qwen3.5-9B-Q5_K_M.gguf',
-  embeddingModelPath: 'D:/Desktop/Local NotebookLM/models/embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf',
-}
-
 /** Settings keys are shared with the future Setup writer; no settings are mutated here. */
 export function readLlamaPaths(settings: Pick<Settings, 'get'>): LlamaPaths {
   return {
-    executablePath: settings.get('engines.llamaServerPath') || defaultPaths.executablePath,
-    chatModelPath: settings.get('models.chatPath') || defaultPaths.chatModelPath,
-    embeddingModelPath: settings.get('models.embeddingPath') || defaultPaths.embeddingModelPath,
+    executablePath: settings.get('engines.llamaServerPath') || defaultLlamaPaths.executablePath,
+    chatModelPath: settings.get('models.chatPath') || defaultLlamaPaths.chatModelPath,
+    embeddingModelPath: settings.get('models.embeddingPath') || defaultLlamaPaths.embeddingModelPath,
   }
 }
 

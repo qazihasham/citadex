@@ -28,6 +28,14 @@ function killWindowsTree(pid: number): Promise<void> {
   })
 }
 
+export function createEngineEnvironment(command: string): NodeJS.ProcessEnv {
+  const directory = dirname(command).replaceAll('\\', '/')
+  const env = { ...process.env }
+  const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'PATH'
+  env[pathKey] = [`${directory}/cudart-runtime`, directory, env[pathKey]].filter(Boolean).join(delimiter)
+  return env
+}
+
 /** Adapted from M0's process lifecycle; each instance represents one launch. */
 export class EngineProcess implements EngineProcessHandle {
   private child?: ChildProcess
@@ -45,11 +53,8 @@ export class EngineProcess implements EngineProcessHandle {
   async start(command: string, args: string[]): Promise<void> {
     if (this.child) throw new Error('EngineProcess already started')
     const directory = dirname(command).replaceAll('\\', '/')
-    const env = { ...process.env }
-    const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'PATH'
-    env[pathKey] = [`${directory}/cudart-runtime`, directory, env[pathKey]].filter(Boolean).join(delimiter)
     const child = (this.options.spawnProcess ?? spawn)(command, args, {
-      cwd: directory, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      cwd: directory, env: createEngineEnvironment(command), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     })
     this.child = child
     child.stdout?.resume()

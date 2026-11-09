@@ -36,7 +36,7 @@ export function SetupCheck({ title, status, detail, fix, action }: SetupCheckPro
     </div>
     <span className="flex items-center gap-2">{statusLabel}</span>
     {status === 'failed' && (fix || action) && <div className="col-start-2 col-span-2 pt-2">
-      {fix && <p className="m-0 text-body text-ink">{fix}</p>}
+      {fix && <p className="m-0 whitespace-pre-line text-body text-ink">{fix}</p>}
       {action && <div className="mt-3"><Button variant="tonal" size="md" onClick={action.onClick}>{action.label}</Button></div>}
     </div>}
   </li>

@@ -1,8 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
+  setup: {
+    paths: () => ipcRenderer.invoke(setupChannels.paths),
+    check: (paths) => ipcRenderer.invoke(setupChannels.check, paths),
+    complete: (paths, createStorageRoot) => ipcRenderer.invoke(setupChannels.complete, paths, createStorageRoot),
+  },
   chat: {
     ask: (chatId, question) => ipcRenderer.invoke(chatChannels.ask, chatId, question),
     messages: (chatId) => ipcRenderer.invoke(chatChannels.messages, chatId),

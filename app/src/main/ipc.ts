@@ -1,4 +1,6 @@
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import type { SetupService } from './setup-service'
+import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
 import { join } from 'node:path'
 import { chatChannels, type ChatPipeline } from '../shared/chat'
@@ -8,6 +10,22 @@ export interface LibraryFileDialogs {
 }
 export interface DirectoryReader {
   readdirSync(path: string, options: { withFileTypes: true }): { name: string; isDirectory(): boolean; isFile(): boolean }[]
+}
+
+export function registerSetupHandlers(ipcMain: IpcMainLike, setup: SetupService): void {
+  ipcMain.handle(setupChannels.paths, (_event, ...args) => {
+    if (args.length) throw new TypeError('Setup paths does not accept arguments')
+    return setup.paths()
+  })
+  ipcMain.handle(setupChannels.check, (_event, paths) => {
+    validateSetupPaths(paths)
+    return setup.check(paths)
+  })
+  ipcMain.handle(setupChannels.complete, (_event, paths, createStorageRoot) => {
+    validateSetupPaths(paths)
+    if (typeof createStorageRoot !== 'boolean') throw new TypeError('Storage folder confirmation must be a boolean')
+    return setup.complete(paths, createStorageRoot)
+  })
 }
 
 export interface IpcMainLike {

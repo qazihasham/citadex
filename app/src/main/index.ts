@@ -3,7 +3,7 @@ import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerChatHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerChatHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerWorkspaceHandlers } from './ipc'
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
@@ -18,6 +18,8 @@ import { createMediaResponse, mediaCorsHeaders, resolveSourceMediaPath, resolveV
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 import { createWorkspace } from './workspace'
+import { createSetupService } from './setup-service'
+import { createSetupProbes } from './setup-runtime'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -49,6 +51,7 @@ void app.whenReady().then(async () => {
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
   const scheduler = new EngineScheduler()
   registerSettingsHandlers(ipcMain, settings)
+  registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
   const workspace = createWorkspace(database)
   workspace.purgeExpired()
   registerWorkspaceHandlers(ipcMain, workspace)

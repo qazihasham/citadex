@@ -13,7 +13,7 @@ function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string
   return [...groups].map(([roleName, slots]) => ({ roleName, slots }))
 }
 
-export function Settings({ onBack }: { onBack: () => void }) {
+export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetup?: () => void }) {
   const preview = useVoicePreview()
   const [roles, setRoles] = useState<Role[]>([])
   const [voices, setVoices] = useState<Voice[]>([])
@@ -141,6 +141,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <IconButton className="-ml-2" icon="arrow-left" label="Back" onClick={onBack} />
       <h1 className="cx-text-page-title m-0 min-w-0 flex-1 wrap-anywhere">Settings</h1>
     </header>
+    <section className="mb-8 flex flex-wrap items-center justify-between gap-4" aria-labelledby="setup-title">
+      <div><h2 className="cx-text-sheet-title m-0" id="setup-title">Setup</h2><p className="m-0 mt-2 text-meta text-ink-subtle">Check your folders, computer and local models again.</p></div>
+      <Button variant="tonal" onClick={onRunSetup}>Run Setup again</Button>
+    </section>
     <section className="flex flex-col items-stretch gap-6" aria-labelledby="line-up-title">
       <h2 className="cx-text-sheet-title m-0" id="line-up-title">Default Line-up</h2>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
