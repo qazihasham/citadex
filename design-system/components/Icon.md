@@ -18,6 +18,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `notebook` | `NotebookText` (a Notebook's default AppIcon; empty Home) |
 | `notebook-only` | `FileSymlink` (a Notebook-only Source, read from its own location) |
 | `arrow-left` | `ArrowLeft` |
+| `arrow-up` | `ArrowUp` (send a Chat message) |
 | `check` | `Check` |
 | `check-circle` | `CircleCheck` (a passed check) |
 | `chevron-down` | `ChevronDown` |

@@ -26,6 +26,8 @@ import { SourceRow } from './SourceRow'
 import { Dropzone } from './Dropzone'
 import { SearchField } from './SearchField'
 import { ToastProvider, useToast } from './Toast'
+import { ResizableSplit } from './ResizableSplit'
+import { Composer } from './Composer'
 
 const galleryVoices = [
   { id: 'maya', name: 'Maya', description: 'Warm and measured' },
@@ -77,6 +79,8 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-panel"><h2 className="m-0 text-base font-semibold" id="gallery-panel">Panel</h2><h3 className="m-0 text-base font-semibold">PanelSection</h3><div className="w-full max-w-panel"><Panel title="Studio" side="right" onCollapse={() => setCollapsed(true)} collapsed={collapsed} onExpand={() => setCollapsed(false)} rail={[{ icon: 'play', label: 'Audio' }, { icon: 'trash', label: 'Trash' }]}>
       <PanelSection title="Sources"><p>Sources used by this Notebook.</p></PanelSection><PanelSection title="Artifacts"><p>Artifacts you create appear here.</p></PanelSection>
     </Panel></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-resizable-split"><h2 className="m-0 text-base font-semibold" id="gallery-resizable-split">ResizableSplit</h2><div className="h-96 w-full max-w-panel"><Panel title="Sources"><ResizableSplit storageKey="gallery-sources-chats" top={<PanelSection title="Sources"><p className="m-0 text-meta text-ink-muted">Sources in this Notebook.</p></PanelSection>} bottom={<PanelSection title="Chats"><p className="m-0 text-meta text-ink-muted">Chats in this Notebook.</p></PanelSection>} /></Panel></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-composer"><h2 className="m-0 text-base font-semibold" id="gallery-composer">Composer</h2><div className="flex w-full max-w-measure flex-col gap-4"><Composer meta="3 sources" /><Composer value="What are the main findings?" onChange={() => {}} meta="3 sources" /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-list-row"><h2 className="m-0 text-base font-semibold" id="gallery-list-row">ListRow</h2><List>
       <ListRow title="Cognitive science" meta="Updated today · 12 sources" leading={<span className="grid size-12 shrink-0 place-items-center rounded-md bg-surface-2 font-semibold text-ink-muted" aria-hidden="true">C</span>} trailing={<Menu label="Cognitive science actions" triggerIcon="more" triggerLabel="Cognitive science actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />
       <ListRow title="Language and learning" meta="Updated yesterday · 8 sources" leading={<span className="grid size-12 shrink-0 place-items-center rounded-md bg-surface-2 font-semibold text-ink-muted" aria-hidden="true">L</span>} trailing={<Menu label="Language and learning actions" triggerIcon="more" triggerLabel="Language and learning actions" align="end" items={[{ label: 'Open Notebook', icon: 'chevron-right' }, { label: 'Edit', icon: 'edit' }, { type: 'separator' }, { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleteOpen(true) }]} />} />

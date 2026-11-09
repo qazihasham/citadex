@@ -11,4 +11,5 @@ A side column beside the conversation: Sources on the left, Studio on the right.
 
 ## Reference
 
-- **Built on:** Tailwind token classes; no shadcn primitive.
+- **Built on:** `app/src/renderer/src/components/Panel.tsx` using Tailwind token classes; no shadcn primitive.
+- **Height and scrolling:** the outer Panel is a `flex h-full min-h-0 flex-col` section, filling a height-constrained parent. Its body is `flex min-h-0 flex-1 flex-col overflow-auto`, so a ResizableSplit can grow into the space below the header while ordinary content scrolls inside the body. Below the `panel-stack` breakpoint the Panel uses `h-auto` so stacked sections keep their natural height.

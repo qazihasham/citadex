@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import { renderWithTooltipProvider as render } from './test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { Gallery } from './Gallery'
@@ -12,7 +12,7 @@ test('lists all six component modules in the gallery', () => {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
   for (const name of ['AppBar', 'AppIcon', 'NotebookCard, ProjectCard and CardGrid', 'EmptyState']) expect(screen.getByRole('heading', { name })).toBeDefined()
-  for (const name of ['Checkbox', 'Badge', 'Progress', 'SourceRow', 'Dropzone', 'Toast', 'SearchField']) expect(screen.getByRole('heading', { name })).toBeDefined()
+  for (const name of ['Checkbox', 'Badge', 'Progress', 'SourceRow', 'Dropzone', 'Toast', 'SearchField', 'ResizableSplit', 'Composer']) expect(screen.getByRole('heading', { name })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Show default' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Show danger' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Show with Undo' })).toBeDefined()
@@ -22,7 +22,7 @@ test('lists all six component modules in the gallery', () => {
   expect(screen.getByRole('link', { name: 'Open Cognitive science' })).toBeDefined()
   expect(screen.getByText('3 notebooks')).toBeDefined()
   expect(screen.getByRole('region', { name: 'Studio' })).toBeDefined()
-  expect(screen.getByRole('region', { name: 'Sources' })).toBeDefined()
+  expect(within(screen.getByRole('region', { name: 'Studio' })).getByRole('region', { name: 'Sources' })).toBeDefined()
   expect(screen.getByRole('region', { name: 'Artifacts' })).toBeDefined()
   expect(screen.getByRole('group', { name: 'Host count' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Hosts 4' }).getAttribute('aria-disabled')).toBe('true')

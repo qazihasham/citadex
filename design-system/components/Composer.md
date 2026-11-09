@@ -1,5 +1,7 @@
 # Composer
 
+- **Built on:** `app/src/renderer/src/components/Composer.tsx` using Citadex Button and IconButton.
+
 The floating pill where people ask questions of their sources.
 
 - Provide `placeholder`, `meta` (the number of sources in use) and `onSend`. Pass `onSettings={false}` to hide the settings button.

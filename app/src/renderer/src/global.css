@@ -254,6 +254,9 @@
   --font-mono: var(--font-mono);
   --spacing-control-xl: var(--control-xl);
   --container-host: 30rem;
+}
+
+@theme static {
   --breakpoint-panel-stack: 900px;
 }
 

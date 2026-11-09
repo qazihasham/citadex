@@ -9,6 +9,8 @@ Two sections stacked inside one Panel, with a handle between them that people dr
 
 ## Reference
 
+- **Built on:** `app/src/renderer/src/components/ResizableSplit.tsx` using shadcn Resizable (`react-resizable-panels`, MIT), vertical direction.
+
 - **Built on:** shadcn Resizable (`resizable`, react-resizable-panels, MIT), vertical direction.
 - **Markup:** a vertical panel group holding two panels and one handle. The handle is a `div role="separator" aria-orientation="horizontal"` with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-label="Resize Sources and Chats"` (the label names the two sections).
 - **Styles (tokens only):**
