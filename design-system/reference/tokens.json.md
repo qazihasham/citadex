@@ -629,6 +629,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Minimum column width of a CardGrid (NotebookCards, ProjectCards)."
       },
       {
+        "name": "tile-min",
+        "value": "9.5rem",
+        "usage": "Minimum column width of the StudioGrid (152px): two StudioTiles in a 360px panel, one on a narrow phone. Also FigureGrid columns."
+      },
+      {
+        "name": "thumb-aspect",
+        "value": "4 / 3",
+        "usage": "Aspect ratio of image thumbnails (ImagePicker, FigureGrid)."
+      },
+      {
         "name": "appbar-blur",
         "value": "20px",
         "usage": "Backdrop blur behind the translucent app bar; none under reduced transparency."

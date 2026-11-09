@@ -6,6 +6,7 @@ import { renderWithTooltipProvider as render } from './components/test-utils'
 import type { Chat, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
+import type { DeepDiveInput } from '../../shared/deep-dive'
 
 afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
 
@@ -15,6 +16,7 @@ let stackMedia: EventTarget & { matches: boolean; media: string }
 let expandedMedia: EventTarget & { matches: boolean; media: string }
 let notebookSources: Source[]
 let selectedSources: string[]
+let studioSourceSelection: string[]
 let stateListener: ((source: SourceStateChange) => void) | undefined
 let libraryImport: ReturnType<typeof vi.fn>
 let browseFiles: ReturnType<typeof vi.fn>
@@ -52,6 +54,7 @@ beforeEach(() => {
   const firstChat = chat('chat-1', 'Latest Chat')
   notebookSources = []
   selectedSources = []
+  studioSourceSelection = []
   stateListener = undefined
   libraryImport = vi.fn(async () => [] as SourceImportOutcome[])
   browseFiles = vi.fn(async () => ['D:/papers/selected.pdf'])
@@ -70,6 +73,11 @@ beforeEach(() => {
   notebookJobs = []
   jobListener = undefined
   vi.stubGlobal('citadex', { jobs: {
+    startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
+      const job = outputJob({ type: 'deep-dive', title: 'Deep Dive Audio', input })
+      jobListener?.(job)
+      return job
+    }),
     list: vi.fn(async () => notebookJobs), cancel: vi.fn(async () => {}), retry: vi.fn(async () => ({})),
     onStateChange: (listener: (job: Job) => void) => { jobListener = listener; return () => { jobListener = undefined } },
   }, library: {
@@ -84,6 +92,7 @@ beforeEach(() => {
   }, workspace: {
     listChats: vi.fn(async () => [firstChat]), createChat: vi.fn(async () => chat('chat-2', 'New chat')),
     chatSourceSelection: vi.fn(async () => selectedSources), setChatSourceSelection: vi.fn(async (_id: string, ids: string[]) => { selectedSources = ids }), setFirstQuestion: vi.fn(async (_id: string, question: string) => chat('chat-1', question)),
+    studioSourceSelection: vi.fn(async () => studioSourceSelection), setStudioSourceSelection: vi.fn(async (_id: string, ids: string[]) => { studioSourceSelection = ids }),
     renameChat: vi.fn(async (id: string, input: { title: string }) => chat(id, input.title)), deleteChat: vi.fn(async () => {}),
     rename: vi.fn(async (_id: string, input: { title: string }) => ({ ...notebook, title: input.title })), deleteNotebook: vi.fn(async () => {}),
   } })
@@ -94,11 +103,94 @@ function outputJob(overrides: Partial<Job> = {}): Job {
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
 
-test.each(['queued', 'running', 'waiting', 'failed', 'done'] as const)('Studio Outputs shows a %s job and its actions', async state => {
+test('Studio offers a disabled Deep Dive Audio tile without Sources and an Artifacts section', async () => {
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('heading', { name: 'Latest Chat' })
+  const tile = screen.getByRole('button', { name: 'Deep Dive Audio' })
+  expect(tile.hasAttribute('disabled')).toBe(true)
+  expect(document.getElementById(tile.getAttribute('aria-describedby')!)?.textContent).toBe('Add a Source first.')
+  await user.click(tile)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(within(screen.getByRole('region', { name: 'Artifacts' })).getByText('Artifacts you create will appear here.')).toBeDefined()
+})
+
+test('Deep Dive Audio opens a Sheet with 10 minutes chosen and the Studio Source selection', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'ready', title: 'Ready Source' }), source({ id: 'reading', title: 'Reading Source', state: 'reading' })]
+  studioSourceSelection = ['ready']
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('checkbox', { name: 'Include Ready Source' })
+  await user.click(screen.getByRole('button', { name: 'Deep Dive Audio' }))
+  const sheet = screen.getByRole('dialog', { name: 'Deep Dive Audio' })
+  const length = within(sheet).getByRole('group', { name: 'Length (minutes)' })
+  expect(within(length).getByRole('button', { name: '10' }).getAttribute('aria-pressed')).toBe('true')
+  for (const label of ['5', '15', '20', '30']) expect(within(length).getByRole('button', { name: label }).getAttribute('aria-pressed')).toBe('false')
+  expect(window.citadex.workspace.studioSourceSelection).toHaveBeenCalledWith(notebook.id)
+  expect(within(sheet).getByRole('checkbox', { name: 'Include Ready Source' }).getAttribute('aria-checked')).toBe('true')
+  expect(within(sheet).getByRole('checkbox', { name: 'Include Reading Source' }).hasAttribute('disabled')).toBe(true)
+  expect(within(sheet).getByText('Sources')).toBeDefined()
+})
+
+test('Deep Dive Audio saves each Studio Source selection change and requires a ticked ready Source', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'first', title: 'First Source' }), source({ id: 'second', title: 'Second Source' })]
+  studioSourceSelection = ['first', 'second']
+  selectedSources = ['first']
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('checkbox', { name: 'Include First Source' })
+  await user.click(screen.getByRole('button', { name: 'Deep Dive Audio' }))
+  const sheet = screen.getByRole('dialog', { name: 'Deep Dive Audio' })
+  await user.click(within(sheet).getByRole('checkbox', { name: 'Include First Source' }))
+  expect(window.citadex.workspace.setStudioSourceSelection).toHaveBeenLastCalledWith(notebook.id, ['second'])
+  await user.click(within(sheet).getByRole('checkbox', { name: 'Include Second Source' }))
+  expect(window.citadex.workspace.setStudioSourceSelection).toHaveBeenLastCalledWith(notebook.id, [])
+  const generate = within(sheet).getByRole('button', { name: 'Generate now' })
+  expect(generate.hasAttribute('disabled')).toBe(true)
+  expect(document.getElementById(generate.getAttribute('aria-describedby')!)?.textContent).toBe('Tick at least one Source')
+  await user.click(within(sheet).getByRole('checkbox', { name: 'Include First Source' }))
+  expect(generate.hasAttribute('disabled')).toBe(false)
+  expect(window.citadex.workspace.setStudioSourceSelection).toHaveBeenLastCalledWith(notebook.id, ['first'])
+  expect(window.citadex.workspace.setChatSourceSelection).not.toHaveBeenCalled()
+})
+
+test('Generate now queues the chosen length and ticked ready Sources in Artifacts with the tool icon', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'first', title: 'First Source' }), source({ id: 'second', title: 'Second Source' }), source({ id: 'reading', title: 'Reading Source', state: 'reading' })]
+  studioSourceSelection = ['first', 'second', 'reading']
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('checkbox', { name: 'Include First Source' })
+  await user.click(screen.getByRole('button', { name: 'Deep Dive Audio' }))
+  const sheet = screen.getByRole('dialog', { name: 'Deep Dive Audio' })
+  await user.click(within(sheet).getByRole('button', { name: '15' }))
+  await user.click(within(sheet).getByRole('checkbox', { name: 'Include Second Source' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Generate now' }))
+  expect(window.citadex.jobs.startDeepDive).toHaveBeenCalledWith(notebook.id, { minutes: 15, sourceIds: ['first'] })
+  expect(screen.queryByRole('dialog', { name: 'Deep Dive Audio' })).toBeNull()
+  const row = within(screen.getByRole('region', { name: 'Artifacts' })).getByRole('group', { name: 'Deep Dive Audio' })
+  expect(within(row).getByText('Queued')).toBeDefined()
+  expect(row.querySelector('.bg-cobalt svg.lucide-play')).not.toBeNull()
+})
+
+test('Deep Dive Audio shows a danger toast when the job cannot start', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'first', title: 'First Source' })]
+  studioSourceSelection = ['first']
+  vi.mocked(window.citadex.jobs.startDeepDive).mockRejectedValueOnce(new Error('Queue unavailable'))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('checkbox', { name: 'Include First Source' })
+  await user.click(screen.getByRole('button', { name: 'Deep Dive Audio' }))
+  await user.click(screen.getByRole('button', { name: 'Generate now' }))
+  const message = await screen.findByText('Could not start the Deep Dive. Try again.')
+  expect(message.closest('[role="status"]')?.querySelector('.text-danger-fill')).not.toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Deep Dive Audio' })).toBeDefined()
+})
+
+test.each(['queued', 'running', 'waiting', 'failed', 'done'] as const)('Studio Artifacts shows a %s job and its actions', async state => {
   const user = userEvent.setup()
   notebookJobs = [outputJob({ state, progress: 0.4, step: state === 'waiting' ? 'Waiting for the chat to finish' : 'Writing the script', error: state === 'failed' ? 'The audio engine closed. Your script is kept.' : null })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const outputs = screen.getByRole('region', { name: 'Artifacts' })
   const row = await within(outputs).findByRole('group', { name: 'Research podcast' })
   expect(window.citadex.jobs.list).toHaveBeenCalledWith(notebook.id)
   if (state === 'queued') expect(within(row).getByText('Queued')).toBeDefined()
@@ -124,28 +216,28 @@ test.each(['queued', 'running', 'waiting', 'failed', 'done'] as const)('Studio O
   if (state === 'done') expect(within(row).getByText('Ready')).toBeDefined()
 })
 
-test('Studio Outputs renders the newest job first', async () => {
+test('Studio Artifacts renders the newest job first', async () => {
   notebookJobs = [outputJob({ id: 'newer', title: 'Newer output' }), outputJob({ id: 'older', title: 'Older output' })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const outputs = screen.getByRole('region', { name: 'Artifacts' })
   const older = await within(outputs).findByRole('group', { name: 'Older output' })
   const newer = within(outputs).getByRole('group', { name: 'Newer output' })
   expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-test('Studio Outputs places a newly pushed job before existing jobs', async () => {
+test('Studio Artifacts places a newly pushed job before existing jobs', async () => {
   notebookJobs = [outputJob({ id: 'older', title: 'Older output', state: 'done' })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const outputs = screen.getByRole('region', { name: 'Artifacts' })
   const older = await within(outputs).findByRole('group', { name: 'Older output' })
   act(() => jobListener?.(outputJob({ id: 'newer', title: 'Newer output', state: 'queued' })))
   const newer = within(outputs).getByRole('group', { name: 'Newer output' })
   expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-test('Studio Outputs follows changes for this Notebook, removes cancellations and unsubscribes', async () => {
+test('Studio Artifacts follows changes for this Notebook, removes cancellations and unsubscribes', async () => {
   const view = render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const outputs = screen.getByRole('region', { name: 'Artifacts' })
   expect(await within(outputs).findByText('Artifacts you create will appear here.')).toBeDefined()
   act(() => jobListener?.(outputJob({ notebookId: 'other-notebook' })))
   expect(within(outputs).queryByRole('group')).toBeNull()
@@ -270,7 +362,7 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(sourceSelection.textContent).toContain('No Sources yet.')
   expect(within(sourceSelection).getByRole('heading', { name: 'Notebook Sources' })).toBeDefined()
   const studio = screen.getByRole('region', { name: 'Studio' })
-  expect(within(studio).getByText('Studio tools arrive soon.')).toBeDefined()
+  expect(within(studio).getByRole('button', { name: 'Deep Dive Audio' })).toBeDefined()
   expect(within(studio).getByRole('button', { name: 'Collapse Studio' })).toBeDefined()
   expect(within(studio).queryByRole('button', { name: 'Explore Studio' })).toBeNull()
   expect(within(screen.getByRole('region', { name: 'Chat' })).queryByRole('button', { name: /Back/ })).toBeNull()

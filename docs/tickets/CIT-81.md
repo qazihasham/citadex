@@ -1,7 +1,7 @@
 ---
 id: CIT-81
 title: "M1 · Studio panel and Deep Dive Sheet: length, Studio Source selection, start a job"
-status: Todo
+status: Done
 labels: [Feature, ui]
 milestone: M1
 parent: CIT-54
@@ -10,10 +10,10 @@ blocks: [CIT-42, CIT-82]
 related: [CIT-115]
 duplicate_of: null
 created: 2026-11-08T22:18:36Z
-started: null
-completed: null
+started: 2026-11-09T23:42:00Z
+completed: 2026-11-10T00:30:00Z
 canceled: null
-updated: 2026-11-09T22:45:00Z
+updated: 2026-11-10T00:30:00Z
 ---
 
 # M1 · Studio panel and Deep Dive Sheet: length, Studio Source selection, start a job
@@ -48,16 +48,16 @@ The Studio panel shows a Deep Dive Audio StudioTile that opens a Sheet. In it th
 
 ## Acceptance criteria
 
-- [ ] Screen tests cover:
+- [x] Screen tests cover:
   * the tile is disabled with no Sources
   * the tile opens the Sheet with 10 min chosen
   * unticking a Source calls `setStudioSourceSelection` without it
   * "Generate now" is disabled when nothing is ticked
   * "Generate now" calls `startDeepDive` with the minutes and ticked ids, and the queued job appears in Artifacts with the cobalt `play` icon
   * the Studio panel section is titled "Artifacts"
-- [ ] The Sheet header shows the tool AppIcon, and the gallery Sheet example still renders.
-- [ ] `npm run check` passes (from `app/`).
-- [ ] (Reviewer) Screenshots at 375, 900 and 1280px: the Studio panel, and the open Sheet.
+- [x] The Sheet header shows the tool AppIcon, and the gallery Sheet example still renders.
+- [x] `npm run check` passes (from `app/`).
+- [x] (Reviewer) Screenshots at 375, 900 and 1280px: the Studio panel, and the open Sheet.
 
 ## Out of scope
 
@@ -69,4 +69,19 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T00:30:00Z · Muhammad Hasham Qazi
+
+**Review: passed after one fix round.** Implementer: Codex `gpt-6.1-sol`, effort `high`. The fix ran on `gpt-6-luna`, effort `high`, in a fresh ephemeral session.
+
+- **Built:**
+  * `DeepDiveSheet.tsx`: Length (5–30 min, default 10), the Studio Source selection saved on every tick, and "Generate now" calling `jobs.startDeepDive` (a danger toast on error).
+  * StudioGrid (the new `tile-min` token) with the Deep Dive Audio tile, disabled with no Sources.
+  * Sheet header shows the tool's AppIcon.
+  * The Outputs section is renamed Artifacts. Deep Dive rows use cobalt `play`.
+- **Sent back (fixed):**
+  1. At 375px the Length labels wrapped ("5 / min"). The options are now numbers under "Length (minutes)".
+  2. There was a duplicate `./components` import.
+- **Checked:**
+  * Read the diff. `npm run check` run by Claude: 66 files, 585 tests passed.
+  * One check run had a single flaky test failure while the dev app was running; three reruns all passed.
+  * Screenshots in the dev app at 1280, 900 and 375px of the Studio panel and the open Sheet. There's no sideways scroll at 375 (scrollWidth 367).

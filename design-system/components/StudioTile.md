@@ -3,7 +3,7 @@
 A button that opens a Studio tool: the tool's AppIcon, its name, a short description, and an optional New badge.
 
 - Provide `label`, `description`, `icon`, `color` (one of the nine tool hues), `onClick`, and optional `badge` and `disabledReason`. A disabled tile has no press action and exposes its reason to assistive technology and on focus or hover.
-- Lay tiles in `Citadex.StudioGrid`: 152px-minimum columns, 8px apart — two columns in a 360px side panel, one on a narrow phone.
+- Lay tiles in `Citadex.StudioGrid`: `tile-min` (152px) minimum columns, 8px apart — two columns in a 360px side panel, one on a narrow phone.
 
 ## Reference
 

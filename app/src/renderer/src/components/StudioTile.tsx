@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { AppIcon, type AppIconColor } from './AppIcon'
 import { Badge } from './Badge'
 import { type IconName } from './Icon'
@@ -14,6 +14,10 @@ type StudioTileProps = {
   onClick: () => void
   badge?: string
   disabledReason?: string
+}
+
+export function StudioGrid({ children }: { children: ReactNode }) {
+  return <div className="studio-grid grid gap-2">{children}</div>
 }
 
 export function StudioTile({ label, description, icon, color, onClick, badge, disabledReason }: StudioTileProps) {

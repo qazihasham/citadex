@@ -35,7 +35,7 @@ export function OutputRow({ title, meta, icon, color, playable = false, onPlay, 
   const displayMeta = pending ? 'Generating · usually a few minutes' : job?.state === 'queued' ? 'Queued' : job?.state === 'running' || job?.state === 'waiting' ? job.step : meta
 
   return <div role="group" aria-label={title} aria-busy={busy || undefined} className={`output-row-grid grid min-h-12 items-center gap-3 rounded-md px-3 py-1 ${busy ? 'output-row-pending' : ''} ${busy || job?.state === 'failed' ? 'min-h-16' : ''} fine-hover:bg-hover`}>
-    <AppIcon color={color} size="sm">{job?.state === 'queued' ? <Icon name="pending" size={16} /> : busy ? <Spinner size={16} label="Generating" /> : <Icon name={icon} size={16} />}</AppIcon>
+    <AppIcon color={color} size="sm">{busy && job?.state !== 'queued' ? <Spinner size={16} label="Generating" /> : <Icon name={icon} size={16} />}</AppIcon>
     <div className="flex min-w-0 flex-col">
       {job?.state === 'done' && onOpen ? <button type="button" className="w-fit max-w-full truncate text-left text-label font-medium text-ink focus-visible:focus-ring" aria-label={`Open ${title}`} onClick={onOpen}>{title}</button> : <span className={`truncate text-label font-medium ${pending ? 'text-ink-muted' : 'text-ink'}`}>{title}</span>}
       {job?.state === 'failed' && <Badge tone="danger" className="self-start">Failed</Badge>}

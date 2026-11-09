@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
 import type { Job } from '../../shared/jobs'
-import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { DeepDiveSheet } from './DeepDiveSheet'
+import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -49,6 +50,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [sources, setSources] = useState<Source[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [jobsError, setJobsError] = useState(false)
+  const [deepDiveOpen, setDeepDiveOpen] = useState(false)
   const [openedSource, setOpenedSource] = useState<{ data: ViewerSource; sourceId?: string; page?: number; quote?: string; unavailable?: boolean }>()
   const viewerData = openedSource?.unavailable ? unavailableSource(sources.find(item => item.id === openedSource.sourceId)) : openedSource?.data
   const chatLog = useRef<HTMLDivElement>(null)
@@ -418,8 +420,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   )
   const studioPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
-        <PanelSection label="Studio tools"><p className="m-0 text-meta text-ink-muted">Studio tools arrive soon.</p></PanelSection>
-        <PanelSection title="Outputs">{jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon="doc" color="slate"
+        <PanelSection label="Studio tools"><StudioGrid><StudioTile label="Deep Dive Audio" description="A conversation between Hosts about your Sources." icon="play" color="cobalt" disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /></StudioGrid></PanelSection>
+        <PanelSection title="Artifacts">{jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
             : job.state === 'waiting' ? { state: 'waiting', step: job.step } : { state: job.state }}
@@ -451,6 +453,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <Checkbox checked={keepNotebookOnly} onChange={setKeepNotebookOnly}>Keep in this Notebook only (don't add to the Library)</Checkbox>
       {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
     </Dialog>}
+    {deepDiveOpen && <DeepDiveSheet notebookId={notebook.id} sources={sources} onClose={() => setDeepDiveOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {searchingLibrary && <Dialog open title="Search your Library" onClose={() => setSearchingLibrary(false)} width="var(--measure)">
       <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />
       {libraryResults.length ? <List aria-label="Library Sources">{libraryResults.map(item => <ListRow key={item.id} title={item.title} trailing={<Button size="sm" onClick={() => void addLibrarySource(item)}>Add</Button>} />)}</List> : <p className="m-0 text-meta text-ink-muted">{libraryQuery.trim() ? 'No matching Sources.' : 'Search by Source title.'}</p>}

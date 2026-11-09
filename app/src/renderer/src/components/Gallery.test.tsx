@@ -3,8 +3,21 @@ import { cleanup, screen, within } from '@testing-library/react'
 import { renderWithTooltipProvider as render } from './test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { Gallery } from './Gallery'
+import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
+
+test('the gallery confirmation Sheet still renders without a tool icon', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  await user.click(screen.getByRole('button', { name: 'Delete role' }))
+  const sheet = screen.getByRole('alertdialog', { name: 'Delete role?' })
+  expect(within(sheet).getByRole('heading', { name: 'Delete role?' })).toBeDefined()
+  expect(within(sheet).getByText('This removes the Role from your Settings.')).toBeDefined()
+  expect(within(sheet).getByRole('button', { name: 'Cancel' })).toBeDefined()
+  await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+})
 
 test('lists all six component modules in the gallery', () => {
   render(<Gallery />)

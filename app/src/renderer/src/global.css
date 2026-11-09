@@ -231,6 +231,7 @@ textarea,
   --shadow-composer: 0 10px 30px rgba(3, 4, 8, 0.35);
 
   /* Sizes and layers. */
+  --tile-min: 9.5rem;
   --control-sm: 36px;
   --control-md: 40px;
   --control-lg: 48px;
@@ -706,6 +707,10 @@ textarea,
 @keyframes progress-indeterminate {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }
+}
+
+@utility studio-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--tile-min)), 1fr));
 }
 
 @utility animate-spin-720 {

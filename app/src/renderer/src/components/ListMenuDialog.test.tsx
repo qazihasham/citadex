@@ -11,6 +11,12 @@ import { Button } from './Button'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+test('Sheet header shows the tool AppIcon alongside its title', () => {
+  render(<Dialog open title="Deep Dive Audio" icon="play" color="cobalt"><p>Choose a length.</p></Dialog>)
+  const heading = screen.getByRole('heading', { name: 'Deep Dive Audio' })
+  expect(heading.querySelector('.bg-cobalt svg.lucide-play')).not.toBeNull()
+})
+
 test('compact Chats identify only the current Chat and keep its options reachable', async () => {
   const user = userEvent.setup()
   const onOpen = vi.fn()
