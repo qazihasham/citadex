@@ -90,7 +90,7 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'library', 'lineUp', 'roles', 'settings', 'setup', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'voices', 'workspace'])
     expect(await bridge!.setup.paths()).toEqual(defaultSetupPaths)
     expect(await bridge!.setup.check(defaultSetupPaths)).toHaveLength(6)
     await bridge!.setup.complete(defaultSetupPaths, false)

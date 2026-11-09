@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
-import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import type { Job } from '../../shared/jobs'
+import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -20,6 +21,11 @@ function usePanelLayout() {
 
 type SourceLocation = { sourceId: string; page?: number; quote?: string }
 type NotebookScreenProps = { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void; source?: SourceLocation }
+
+function mergeJob(items: Job[], job: Job): Job[] {
+  const index = items.findIndex(item => item.id === job.id)
+  return index < 0 ? [job, ...items] : items.map((item, itemIndex) => itemIndex === index ? job : item)
+}
 
 function unavailableSource(source?: Source): ViewerSource {
   return { kind: 'missing', title: source?.title ?? 'Source', fileName: source?.originalFilename ?? 'Source',
@@ -41,6 +47,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sources, setSources] = useState<Source[]>([])
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [jobsError, setJobsError] = useState(false)
   const [openedSource, setOpenedSource] = useState<{ data: ViewerSource; sourceId?: string; page?: number; quote?: string; unavailable?: boolean }>()
   const viewerData = openedSource?.unavailable ? unavailableSource(sources.find(item => item.id === openedSource.sourceId)) : openedSource?.data
   const chatLog = useRef<HTMLDivElement>(null)
@@ -66,6 +74,25 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     } catch { return undefined }
   })
   const studioCollapsed = panelLayout !== 'stacked' && (studioChoice ?? panelLayout === 'narrow')
+
+  useEffect(() => {
+    let active = true
+    const changes = new Map<string, Job>()
+    const unsubscribe = window.citadex.jobs.onStateChange(job => {
+      if (!active || job.notebookId !== notebook.id) return
+      changes.set(job.id, job)
+      setJobs(items => mergeJob(items, job).filter(item => item.state !== 'cancelled'))
+    })
+    void window.citadex.jobs.list(notebook.id).then(items => {
+      if (active) setJobs([...changes.values()].reduce(mergeJob, items).filter(item => item.state !== 'cancelled'))
+    }).catch(() => { if (active) setJobsError(true) })
+    return () => { active = false; unsubscribe() }
+  }, [notebook.id])
+
+  async function changeJob(id: string, action: 'cancel' | 'retry') {
+    try { await window.citadex.jobs[action](id) }
+    catch { showToast({ message: action === 'cancel' ? 'Could not cancel this job. Try again.' : 'Could not retry this job. Try again.', tone: 'danger' }) }
+  }
 
   function chooseStudioCollapsed(collapsed: boolean) {
     setStudioChoice(collapsed)
@@ -402,6 +429,12 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </Panel></div>
       <div className={`order-3 flex min-h-0 min-w-0 flex-col ${studioCollapsed ? 'min-panel-stack:w-(--panel-rail) min-panel-stack:flex-none' : 'min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)'}`}><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection label="Studio tools"><p className="m-0 text-meta text-ink-muted">Studio tools arrive soon.</p></PanelSection>
+        <PanelSection title="Outputs">{jobs.length ? jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon="doc" color="slate"
+          meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
+          job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
+            : job.state === 'waiting' ? { state: 'waiting', step: job.step } : { state: job.state }}
+          onCancel={() => void changeJob(job.id, 'cancel')} onRetry={() => void changeJob(job.id, 'retry')} />)
+          : <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
       </Panel></div>
     </main>
     {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>

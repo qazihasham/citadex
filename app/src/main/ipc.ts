@@ -4,6 +4,22 @@ import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
 import { join } from 'node:path'
 import { chatChannels, type ChatPipeline } from '../shared/chat'
+import { jobsChannels, type Job } from '../shared/jobs'
+import type { Jobs } from './jobs'
+
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'>, startDemo?: (notebookId: string) => Job): void {
+  const register = (channel: string, action: (id: string) => unknown) => {
+    ipcMain.handle(channel, (_event, ...args) => {
+      const [id] = args
+      if (args.length !== 1 || typeof id !== 'string' || !id.trim()) throw new TypeError('Job or Notebook id must be a non-empty string')
+      return action(id)
+    })
+  }
+  register(jobsChannels.list, id => jobs.list(id))
+  register(jobsChannels.cancel, id => jobs.cancel(id))
+  register(jobsChannels.retry, id => jobs.retry(id))
+  if (startDemo) register(jobsChannels.startDemo, startDemo)
+}
 
 export interface LibraryFileDialogs {
   showOpenDialog(options: { properties: ('openFile' | 'multiSelections' | 'openDirectory')[]; filters?: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePaths: string[] }>

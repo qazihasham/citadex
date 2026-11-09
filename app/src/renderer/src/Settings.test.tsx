@@ -70,6 +70,7 @@ beforeEach(() => {
       }), restoreDefault: vi.fn(), restoreAll: vi.fn(),
     },
     settings: { get: vi.fn(), set: vi.fn() },
+    jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}) },
   } satisfies Citadex)
 })
 

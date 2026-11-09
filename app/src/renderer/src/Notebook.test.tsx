@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import type { Chat, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
+import type { Job } from '../../shared/jobs'
 
 afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.style.removeProperty('--breakpoint-panel-stack'); document.documentElement.style.removeProperty('--breakpoint-panel-expanded'); vi.unstubAllGlobals() })
 
@@ -29,6 +30,8 @@ let addSourceToLibrary: ReturnType<typeof vi.fn>
 let viewerResult: unknown
 let progressListener: ((event: { chatId: string; type: string; count?: number; message?: string }) => void) | undefined
 let askChat: ReturnType<typeof vi.fn>
+let notebookJobs: Job[]
+let jobListener: ((job: Job) => void) | undefined
 
 function setViewport(width: number) {
   act(() => {
@@ -63,7 +66,12 @@ beforeEach(() => {
   addSourceToLibrary = vi.fn(async (id: string) => source({ id, notebookOnly: false }))
   progressListener = undefined
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
-  vi.stubGlobal('citadex', { library: {
+  notebookJobs = []
+  jobListener = undefined
+  vi.stubGlobal('citadex', { jobs: {
+    list: vi.fn(async () => notebookJobs), cancel: vi.fn(async () => {}), retry: vi.fn(async () => ({})),
+    onStateChange: (listener: (job: Job) => void) => { jobListener = listener; return () => { jobListener = undefined } },
+  }, library: {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
     viewerSource,
@@ -78,6 +86,75 @@ beforeEach(() => {
     renameChat: vi.fn(async (id: string, input: { title: string }) => chat(id, input.title)), deleteChat: vi.fn(async () => {}),
     rename: vi.fn(async (_id: string, input: { title: string }) => ({ ...notebook, title: input.title })), deleteNotebook: vi.fn(async () => {}),
   } })
+})
+
+function outputJob(overrides: Partial<Job> = {}): Job {
+  return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
+    stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
+}
+
+test.each(['queued', 'running', 'waiting', 'failed', 'done'] as const)('Studio Outputs shows a %s job and its actions', async state => {
+  const user = userEvent.setup()
+  notebookJobs = [outputJob({ state, progress: 0.4, step: state === 'waiting' ? 'Waiting for the chat to finish' : 'Writing the script', error: state === 'failed' ? 'The audio engine closed. Your script is kept.' : null })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const row = await within(outputs).findByRole('group', { name: 'Research podcast' })
+  expect(window.citadex.jobs.list).toHaveBeenCalledWith(notebook.id)
+  if (state === 'queued') expect(within(row).getByText('Queued')).toBeDefined()
+  if (state === 'running') {
+    expect(within(row).getByText('Writing the script · step 2 of 4')).toBeDefined()
+    expect(within(row).getByRole('progressbar', { name: 'Research podcast progress' }).getAttribute('aria-valuenow')).toBe('40')
+  } else expect(within(row).queryByRole('progressbar')).toBeNull()
+  if (state === 'waiting') expect(within(row).getByText('Waiting for the chat to finish')).toBeDefined()
+  if (state === 'failed') {
+    expect(within(row).getByText('Failed')).toBeDefined()
+    expect(within(row).getByText('The audio engine closed. Your script is kept.')).toBeDefined()
+    await user.click(within(row).getByRole('button', { name: 'Retry Research podcast' }))
+    expect(window.citadex.jobs.retry).toHaveBeenCalledWith('job-1')
+  }
+  if (['queued', 'running', 'waiting'].includes(state)) {
+    expect(row.getAttribute('aria-busy')).toBe('true')
+    await user.click(within(row).getByRole('button', { name: 'Cancel Research podcast' }))
+    expect(window.citadex.jobs.cancel).toHaveBeenCalledWith('job-1')
+  } else {
+    expect(row.hasAttribute('aria-busy')).toBe(false)
+    expect(within(row).queryByRole('button', { name: 'Cancel Research podcast' })).toBeNull()
+  }
+  if (state === 'done') expect(within(row).getByText('Ready')).toBeDefined()
+})
+
+test('Studio Outputs renders the newest job first', async () => {
+  notebookJobs = [outputJob({ id: 'newer', title: 'Newer output' }), outputJob({ id: 'older', title: 'Older output' })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const older = await within(outputs).findByRole('group', { name: 'Older output' })
+  const newer = within(outputs).getByRole('group', { name: 'Newer output' })
+  expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('Studio Outputs places a newly pushed job before existing jobs', async () => {
+  notebookJobs = [outputJob({ id: 'older', title: 'Older output', state: 'done' })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  const older = await within(outputs).findByRole('group', { name: 'Older output' })
+  act(() => jobListener?.(outputJob({ id: 'newer', title: 'Newer output', state: 'queued' })))
+  const newer = within(outputs).getByRole('group', { name: 'Newer output' })
+  expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('Studio Outputs follows changes for this Notebook, removes cancellations and unsubscribes', async () => {
+  const view = render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = screen.getByRole('region', { name: 'Outputs' })
+  expect(await within(outputs).findByText('Artifacts you create will appear here.')).toBeDefined()
+  act(() => jobListener?.(outputJob({ notebookId: 'other-notebook' })))
+  expect(within(outputs).queryByRole('group')).toBeNull()
+  act(() => jobListener?.(outputJob({ state: 'running', progress: 0.5 })))
+  expect(within(outputs).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50')
+  act(() => jobListener?.(outputJob({ state: 'cancelled' })))
+  expect(within(outputs).queryByRole('group')).toBeNull()
+  expect(within(outputs).getByText('Artifacts you create will appear here.')).toBeDefined()
+  view.unmount()
+  expect(jobListener).toBeUndefined()
 })
 
 test('shows Chat questions and live answer steps while preparing an answer', async () => {

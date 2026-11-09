@@ -98,6 +98,7 @@ beforeEach(() => {
       restoreDefault: vi.fn(async (id) => ({ id, name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true })),
       restoreAll: vi.fn(async () => {}),
     },
+    jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}) },
   } satisfies Citadex)
 })
 

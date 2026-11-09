@@ -1,4 +1,5 @@
 import type { ChatMessage, ChatProgress } from './chat'
+import type { JobsApi } from './jobs'
 
 export interface Role {
   id: string
@@ -144,6 +145,7 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  jobs: JobsApi
   setup: SetupApi
   chat: {
     ask(chatId: string, question: string): Promise<ChatMessage>

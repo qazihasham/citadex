@@ -1,8 +1,20 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
+import { jobsChannels } from '../shared/jobs'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
+  jobs: {
+    list: notebookId => ipcRenderer.invoke(jobsChannels.list, notebookId),
+    cancel: id => ipcRenderer.invoke(jobsChannels.cancel, id),
+    retry: id => ipcRenderer.invoke(jobsChannels.retry, id),
+    onStateChange: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, job: Parameters<typeof listener>[0]) => listener(job)
+      ipcRenderer.on(jobsChannels.stateChanged, handler)
+      return () => ipcRenderer.removeListener(jobsChannels.stateChanged, handler)
+    },
+    ...(import.meta.env.DEV ? { startDemo: (notebookId: string) => ipcRenderer.invoke(jobsChannels.startDemo, notebookId) } : {}),
+  },
   setup: {
     paths: () => ipcRenderer.invoke(setupChannels.paths),
     check: (paths) => ipcRenderer.invoke(setupChannels.check, paths),

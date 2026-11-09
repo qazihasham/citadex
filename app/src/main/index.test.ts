@@ -15,17 +15,22 @@ test.each([true, false])('startup registers services and serves media for the re
   const readGpuMemory = vi.fn(async () => 12282)
   const send = vi.fn()
   let quit: (() => void) | undefined
+  let beforeQuit: ((event: { preventDefault(): void }) => void) | undefined
+  const requestQuit = vi.fn(() => quit?.())
   vi.doMock('electron', () => ({
     app: {
       whenReady: async () => {},
+      setAppUserModelId: vi.fn(),
+      quit: requestQuit,
       getAppPath: () => process.cwd(),
       isPackaged,
       getPath(name: string) {
         expect(name).toBe('userData')
         return userData
       },
-      on(event: string, handler: () => void) {
+      on(event: string, handler: (event?: { preventDefault(): void }) => void) {
         if (event === 'will-quit') quit = handler
+        if (event === 'before-quit') beforeQuit = handler
       },
     },
     BrowserWindow: class {
@@ -62,9 +67,14 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(handlers.has('workspace:list')).toBe(true)
     expect(handlers.has('chat:ask')).toBe(true)
     expect(handlers.has('chat:messages')).toBe(true)
+    expect(handlers.has('jobs:list')).toBe(true)
+    expect(handlers.has('jobs:cancel')).toBe(true)
+    expect(handlers.has('jobs:retry')).toBe(true)
+    expect(handlers.has('jobs:start-demo')).toBe(!isPackaged)
     expect(handlers.get('workspace:create')!({}, { title: 'Startup Notebook' })).toMatchObject({ title: 'Startup Notebook', projectId: null, lastOpened: null })
     expect(handlers.get('workspace:list')!({})).toHaveLength(1)
     const notebook = (handlers.get('workspace:list')!({}) as { id: string }[])[0]
+    expect(handlers.get('jobs:list')!({}, notebook.id)).toEqual([])
     const chat = handlers.get('workspace:create-chat')!({}, notebook.id) as { id: string }
     const answer = await handlers.get('chat:ask')!({}, chat.id, 'What can we discuss?')
     expect(answer).toMatchObject({ text: 'No Sources are selected.' })
@@ -107,7 +117,10 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(invalidRange.headers.get('Access-Control-Allow-Origin')).toBe(rendererOrigin)
     expect(invalidRange.headers.get('Access-Control-Expose-Headers')).toBe('Content-Range, Accept-Ranges, Content-Length')
     expect(quit).toBeDefined()
-    quit!()
+    const preventDefault = vi.fn()
+    beforeQuit!({ preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(requestQuit).toHaveBeenCalledOnce())
     quit = undefined
     expect(() => handlers.get('settings:get')!({}, 'example')).toThrow()
   } finally {

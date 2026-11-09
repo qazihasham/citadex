@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, protocol } from 'electron'
 import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerChatHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerChatHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerWorkspaceHandlers } from './ipc'
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
@@ -20,6 +20,9 @@ import { createWindowOptions } from './window-options'
 import { createWorkspace } from './workspace'
 import { createSetupService } from './setup-service'
 import { createSetupProbes } from './setup-runtime'
+import { createJobs } from './jobs'
+import { demoJobType } from './jobs-demo'
+import { jobsChannels } from '../shared/jobs'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -41,6 +44,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(async () => {
+  if (process.platform === 'win32') app.setAppUserModelId('Citadex.Notebook')
   const userData = app.getPath('userData')
   mkdirSync(userData, { recursive: true })
   const database = openDatabase(join(userData, 'citadex.db'))
@@ -50,6 +54,22 @@ void app.whenReady().then(async () => {
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
   const scheduler = new EngineScheduler()
+  const devJobs = import.meta.env.DEV && !app.isPackaged
+  const jobs = createJobs(database, {
+    storageRoot: settings.get('storage.root') ?? 'D:/Citadex', scheduler,
+    types: devJobs ? [demoJobType] : [],
+    onStateChange: job => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
+    },
+    notify: notification => { if (Notification.isSupported()) new Notification(notification).show() },
+  })
+  registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined)
+  let jobsStopped = false
+  app.on('before-quit', event => {
+    if (jobsStopped) return
+    event.preventDefault()
+    void jobs.stop().then(() => { jobsStopped = true; app.quit() })
+  })
   registerSettingsHandlers(ipcMain, settings)
   registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
   const workspace = createWorkspace(database)

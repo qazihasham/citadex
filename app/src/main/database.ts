@@ -199,6 +199,27 @@ const migrations = [
   ALTER TABLE sources_new RENAME TO sources;
   CREATE UNIQUE INDEX sources_library_sha256_idx ON sources(sha256) WHERE notebook_only = 0;`,
   'ALTER TABLE sources ADD COLUMN ai_title TEXT',
+  `CREATE TABLE jobs (
+    id TEXT PRIMARY KEY NOT NULL,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    input TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'waiting', 'failed', 'cancelled', 'done')),
+    error TEXT
+  );
+  CREATE INDEX jobs_notebook_id_idx ON jobs(notebook_id);
+  CREATE TABLE job_stages (
+    job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    step TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'waiting', 'failed', 'cancelled', 'done')),
+    progress REAL CHECK (progress BETWEEN 0 AND 1),
+    output_path TEXT,
+    error TEXT,
+    PRIMARY KEY (job_id, sort_order)
+  );`,
 ]
 
 export interface AppDatabase {
