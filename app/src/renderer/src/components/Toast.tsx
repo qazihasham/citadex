@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <Icon name={toast.icon ?? (toast.tone === 'danger' ? 'x-circle' : 'check')} size={16} className={toast.tone === 'danger' ? 'text-danger-fill' : 'text-primary'} />
             <ToastPrimitive.Description className="min-w-0">{toast.message}</ToastPrimitive.Description>
             {toast.action && <ToastPrimitive.Action altText={toast.action} asChild>
-              <button type="button" onClick={toast.onAction} className="ml-1 min-h-8 whitespace-nowrap rounded-pill px-2 font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{toast.action}</button>
+              <button type="button" onClick={toast.onAction} className="ml-1 min-h-8 whitespace-nowrap rounded-pill px-2 font-semibold text-primary focus-visible:focus-ring">{toast.action}</button>
             </ToastPrimitive.Action>}
           </>}
         </ToastPrimitive.Root>

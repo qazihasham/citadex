@@ -64,7 +64,7 @@ export function PodcastPlayer({ src, title, onTime, seekTo }: PodcastPlayerProps
     if (audioRef.current && seekTo != null && Math.abs(audioRef.current.currentTime - seekTo) > 0.5) seek(seekTo)
   }, [seekTo, seek])
 
-  return <section aria-label={`Podcast player: ${title}`} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 p-4 sm:p-5">
+  return <section aria-label={`Podcast player: ${title}`} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 p-4 compact:p-5">
     <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={event => { setDuration(event.currentTarget.duration); setReady(true); setFailed(false) }} onDurationChange={event => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={event => { setTime(event.currentTarget.currentTime); onTime?.(event.currentTarget.currentTime) }} onEnded={() => setPlaying(false)} onError={() => { setFailed(true); setReady(false); setPlaying(false) }} />
     <div className="flex min-w-0 flex-wrap items-center gap-3">
       <IconButton icon={playing ? 'pause' : 'play'} label={`${playing ? 'Pause' : 'Play'} ${title}`} variant="round" loading={!ready && !failed} disabled={!ready || failed} onClick={toggle} />

@@ -4,6 +4,122 @@ import { fileURLToPath } from 'node:url'
 import { compile } from '@tailwindcss/node'
 import { expect, test } from 'vitest'
 
+test('global renderer rules use tokens for colours, dimensions and motion', async () => {
+  const source = (await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+  const outsideRoot = source.replace(/:root\b[^{}]*\{[^{}]*\}/g, '')
+  expect(outsideRoot.match(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([])
+  const rules = outsideRoot.replace(/@theme\b[^{}]*\{[^{}]*\}/g, '')
+  const violations = rules.split('\n').flatMap((line, index) => {
+    const values = line.match(/(?<![\w-])-?(?:\d*\.)?\d+(?:px|rem|em|ms|s)\b|cubic-bezier\(/g) ?? []
+    return values.map(value => `line ${index + 1}: ${value}`)
+  })
+  expect(violations).toEqual([])
+  expect(rules).not.toMatch(/scale\(\s*\.?0?\.(?:\d+)\s*\)/)
+  expect(rules).not.toMatch(/@media\s*\([^)]*(?:min|max)-width/)
+  expect(rules).not.toMatch(/(?:animation|transition)[^:;{}]*:[^;{}]*(?<![\w-])(?:linear|ease(?:-in|-out|-in-out)?)(?![\w-])/)
+})
+
+test('the renderer defines every added design token with its reference value', async () => {
+  const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
+  const reference = await readFile(new URL('../../../design-system/reference/tokens.css.md', import.meta.url), 'utf8')
+  const root = source.match(/:root,[^{]+\{([^}]+)\}/)?.[1] ?? ''
+  const referenceRoot = reference.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
+  const declarations = new Map([...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2]]))
+  const tokens = [...referenceRoot.matchAll(/(--(?:bp-|type-|dur-|ease-|ring-|weight-|icon-|shimmer-|page-|press-|pop-from-|dialog-from-|check-from-)[\w-]+|--(?:hairline|menu-w|popover-w|host-container|source-viewer-wide|stagger)):\s*([^;]+);/g)]
+  expect(tokens.length).toBeGreaterThan(90)
+  for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
+})
+
+test('Tailwind exposes only token-backed defaults, containers and matching breakpoints', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const source = await readFile(path, 'utf8')
+  const theme = [...source.matchAll(/@theme[^{}]*\{([^}]+)\}/g)].map(match => match[1]).join('\n')
+  for (const namespace of ['shadow', 'radius', 'ease', 'font-weight', 'leading', 'tracking', 'breakpoint']) {
+    expect(theme.includes(`--${namespace}-*: initial;`), namespace).toBe(true)
+  }
+  for (const [name, token] of [['menu', 'menu-w'], ['host', 'host-container'], ['source-viewer-wide', 'source-viewer-wide']]) {
+    expect(theme.includes(`--container-${name}: var(--${token});`), name).toBe(true)
+  }
+  expect(theme).toContain('--default-transition-timing-function: var(--ease-out);')
+  expect(theme).toContain('--default-transition-duration: var(--dur-press);')
+  expect(theme).toContain('--font-weight-normal: var(--weight-regular);')
+  expect(theme).toContain('--font-weight-medium: var(--weight-medium);')
+  expect(theme).toContain('--font-weight-semibold: var(--weight-semibold);')
+  const breakpoints = [...theme.matchAll(/--breakpoint-([\w-]+):\s*([^;]+);/g)]
+  expect(breakpoints.map(match => match[1]).sort()).toEqual(['compact', 'composer-narrow', 'medium', 'panel-expanded', 'panel-stack'])
+  const compiler = await compile(source, { base: dirname(path), onDependency: () => {} })
+  const defaults = ['shadow', 'shadow-md', 'rounded', 'font-bold', 'leading-relaxed', 'tracking-wide', 'ease-in-out', 'sm:flex', 'md:flex', 'xl:flex']
+  for (const name of ['host-container', 'source-viewer-wide']) {
+    const values = [...source.matchAll(new RegExp(`--${name}:\\s*([^;]+);`, 'g'))].map(match => match[1])
+    expect(values).toHaveLength(2)
+    expect(values[1], name).toBe(values[0])
+  }
+  const css = compiler.build([...defaults, 'shadow-pop', 'rounded-md', 'font-medium', 'ease-out', 'transition-colors', 'host-narrow:hidden', 'source-viewer-wide:flex-row', ...breakpoints.map(match => `${match[1]}:flex`)])
+  for (const utility of defaults) expect(css.includes(`.${utility.replaceAll(':', '\\:')} {`), utility).toBe(false)
+  expect(css).toContain('var(--shadow-pop)')
+  expect(css).toContain('border-radius: var(--radius-md);')
+  expect(css).toContain('font-weight: var(--weight-medium);')
+  expect(css).toContain('transition-timing-function: var(--ease-out);')
+  expect(css).toContain('@container (width < 30rem)')
+  expect(css).toContain('@container source-viewer (width >= 40rem)')
+  expect(css).not.toMatch(/@container[^{}]*var\(/)
+  for (const [, name, value] of breakpoints) {
+    const token = source.match(new RegExp(`--bp-${name}:\\s*([^;]+);`))?.[1]
+    expect(value, name).toBe(token)
+    expect(css).toContain(`@media (width >= ${value})`)
+  }
+})
+
+test('renderer controls and motion use token utilities instead of default style classes', async () => {
+  const root = fileURLToPath(new URL('../renderer/src', import.meta.url))
+  const violations: string[] = []
+  const forbidden = /(?<![\w-])(?:(?:shadow|rounded)(?![\w-])|rounded-full\b|(?:outline|ring)(?:-offset)?-\d+(?![\w-])|(?:leading|tracking)-[\w-]+|duration-\d+|stroke-\d+|font-bold\b|animate-pulse\b|(?:sm|md|lg|xl|2xl):(?=[\w@]))/g
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.tsx')) continue
+    const path = join(entry.parentPath, entry.name)
+    const source = await readFile(path, 'utf8')
+    for (const match of source.matchAll(forbidden)) {
+      violations.push(`${relative(root, path)}:${source.slice(0, match.index).split('\n').length}: ${match[0]}`)
+    }
+  }
+  expect(violations).toEqual([])
+  const path = join(root, 'global.css')
+  const compiler = await compile(await readFile(path, 'utf8'), { base: root, onDependency: () => {} })
+  const css = compiler.build(['focus-visible:focus-ring', 'focus-within:focus-ring', 'group-focus-visible:focus-ring', 'focus-inset', 'skeleton-pulse', 'duration-progress'])
+  expect(css).toContain('outline: var(--ring-width) solid var(--accent);')
+  expect(css).toContain('outline-offset: var(--focus-ring-offset, var(--ring-offset));')
+  expect(css).toContain('--focus-ring-offset: calc(var(--ring-offset) * -1);')
+  for (const utility of ['focus-visible', 'focus-within', 'group-focus-visible']) expect(css).toContain(`.${utility}\\:focus-ring`)
+  expect(css).toContain('animation: skeleton-pulse var(--dur-pulse) var(--ease-standard) infinite;')
+  expect(css).toContain('transition-duration: var(--dur-progress);')
+})
+
+test('hairlines, spacing and icon geometry remain backed by design tokens', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const compiler = await compile(await readFile(path, 'utf8'), { base: dirname(path), onDependency: () => {} })
+  const css = compiler.build(['border', 'border-t', 'border-r', 'border-b', 'border-l', 'border-2', 'border-l-2', 'h-px', 'decoration-passage', 'underline-offset-passage', 'stroke-strong', 'size-icon', 'p-4'])
+  for (const [utility, property, value] of [
+    ['border', 'border-width', 'var(--hairline)'],
+    ['border-t', 'border-top-width', 'var(--hairline)'],
+    ['border-r', 'border-right-width', 'var(--hairline)'],
+    ['border-b', 'border-bottom-width', 'var(--hairline)'],
+    ['border-l', 'border-left-width', 'var(--hairline)'],
+    ['border-2', 'border-width', 'calc(var(--hairline) * 2)'],
+    ['border-l-2', 'border-left-width', 'calc(var(--hairline) * 2)'],
+    ['h-px', 'height', 'var(--hairline)'],
+    ['decoration-passage', 'text-decoration-thickness', 'calc(var(--hairline) * 2)'],
+    ['underline-offset-passage', 'text-underline-offset', 'calc(var(--hairline) * 2)'],
+    ['stroke-strong', 'stroke-width', 'var(--icon-stroke-strong)'],
+    ['size-icon', 'width', 'var(--icon-size)'],
+    ['size-icon', 'height', 'var(--icon-size)'],
+    ['p-4', 'padding', 'calc(var(--space-1) * 4)'],
+  ]) {
+    const rules = [...css.matchAll(new RegExp(`\\.${utility} \\{([^}]+)\\}`, 'g'))].map(match => match[1]).join('\n')
+    const values = [...rules.matchAll(new RegExp(`(?<![\\w-])${property}: ([^;]+);`, 'g'))].map(match => match[1])
+    expect(values.at(-1), `${utility}: ${property}`).toBe(value)
+  }
+})
+
 test('renderer text utilities use defined BRAND roles instead of Tailwind default sizes', async () => {
   const root = fileURLToPath(new URL('../renderer/src', import.meta.url))
   const source = await readFile(join(root, 'global.css'), 'utf8')
@@ -39,10 +155,10 @@ test('emits every BRAND text role with its reference size, leading, weight and t
     ['project-title', '1.25rem', '1.22', '600', '-0.015em'],
     ['card-title', '1.125rem', '1.3', '500', '-0.01em'],
     ['panel-title', '1rem', '1.3', '600', '-0.008em'],
-    ['body-lg', '1.0625rem', '1.65', '400'],
-    ['body', '0.9375rem', '1.5', '400'],
-    ['label', '0.875rem', '1.35', '500'],
-    ['meta', '0.8125rem', '1.45', '400'],
+    ['body-lg', '1.0625rem', '1.65', '400', '0'],
+    ['body', '0.9375rem', '1.5', '400', '0'],
+    ['label', '0.875rem', '1.35', '500', '0'],
+    ['meta', '0.8125rem', '1.45', '400', '0'],
     ['caption', '0.75rem', '1.35', '500', '0.005em'],
     ['overline', '0.75rem', '1.3', '600', '0.06em'],
     ['badge', '0.6875rem', '1', '600', '0.02em'],
@@ -51,15 +167,23 @@ test('emits every BRAND text role with its reference size, leading, weight and t
   const css = compiler.build(roles.map(([role]) => `text-${role}`))
 
   for (const [role, size, leading, weight, tracking] of roles) {
-    expect(theme).toContain(`--text-${role}: ${size};`)
-    expect(theme).toContain(`--text-${role}--line-height: ${leading};`)
-    expect(theme).toContain(`--text-${role}--font-weight: ${weight};`)
-    if (tracking) expect(theme).toContain(`--text-${role}--letter-spacing: ${tracking};`)
+    for (const [suffix, value] of [['size', size], ['leading', leading], ['weight', weight], ['tracking', tracking]]) {
+      expect(source).toContain(`--type-${role}-${suffix}: ${value};`)
+    }
+    expect(theme).toContain(`--text-${role}: var(--type-${role}-size);`)
+    expect(theme).toContain(`--text-${role}--line-height: var(--type-${role}-leading);`)
+    expect(theme).toContain(`--text-${role}--font-weight: var(--type-${role}-weight);`)
+    expect(theme).toContain(`--text-${role}--letter-spacing: var(--type-${role}-tracking);`)
     const rule = css.match(new RegExp(`\\.text-${role} \\{([^}]+)\\}`))?.[1]
-    expect(rule, role).toContain(`font-size: ${size};`)
-    expect(rule, role).toContain(`line-height: var(--tw-leading, ${leading});`)
-    expect(rule, role).toContain(`font-weight: var(--tw-font-weight, ${weight});`)
-    if (tracking) expect(rule, role).toContain(`letter-spacing: var(--tw-tracking, ${tracking});`)
+    expect(rule, role).toContain(`font-size: var(--type-${role}-size);`)
+    expect(rule, role).toContain(`line-height: var(--tw-leading, var(--type-${role}-leading));`)
+    expect(rule, role).toContain(`font-weight: var(--tw-font-weight, var(--type-${role}-weight));`)
+    expect(rule, role).toContain(`letter-spacing: var(--tw-tracking, var(--type-${role}-tracking));`)
+    const legacyRole = source.match(new RegExp(`\\.cx-text-${role} \\{([^}]+)\\}`))?.[1]
+    expect(legacyRole, role).toContain(`font-size: var(--type-${role}-size);`)
+    expect(legacyRole, role).toContain(`line-height: var(--type-${role}-leading);`)
+    expect(legacyRole, role).toContain(`font-weight: var(--type-${role}-weight);`)
+    expect(legacyRole, role).toContain(`letter-spacing: var(--type-${role}-tracking);`)
   }
 })
 

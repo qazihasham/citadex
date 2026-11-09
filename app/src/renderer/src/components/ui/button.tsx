@@ -4,7 +4,7 @@ import { Slot } from 'radix-ui'
 import { cn } from '../../lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-sans text-label font-medium transition duration-press ease-citadex active:press-scale motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-sans text-label font-medium transition duration-press ease-citadex active:press-scale motion-reduce:transform-none motion-reduce:transition-none focus-visible:focus-ring disabled:pointer-events-none',
   {
     variants: {
       variant: {

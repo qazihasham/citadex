@@ -15,7 +15,20 @@ test('exposes a labelled icon as an image', () => {
 
 test('uses the shared Citadex icon stroke width for every icon', () => {
   const { container } = render(<Icon name="settings" />)
-  expect(container.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.75')
+  expect(container.querySelector('svg')?.getAttribute('stroke-width')).toBe('var(--icon-stroke)')
+})
+
+test.each([
+  [16, 'size-4'],
+  [18, 'size-icon'],
+  [20, 'size-5'],
+  [24, 'size-6'],
+] as const)('sizes a %s icon through its token utility', (size, utility) => {
+  const { container } = render(<Icon name="settings" size={size} />)
+  const icon = container.querySelector('svg')
+  expect(icon?.classList.contains(utility)).toBe(true)
+  expect(icon?.getAttribute('width')).toBe('100%')
+  expect(icon?.getAttribute('height')).toBe('100%')
 })
 
 test.each([

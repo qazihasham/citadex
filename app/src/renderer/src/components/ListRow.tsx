@@ -7,10 +7,10 @@ export function List({ role, 'aria-label': label, children }: { role?: string; '
 }
 
 export function ListRow({ title, meta, metaLines = 1, leading, trailing, href, onOpen }: ListRowProps) {
-  return <div className="relative flex min-h-18 items-center gap-4 px-4 py-3 transition-colors duration-200 ease-citadex hover:bg-hover motion-reduce:transition-none" role="listitem">
-    {href && <a className="absolute inset-0 z-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" href={href} aria-label={`Open ${title}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen() } }} />}
+  return <div className="relative flex min-h-18 items-center gap-4 px-4 py-3 transition-colors duration-fade-slow ease-citadex hover:bg-hover motion-reduce:transition-none" role="listitem">
+    {href && <a className="absolute inset-0 z-0 focus-visible:focus-ring focus-visible:focus-inset" href={href} aria-label={`Open ${title}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen() } }} />}
     {leading}
-    <div className="min-w-0 flex-1">{onOpen && !href ? <button type="button" className="block max-w-full truncate bg-transparent p-0 text-left text-label font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={onOpen}>{title}</button> : <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-label font-medium text-ink">{title}</p>}{meta && <p className={`m-0 text-meta text-ink-subtle ${metaLines === 2 ? 'line-clamp-2' : 'overflow-hidden text-ellipsis whitespace-nowrap'}`}>{meta}</p>}</div>
+    <div className="min-w-0 flex-1">{onOpen && !href ? <button type="button" className="block max-w-full truncate bg-transparent p-0 text-left text-label font-medium text-ink focus-visible:focus-ring" onClick={onOpen}>{title}</button> : <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-label font-medium text-ink">{title}</p>}{meta && <p className={`m-0 text-meta text-ink-subtle ${metaLines === 2 ? 'line-clamp-2' : 'overflow-hidden text-ellipsis whitespace-nowrap'}`}>{meta}</p>}</div>
     {trailing && <div className="relative z-10 flex shrink-0 items-center gap-1">{trailing}</div>}
   </div>
 }

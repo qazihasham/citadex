@@ -41,8 +41,8 @@ export function ColorPicker({ value, onChange, label, disabled = false }: ColorP
 
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
-      <button type="button" aria-haspopup="dialog" aria-label={`${label}: ${selectedHue.name}. Change`} aria-expanded={open} disabled={disabled} className="grid size-10 place-items-center rounded-full ease-citadex duration-press transition-transform hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg active:press-scale disabled:bg-surface-3 disabled:active:transform-none motion-reduce:transform-none">
-        <span aria-hidden="true" className={`size-6 rounded-full ring-1 ring-inset ring-line-strong ${appIconColorClasses[selectedHue.value]}`} />
+      <button type="button" aria-haspopup="dialog" aria-label={`${label}: ${selectedHue.name}. Change`} aria-expanded={open} disabled={disabled} className="grid size-10 place-items-center rounded-pill ease-citadex duration-press transition-transform hover:bg-hover focus-visible:focus-ring active:press-scale disabled:bg-surface-3 disabled:active:transform-none motion-reduce:transform-none">
+        <span aria-hidden="true" className={`size-6 rounded-pill border border-line-strong ${appIconColorClasses[selectedHue.value]}`} />
       </button>
     </PopoverTrigger>
     <PopoverContent aria-label={label} onKeyDownCapture={event => {
@@ -60,9 +60,9 @@ export function ColorPicker({ value, onChange, label, disabled = false }: ColorP
           <button ref={element => { swatchRefs.current[index] = element }} type="button" role="radio" aria-label={hue.name} aria-checked={value === hue.value} onKeyDown={event => handleKeyDown(event, index)} onClick={() => {
             onChange(hue.value)
             setOpen(false)
-          }} className="group grid size-10 place-items-center rounded-full ease-citadex duration-press transition-transform hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-3 active:press-scale motion-reduce:transform-none">
-            <span aria-hidden="true" className={`grid size-8 place-items-center rounded-full ${appIconColorClasses[hue.value]} ${value === hue.value ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface-3' : ''}`}>
-              {value === hue.value && <Icon name="check" size={16} className="stroke-2 text-on-saturated" />}
+          }} className="group grid size-10 place-items-center rounded-pill ease-citadex duration-press transition-transform hover:bg-hover focus-visible:focus-ring active:press-scale motion-reduce:transform-none">
+            <span aria-hidden="true" className={`grid size-8 place-items-center rounded-pill ${appIconColorClasses[hue.value]} ${value === hue.value ? 'swatch-selected' : ''}`}>
+              {value === hue.value && <Icon name="check" size={16} className="stroke-strong text-on-saturated" />}
             </span>
           </button>
         </Tooltip>)}

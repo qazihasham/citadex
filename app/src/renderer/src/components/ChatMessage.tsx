@@ -37,7 +37,7 @@ export function ChatMessage(props: ChatMessageProps) {
     ? props.steps?.filter(step => step.status === 'running').map(step => step.label).join('. ')
     : props.state === 'done' ? `Answer ready, ${citationCount} citations` : undefined
 
-  return <article aria-label="Answer" aria-busy={busy || undefined} className="flex w-full max-w-measure flex-col gap-4 text-body-lg leading-relaxed text-ink">
+  return <article aria-label="Answer" aria-busy={busy || undefined} className="flex w-full max-w-measure flex-col gap-4 text-body-lg text-ink">
     {props.state === 'waiting' && <div className="flex items-center gap-2 text-label text-ink-muted"><Spinner size={16} />{props.waitingFor ?? 'Waiting for the podcast to finish its current step'}</div>}
     {props.state === 'steps' && <>
       <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Answer steps">
@@ -57,7 +57,7 @@ export function ChatMessage(props: ChatMessageProps) {
       <span className="sr-only" aria-live="polite" aria-atomic="true">{announcements}</span>
       {props.removed && props.removed.length > 0 && <Collapsible open={removedOpen} onOpenChange={setRemovedOpen}>
         <CollapsibleTrigger asChild>
-          <button type="button" aria-expanded={removedOpen} className="flex min-h-8 items-center gap-2 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none">
+          <button type="button" aria-expanded={removedOpen} className="flex min-h-8 items-center gap-2 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:focus-ring motion-reduce:transition-none">
             <Icon name="chevron-right" size={16} className={`transition-transform duration-press ease-citadex ${removedOpen ? 'rotate-90' : ''} motion-reduce:transition-none`} />
             {props.removed.length} {props.removed.length === 1 ? 'sentence' : 'sentences'} removed: not supported by your Sources
           </button>

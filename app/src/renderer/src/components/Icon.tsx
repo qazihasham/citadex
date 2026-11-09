@@ -20,7 +20,9 @@ const icons: Record<IconName, LucideIcon> = {
 
 type IconProps = { name: IconName; size?: 16 | 18 | 20 | 24; label?: string; className?: string }
 
+const sizeClasses = { 16: 'size-4', 18: 'size-icon', 20: 'size-5', 24: 'size-6' } as const
+
 export function Icon({ name, size = 20, label, className }: IconProps) {
   const LucideIcon = icons[name]
-  return <LucideIcon className={['block', 'shrink-0', className].filter(Boolean).join(' ')} size={size} strokeWidth={1.75} absoluteStrokeWidth={false} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />
+  return <LucideIcon className={['block', 'shrink-0', sizeClasses[size], className].filter(Boolean).join(' ')} size="100%" strokeWidth="var(--icon-stroke)" absoluteStrokeWidth={false} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />
 }

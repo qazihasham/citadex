@@ -56,7 +56,7 @@ export function ResizableSplit({ top, bottom, defaultSize = 55, minSize = 20, st
           groupRef.current?.setLayout({ top: safeDefaultSize, bottom: 100 - safeDefaultSize })
         }
       }} className="group relative h-3 touch-none cursor-row-resize select-none after:absolute after:inset-x-0 after:h-px after:bg-line hover:after:bg-ink-muted focus-visible:outline-none focus-visible:after:bg-accent">
-        <span aria-hidden="true" className="relative z-10 h-1 w-8 rounded-pill bg-line-strong group-hover:bg-ink-muted group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent" />
+        <span aria-hidden="true" className="relative z-10 h-1 w-8 rounded-pill bg-line-strong group-hover:bg-ink-muted group-focus-visible:focus-ring" />
       </ResizableHandle>
       <ResizablePanel id="bottom" defaultSize={`${100 - safeDefaultSize}%`} minSize={`${safeMinSize}%`} className="min-h-0 overflow-y-auto">{bottom}</ResizablePanel>
     </ResizablePanelGroup>

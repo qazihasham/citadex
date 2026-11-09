@@ -42,7 +42,7 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
     {status === 'reading' || status === 'indexing' ? <span className="grid size-5 place-items-center"><Spinner size={16} label={status === 'reading' ? 'Reading source' : 'Indexing source'} /></span> : <Icon name={fileIcon} size={20} className={failed || status === 'queued' ? 'text-ink-subtle' : 'text-ink-muted'} />}
     <div className="flex min-w-0 flex-col justify-center">
       <div className="flex min-w-0 items-center gap-1">
-        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
+        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink hover:underline focus-visible:focus-ring" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>
       {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && <span className="min-w-0 truncate">{meta}</span>}</p>}
@@ -50,7 +50,7 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
     <div className="flex items-center gap-2">
       {actions}
       {failed && <IconButton icon="retry" label={`Retry ${name}`} onClick={onRetry} />}
-      {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}
+      {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:focus-ring"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}
     </div>
   </div>
 }

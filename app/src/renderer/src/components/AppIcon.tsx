@@ -11,6 +11,6 @@ type AppIconProps = { icon?: IconName; color?: AppIconColor; size?: keyof typeof
 
 export function AppIcon({ icon = 'notebook', color = 'cobalt', size = 'md', label, children, className = '' }: AppIconProps) {
   return <span className={`inline-grid shrink-0 place-items-center text-on-saturated shadow-tile ${appIconColorClasses[color]} ${sizeClasses[size]} ${className}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-    {children ?? <Icon name={icon} size={size === 'sm' ? 16 : 24} className="stroke-2" />}
+    {children ?? <Icon name={icon} size={size === 'sm' ? 16 : 24} className="stroke-strong" />}
   </span>
 }

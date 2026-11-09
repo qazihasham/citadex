@@ -21,6 +21,6 @@ export function Alert({ tone, title, children, action, onDismiss }: AlertProps) 
       <div className="mt-1 text-body text-ink">{children}</div>
       {action && <div className="mt-3">{action}</div>}
     </div>
-    {onDismiss && <button type="button" aria-label="Dismiss alert" onClick={onDismiss} className="-mr-2 -mt-2 grid size-10 shrink-0 place-items-center rounded-pill text-ink-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"><Icon name="close" /></button>}
+    {onDismiss && <button type="button" aria-label="Dismiss alert" onClick={onDismiss} className="-mr-2 -mt-2 grid size-10 shrink-0 place-items-center rounded-pill text-ink-muted hover:bg-hover hover:text-ink focus-visible:focus-ring motion-reduce:transition-none"><Icon name="close" /></button>}
   </section>
 }

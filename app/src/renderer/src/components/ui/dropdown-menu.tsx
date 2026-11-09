@@ -29,7 +29,7 @@ function DropdownMenuGroup(props: React.ComponentProps<typeof DropdownMenuPrimit
 }
 
 function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label>) {
-  return <DropdownMenuPrimitive.Label className={cn('px-3 pb-1 pt-2 text-overline font-semibold tracking-widest text-ink-muted uppercase', className)} {...props} />
+  return <DropdownMenuPrimitive.Label className={cn('px-3 pb-1 pt-2 text-overline font-semibold text-ink-muted uppercase', className)} {...props} />
 }
 
 function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item>) {

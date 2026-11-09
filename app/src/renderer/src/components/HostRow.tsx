@@ -33,7 +33,7 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
       <p className="m-0 text-label font-semibold text-ink" id={`host-${index}-label`}>{hostName}</p>
       {actions && <Menu label={`More actions for ${hostName}`} triggerIcon="more" triggerLabel={`More actions for ${hostName}`} align="end" items={actions} />}
     </div>
-    <div className="grid grid-cols-2 gap-4 @max-host:grid-cols-1">
+    <div className="grid grid-cols-2 gap-4 host-narrow:grid-cols-1">
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1"><Select label="Voice" value={voiceId} onChange={event => onVoiceChange(event.target.value)} options={voiceOptions} /></div>
         <div className="grid h-control-xl place-items-center">
