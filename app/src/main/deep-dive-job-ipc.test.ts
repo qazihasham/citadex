@@ -11,7 +11,7 @@ import { createWorkspace } from './workspace'
 import { jobsChannels } from '../shared/jobs'
 import { createLineUp } from './line-up'
 
-test('starts a Deep Dive job with valid Notebook Sources and fails at the placeholder stage', async () => {
+test('starts a Deep Dive job with valid Notebook Sources, writes the script and reaches the grounding placeholder', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-'))
   writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
     { id: 'theo', name: 'Theo', description: 'Friendly and relaxed' },
@@ -33,7 +33,9 @@ test('starts a Deep Dive job with valid Notebook Sources and fails at the placeh
   const deepDiveJobType = createDeepDiveJobType({ database, scheduler, retrieve: async () => [], engine: {
     id: 'fake-llm', device: 'gpu', isRunning: () => true, start: async () => {}, stop: async () => {},
     countChatTokens: async () => 100,
-    chat: async () => ({ json: { claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] },
+    chat: async request => ({ json: request.response_format?.json_schema.name === 'claim_ledger'
+      ? { claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] }
+      : { turns: [{ slot: 1, units: [{ kind: 'connective', text: Array.from({ length: 500 }, () => 'word').join(' '), claimIds: [] }] }] },
       responseText: '', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }),
   } })
   const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [deepDiveJobType] })
@@ -56,10 +58,11 @@ test('starts a Deep Dive job with valid Notebook Sources and fails at the placeh
     } })
     await jobs.idle()
     expect(handlers.get(jobsChannels.list)!({}, notebook.id)).toMatchObject([{
-      id: queued.id, state: 'failed', error: 'Deep Dive script writing is not built yet.',
+      id: queued.id, state: 'failed', error: 'Deep Dive grounding is not built yet.',
       stages: [
         { name: 'ledger', step: 'Reading your Sources', state: 'done', progress: 1 },
-        { name: 'script', step: 'Writing the script', state: 'failed', error: 'Deep Dive script writing is not built yet.' },
+        { name: 'script', step: 'Writing the script', state: 'done', progress: 1 },
+        { name: 'grounding', step: 'Checking the script', state: 'failed', error: 'Deep Dive grounding is not built yet.' },
       ],
     }])
 

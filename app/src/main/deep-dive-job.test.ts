@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -10,6 +10,7 @@ import { createJobs, type StageContext } from './jobs'
 import { createWorkspace } from './workspace'
 import type { DeepDiveInput } from '../shared/deep-dive'
 import type { Retriever } from './retrieval'
+import type { Unit } from './grounding'
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -47,6 +48,177 @@ function addPassage(database: AppDatabase, sourceId: string, id: string, text: s
   database.run(`INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, 'page', ?, ?)`, id, sourceId, number, text)
 }
 
+function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
+  const setupResult = setup()
+  const input = { minutes, sourceIds: ['selected'], lineUp: { hosts: [
+    { slot: 1 as const, voiceId: 'v1', voiceName: 'Ada', roleId: 'r1', roleName: 'Lead', roleInstructions: 'Explain clearly.' },
+    { slot: 3 as const, voiceId: 'v3', voiceName: 'Sam', roleId: 'r3', roleName: 'Skeptic', roleInstructions: 'Ask careful questions.' },
+  ] } }
+  const claims = Array.from({ length: 15 }, (_, index) => ({
+    id: `c${index + 1}`, sourceId: 'selected', sourceTitle: 'Source selected',
+    location: { type: 'page', number: index + 1 }, passageText: `Finding ${index + 1} is supported.`,
+    quote: `Finding ${index + 1}`, claim: `Finding ${index + 1} is supported.`,
+  }))
+  const ledgerPath = join(setupResult.directory, 'ledger.json')
+  writeFileSync(ledgerPath, JSON.stringify({ claims }))
+  setupResult.ctx.input = input
+  setupResult.ctx.outputPaths = [ledgerPath]
+  return { ...setupResult, input, claims }
+}
+
+function section(words: number, text = 'word') {
+  return { turns: [{ slot: 1, units: [{ kind: 'connective', text: Array.from({ length: words }, () => text).join(' '), claimIds: [] }] }] }
+}
+
+test('script Units cite ledger claims, drop unknown ids and keep only the last three turns for continuity', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  const first = { turns: [
+    { slot: 3, units: [
+      { kind: 'factual', text: section(93, 'finding').turns[0].units[0].text, claimIds: ['c1', 'missing', 'c2'] },
+      { kind: 'connective', text: 'Interesting, Ada.', claimIds: [] },
+    ] },
+    section(95, 'second').turns[0], section(95, 'third').turns[0], section(90, 'fourth').turns[0],
+  ] }
+  vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(section(375, 'last')))
+
+  const result = await type.stages[1].run(ctx)
+  const { turns } = ('json' in result ? result.json : null) as { turns: { slot: number; voiceName: string; units: Unit[] }[] }
+
+  expect(turns[0]).toEqual({ slot: 3, voiceName: 'Sam', units: [
+    { id: expect.any(String), kind: 'factual', text: first.turns[0].units[0].text, citations: [
+      { sourceId: 'selected', passage: { page: 1, text: 'Finding 1 is supported.' }, quote: 'Finding 1' },
+      { sourceId: 'selected', passage: { page: 2, text: 'Finding 2 is supported.' }, quote: 'Finding 2' },
+    ] },
+    { id: expect.any(String), kind: 'connective', text: 'Interesting, Ada.', citations: [] },
+  ] })
+  expect(turns[1].voiceName).toBe('Ada')
+  const ids = turns.flatMap(turn => turn.units.map(unit => unit.id))
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(ids.every(id => id.length > 0)).toBe(true)
+  const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => request.messages[0].content)
+  const assigned = prompts.map(prompt => JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[])
+  expect(assigned.map(claims => claims.map(claim => claim.id))).toEqual([
+    ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'], ['c8', 'c9', 'c10', 'c11', 'c12', 'c13', 'c14', 'c15'],
+  ])
+  expect(JSON.parse(prompts[0].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual([])
+  expect(JSON.parse(prompts[1].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(first.turns.slice(1))
+})
+
+test.each([
+  [375, 263, 0, 375], [375, 487, 0, 375],
+  [375, 262, 1, 375], [375, 488, 1, 375], [1000, 100, 1, 1],
+])('checks spoken length (%i + %i words), retries the last section %i times and then accepts', async (firstWords, lastWords, retries, adjusted) => {
+  const { type, ctx, engine } = scriptSetup()
+  const first = section(firstWords, 'first')
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply(first))
+    .mockResolvedValueOnce(reply(section(lastWords, 'last')))
+    .mockResolvedValueOnce(reply(section(1, 'replacement')))
+
+  const result = await type.stages[1].run(ctx)
+
+  expect(engine.chat).toHaveBeenCalledTimes(2 + retries)
+  const { turns } = ('json' in result ? result.json : null) as { turns: { units: Unit[] }[] }
+  expect(turns).toHaveLength(2)
+  expect(turns[0].units[0].text).toBe(first.turns[0].units[0].text)
+  if (retries) {
+    expect(turns[1].units[0].text).toBe('replacement')
+    const prompt = vi.mocked(engine.chat).mock.calls[2][0].messages[0].content
+    expect(prompt).toContain(`targeting ${adjusted} spoken words`)
+    expect(prompt).toContain('section 2 of 2')
+    expect(prompt).toContain('closes warmly')
+    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(first.turns)
+  }
+})
+
+test.each([
+  undefined, null, { turns: null }, { turns: [null] },
+  { turns: [{ slot: 1, units: null }] },
+  { turns: [{ slot: 1, units: [null] }] },
+  { turns: [{ slot: 1, units: [{ kind: 'other', text: 'Hello.', claimIds: [] }] }] },
+  { turns: [{ slot: 1, units: [{ kind: 'connective', text: 15, claimIds: [] }] }] },
+  { turns: [{ slot: 1, units: [{ kind: 'factual', text: 'A finding.', claimIds: null }] }] },
+  { turns: [{ slot: 1, units: [{ kind: 'factual', text: 'A finding.', claimIds: [1] }] }] },
+  ...[0, 2, 5, 1.5, '1'].map(slot => ({ turns: [{ slot, units: [] }] })),
+])('rejects malformed script Units and slots outside the Line-up (%#)', async json => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat).mockResolvedValue(reply(json))
+
+  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script returned invalid turns')
+  expect(engine.chat).toHaveBeenCalledTimes(1)
+})
+
+test.each([1, 2, 3])('guards the 8192-token context on script call %i, including the length retry', async blockedCall => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat).mockResolvedValue(reply(section(1)))
+  let calls = 0
+  vi.mocked(engine.countChatTokens).mockImplementation(async () => ++calls === blockedCall ? 6145 : 6144)
+
+  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script section exceeds the 8192-token context')
+  expect(engine.countChatTokens).toHaveBeenCalledTimes(blockedCall)
+  expect(engine.chat).toHaveBeenCalledTimes(blockedCall - 1)
+  for (const [index, [request]] of vi.mocked(engine.chat).mock.calls.entries()) {
+    expect(vi.mocked(engine.countChatTokens).mock.calls[index][0]).toEqual(request)
+  }
+})
+
+test.each([1, 2, 3])('rejects a truncated script response on call %i, including the length retry', async truncatedCall => {
+  const { type, ctx, engine } = scriptSetup()
+  let calls = 0
+  vi.mocked(engine.chat).mockImplementation(async () => ({ ...reply(section(1)), finishReason: ++calls === truncatedCall ? 'length' : 'stop' }))
+
+  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script response was truncated')
+  expect(engine.chat).toHaveBeenCalledTimes(truncatedCall)
+})
+
+test.each(['token counting', 'last response'])('aborting during %s stops script generation', async phase => {
+  const { type, ctx, engine, controller } = scriptSetup()
+  if (phase === 'token counting') {
+    vi.mocked(engine.countChatTokens).mockImplementation(async () => { controller.abort(); return 3500 })
+  }
+  let calls = 0
+  vi.mocked(engine.chat).mockImplementation(async () => {
+    if (++calls === 2) controller.abort()
+    return reply(section(375))
+  })
+
+  await expect(type.stages[1].run(ctx)).rejects.toThrow(/abort/i)
+  expect(engine.chat).toHaveBeenCalledTimes(phase === 'token counting' ? 0 : 2)
+})
+
+test.each([[5, 2, 375], [10, 3, 500], [30, 8, 563]] as const)(
+  'writes %i minutes in %i sections with grounding rules before every Host Role', async (minutes, calls, words) => {
+    const { type, ctx, engine, input } = scriptSetup(minutes)
+    vi.mocked(engine.chat).mockResolvedValue(reply(section(words)))
+
+    await type.stages[1].run(ctx)
+
+    expect(engine.chat).toHaveBeenCalledTimes(calls)
+    for (const [request] of vi.mocked(engine.chat).mock.calls) {
+      const prompt = request.messages.map(message => message.content).join('\n')
+      expect(prompt).toContain('Factual Units state only what their claims say and list those claim ids.')
+      expect(prompt).toContain('Connective Units (reactions, questions, transitions) carry no facts and no claim ids.')
+      for (const host of input.lineUp.hosts) {
+        expect(prompt).toContain(`Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`)
+        expect(prompt.indexOf('Factual Units')).toBeLessThan(prompt.indexOf(host.roleInstructions))
+        expect(prompt.indexOf('Connective Units')).toBeLessThan(prompt.indexOf(host.roleInstructions))
+      }
+      expect(prompt).toContain('Voice name')
+      expect(prompt).toContain('natural, lively conversation with short reactions and questions')
+      expect(request).toMatchObject({ temperature: 0.7, max_tokens: 2048,
+        response_format: { type: 'json_schema', json_schema: { strict: true, schema: {
+          required: ['turns'], properties: { turns: { items: { required: ['slot', 'units'], properties: {
+            units: { items: { required: ['kind', 'text', 'claimIds'] } },
+          } } } },
+        } } },
+      })
+    }
+    expect(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content).toContain('Welcome to Citadex')
+    expect(vi.mocked(engine.chat).mock.calls.at(-1)![0].messages[0].content).toContain('closes warmly')
+    expect(ctx.reportProgress).toHaveBeenLastCalledWith(1, 'Writing the script')
+  },
+)
+
 test('the ledger returns self-contained claims with Source details and the original matched quote', async () => {
   const { database, type, ctx, engine } = setup()
   addSource(database, 'selected')
@@ -58,6 +230,7 @@ test('the ledger returns self-contained claims with Source details and the origi
   expect(type.type).toBe('deep-dive')
   expect(type.stages.map(({ name, step }) => ({ name, step }))).toEqual([
     { name: 'ledger', step: 'Reading your Sources' }, { name: 'script', step: 'Writing the script' },
+    { name: 'grounding', step: 'Checking the script' },
   ])
   expect(await type.stages[0].run(ctx)).toEqual({ json: { claims: [{
     id: 'c1', sourceId: 'selected', sourceTitle: 'Source selected', location: { type: 'page', number: 3 },
@@ -198,31 +371,42 @@ test('rejects a passage larger than 14,000 characters rather than splitting or s
   expect(engine.chat).not.toHaveBeenCalled()
 })
 
-test('retrying after the ledger is saved resumes at script without another ledger LLM call', async () => {
-  const { directory, database, scheduler, type, input, engine } = setup()
+test('retrying after the script is saved resumes at grounding without another LLM call', async () => {
+  const { directory, database, scheduler, type, input, engine } = scriptSetup()
   const notebook = createWorkspace(database).create('Research')
   addSource(database, 'selected')
   addPassage(database, 'selected', 'passage', 'The rate was 15%.')
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] }))
+    .mockResolvedValue(reply(section(375)))
   const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [type] })
   cleanups.push(() => jobs.stop())
   const job = jobs.enqueue({ notebookId: notebook.id, type: 'deep-dive', title: 'Deep Dive', input })
   await jobs.idle()
   const failed = jobs.list(notebook.id)[0]
-  expect(failed).toMatchObject({ id: job.id, state: 'failed', currentStage: 'script', error: 'Deep Dive script writing is not built yet.', stages: [
-    { name: 'ledger', state: 'done', progress: 1 }, { name: 'script', state: 'failed' },
+  expect(failed).toMatchObject({ id: job.id, state: 'failed', currentStage: 'grounding', error: 'Deep Dive grounding is not built yet.', stages: [
+    { name: 'ledger', state: 'done', progress: 1 }, { name: 'script', state: 'done', progress: 1 }, { name: 'grounding', state: 'failed' },
   ] })
   const path = failed.stages[0].outputPath!
   const saved = readFileSync(path, 'utf8')
   expect(JSON.parse(saved)).toMatchObject({ claims: [{ id: 'c1', sourceId: 'selected', claim: 'The rate was 15%.' }] })
+  const scriptPath = failed.stages[1].outputPath!
+  const savedScript = readFileSync(scriptPath, 'utf8')
+  expect(JSON.parse(savedScript)).toMatchObject({ turns: [
+    { slot: 1, voiceName: 'Ada', units: [{ id: expect.any(String), kind: 'connective', citations: [] }] },
+    { slot: 1, voiceName: 'Ada', units: [{ id: expect.any(String), kind: 'connective', citations: [] }] },
+  ] })
 
   jobs.retry(job.id)
   await jobs.idle()
 
-  expect(jobs.list(notebook.id)[0]).toMatchObject({ state: 'failed', currentStage: 'script', stages: [
-    { name: 'ledger', state: 'done', outputPath: path }, { name: 'script', state: 'failed', error: 'Deep Dive script writing is not built yet.' },
+  expect(jobs.list(notebook.id)[0]).toMatchObject({ state: 'failed', currentStage: 'grounding', stages: [
+    { name: 'ledger', state: 'done', outputPath: path }, { name: 'script', state: 'done', outputPath: scriptPath },
+    { name: 'grounding', state: 'failed', error: 'Deep Dive grounding is not built yet.' },
   ] })
   expect(readFileSync(path, 'utf8')).toBe(saved)
-  expect(engine.chat).toHaveBeenCalledTimes(1)
+  expect(readFileSync(scriptPath, 'utf8')).toBe(savedScript)
+  expect(engine.chat).toHaveBeenCalledTimes(3)
 })
 
 test('keeps matching claims while dropping unmatched and unknown passage quotes', async () => {

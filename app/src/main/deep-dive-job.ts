@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import type { JobType } from './jobs'
 import type { AppDatabase } from './database'
 import type { Engine, EngineScheduler } from './engine-scheduler'
@@ -28,6 +30,55 @@ interface LedgerPassage {
   text: string
   location_type: LedgerClaim['location']['type']
   location_number: number
+}
+
+type DeepDiveJobInput = Omit<DeepDiveInput, 'lineUp'> & {
+  lineUp: { hosts: (DeepDiveInput['lineUp']['hosts'][number] & {
+    voiceName: string; roleName: string; roleInstructions: string
+  })[] }
+}
+
+interface DraftTurn {
+  slot: number
+  units: { kind: 'factual' | 'connective'; text: string; claimIds: string[] }[]
+}
+
+function spokenWords(turns: DraftTurn[]): number {
+  return turns.reduce((total, turn) => total + turn.units.reduce((words, unit) => words + (unit.text.match(/\S+/g)?.length ?? 0), 0), 0)
+}
+
+function parseTurns(value: unknown, hosts: DeepDiveJobInput['lineUp']['hosts']): DraftTurn[] {
+  if (!value || typeof value !== 'object' || !('turns' in value) || !Array.isArray(value.turns)) {
+    throw new Error('Deep Dive script returned invalid turns')
+  }
+  for (const turn of value.turns) {
+    if (!turn || !Number.isInteger(turn.slot) || !hosts.some(host => host.slot === turn.slot) || !Array.isArray(turn.units)) {
+      throw new Error('Deep Dive script returned invalid turns')
+    }
+    for (const unit of turn.units) {
+      if (!unit || !['factual', 'connective'].includes(unit.kind) || typeof unit.text !== 'string' || !Array.isArray(unit.claimIds)
+        || unit.claimIds.some((id: unknown) => typeof id !== 'string')) {
+        throw new Error('Deep Dive script returned invalid turns')
+      }
+    }
+  }
+  return value.turns as DraftTurn[]
+}
+
+const scriptSchema = {
+  type: 'object', additionalProperties: false, required: ['turns'], properties: {
+    turns: { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['slot', 'units'], properties: {
+        slot: { type: 'integer' },
+        units: { type: 'array', items: {
+          type: 'object', additionalProperties: false, required: ['kind', 'text', 'claimIds'], properties: {
+            kind: { type: 'string', enum: ['factual', 'connective'] }, text: { type: 'string' },
+            claimIds: { type: 'array', items: { type: 'string' } },
+          },
+        } },
+      },
+    } },
+  },
 }
 
 const ledgerSchema = {
@@ -123,7 +174,64 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
       },
     }, {
       name: 'script', step: 'Writing the script',
-      run: async () => { throw new Error('Deep Dive script writing is not built yet.') },
+      run: async ctx => {
+        ctx.signal.throwIfAborted()
+        const input = ctx.input as DeepDiveJobInput
+        const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
+        const target = input.minutes * 150
+        const sectionCount = Math.ceil(target / 600)
+        const sections: DraftTurn[][] = []
+        const writeSection = async (index: number, words: number): Promise<DraftTurn[]> => {
+          ctx.signal.throwIfAborted()
+          const assigned = claims.slice(Math.floor(index * claims.length / sectionCount), Math.floor((index + 1) * claims.length / sectionCount))
+          const request: LlamaChatRequest = {
+            messages: [{ role: 'user', content: [
+              'Factual Units state only what their claims say and list those claim ids.',
+              'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
+              ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
+              "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",
+              index === 0 ? 'The first section opens with a short welcome: Welcome to Citadex…' : '',
+              index === sectionCount - 1 ? 'The last section closes warmly.' : '',
+              `Write section ${index + 1} of ${sectionCount}, targeting ${words} spoken words. Return turns for the Line-up as Units.`,
+              `Claims:\n${JSON.stringify(assigned.map(({ id, claim }) => ({ id, claim })))}`,
+              `Previous turns (continuity only, not evidence):\n${JSON.stringify(sections[index - 1]?.slice(-3) ?? [])}`,
+            ].filter(Boolean).join('\n\n') }],
+            temperature: 0.7, max_tokens: 2048,
+            response_format: { type: 'json_schema', json_schema: { name: 'deep_dive_script', strict: true, schema: scriptSchema } },
+          }
+          const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
+            ctx.signal.throwIfAborted()
+            const promptTokens = await engine.countChatTokens(request)
+            ctx.signal.throwIfAborted()
+            if (promptTokens + request.max_tokens! > 8192) throw new Error('Deep Dive script section exceeds the 8192-token context')
+            return engine.chat(request)
+          } })
+          ctx.signal.throwIfAborted()
+          if (response.finishReason === 'length') throw new Error('Deep Dive script response was truncated')
+          return parseTurns(response.json, input.lineUp.hosts)
+        }
+        for (let index = 0; index < sectionCount; index++) {
+          sections.push(await writeSection(index, Math.round(target / sectionCount)))
+          ctx.reportProgress((index + 1) / sectionCount, 'Writing the script')
+        }
+        const words = spokenWords(sections.flat())
+        if (words < target * 0.85 || words > target * 1.15) {
+          sections[sectionCount - 1] = await writeSection(sectionCount - 1, Math.max(1, target - spokenWords(sections.slice(0, -1).flat())))
+        }
+        return { json: { turns: sections.flat().map(turn => ({
+          slot: turn.slot, voiceName: input.lineUp.hosts.find(host => host.slot === turn.slot)!.voiceName,
+          units: turn.units.map(unit => ({
+            id: randomUUID(), kind: unit.kind, text: unit.text,
+            citations: unit.claimIds.flatMap(id => {
+              const claim = claims.find(claim => claim.id === id)
+              return claim ? [{ sourceId: claim.sourceId, passage: { page: claim.location.number, text: claim.passageText }, quote: claim.quote }] : []
+            }),
+          })),
+        })) } }
+      },
+    }, {
+      name: 'grounding', step: 'Checking the script',
+      run: async () => { throw new Error('Deep Dive grounding is not built yet.') },
     }],
   }
 }
