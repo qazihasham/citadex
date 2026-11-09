@@ -1,15 +1,79 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { openDatabase } from './database'
 import { createLibrary } from './library'
 import type { SourceImportOutcome, SourceStateChange } from '../shared/citadex'
 import { createWorkspace } from './workspace'
 
+vi.mock('node:fs', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, readFileSync: vi.fn(actual.readFileSync), statSync: vi.fn(actual.statSync) }
+})
+
 const directories: string[] = []
-afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
+afterEach(() => { vi.restoreAllMocks(); for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
 function temporaryDirectory() { const path = mkdtempSync(join(tmpdir(), 'citadex-library-')); directories.push(path); return path }
+
+test('Notebook listing hashes only after size or mtime changes and accepts unchanged content', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'study.pdf')
+    writeFileSync(file, 'saved bytes')
+    const library = createLibrary(db, { workspace, storageRoot: join(root, 'storage'),
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [] }) } },
+    })
+    const added = (await library.import(notebook.id, [file], { notebookOnly: true }))[0].source!
+    const reads = vi.spyOn(fs, 'readFileSync')
+    reads.mockClear()
+    expect(library.listNotebookSources(notebook.id)[0].changedOnDisk).toBe(false)
+    expect(reads).not.toHaveBeenCalled()
+
+    const touchedTime = new Date('2030-01-01T12:00:00Z')
+    utimesSync(file, touchedTime, touchedTime)
+    const touched = statSync(file)
+    expect(library.listNotebookSources(notebook.id)[0]).toMatchObject({ changedOnDisk: false, fileSize: touched.size, modifiedTime: touched.mtimeMs })
+    expect(reads).toHaveBeenCalledOnce()
+    reads.mockClear()
+    expect(library.listNotebookSources(notebook.id)[0].changedOnDisk).toBe(false)
+    expect(reads).not.toHaveBeenCalled()
+
+    const stats = vi.spyOn(fs, 'statSync')
+    stats.mockClear()
+    library.rename(added.id, 'Study renamed')
+    library.sourceMediaPath(added.id)
+    expect(stats).not.toHaveBeenCalled()
+    expect(reads).not.toHaveBeenCalled()
+  } finally { db.close() }
+})
+
+test('Notebook listing distinguishes a missing file from changed content and keeps its saved Source Ready', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'missing.pdf')
+    writeFileSync(file, 'saved bytes')
+    const library = createLibrary(db, { workspace, storageRoot: join(root, 'storage'),
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [] }) } },
+    })
+    const added = (await library.import(notebook.id, [file], { notebookOnly: true }))[0].source!
+    rmSync(file)
+
+    expect(library.listNotebookSources(notebook.id)[0]).toMatchObject({ missingOnDisk: true, changedOnDisk: false, state: 'ready' })
+    expect(library.rename(added.id, 'Still usable')).toMatchObject({ missingOnDisk: true, changedOnDisk: false })
+    writeFileSync(file, 'different bytes')
+    expect(library.listNotebookSources(notebook.id)[0]).toMatchObject({ missingOnDisk: false, changedOnDisk: true })
+    writeFileSync(file, 'saved bytes')
+    expect(library.listNotebookSources(notebook.id)[0]).toMatchObject({ missingOnDisk: false, changedOnDisk: false })
+  } finally { db.close() }
+})
 
 test('intake returns copy outcomes before reading finishes and events identify every linked Notebook', async () => {
   const root = temporaryDirectory()
@@ -96,6 +160,119 @@ test('imports supported files unchanged, skips other types and deduplicates by c
     expect(duplicate[0]).toMatchObject({ outcome: 'duplicate', message: 'Already in your Library · added to this Notebook' })
     expect(library.listNotebookSources(second.id)).toHaveLength(1)
     expect(activityCount).toBe(2)
+  } finally { db.close() }
+})
+
+test('keeps Notebook-only Sources at their original path, checks their fingerprint, and re-reads changed files', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    const notebook = workspace.create('Research')
+    const original = join(root, 'outside-library.pdf')
+    writeFileSync(original, 'first version')
+    let parsedText = 'saved passage'
+    let reads = 0
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: (() => { let n = 0; return () => `source-${++n}` })(),
+      parser: { readBatch: async (items, onResult) => { reads++; for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: parsedText }] }) } },
+    })
+
+    const imported = await library.import(notebook.id, [original], { notebookOnly: true })
+
+    expect(imported[0]).toMatchObject({ outcome: 'added', source: { notebookOnly: true, storedPath: original, changedOnDisk: false } })
+    expect(db.get('SELECT sha256, file_size, modified_time FROM sources WHERE id = ?', imported[0].source!.id)).toMatchObject({ sha256: expect.any(String), file_size: 13, modified_time: expect.any(Number) })
+    expect(readFileSync(original, 'utf8')).toBe('first version')
+    expect(readFileSync(imported[0].source!.storedPath, 'utf8')).toBe('first version')
+    expect(db.get('SELECT text FROM passages WHERE source_id = ?', imported[0].source!.id)).toEqual({ text: 'saved passage' })
+    writeFileSync(original, 'changed version')
+    expect(library.listNotebookSources(notebook.id)[0].changedOnDisk).toBe(true)
+    parsedText = 're-read passage'
+    await library.reread(imported[0].source!.id)
+    expect(reads).toBe(2)
+    expect(library.listNotebookSources(notebook.id)[0].changedOnDisk).toBe(false)
+    expect(db.get('SELECT text FROM passages WHERE source_id = ?', imported[0].source!.id)).toEqual({ text: 're-read passage' })
+    expect(readFileSync(original, 'utf8')).toBe('changed version')
+  } finally { db.close() }
+})
+
+test('locates a matching file, restores Notebook-only Sources from Trash, and deletes their rows when the Notebook is purged', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    const notebook = workspace.create('Research')
+    const original = join(root, 'original.pdf')
+    const relocated = join(root, 'relocated.pdf')
+    writeFileSync(original, 'saved source bytes')
+    writeFileSync(relocated, 'saved source bytes')
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: () => 'private-source',
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'Saved evidence' }] }) } },
+    })
+    const added = (await library.import(notebook.id, [original], { notebookOnly: true }))[0].source!
+    expect(() => library.locate(added.id, join(root, 'not-a-match.pdf'))).toThrow()
+    expect(library.locate(added.id, relocated)).toMatchObject({ storedPath: relocated, changedOnDisk: false })
+
+    library.removeFromNotebook(notebook.id, added.id)
+    expect(workspace.trash().map(item => item.id)).toContain(added.id)
+    workspace.restoreTrashItem(added.id)
+    expect(library.listNotebookSources(notebook.id).map(source => source.id)).toContain(added.id)
+    library.removeFromNotebook(notebook.id, added.id)
+    workspace.deleteNotebook(notebook.id)
+    workspace.deleteForever(notebook.id)
+    expect(db.get('SELECT id FROM sources WHERE id = ?', added.id)).toBeUndefined()
+    expect(db.get('SELECT id FROM passages WHERE source_id = ?', added.id)).toBeUndefined()
+    expect(workspace.trash().map(item => item.id)).not.toContain(added.id)
+    expect(readFileSync(original, 'utf8')).toBe('saved source bytes')
+    expect(readFileSync(relocated, 'utf8')).toBe('saved source bytes')
+  } finally { db.close() }
+})
+
+test('Notebook-only Sources stay out of Library search, join identical Library Sources, and move to Trash on removal', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    let id = 0
+    const workspace = createWorkspace(db, () => `n-${++id}`)
+    const notebook = workspace.create('Research')
+    const otherNotebook = workspace.create('Other')
+    const libraryFile = join(root, 'library.pdf')
+    const notebookFile = join(root, 'notebook-only.pdf')
+    writeFileSync(libraryFile, 'same bytes')
+    writeFileSync(notebookFile, 'notebook bytes')
+    const indexed: string[] = []
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: () => `s-${++id}`,
+      parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, { parserTitle: 'Matching title', propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'Notebook private passage' }] }) } },
+      retriever: { indexSource: async sourceId => { indexed.push(sourceId) } },
+    })
+    const librarySource = (await library.import(notebook.id, [libraryFile]))[0].source!
+    const privateSource = (await library.import(otherNotebook.id, [notebookFile], { notebookOnly: true }))[0].source!
+
+    expect(library.searchLibrary(notebook.id, 'Matching')).toEqual([])
+    expect(library.listNotebookSources(notebook.id).map(source => source.id)).toEqual([librarySource.id])
+    expect(library.listNotebookSources(otherNotebook.id).map(source => source.id)).toEqual([privateSource.id])
+    expect(indexed).toContain(privateSource.id)
+
+    const same = join(root, 'same.pdf')
+    writeFileSync(same, 'same bytes')
+    const duplicate = await library.import(otherNotebook.id, [same], { notebookOnly: true })
+    expect(duplicate[0]).toMatchObject({ outcome: 'duplicate', source: { id: librarySource.id, notebookOnly: false } })
+    expect(readFileSync(notebookFile, 'utf8')).toBe('notebook bytes')
+
+    const privateDuplicatePath = join(root, 'private-duplicate.pdf')
+    writeFileSync(privateDuplicatePath, 'another private file')
+    const convertible = (await library.import(otherNotebook.id, [privateDuplicatePath], { notebookOnly: true }))[0].source!
+    const originalBytes = readFileSync(privateDuplicatePath, 'utf8')
+    const converted = library.addToLibrary(convertible.id)
+    expect(converted).toMatchObject({ notebookOnly: false, state: 'ready' })
+    expect(readFileSync(converted.storedPath, 'utf8')).toBe(originalBytes)
+    expect(readFileSync(privateDuplicatePath, 'utf8')).toBe(originalBytes)
+
+    library.removeFromNotebook(otherNotebook.id, privateSource.id)
+    expect(workspace.trash()).toContainEqual(expect.objectContaining({ id: privateSource.id, kind: 'Source', parentNotebookId: otherNotebook.id }))
+    expect(readFileSync(notebookFile, 'utf8')).toBe('notebook bytes')
   } finally { db.close() }
 })
 

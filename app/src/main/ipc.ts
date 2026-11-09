@@ -26,9 +26,10 @@ export function registerChatHandlers(ipcMain: IpcMainLike, chat: ChatPipeline): 
 }
 
 export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, dialogs: LibraryFileDialogs, directories: DirectoryReader): void {
-  ipcMain.handle(libraryChannels.import, (_event, notebookId, filePaths) => {
-    if (typeof notebookId !== 'string' || !Array.isArray(filePaths) || filePaths.some(path => typeof path !== 'string')) throw new TypeError('Notebook id and file paths must be strings')
-    return library.intake(notebookId, filePaths)
+  ipcMain.handle(libraryChannels.import, (_event, notebookId, filePaths, options) => {
+    if (typeof notebookId !== 'string' || !Array.isArray(filePaths) || filePaths.some(path => typeof path !== 'string')
+      || (options !== undefined && (typeof options !== 'object' || options === null || Array.isArray(options) || ('notebookOnly' in options && typeof options.notebookOnly !== 'boolean')))) throw new TypeError('Notebook id, file paths and import options are invalid')
+    return library.intake(notebookId, filePaths, options as { notebookOnly?: boolean } | undefined)
   })
   ipcMain.handle(libraryChannels.listNotebookSources, (_event, notebookId) => {
     if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string')
@@ -53,6 +54,18 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
   ipcMain.handle(libraryChannels.retry, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
     return library.retry(sourceId)
+  })
+  ipcMain.handle(libraryChannels.reread, (_event, sourceId) => {
+    if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
+    return library.reread(sourceId)
+  })
+  ipcMain.handle(libraryChannels.locate, (_event, sourceId, filePath, allowChanged) => {
+    if (typeof sourceId !== 'string' || typeof filePath !== 'string' || (allowChanged !== undefined && typeof allowChanged !== 'boolean')) throw new TypeError('Source id, file path and change choice are invalid')
+    return library.locate(sourceId, filePath, allowChanged as boolean | undefined)
+  })
+  ipcMain.handle(libraryChannels.addToLibrary, (_event, sourceId) => {
+    if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
+    return library.addToLibrary(sourceId)
   })
   ipcMain.handle(libraryChannels.viewerSource, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')

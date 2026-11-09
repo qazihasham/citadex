@@ -23,6 +23,9 @@ let searchLibrary: ReturnType<typeof vi.fn>
 let addToNotebook: ReturnType<typeof vi.fn>
 let renameSource: ReturnType<typeof vi.fn>
 let removeFromNotebook: ReturnType<typeof vi.fn>
+let rereadSource: ReturnType<typeof vi.fn>
+let locateSource: ReturnType<typeof vi.fn>
+let addSourceToLibrary: ReturnType<typeof vi.fn>
 let viewerResult: unknown
 let progressListener: ((event: { chatId: string; type: string; count?: number; message?: string }) => void) | undefined
 let askChat: ReturnType<typeof vi.fn>
@@ -55,13 +58,16 @@ beforeEach(() => {
   addToNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = [...selectedSources, sourceId]; return source({ id: sourceId, title: 'Added Source' }) })
   renameSource = vi.fn(async (sourceId: string, title: string) => source({ id: sourceId, userTitle: title || null, title: title || 'Methods' }))
   removeFromNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = selectedSources.filter(id => id !== sourceId) })
+  rereadSource = vi.fn(async (id: string) => notebookSources.find(item => item.id === id)!)
+  locateSource = vi.fn(async (id: string) => notebookSources.find(item => item.id === id)!)
+  addSourceToLibrary = vi.fn(async (id: string) => source({ id, notebookOnly: false }))
   progressListener = undefined
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   vi.stubGlobal('citadex', { library: {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
     viewerSource,
-    searchLibrary, addToNotebook, rename: renameSource, removeFromNotebook,
+    searchLibrary, addToNotebook, rename: renameSource, removeFromNotebook, reread: rereadSource, locate: locateSource, addToLibrary: addSourceToLibrary,
     listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
     onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
   }, chat: {
@@ -193,7 +199,7 @@ test('shows the Sources, resizable Chats and Studio panels with the latest Chat 
   expect(screen.getByRole('button', { name: 'Back to Home' })).toBeDefined()
 })
 
-const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', ...overrides })
+const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, missingOnDisk: false, created: '2026-03-18T12:00:00.000Z', ...overrides })
 
 test('Search your Library adds a matching Source to this Notebook', async () => {
   const user = userEvent.setup()
@@ -217,6 +223,98 @@ test('Search your Library adds a matching Source to this Notebook', async () => 
   await user.click(within(dialog).getByRole('button', { name: 'Close' }))
   expect(await screen.findByRole('group', { name: 'Methods in learning' })).toBeDefined()
   expect(await screen.findByText('Added to this Notebook')).toBeDefined()
+})
+
+test('Add sources can keep a file Notebook-only and shows its mark and changed status with Re-read', async () => {
+  const user = userEvent.setup()
+  notebookSources = []
+  const privateSource = source({ notebookOnly: true, storedPath: 'D:/papers/Methods.pdf', changedOnDisk: true })
+  libraryImport.mockResolvedValue([{ outcome: 'added', source: privateSource }])
+  rereadSource.mockResolvedValue({ ...privateSource, changedOnDisk: false })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  await user.click(within(screen.getByRole('region', { name: 'Sources' })).getAllByRole('button', { name: 'Add sources' })[0])
+  const sheet = screen.getByRole('dialog', { name: 'Add sources' })
+  await user.click(within(sheet).getByRole('checkbox', { name: "Keep in this Notebook only (don't add to the Library)" }))
+  await user.click(within(sheet).getByRole('button', { name: 'Browse files' }))
+
+  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/papers/selected.pdf'], { notebookOnly: true }))
+  await user.click(within(sheet).getByRole('button', { name: 'Done' }))
+  const row = await screen.findByRole('group', { name: 'Methods' })
+  expect(within(row).getByRole('img', { name: 'Notebook-only · read from D:/papers/Methods.pdf, not in your Library' })).toBeDefined()
+  expect(within(row).getByText('Changed on disk')).toBeDefined()
+  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Re-read' }))
+  await waitFor(() => expect(rereadSource).toHaveBeenCalledWith('source-1'))
+  expect(await screen.findByText('Source re-read')).toBeDefined()
+  await user.click(within(screen.getByRole('group', { name: 'Methods' })).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Add to Library' }))
+  await waitFor(() => expect(addSourceToLibrary).toHaveBeenCalledWith('source-1'))
+  expect(await screen.findByText('Added to your Library')).toBeDefined()
+})
+
+test('missing Notebook-only Sources can locate a matching file or confirm re-reading a changed file', async () => {
+  const user = userEvent.setup()
+  const privateSource = source({ notebookOnly: true, storedPath: 'D:/papers/missing.pdf' })
+  notebookSources = [privateSource]
+  viewerResult = { kind: 'missing', title: 'Methods', fileName: 'Methods.pdf', message: "Can't find Methods.pdf at D:/papers/missing.pdf" }
+  locateSource.mockImplementation(async (_id: string, _path: string, allowChanged?: boolean) => {
+    if (!allowChanged) throw new Error('The selected file has changed. Re-read this Source to use it.')
+    return { ...privateSource, changedOnDisk: false }
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  await user.click(await screen.findByRole('button', { name: 'Methods' }))
+  const viewer = await screen.findByRole('region', { name: 'Methods' })
+  expect(within(viewer).getByText("Can't find Methods.pdf at D:/papers/missing.pdf")).toBeDefined()
+  await user.click(within(viewer).getByRole('button', { name: 'Locate file…' }))
+  const confirm = await screen.findByRole('alertdialog', { name: 'This file has changed' })
+  expect(within(confirm).getByText('The selected file is different. Re-read it to update this Notebook-only Source.')).toBeDefined()
+  await user.click(within(confirm).getByRole('button', { name: 'Re-read' }))
+  await waitFor(() => expect(locateSource).toHaveBeenLastCalledWith('source-1', 'D:/papers/selected.pdf', true))
+  await waitFor(() => expect(rereadSource).toHaveBeenCalledWith('source-1'))
+  expect(await screen.findByText('Source re-read')).toBeDefined()
+})
+
+test('a missing Notebook-only Source offers Locate file from its row Menu and clears File not found after locating', async () => {
+  const user = userEvent.setup()
+  const privateSource = source({ notebookOnly: true, missingOnDisk: true, storedPath: 'D:/papers/missing.pdf' })
+  notebookSources = [privateSource]
+  locateSource.mockResolvedValue({ ...privateSource, missingOnDisk: false, storedPath: 'D:/papers/selected.pdf' })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await screen.findByRole('group', { name: 'Methods' })
+  expect(within(row).getByText('File not found')).toBeDefined()
+  expect(within(row).queryByText('Changed on disk')).toBeNull()
+  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  expect(screen.queryByRole('menuitem', { name: 'Re-read' })).toBeNull()
+  await user.click(await screen.findByRole('menuitem', { name: 'Locate file…' }))
+  await waitFor(() => expect(locateSource).toHaveBeenCalledWith('source-1', 'D:/papers/selected.pdf', false))
+  expect(await screen.findByText('File located')).toBeDefined()
+  expect(screen.queryByText('File not found')).toBeNull()
+})
+
+test('an unchanged Notebook-only Source does not offer Re-read or Locate file', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ notebookOnly: true, changedOnDisk: false })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await screen.findByRole('group', { name: 'Methods' })
+  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  expect(await screen.findByRole('menuitem', { name: 'Add to Library' })).toBeDefined()
+  expect(screen.queryByRole('menuitem', { name: 'Re-read' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Locate file…' })).toBeNull()
+})
+
+test.each(['row', 'known link', 'unknown link'] as const)('viewer fallback uses readable Source details for a %s', async entry => {
+  const user = userEvent.setup()
+  const sourceId = 'de76af83-fd22-4c2a-9b07-7452c08d5de1'
+  notebookSources = entry === 'unknown link' ? [] : [source({ id: sourceId })]
+  viewerSource.mockRejectedValue(new Error('Source not found'))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}}
+    source={entry === 'row' ? undefined : { sourceId }} />)
+  if (entry === 'row') await user.click(await screen.findByRole('button', { name: 'Methods' }))
+  const message = entry === 'unknown link' ? "Can't open this Source" : "Can't find Methods.pdf at D:/Library/Methods.pdf"
+  expect(await screen.findByText(message)).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Source viewer' }).textContent).not.toContain(sourceId)
 })
 
 test('Rename saves a user title and Remove from Notebook clears membership and selection', async () => {
@@ -339,11 +437,11 @@ test('adds Sources from dropped and browsed files, shows skipped reasons and dup
   expect(within(sheet).getByRole('button', { name: 'Browse files' })).toBeDefined()
   expect(within(sheet).getByRole('button', { name: 'Browse folder' })).toBeDefined()
   fireEvent.drop(within(sheet).getByRole('button', { name: /Drag and drop your files/ }), { dataTransfer: { files: [new File(['pdf'], 'selected.pdf', { type: 'application/pdf' })] } })
-  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/dropped/selected.pdf']))
+  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/dropped/selected.pdf'], { notebookOnly: false }))
   await user.click(within(sheet).getByRole('button', { name: 'Browse files' }))
   await waitFor(() => expect(browseFiles).toHaveBeenCalledOnce())
   await user.click(within(sheet).getByRole('button', { name: 'Browse folder' }))
-  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/papers/nested/selected.docx']))
+  await waitFor(() => expect(libraryImport).toHaveBeenCalledWith('notebook-1', ['D:/papers/nested/selected.docx'], { notebookOnly: false }))
   expect(within(sheet).getByRole('alert').textContent).toContain('Not a supported file type')
   expect(await screen.findByText('Already in your Library · added to this Notebook')).toBeDefined()
   await user.click(within(sheet).getByRole('button', { name: 'Done' }))

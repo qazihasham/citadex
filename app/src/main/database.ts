@@ -176,6 +176,28 @@ const migrations = [
     PRIMARY KEY(unit_id, sort_order)
   );`,
   'ALTER TABLE sources ADD COLUMN user_title TEXT',
+  `CREATE TABLE sources_new (
+    id TEXT PRIMARY KEY NOT NULL,
+    sha256 TEXT NOT NULL,
+    original_filename TEXT NOT NULL,
+    stored_path TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('pdf', 'docx', 'pptx', 'xlsx')),
+    parser_title TEXT,
+    property_title TEXT,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'reading', 'indexing', 'ready', 'failed')),
+    error TEXT,
+    created TEXT NOT NULL,
+    user_title TEXT,
+    notebook_only INTEGER NOT NULL DEFAULT 0 CHECK (notebook_only IN (0, 1)),
+    file_size INTEGER NOT NULL DEFAULT 0,
+    modified_time REAL NOT NULL DEFAULT 0
+  );
+  INSERT INTO sources_new (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, user_title)
+    SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, user_title FROM sources;
+  DROP TABLE sources;
+  ALTER TABLE sources_new RENAME TO sources;
+  CREATE UNIQUE INDEX sources_library_sha256_idx ON sources(sha256) WHERE notebook_only = 0;`,
 ]
 
 export interface AppDatabase {
@@ -195,7 +217,7 @@ export function openDatabase(path: string): AppDatabase {
     database.loadExtension(vectorExtensionPath)
     const version = database.prepare('PRAGMA user_version').get()!.user_version as number
     for (let index = version; index < migrations.length; index++) {
-      if (index === 10) database.exec('PRAGMA foreign_keys = OFF')
+      if (index === 10 || index === 13) database.exec('PRAGMA foreign_keys = OFF')
       database.exec('BEGIN')
       try {
         database.exec(migrations[index])
@@ -205,7 +227,7 @@ export function openDatabase(path: string): AppDatabase {
         database.exec('ROLLBACK')
         throw error
       } finally {
-        if (index === 10) database.exec('PRAGMA foreign_keys = ON')
+        if (index === 10 || index === 13) database.exec('PRAGMA foreign_keys = ON')
       }
     }
   } catch (error) {

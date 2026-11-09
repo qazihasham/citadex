@@ -67,6 +67,23 @@ test('empty selection never retrieves passages', async () => {
   } finally { database.close() }
 })
 
+test('Notebook-only passages can only be retrieved in their own Notebook', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'citadex-retrieval-notebook-only-'))
+  directories.push(root)
+  const database = openDatabase(join(root, 'citadex.db'))
+  try {
+    database.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('owner', 'Owner', 'now', 'now')")
+    database.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('other', 'Other', 'now', 'now')")
+    database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created, notebook_only) VALUES ('private', 'private-hash', 'private.pdf', 'private.pdf', 'pdf', 'private', 'ready', 'now', 1)")
+    database.run("INSERT INTO notebook_sources (notebook_id, source_id) VALUES ('owner', 'private')")
+    database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('private-passage', 'private', 'page', 1, 'private result')")
+    const retriever = createRetriever(database, { embed: async texts => texts.map(() => Array(768).fill(0)) })
+
+    await expect(retriever.retrieve({ notebookId: 'owner', sourceIds: ['private'], query: 'private result', limit: 5 })).resolves.toMatchObject([{ sourceId: 'private', text: 'private result' }])
+    await expect(retriever.retrieve({ notebookId: 'other', sourceIds: ['private'], query: 'private result', limit: 5 })).resolves.toEqual([])
+  } finally { database.close() }
+})
+
 test.each([
   'How accurate was the classifier?',
   'What is the "classifier" result?',

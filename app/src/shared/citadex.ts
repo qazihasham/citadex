@@ -89,6 +89,8 @@ export interface TrashItem { id: string; kind: string; title: string; deletedAt:
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'; progress?: { current: number; total: number }
+  notebookOnly?: boolean; fileSize?: number; modifiedTime?: number; changedOnDisk?: boolean
+  missingOnDisk: boolean
   userTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
 export interface SourceStateChange extends Source { notebookIds: string[] }
@@ -139,7 +141,7 @@ export interface Citadex {
     onProgress(listener: (event: ChatProgress) => void): () => void
   }
   library: {
-    import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
+    import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
     browseFiles(): Promise<string[]>
     browseFolder(): Promise<string[]>
     getPathForFile(file: File): string
@@ -149,6 +151,9 @@ export interface Citadex {
     addToNotebook(notebookId: string, sourceId: string): Promise<Source>
     removeFromNotebook(notebookId: string, sourceId: string): Promise<void>
     retry(sourceId: string): Promise<Source>
+    reread(sourceId: string): Promise<Source>
+    locate(sourceId: string, filePath: string, allowChanged?: boolean): Promise<Source>
+    addToLibrary(sourceId: string): Promise<Source>
     viewerSource(sourceId: string): Promise<ViewerSource>
     onStateChange(listener: (source: SourceStateChange) => void): () => void
   }
@@ -221,6 +226,9 @@ export const libraryChannels = {
   addToNotebook: 'library:add-to-notebook',
   removeFromNotebook: 'library:remove-from-notebook',
   retry: 'library:retry',
+  reread: 'library:reread',
+  locate: 'library:locate',
+  addToLibrary: 'library:add-to-library',
   viewerSource: 'library:viewer-source',
   stateChanged: 'library:state-changed',
 } as const

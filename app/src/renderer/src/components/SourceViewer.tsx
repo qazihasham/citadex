@@ -19,6 +19,8 @@ type SourceViewerProps = {
   file?: string
   blocks?: SourceTextBlock[]
   missingMessage?: string
+  onLocate?: () => void
+  onRemove?: () => void
 }
 
 export function SourceViewer(props: SourceViewerProps) {
@@ -79,7 +81,7 @@ export function SourceViewer(props: SourceViewerProps) {
         </div>
       </div>}
     </header>
-    {props.kind === 'missing' ? <div className="p-6"><Alert tone="danger" title={props.missingMessage ?? `Can't find ${props.title}`}>Check that the Source is still in your Library.</Alert></div> : props.kind === 'pdf' ? <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onKeyDown={event => {
+    {props.kind === 'missing' ? <div className="flex flex-col gap-3 p-6"><Alert tone="danger" title={props.missingMessage ?? `Can't find ${props.title}`}>{props.onLocate ? 'Locate the file to continue reading this Notebook-only Source.' : 'Check that the Source is still in your Library.'}</Alert><div className="flex flex-wrap gap-2">{props.onLocate && <Button variant="tonal" onClick={props.onLocate}>Locate file…</Button>}{props.onRemove && <Button variant="ghost" onClick={props.onRemove}>Remove from Notebook</Button>}</div></div> : props.kind === 'pdf' ? <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onKeyDown={event => {
       if (event.key === 'PageDown') { event.preventDefault(); setPage(value => Math.min(maxPage, value + 1)) }
       if (event.key === 'PageUp') { event.preventDefault(); setPage(value => Math.max(1, value - 1)) }
       if (event.key === 'Home') { event.preventDefault(); setPage(1) }

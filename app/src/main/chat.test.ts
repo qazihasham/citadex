@@ -1,12 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { openDatabase, type AppDatabase } from './database'
 import { createWorkspace } from './workspace'
 import { EngineScheduler, type Engine } from './engine-scheduler'
 import type { LlamaChatRequest, LlamaChatResponse } from './llama-server'
 import { createChat } from './chat'
+import { createLibrary } from './library'
 import type { RetrievalRequest, RetrievedPassage } from './retrieval'
 
 const cleanups: (() => void)[] = []
@@ -56,6 +57,31 @@ function addSource(database: AppDatabase, notebookId: string, id: string, state 
 function reply(json: unknown, responseText = ''): LlamaChatResponse {
   return { json, responseText, reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
 }
+
+test('joining an identical Library Source preserves earlier Chat citation links', async () => {
+  const { database, path, chat, conversation, workspace, notebook, retrieve, engine } = setup()
+  const file = join(dirname(path), 'study.pdf')
+  writeFileSync(file, 'identical PDF bytes')
+  const library = createLibrary(database, {
+    workspace, storageRoot: join(dirname(path), 'storage'),
+    parser: { readBatch: async (items, onResult) => { for (const item of items) onResult(item.id, {
+      parserTitle: 'Study', propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'The rate was 15%.' }],
+    }) } },
+  })
+  const notebookOnly = (await library.import(notebook.id, [file], { notebookOnly: true }))[0].source!
+  retrieve.mockResolvedValue([{ sourceId: notebookOnly.id, location: { type: 'page', number: 1 }, text: 'The rate was 15%.' }])
+  vi.mocked(engine.chat).mockImplementation(async request => request.response_format?.json_schema.name === 'cited_answer'
+    ? reply({ units: [{ kind: 'factual', text: 'The rate was 15%.', citations: [{ passageId: 'p1', quote: 'The rate was 15%.' }] }] })
+    : reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked' }))
+  await chat.ask(conversation.id, 'What was the rate?')
+  const librarySource = (await library.import(notebook.id, [file]))[0].source!
+
+  library.addToLibrary(notebookOnly.id)
+
+  const citation = chat.messages(conversation.id)[1].units[0].citations[0]
+  expect(citation).toMatchObject({ sourceId: librarySource.id, sourceTitle: 'Study', quote: 'The rate was 15%.' })
+  expect(library.viewerSource(citation.sourceId)).toMatchObject({ kind: 'pdf', url: `citadex-media://sources/${librarySource.id}` })
+})
 
 test('selected Ready Sources produce checked Units and durable Citations with step events', async () => {
   const { database, path, chat, conversation, workspace, notebook, retrieve, engine, events } = setup()

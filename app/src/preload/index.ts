@@ -13,7 +13,7 @@ const citadex: Citadex = {
     },
   },
   library: {
-    import: (notebookId, filePaths) => ipcRenderer.invoke(libraryChannels.import, notebookId, filePaths),
+    import: (notebookId, filePaths, options) => ipcRenderer.invoke(libraryChannels.import, notebookId, filePaths, options),
     browseFiles: () => ipcRenderer.invoke(libraryChannels.browseFiles),
     browseFolder: () => ipcRenderer.invoke(libraryChannels.browseFolder),
     getPathForFile: (file) => webUtils.getPathForFile(file),
@@ -23,6 +23,9 @@ const citadex: Citadex = {
     addToNotebook: (notebookId, sourceId) => ipcRenderer.invoke(libraryChannels.addToNotebook, notebookId, sourceId),
     removeFromNotebook: (notebookId, sourceId) => ipcRenderer.invoke(libraryChannels.removeFromNotebook, notebookId, sourceId),
     retry: (sourceId) => ipcRenderer.invoke(libraryChannels.retry, sourceId),
+    reread: (sourceId) => ipcRenderer.invoke(libraryChannels.reread, sourceId),
+    locate: (sourceId, filePath, allowChanged) => ipcRenderer.invoke(libraryChannels.locate, sourceId, filePath, allowChanged),
+    addToLibrary: (sourceId) => ipcRenderer.invoke(libraryChannels.addToLibrary, sourceId),
     viewerSource: (sourceId) => ipcRenderer.invoke(libraryChannels.viewerSource, sourceId),
     onStateChange: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, source: Parameters<typeof listener>[0]) => listener(source)

@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './test-utils'
 import { Checkbox } from './Checkbox'
 import { SourceRow } from './SourceRow'
+import { Menu } from './Menu'
 import { Badge } from './Badge'
 import { Progress } from './Progress'
 
@@ -94,4 +95,26 @@ test('Notebook-only SourceRow keeps its mark accessible beside a long truncated 
   await user.hover(mark)
   expect((await screen.findByRole('tooltip')).textContent).toContain('Notebook-only · read from C:/Research/source.pdf, not in your Library')
   expect(screen.getByRole('checkbox', { name: 'Include A very long academic source title that should truncate.pdf' })).toBeDefined()
+})
+
+test.each(['failed', 'changed'] as const)('SourceRow keeps the %s Badge under the name, outside the end controls', state => {
+  const name = 'A very long academic Source title that keeps its width.pdf'
+  render(<SourceRow name={name} icon="doc" notebookOnly path="C:/Research/source.pdf" changedOnDisk
+    status={state === 'failed' ? 'failed' : 'ready'} error="The PDF could not be read."
+    onOpen={() => {}} actions={<Menu label={`Options for ${name}`} triggerIcon="more" triggerLabel={`Options for ${name}`} items={[]} />} />)
+  const badge = screen.getByText(state === 'failed' ? 'Failed' : 'Changed on disk')
+  const title = screen.getByRole('button', { name })
+  const metaLine = badge.closest('p')
+  expect(metaLine).not.toBeNull()
+  expect(metaLine?.parentElement).toBe(title.parentElement?.parentElement)
+  expect(screen.getByRole('button', { name: `Options for ${name}` }).parentElement?.contains(badge)).toBe(false)
+  if (state === 'failed') expect(metaLine?.textContent).toContain('The PDF could not be read.')
+})
+
+test('a missing Notebook-only file shows File not found without a Badge and remains usable in Chat', () => {
+  render(<SourceRow name="Missing.pdf" icon="doc" notebookOnly path="C:/Research/missing.pdf" missingOnDisk changedOnDisk />)
+  expect(screen.getByText('File not found')).toBeDefined()
+  expect(screen.queryByText('Changed on disk')).toBeNull()
+  expect(screen.queryByText('Failed')).toBeNull()
+  expect((screen.getByRole('checkbox', { name: 'Include Missing.pdf' }) as HTMLButtonElement).disabled).toBe(false)
 })

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
@@ -9,6 +9,7 @@ import type { Retriever } from './retrieval'
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
+  notebookOnly: boolean; fileSize: number; modifiedTime: number; changedOnDisk: boolean; missingOnDisk: boolean
   userTitle: string | null
   parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
@@ -19,14 +20,17 @@ export interface LibraryParser {
   readBatch(items: { id: string; path: string; filename: string }[], onResult: (id: string, result: DoclingResult) => void): Promise<void>
 }
 export interface Library {
-  import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
-  intake(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
+  import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
+  intake(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   listNotebookSources(notebookId: string): Source[]
   rename(sourceId: string, title: string): Source
   searchLibrary(notebookId: string, query: string): Source[]
   addToNotebook(notebookId: string, sourceId: string): Source
   removeFromNotebook(notebookId: string, sourceId: string): void
   retry(sourceId: string): Promise<Source>
+  reread(sourceId: string): Promise<Source>
+  locate(sourceId: string, filePath: string, allowChanged?: boolean): Source
+  addToLibrary(sourceId: string): Source
   viewerSource(sourceId: string): SourceViewerData
   sourceMediaPath(sourceId: string): string | null
   backfill(): Promise<void>
@@ -52,17 +56,39 @@ function mapSource(row: Record<string, unknown>): Source {
   const parserTitle = row.parser_title as string | null
   const propertyTitle = row.property_title as string | null
   const userTitle = row.user_title as string | null
-  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath: row.stored_path as string, type: row.type as Source['type'], userTitle, parserTitle, propertyTitle, title: userTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
+  const storedPath = row.stored_path as string
+  const notebookOnly = row.notebook_only === 1
+  const changedOnDisk = false
+  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, parserTitle, propertyTitle, title: userTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
 }
 
 export function createLibrary(database: AppDatabase, options: LibraryOptions): Library {
   const createId = options.createId ?? randomUUID
   const now = options.now ?? (() => new Date())
-  const select = 'SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, user_title, title, state, error, created FROM sources'
+  const diskStates = new Map<string, Pick<Source, 'changedOnDisk' | 'missingOnDisk'>>()
+  const select = 'SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time FROM sources'
   function get(id: string): Source {
     const row = database.get(`${select} WHERE id = ?`, id)
     if (!row) throw new Error('Source not found')
-    return mapSource(row)
+    return { ...mapSource(row), ...diskStates.get(id) }
+  }
+  function checkDisk(source: Source): Source {
+    if (!source.notebookOnly) return source
+    let changedOnDisk = false
+    let missingOnDisk = false
+    try {
+      const stats = statSync(source.storedPath)
+      if (!stats.isFile()) missingOnDisk = true
+      else if (stats.size !== source.fileSize || stats.mtimeMs !== source.modifiedTime) {
+        changedOnDisk = createHash('sha256').update(readFileSync(source.storedPath)).digest('hex') !== source.sha256
+        if (!changedOnDisk) {
+          database.run('UPDATE sources SET file_size = ?, modified_time = ? WHERE id = ?', stats.size, stats.mtimeMs, source.id)
+          source = { ...source, fileSize: stats.size, modifiedTime: stats.mtimeMs }
+        }
+      }
+    } catch { missingOnDisk = true }
+    diskStates.set(source.id, { changedOnDisk, missingOnDisk })
+    return { ...source, changedOnDisk, missingOnDisk }
   }
   function changeState(id: string, state: SourceState, error: string | null = null): Source {
     database.run('UPDATE sources SET state = ?, error = ? WHERE id = ?', state, error, id)
@@ -111,6 +137,12 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       })
       for (const source of sources) {
         if (!results.has(source.id)) { changeState(source.id, 'failed', 'Docling did not return a result for this Source'); continue }
+        if (source.notebookOnly) {
+          const stats = statSync(source.storedPath)
+          const sha256 = createHash('sha256').update(readFileSync(source.storedPath)).digest('hex')
+          database.run('UPDATE sources SET sha256 = ?, file_size = ?, modified_time = ? WHERE id = ?', sha256, stats.size, stats.mtimeMs, source.id)
+          diskStates.delete(source.id)
+        }
         if (!options.retriever) { changeState(source.id, 'ready'); continue }
         try {
           changeState(source.id, 'indexing')
@@ -126,6 +158,11 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     }
   }
   function link(notebookId: string, sourceId: string): void {
+    if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)
+      && (database.get('SELECT 1 FROM notebook_sources WHERE source_id = ? AND notebook_id <> ?', sourceId, notebookId)
+        || database.get('SELECT id FROM trash_items WHERE id = ?', sourceId))) {
+      throw new Error('Notebook-only Sources cannot be used in another Notebook')
+    }
     const existed = database.get('SELECT 1 AS linked FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
     database.run('INSERT OR IGNORE INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebookId, sourceId)
     if (!existed) {
@@ -133,7 +170,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       options.workspace.selectNewSourceInAllChats(notebookId, sourceId)
     }
   }
-  function intake(notebookId: string, filePaths: string[]): { outcomes: SourceImportOutcome[]; reading: Promise<void> } {
+  function intake(notebookId: string, filePaths: string[], intakeOptions?: { notebookOnly?: boolean }): { outcomes: SourceImportOutcome[]; reading: Promise<void> } {
       const outcomes: SourceImportOutcome[] = []
       const pending: Source[] = []
       for (const filePath of filePaths) {
@@ -143,7 +180,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         try {
           const bytes = readFileSync(filePath)
           const sha256 = createHash('sha256').update(bytes).digest('hex')
-          const duplicate = database.get(`${select} WHERE sha256 = ?`, sha256)
+          const duplicate = database.get(`${select} WHERE sha256 = ? AND notebook_only = 0`, sha256)
           if (duplicate) {
             const source = mapSource(duplicate)
             link(notebookId, source.id)
@@ -152,11 +189,15 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
             continue
           }
           const id = createId()
-          const storedPath = join(options.storageRoot, 'Library', id, filename)
-          mkdirSync(join(options.storageRoot, 'Library', id), { recursive: true })
-          copyFileSync(filePath, storedPath)
-          const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], userTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
-          database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created)
+          const notebookOnly = Boolean((intakeOptions as { notebookOnly?: boolean } | undefined)?.notebookOnly)
+          const stats = statSync(filePath)
+          const storedPath = notebookOnly ? filePath : join(options.storageRoot, 'Library', id, filename)
+          if (!notebookOnly) {
+            mkdirSync(join(options.storageRoot, 'Library', id), { recursive: true })
+            copyFileSync(filePath, storedPath)
+          }
+          const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
+          database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, notebook_only, file_size, modified_time) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created, notebookOnly ? 1 : 0, stats.size, stats.mtimeMs)
           link(notebookId, source.id)
           emitStateChange(source)
           pending.push(source)
@@ -168,11 +209,11 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return { outcomes, reading: read(pending) }
   }
   return {
-    async intake(notebookId, filePaths) {
-      return intake(notebookId, filePaths).outcomes
+    async intake(notebookId, filePaths, intakeOptions) {
+      return intake(notebookId, filePaths, intakeOptions).outcomes
     },
-    async import(notebookId, filePaths) {
-      const { outcomes, reading } = intake(notebookId, filePaths)
+    async import(notebookId, filePaths, intakeOptions) {
+      const { outcomes, reading } = intake(notebookId, filePaths, intakeOptions)
       await reading
       for (const outcome of outcomes) if (outcome.source) {
         outcome.source = get(outcome.source.id)
@@ -184,7 +225,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return outcomes
     },
     listNotebookSources(notebookId) {
-      return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource)
+      return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource).map(checkDisk)
     },
     rename(sourceId, title) {
       const source = get(sourceId)
@@ -197,10 +238,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const term = query.trim().replace(/[\\%_]/g, character => `\\${character}`)
       if (!term) return []
       const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
-      return database.all(`${select} WHERE NOT EXISTS (
+      return database.all(`${select} WHERE sources.notebook_only = 0 AND NOT EXISTS (
         SELECT 1 FROM notebook_sources linked WHERE linked.notebook_id = ? AND linked.source_id = sources.id
       ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\')
-      /* CIT-72 Notebook-only Source filter hook: add sources.notebook_only = 0 when its migration lands. */
       ORDER BY sources.created, sources.id`, notebookId, `${term}%`, `% ${term}%`).map(mapSource)
     },
     addToNotebook(notebookId, sourceId) {
@@ -211,11 +251,60 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       database.transaction(() => {
         database.run('DELETE FROM chat_sources WHERE source_id = ? AND chat_id IN (SELECT id FROM chats WHERE notebook_id = ?)', sourceId, notebookId)
         database.run('DELETE FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
+        if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)) {
+          database.run('INSERT OR REPLACE INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) SELECT id, \'Source\', title, ?, ? FROM sources WHERE id = ?', now().toISOString(), notebookId, sourceId)
+        }
       })
     },
     async retry(sourceId) {
       const source = get(sourceId)
       await read([source])
+      return get(sourceId)
+    },
+    async reread(sourceId) {
+      const source = get(sourceId)
+      if (!source.notebookOnly) throw new Error('Re-read is only available for Notebook-only Sources')
+      if (!existsSync(source.storedPath)) throw new Error(`Can't find ${source.originalFilename} at ${source.storedPath}`)
+      await read([source])
+      return get(sourceId)
+    },
+    locate(sourceId, filePath, allowChanged = false) {
+      const source = get(sourceId)
+      if (!source.notebookOnly) throw new Error('Locate file is only available for Notebook-only Sources')
+      const bytes = readFileSync(filePath)
+      const sha256 = createHash('sha256').update(bytes).digest('hex')
+      if (sha256 !== source.sha256 && !allowChanged) throw new Error('The selected file has changed. Re-read this Source to use it.')
+      const stats = statSync(filePath)
+      database.run('UPDATE sources SET sha256 = ?, stored_path = ?, original_filename = ?, file_size = ?, modified_time = ? WHERE id = ?', sha256, filePath, basename(filePath), stats.size, stats.mtimeMs, sourceId)
+      diskStates.delete(sourceId)
+      return get(sourceId)
+    },
+    addToLibrary(sourceId) {
+      const source = get(sourceId)
+      if (!source.notebookOnly) return source
+      const duplicate = database.get(`${select} WHERE sha256 = ? AND notebook_only = 0`, source.sha256)
+      if (duplicate) {
+        database.transaction(() => {
+          database.run('INSERT OR IGNORE INTO notebook_sources (notebook_id, source_id) SELECT notebook_id, ? FROM notebook_sources WHERE source_id = ?', duplicate.id as string, sourceId)
+          database.run('INSERT OR IGNORE INTO chat_sources (chat_id, source_id) SELECT chat_id, ? FROM chat_sources WHERE source_id = ?', duplicate.id as string, sourceId)
+          database.run('UPDATE answer_citations SET source_id = ? WHERE source_id = ?', duplicate.id as string, sourceId)
+          database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
+          database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
+          database.run('DELETE FROM passage_vectors WHERE source_id = ?', sourceId)
+          database.run('DELETE FROM sources WHERE id = ?', sourceId)
+          database.run('DELETE FROM trash_items WHERE id = ?', sourceId)
+        })
+        diskStates.delete(sourceId)
+        return get(duplicate.id as string)
+      }
+      const storedPath = join(options.storageRoot, 'Library', source.id, source.originalFilename)
+      mkdirSync(join(options.storageRoot, 'Library', source.id), { recursive: true })
+      copyFileSync(source.storedPath, storedPath)
+      database.transaction(() => {
+        database.run('UPDATE sources SET stored_path = ?, notebook_only = 0 WHERE id = ?', storedPath, sourceId)
+        database.run('DELETE FROM trash_items WHERE id = ?', sourceId)
+      })
+      diskStates.delete(sourceId)
       return get(sourceId)
     },
     viewerSource,

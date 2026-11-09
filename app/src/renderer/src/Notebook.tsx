@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
-import { Button, ChatMessage, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -21,6 +21,11 @@ function usePanelLayout() {
 type SourceLocation = { sourceId: string; page?: number; quote?: string }
 type NotebookScreenProps = { notebook: Notebook; onBack: () => void; onRename: (notebook: Notebook) => void; onDelete: () => void; source?: SourceLocation }
 
+function unavailableSource(source?: Source): ViewerSource {
+  return { kind: 'missing', title: source?.title ?? 'Source', fileName: source?.originalFilename ?? 'Source',
+    message: source ? `Can't find ${source.originalFilename} at ${source.storedPath}` : "Can't open this Source" }
+}
+
 function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, source: openAt }: NotebookScreenProps) {
   const [notebook, setNotebook] = useState(initialNotebook)
   const [chats, setChats] = useState<Chat[]>([])
@@ -36,7 +41,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sources, setSources] = useState<Source[]>([])
-  const [openedSource, setOpenedSource] = useState<{ data: ViewerSource; page?: number; quote?: string }>()
+  const [openedSource, setOpenedSource] = useState<{ data: ViewerSource; sourceId?: string; page?: number; quote?: string; unavailable?: boolean }>()
+  const viewerData = openedSource?.unavailable ? unavailableSource(sources.find(item => item.id === openedSource.sourceId)) : openedSource?.data
   const chatLog = useRef<HTMLDivElement>(null)
   const chatScrollPosition = useRef(0)
   const [selectedSources, setSelectedSources] = useState<string[]>([])
@@ -47,6 +53,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [libraryQuery, setLibraryQuery] = useState('')
   const [libraryResults, setLibraryResults] = useState<Source[]>([])
   const [skippedFiles, setSkippedFiles] = useState<{ name: string; reason: string }[]>([])
+  const [keepNotebookOnly, setKeepNotebookOnly] = useState(false)
+  const [sourceToLocate, setSourceToLocate] = useState<Source>()
+  const [changedLocatePath, setChangedLocatePath] = useState<string>()
   const { showToast } = useToast()
   const panelLayout = usePanelLayout()
   const studioStorageKey = `notebook.${notebook.id}.studio-panel`
@@ -149,10 +158,10 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     try {
       const data = await window.citadex.library.viewerSource(sourceId)
       if (chatLog.current) chatScrollPosition.current = chatLog.current.scrollTop
-      setOpenedSource({ data, page, quote })
+      setOpenedSource({ data, sourceId, page, quote })
     } catch {
       if (chatLog.current) chatScrollPosition.current = chatLog.current.scrollTop
-      setOpenedSource({ data: { kind: 'missing', title: 'Source', fileName: sourceId, message: `Can't find ${sourceId}` }, page, quote })
+      setOpenedSource({ data: unavailableSource(), unavailable: true, sourceId, page, quote })
     }
   }, [])
 
@@ -163,9 +172,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     if (!openAtSourceId) return
     let active = true
     void window.citadex.library.viewerSource(openAtSourceId).then(data => {
-      if (active) setOpenedSource({ data, page: openAtPage, quote: openAtQuote })
+      if (active) setOpenedSource({ data, sourceId: openAtSourceId, page: openAtPage, quote: openAtQuote })
     }).catch(() => {
-      if (active) setOpenedSource({ data: { kind: 'missing', title: 'Source', fileName: openAtSourceId, message: `Can't find ${openAtSourceId}` }, page: openAtPage, quote: openAtQuote })
+      if (active) setOpenedSource({ data: unavailableSource(), unavailable: true, sourceId: openAtSourceId, page: openAtPage, quote: openAtQuote })
     })
     return () => { active = false }
   }, [openAtPage, openAtQuote, openAtSourceId])
@@ -177,9 +186,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     await window.citadex.workspace.setChatSourceSelection(chat.id, next)
   }
 
-  async function importPaths(paths: string[]) {
+  async function importPaths(paths: string[], notebookOnly = keepNotebookOnly) {
     if (!paths.length) return
-    const outcomes = await window.citadex.library.import(notebook.id, paths)
+    const outcomes = await window.citadex.library.import(notebook.id, paths, { notebookOnly })
     setSkippedFiles(outcomes.flatMap((outcome: SourceImportOutcome, index) => {
       if (outcome.outcome === 'duplicate') showToast({ message: outcome.message ?? 'Already in your Library · added to this Notebook' })
       if (outcome.outcome !== 'skipped' && outcome.outcome !== 'failed') return []
@@ -197,6 +206,56 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   async function retrySource(sourceId: string) {
     const updated = await window.citadex.library.retry(sourceId)
     setSources(items => items.map(item => item.id === updated.id ? updated : item))
+  }
+
+  async function rereadSource(source: Source) {
+    try {
+      const updated = await window.citadex.library.reread(source.id)
+      setSources(items => items.map(item => item.id === updated.id ? updated : item))
+      showToast({ message: 'Source re-read' })
+    } catch (failure) {
+      if (source.notebookOnly && failure instanceof Error && failure.message.startsWith("Can't find")) {
+        setOpenedSource({ data: { kind: 'missing', title: source.title, fileName: source.originalFilename, message: failure.message }, sourceId: source.id })
+      } else showToast({ message: 'Could not re-read this Source', tone: 'danger' })
+    }
+  }
+
+  async function locateSource(source: Source, allowChanged = false) {
+    const paths = await window.citadex.library.browseFiles()
+    const filePath = paths[0]
+    if (!filePath) return
+    try {
+      const updated = await window.citadex.library.locate(source.id, filePath, allowChanged)
+      setSources(items => items.map(item => item.id === updated.id ? updated : item))
+      setSourceToLocate(undefined)
+      setChangedLocatePath(undefined)
+      setOpenedSource(undefined)
+      showToast({ message: 'File located' })
+    } catch (failure) {
+      if (!allowChanged && failure instanceof Error && failure.message.includes('changed')) { setSourceToLocate(source); setChangedLocatePath(filePath) }
+      else showToast({ message: 'Could not locate this file', tone: 'danger' })
+    }
+  }
+
+  async function addSourceToLibrary(source: Source) {
+    try {
+      const updated = await window.citadex.library.addToLibrary(source.id)
+      setSources(items => items.map(item => item.id === source.id ? updated : item))
+      showToast({ message: updated.id === source.id ? 'Added to your Library' : 'Already in your Library · added to this Notebook' })
+    } catch { showToast({ message: 'Could not add this Source to your Library', tone: 'danger' }) }
+  }
+
+  async function rereadLocatedFile() {
+    if (!sourceToLocate || !changedLocatePath) return
+    try {
+      const located = await window.citadex.library.locate(sourceToLocate.id, changedLocatePath, true)
+      const updated = await window.citadex.library.reread(located.id)
+      setSources(items => items.map(item => item.id === updated.id ? updated : item))
+      setSourceToLocate(undefined)
+      setChangedLocatePath(undefined)
+      setOpenedSource(undefined)
+      showToast({ message: 'Source re-read' })
+    } catch { showToast({ message: 'Could not re-read this Source', tone: 'danger' }) }
   }
 
   async function saveSourceTitle() {
@@ -222,7 +281,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     await window.citadex.library.removeFromNotebook(notebook.id, source.id)
     setSources(items => items.filter(item => item.id !== source.id))
     setSelectedSources(items => items.filter(id => id !== source.id))
-    showToast({ message: 'Removed from this Notebook' })
+    showToast({ message: source.notebookOnly ? 'Sent to Trash' : 'Removed from this Notebook' })
   }
 
   async function saveNotebookTitle() {
@@ -307,7 +366,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     </header>
     <main className="flex min-h-0 flex-1 flex-col gap-4 p-4 min-panel-stack:flex-row min-panel-stack:overflow-hidden min-panel-stack:p-6" aria-label={notebook.title}>
       <section className={`order-1 flex min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg ${openedSource ? 'p-0' : 'p-4'} min-panel-stack:order-2 min-panel-stack:min-h-0 min-panel-stack:basis-(--panel-min) min-panel-stack:grow`} aria-label={openedSource ? 'Source viewer' : 'Chat'}>
-        {openedSource ? <SourceViewer title={openedSource.data.title} kind={openedSource.data.kind} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={openedSource.data.kind === 'pdf' ? openedSource.data.url : undefined} blocks={openedSource.data.kind === 'text' ? openedSource.data.blocks : undefined} missingMessage={openedSource.data.kind === 'missing' ? openedSource.data.message : undefined} /> : <>
+        {openedSource && viewerData ? <SourceViewer title={viewerData.title} kind={viewerData.kind} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : <>
         <div className="mx-auto flex w-full max-w-measure shrink-0 items-center gap-2">
           <h2 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-ink">{chat?.title ?? 'Chat'}</h2>
         </div>
@@ -330,7 +389,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         </>}
       </section>
       <div className="order-2 flex min-h-0 min-w-0 flex-col min-panel-stack:order-1 min-panel-stack:basis-(--panel-w) min-panel-stack:min-w-(--panel-min)"><Panel title="Sources" side="left" width="100%" actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection title="Notebook Sources" action={<Button size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } }, { type: 'separator' }, { label: 'Remove from Notebook', onSelect: () => void removeSource(item) }]} />} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection title="Notebook Sources" action={<Button size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[
+            { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
+            ...(item.notebookOnly && item.missingOnDisk ? [{ label: 'Locate file…', onSelect: () => void locateSource(item) }] : []),
+            ...(item.notebookOnly && item.changedOnDisk && !item.missingOnDisk ? [{ label: 'Re-read', onSelect: () => void rereadSource(item) }] : []),
+            ...(item.notebookOnly ? [{ label: 'Add to Library', onSelect: () => void addSourceToLibrary(item) }] : []),
+            { type: 'separator' },
+            { label: 'Remove from Notebook', onSelect: () => void removeSource(item) },
+          ]} />} />)}</div> : <p className="m-0 text-meta text-ink-muted">No Sources yet.</p>}</PanelSection>} bottom={<PanelSection title="Chats" action={<Button size="sm" onClick={() => void createChat()}>New chat</Button>}>
           <List aria-label="Chats">{chats.map(item => <ListRow key={item.id} title={item.title} onOpen={() => void chooseChat(item)} trailing={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setChatTitle(item.title); setChatToRename(item); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => setChatToDelete(item) }]} />} />)}</List>
         </PanelSection>} />
       </Panel></div>
@@ -341,12 +407,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>
       <Dropzone accept=".pdf,.docx,.pptx,.xlsx" hint="PDF, DOCX, PPTX or XLSX" onFiles={files => { void importPaths(files.map(file => window.citadex.library.getPathForFile(file))) }} />
       <div className="flex flex-wrap gap-2"><Button variant="tonal" onClick={() => void browseFiles()}>Browse files</Button><Button variant="tonal" onClick={() => void browseFolder()}>Browse folder</Button></div>
+      <Checkbox checked={keepNotebookOnly} onChange={setKeepNotebookOnly}>Keep in this Notebook only (don't add to the Library)</Checkbox>
       {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
     </Dialog>}
     {searchingLibrary && <Dialog open title="Search your Library" onClose={() => setSearchingLibrary(false)} width="var(--measure)">
       <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />
       {libraryResults.length ? <List aria-label="Library Sources">{libraryResults.map(item => <ListRow key={item.id} title={item.title} trailing={<Button size="sm" onClick={() => void addLibrarySource(item)}>Add</Button>} />)}</List> : <p className="m-0 text-meta text-ink-muted">{libraryQuery.trim() ? 'No matching Sources.' : 'Search by Source title.'}</p>}
     </Dialog>}
+    {sourceToLocate && changedLocatePath && <Dialog open alert title="This file has changed" onClose={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }} footer={<><Button variant="ghost" onClick={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }}>Cancel</Button><Button variant="primary" onClick={() => void rereadLocatedFile()}>Re-read</Button></>}><p className="m-0 text-body">The selected file is different. Re-read it to update this Notebook-only Source.</p></Dialog>}
     {sourceToRename && <Dialog open title="Rename Source" onClose={() => setSourceToRename(undefined)} footer={<>
       <Button variant="ghost" onClick={() => setSourceToRename(undefined)}>Cancel</Button>
       <Button variant="primary" onClick={() => void saveSourceTitle()}>Save source title</Button>
