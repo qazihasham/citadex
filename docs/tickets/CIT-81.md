@@ -11,9 +11,9 @@ related: [CIT-115]
 duplicate_of: null
 created: 2026-11-08T22:18:36Z
 started: 2026-11-09T23:42:00Z
-completed: 2026-11-10T00:30:00Z
+completed: 2026-11-09T23:51:06Z
 canceled: null
-updated: 2026-11-10T00:30:00Z
+updated: 2026-11-09T23:51:06Z
 ---
 
 # M1 · Studio panel and Deep Dive Sheet: length, Studio Source selection, start a job
@@ -69,7 +69,7 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-### 2026-11-10T00:30:00Z · Muhammad Hasham Qazi
+### 2026-11-09T23:51:06Z · Muhammad Hasham Qazi
 
 **Review: passed after one fix round.** Implementer: Codex `gpt-6.1-sol`, effort `high`. The fix ran on `gpt-6-luna`, effort `high`, in a fresh ephemeral session.
 

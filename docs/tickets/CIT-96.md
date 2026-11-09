@@ -1,11 +1,11 @@
 ---
 id: CIT-96
 title: "M1.5 · Source tags: apply, filter, manage in Settings"
-status: Backlog
+status: Todo
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
-blocked_by: [CIT-87, CIT-91]
+blocked_by: [CIT-87, CIT-91, CIT-128]
 blocks: [CIT-100, CIT-101]
 related: []
 duplicate_of: null
@@ -13,28 +13,51 @@ created: 2026-11-08T23:33:54Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:33:54Z
+updated: 2026-11-09T23:51:06Z
 ---
 
 # M1.5 · Source tags: apply, filter, manage in Settings
 
-## What to build
+## Goal
 
-A Tags module with two separate vocabularies, Source tags and Notebook tags. This ticket covers Source tags:
+The owner tags Sources with their own words, filters the Library by one tag, and tidies the tag list in Settings.
 
-* **Applying:** with the TagPicker, from a LibraryRow's menu and from a Notebook's SourceRow menu (Notebook-only Sources too).
-* **Display:** neutral Tags on LibraryRows.
-* **Filtering:** single-tag filter Chips in the Library view, alongside "In no Notebook".
-* **Searching:** Library search also matches tags.
-* **Managing:** Settings gets a **Tags** section with a Source tags list, where you can rename and delete. Delete first says how many Sources use the tag.
+## Facts
+
+* **Layout, not pixel spec:** the specs give the general layout. Follow the components and tokens.
+* **Data:** the CIT-128 `window.citadex.tags.*` API, plus `listLibrary` with `tags`, `tagId` and tag search.
+* **Applying tags:** use **TagPicker** (CIT-87, `design-system/components/TagPicker.md`) from:
+  * a LibraryRow's ⋯ menu ("Tags…") in the Library view (CIT-91, `Home.tsx`);
+  * a Notebook's SourceRow ⋯ menu ("Tags…") in `Notebook.tsx` (line 409). That covers Notebook-only Sources too.
+
+  The picker's trigger is the menu item, so open the picker anchored to the row's ⋯ button. `onCreate` calls `tags.create('source', name)`, then `setSourceTags`.
+* **Showing tags:** LibraryRow's `tags` prop shows them as neutral Tags.
+* **Filtering:** a row of **Chips** in the Library view: "All", then one Chip per Source tag, then the existing "In no Notebook" Chip.
+  * One tag at a time: choosing a tag Chip deselects the others and passes `tagId` to `listLibrary`.
+  * The chips have no colour or dots (`Chip.md`).
+* **Settings:** a new **Tags** section in `app/src/renderer/src/Settings.tsx`, after Roles (its sections start at lines 144, 148 and 178). It has the heading "Tags" and a "Source tags" sub-list.
+  * Rows are a List of ListRows, each with the name, the meta "Used by 3 Sources" and a ⋯ Menu with Rename and Delete.
+  * Rename opens a Dialog with a TextField and shows the clash error inline.
+  * Delete opens a Dialog: "Delete the tag “HCI”? It's on 3 Sources. The Sources stay; only the tag goes." with a danger "Delete tag" button and a Cancel button.
+  * If there are no Source tags, the sub-list shows "No Source tags yet."
+  * Leave room for a "Notebook tags" sub-list (CIT-100) under it.
 
 ## Acceptance criteria
 
-- [ ] Tags module tests:
-  * Create, apply, remove, rename, delete with usage count.
-  * Source and Notebook vocabularies kept apart.
-  * The filter query.
-- [ ] Screen tests: TagPicker from both menus, the filter chip, Settings rename and delete. `npm run check` passes.
+- [ ] Screen tests (fake bridge) cover:
+  * TagPicker from the LibraryRow menu and from the SourceRow menu, including creating a tag
+  * the tag filter Chip calling `listLibrary` with `tagId`, one at a time
+  * the Settings Tags list, Rename (including the clash error) and Delete with its usage count
+- [ ] `npm run check` passes (from `app/`).
+- [ ] (Reviewer) Screenshots of the Library view with tags and of Settings › Tags at 375 and 1280px.
+
+## Out of scope
+
+Notebook tags (CIT-100). Bulk tagging (CIT-101).
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 

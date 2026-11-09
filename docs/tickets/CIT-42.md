@@ -10,10 +10,10 @@ blocks: [CIT-85]
 related: [CIT-54]
 duplicate_of: null
 created: 2026-11-08T11:59:54Z
-started: 2026-11-10T01:07:00Z
-completed: 2026-11-10T01:40:00Z
+started: 2026-11-09T23:51:06Z
+completed: 2026-11-09T23:51:06Z
 canceled: null
-updated: 2026-11-10T01:40:00Z
+updated: 2026-11-09T23:51:06Z
 ---
 
 # M1 · Studio › Deep Dive Line-up picker
@@ -61,7 +61,7 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 M1's core is now planned (spec CIT-54). This ticket is unblocked once CIT-81 (Studio panel and Deep Dive Sheet) is done; moved from Backlog to Todo with that as its blocker. Ignore the "not ticketed yet" note in the description.
 
-### 2026-11-10T01:40:00Z · Muhammad Hasham Qazi
+### 2026-11-09T23:51:06Z · Muhammad Hasham Qazi
 
 **Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`, one run, no fix rounds.
 
