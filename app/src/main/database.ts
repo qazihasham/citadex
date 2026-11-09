@@ -36,6 +36,25 @@ const migrations = [
     last_opened TEXT,
     last_activity TEXT NOT NULL
   );`,
+  `CREATE TABLE projects (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL,
+    created TEXT NOT NULL
+  );
+  ALTER TABLE notebooks RENAME TO notebooks_old;
+  CREATE TABLE notebooks (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+    created TEXT NOT NULL,
+    last_opened TEXT,
+    last_activity TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  INSERT INTO notebooks (id, title, project_id, created, last_opened, last_activity)
+    SELECT id, title, project_id, created, last_opened, last_activity FROM notebooks_old;
+  DROP TABLE notebooks_old;`,
 ]
 
 export interface AppDatabase {

@@ -1,5 +1,6 @@
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
+import type { ReactNode } from 'react'
 import type { AppIconColor } from './AppIcon'
 
 const colorClasses: Record<Exclude<AppIconColor, 'cobalt' | 'indigo' | 'berry' | 'teal' | 'brick' | 'forest' | 'amber' | 'gold' | 'slate' | 'project-none'>, string> = {
@@ -13,15 +14,15 @@ function ProjectArt({ pattern }: { pattern: 'rings' | 'tiles' | 'arches' }) {
   </svg>
 }
 
-type ProjectCardProps = { title: string; count: number; updated?: string; meta?: string; description?: string; color: keyof typeof colorClasses; pattern?: 'rings' | 'tiles' | 'arches'; href: string; onMenu?: () => void }
-export function ProjectCard({ title, count, updated, meta, description, color, pattern = 'rings', href, onMenu }: ProjectCardProps) {
+type ProjectCardProps = { title: string; count: number; updated?: string; meta?: string; description?: string; color: keyof typeof colorClasses; pattern?: 'rings' | 'tiles' | 'arches'; href: string; onMenu?: () => void; menu?: ReactNode; onOpen?: () => void }
+export function ProjectCard({ title, count, updated, meta, description, color, pattern = 'rings', href, onMenu, menu, onOpen }: ProjectCardProps) {
   return <article className={`card-press relative isolate flex min-h-52 flex-col justify-between gap-6 overflow-hidden rounded-2xl p-4 pb-5 text-on-saturated transition duration-press ease-citadex motion-reduce:transform-none motion-reduce:transition-none ${colorClasses[color]}`}>
     <ProjectArt pattern={pattern} />
     <div className="absolute inset-0 -z-10 bg-linear-to-t from-bg/80 via-bg/5 to-bg/10" />
-    <a className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" href={href} aria-label={`Open project ${title}`} />
+    <a className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" href={href} aria-label={`Open project ${title}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen() } }} />
     <div className="pointer-events-none relative z-1 flex min-h-10 items-center justify-between gap-3">
       <span className="inline-flex min-h-8 items-center gap-2 rounded-pill bg-on-saturated/15 px-3 text-meta font-semibold text-on-saturated"><Icon name="book" size={16} />{count} {count === 1 ? 'notebook' : 'notebooks'}</span>
-      <IconButton className="pointer-events-auto relative z-1 -mr-2 text-on-saturated" icon="more" label={`Options for ${title}`} onClick={onMenu} />
+      {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2 text-on-saturated" icon="more" label={`Options for ${title}`} onClick={onMenu} />}
     </div>
     <div className="pointer-events-none relative z-1 min-w-0">
       <h3 className="m-0 mb-1 line-clamp-2 text-xl leading-tight font-semibold tracking-tight">{title}</h3>

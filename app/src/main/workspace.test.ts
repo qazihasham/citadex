@@ -48,3 +48,25 @@ test('renaming records activity, while opening records only last opened', () => 
   expect(opened.lastOpened).toBe('2026-03-20T12:00:00.000Z')
   expect(opened.lastActivity).toBe(renamed.lastActivity)
 })
+
+test('projects choose the next unused colour and can move Notebooks in and out', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `entity-${++nextId}`, () => currentTime)
+  const projects = workspace.listProjects()
+  expect(projects).toHaveLength(0)
+  const first = workspace.createProject('Reading')
+  expect(first.color).toBe('project-ruby')
+  const notebook = workspace.create('Draft')
+  expect(workspace.moveToProject(notebook.id, first.id).projectId).toBe(first.id)
+  expect(workspace.moveToProject(notebook.id, null).projectId).toBeNull()
+  expect(workspace.createProject('Writing').color).toBe('project-copper')
+})
+
+test.each(['delete-notebooks', 'ungroup'] as const)('deleting a Project supports %s', (choice) => {
+  const project = workspace.createProject('Research')
+  const notebook = workspace.create('Draft')
+  workspace.moveToProject(notebook.id, project.id)
+  workspace.deleteProject(project.id, choice)
+  expect(workspace.listProjects()).toEqual([])
+  expect(workspace.list()).toEqual(choice === 'ungroup' ? [expect.objectContaining({ id: notebook.id, projectId: null })] : [])
+})

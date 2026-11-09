@@ -1,4 +1,4 @@
-import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void
@@ -28,7 +28,18 @@ export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Works
     if (typeof id !== 'string') throw new TypeError('Notebook id must be a string')
     return workspace.open(id)
   })
+  ipcMain.handle(workspaceChannels.listProjects, () => workspace.listProjects())
+  ipcMain.handle(workspaceChannels.createProject, (_event, input) => { const value = projectInput(input); return workspace.createProject(value.name, value.color) })
+  ipcMain.handle(workspaceChannels.renameProject, (_event, id, input) => { if (typeof id !== 'string') throw new TypeError('Project id must be a string'); return workspace.renameProject(id, projectName(input)) })
+  ipcMain.handle(workspaceChannels.changeProjectColor, (_event, id, color) => { if (typeof id !== 'string') throw new TypeError('Project id must be a string'); return workspace.changeProjectColor(id, validateProjectColor(color)) })
+  ipcMain.handle(workspaceChannels.moveToProject, (_event, notebookId, projectId) => { if (typeof notebookId !== 'string' || (projectId !== null && typeof projectId !== 'string')) throw new TypeError('Notebook and Project ids must be strings'); return workspace.moveToProject(notebookId, projectId) })
+  ipcMain.handle(workspaceChannels.deleteProject, (_event, id, choice) => { if (typeof id !== 'string') throw new TypeError('Project id must be a string'); if (choice !== 'delete-notebooks' && choice !== 'ungroup') throw new TypeError('Invalid Project deletion choice'); return workspace.deleteProject(id, choice as ProjectDeleteChoice) })
 }
+
+const validProjectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
+function validateProjectColor(value: unknown): ProjectColor { if (typeof value !== 'string' || !validProjectColors.includes(value as ProjectColor)) throw new TypeError('Invalid Project colour'); return value as ProjectColor }
+function projectName(input: unknown): string { if (typeof input !== 'object' || input === null || Array.isArray(input) || !('name' in input) || typeof input.name !== 'string') throw new TypeError('Project name must be a string'); return input.name }
+function projectInput(input: unknown): { name: string; color?: ProjectColor } { const name = projectName(input); if (typeof input !== 'object' || input === null || !('color' in input)) return { name }; return { name, color: validateProjectColor(input.color) } }
 
 function validateNotebookInput(input: unknown): { title: string } {
   if (typeof input !== 'object' || input === null || Array.isArray(input)

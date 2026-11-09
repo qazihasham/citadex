@@ -21,14 +21,16 @@ function openTemporaryDatabase() {
   return { database, path }
 }
 
-test('opening a fresh database applies the settings, Line-up and Notebook migrations', () => {
+test('opening a fresh database applies the settings, Line-up, Notebook and Project migrations', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 4 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 5 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
     .toEqual({ name: 'notebooks' })
+  expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'projects'"))
+    .toEqual({ name: 'projects' })
 })
 
 test('opening a database enables foreign keys and WAL', () => {
@@ -47,7 +49,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 4 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 5 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })

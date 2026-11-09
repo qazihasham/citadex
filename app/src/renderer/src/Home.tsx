@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { Notebook } from '../../shared/citadex'
-import { AppBar, Button, CardGrid, Dialog, EmptyState, IconButton, List, ListRow, Menu, NotebookCard, SegmentedControl, TextField } from './components'
+import type { Notebook, Project, ProjectColor, ProjectDeleteChoice } from '../../shared/citadex'
+import { AppBar, AppIcon, Button, CardGrid, ColorPicker, Dialog, EmptyState, IconButton, List, ListRow, Menu, NotebookCard, ProjectCard, SegmentedControl, TextField } from './components'
 
 type HomeProps = { onSettings: () => void; onOpen: (notebook: Notebook) => void }
 type ViewMode = 'grid' | 'list'
@@ -14,6 +14,8 @@ function notebookMeta(notebook: Notebook): string {
 
 export function Home({ onSettings, onOpen }: HomeProps) {
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
+  const [activeProject, setActiveProject] = useState<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState<string>()
@@ -22,12 +24,18 @@ export function Home({ onSettings, onOpen }: HomeProps) {
   const [titleError, setTitleError] = useState<string>()
   const [saveError, setSaveError] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const [projectEditor, setProjectEditor] = useState<Project | 'new' | null>(null)
+  const [projectName, setProjectName] = useState('')
+  const [projectColor, setProjectColor] = useState<ProjectColor>('project-ruby')
+  const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
+  const [movingNotebook, setMovingNotebook] = useState<Notebook | null>(null)
 
   useEffect(() => {
     let active = true
-    void Promise.all([window.citadex.workspace.list(), window.citadex.settings.get('home.notebooksView')]).then(([items, savedMode]) => {
+    void Promise.all([window.citadex.workspace.list(), window.citadex.workspace.listProjects(), window.citadex.settings.get('home.notebooksView')]).then(([items, loadedProjects, savedMode]) => {
       if (!active) return
       setNotebooks(items)
+      setProjects(loadedProjects)
       if (savedMode === 'grid' || savedMode === 'list') setViewMode(savedMode)
       setLoaded(true)
     }).catch(() => {
@@ -35,6 +43,37 @@ export function Home({ onSettings, onOpen }: HomeProps) {
     })
     return () => { active = false }
   }, [])
+
+  const visibleNotebooks = activeProject ? notebooks.filter(item => item.projectId === activeProject) : notebooks
+  const selectedProject = projects.find(item => item.id === activeProject)
+  function startProject(project?: Project) {
+    setProjectEditor(project ?? 'new')
+    setProjectName(project?.name ?? '')
+    const used = projects.map(item => item.color)
+    const hues: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
+    setProjectColor(project?.color ?? hues.find(hue => !used.includes(hue)) ?? hues[0])
+  }
+  async function saveProject() {
+    if (!projectName.trim()) return
+    try {
+      if (projectEditor === 'new') { const created = await window.citadex.workspace.createProject({ name: projectName, color: projectColor }); setProjects(items => [...items, created]) }
+      else if (projectEditor) {
+        const renamed = await window.citadex.workspace.renameProject(projectEditor.id, { name: projectName })
+        const recolored = await window.citadex.workspace.changeProjectColor(renamed.id, projectColor)
+        setProjects(items => items.map(item => item.id === recolored.id ? recolored : item))
+      }
+      setProjectEditor(null)
+    } catch { setLoadError('Could not save the Project. Try again.') }
+  }
+  async function deleteProject(choice: ProjectDeleteChoice) {
+    if (!deleteTarget) return
+    await window.citadex.workspace.deleteProject(deleteTarget.id, choice)
+    setProjects(items => items.filter(item => item.id !== deleteTarget.id))
+    if (choice === 'delete-notebooks') setNotebooks(items => items.filter(item => item.projectId !== deleteTarget.id))
+    else setNotebooks(items => items.map(item => item.projectId === deleteTarget.id ? { ...item, projectId: null } : item))
+    setDeleteTarget(null)
+    setActiveProject(undefined)
+  }
 
   function startCreate() {
     setTitle('Untitled notebook')
@@ -97,16 +136,36 @@ export function Home({ onSettings, onOpen }: HomeProps) {
   function actions(notebook: Notebook) {
     return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
       { label: 'Rename', onSelect: () => startRename(notebook) },
+      { label: 'Move to project…', onSelect: () => setMovingNotebook(notebook) },
+    ]} />
+  }
+
+  function projectActions(project: Project) {
+    return <Menu label={`Options for ${project.name}`} triggerIcon="more" triggerLabel={`Options for ${project.name}`} align="end" items={[
+      { label: 'Rename', onSelect: () => startProject(project) },
+      { label: 'Change colour', onSelect: () => startProject(project) },
+      { type: 'separator' },
+      { label: 'Delete', danger: true, onSelect: () => setDeleteTarget(project) },
     ]} />
   }
 
   return <>
-    <AppBar end={<IconButton icon="settings" label="Settings" onClick={onSettings} />} />
+    {selectedProject ? <header className="app-bar">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <IconButton icon="arrow-left" label="Back to Home" onClick={() => setActiveProject(undefined)} />
+        <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{selectedProject.name}</h1>
+      </div>
+      <div className="app-bar-end">{projectActions(selectedProject)}</div>
+    </header> : <AppBar end={<IconButton icon="settings" label="Settings" onClick={onSettings} />} />}
     <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4">
+      {!activeProject && <section className="mb-10 flex flex-col gap-6" aria-labelledby="projects-title">
+        <div className="flex items-center justify-between gap-4"><h2 id="projects-title" className="cx-text-page-title m-0 min-w-0 flex-1">Projects</h2><Button onClick={() => startProject()}>New project</Button></div>
+        {projects.length > 0 && <CardGrid>{projects.map(project => <ProjectCard key={project.id} title={project.name} color={project.color} count={notebooks.filter(item => item.projectId === project.id).length} href={`/projects/${encodeURIComponent(project.id)}`} onOpen={() => setActiveProject(project.id)} menu={projectActions(project)} />)}</CardGrid>}
+      </section>}
       <section className="flex flex-col gap-6" aria-labelledby="notebooks-title">
         <div className="flex items-center gap-4 max-compact:flex-col max-compact:items-stretch">
-          <h1 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h1>
-          {notebooks.length > 0 && <div className="flex items-center gap-2 max-compact:w-full max-compact:justify-between">
+          {selectedProject ? <h2 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h2> : <h1 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h1>}
+          {visibleNotebooks.length > 0 && <div className="flex items-center gap-2 max-compact:w-full max-compact:justify-between">
             <SegmentedControl label="Notebook view" value={viewMode} onChange={changeView} options={[
               { value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' },
             ]} />
@@ -115,14 +174,14 @@ export function Home({ onSettings, onOpen }: HomeProps) {
         </div>
         {loadError && <p role="alert" className="m-0 text-meta text-danger">{loadError}</p>}
         {!loaded && !loadError && <p className="m-0 text-meta text-ink-muted">Loading Notebooks</p>}
-        {loaded && notebooks.length === 0 && <EmptyState icon="notebook" title="No notebooks yet" action={<Button variant="primary" onClick={startCreate}>New notebook</Button>}>
+        {loaded && visibleNotebooks.length === 0 && <EmptyState icon="notebook" title="No notebooks yet" action={<Button variant="primary" onClick={startCreate}>New notebook</Button>}>
           Create a Notebook to keep your Sources and research together.
         </EmptyState>}
-        {loaded && notebooks.length > 0 && viewMode === 'grid' && <CardGrid>
-          {notebooks.map((notebook) => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} color="project-none" href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook)} />)}
+        {loaded && visibleNotebooks.length > 0 && viewMode === 'grid' && <CardGrid>
+          {visibleNotebooks.map((notebook) => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook)} />)}
         </CardGrid>}
-        {loaded && notebooks.length > 0 && viewMode === 'list' && <List>
-          {notebooks.map((notebook) => <ListRow key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} trailing={actions(notebook)} />)}
+        {loaded && visibleNotebooks.length > 0 && viewMode === 'list' && <List>
+          {visibleNotebooks.map((notebook) => <ListRow key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} leading={<AppIcon icon="notebook" color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} size="md" />} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} trailing={actions(notebook)} />)}
         </List>}
       </section>
     </main>
@@ -133,5 +192,13 @@ export function Home({ onSettings, onOpen }: HomeProps) {
       <TextField label="Title" disabled={saving} error={titleError} value={title} onChange={(event) => setTitle(event.currentTarget.value)} />
       {saveError && <p role="alert" className="m-0 text-meta text-danger">{saveError}</p>}
     </Dialog>}
+    {projectEditor && <Dialog open title={projectEditor === 'new' ? 'New project' : 'Edit project'} onClose={() => setProjectEditor(null)} footer={<><Button variant="ghost" onClick={() => setProjectEditor(null)}>Cancel</Button><Button variant="primary" onClick={() => void saveProject()}>{projectEditor === 'new' ? 'Create project' : 'Save project'}</Button></>}>
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1"><TextField label="Name" value={projectName} onChange={event => setProjectName(event.currentTarget.value)} /></div>
+        <div className="flex h-13 shrink-0 items-center"><ColorPicker label="Project colour" value={projectColor} onChange={setProjectColor} /></div>
+      </div>
+    </Dialog>}
+    {deleteTarget && <Dialog open title={`Delete ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteProject('ungroup')}>Keep Notebooks</Button><Button variant="danger" onClick={() => void deleteProject('delete-notebooks')}>Delete Notebooks</Button></>}><p className="m-0 text-body">Delete this Project and either move its Notebooks to no Project or send them to Trash.</p></Dialog>}
+    {movingNotebook && <Dialog open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
   </>
 }

@@ -8,6 +8,7 @@ import { App } from './App'
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
   const notebooks: Notebook[] = []
+  const projects: import('../../shared/citadex').Project[] = []
   vi.stubGlobal('citadex', {
     workspace: {
       create: vi.fn(async (input: { title: string }) => {
@@ -32,6 +33,12 @@ beforeEach(() => {
         else notebooks.splice(index, 1, notebook)
         return notebook
       }),
+      listProjects: vi.fn(async () => [...projects]),
+      createProject: vi.fn(async (input: { name: string; color: import('../../shared/citadex').ProjectColor }) => { const item = { id: 'project-1', ...input, created: '2026-03-18T12:00:00.000Z' }; projects.push(item); return item }),
+      renameProject: vi.fn(async (id: string, input: { name: string }) => { const item = projects.find(project => project.id === id)!; item.name = input.name; return item }),
+      changeProjectColor: vi.fn(async (id: string, color: import('../../shared/citadex').ProjectColor) => { const item = projects.find(project => project.id === id)!; item.color = color; return item }),
+      moveToProject: vi.fn(async (id: string, projectId: string | null) => { const item = notebooks.find(notebook => notebook.id === id)!; item.projectId = projectId; return item }),
+      deleteProject: vi.fn(async (id: string, choice: import('../../shared/citadex').ProjectDeleteChoice) => { const index = projects.findIndex(project => project.id === id); projects.splice(index, 1); if (choice === 'delete-notebooks') for (let i = notebooks.length - 1; i >= 0; i--) if (notebooks[i].projectId === id) notebooks.splice(i, 1) }),
     },
     voices: { list: vi.fn(async () => [
       { id: 'theo', name: 'Theo', description: 'Friendly', previewUrl: 'citadex-media://voices/theo/preview.wav' },
@@ -89,6 +96,8 @@ test('shows Citadex Notebook as the page title', () => {
 
   const title = screen.getByRole('link', { name: 'Citadex Notebook home' })
   expect(title).toBeDefined()
+  expect(screen.getByRole('heading', { name: 'Projects' }).classList.contains('cx-text-page-title')).toBe(true)
+  expect(screen.getByRole('heading', { name: 'Notebooks' }).classList.contains('cx-text-page-title')).toBe(true)
 })
 
 test('Home creates, opens, renames and returns from a Notebook', async () => {
@@ -141,6 +150,87 @@ test('Home remembers the list choice and renames a Notebook from its card menu',
   expect(await screen.findByRole('heading', { level: 1, name: 'Learning and memory' })).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Home' }))
   expect(await screen.findByRole('link', { name: 'Open Learning and memory' })).toBeDefined()
+})
+
+test('Notebook list rows show their Project colour or the ungrouped colour', async () => {
+  const timestamp = '2026-03-18T12:00:00.000Z'
+  vi.mocked(window.citadex.workspace.listProjects).mockResolvedValueOnce([{ id: 'project-1', name: 'Research', color: 'project-ocean', created: timestamp }])
+  vi.mocked(window.citadex.workspace.list).mockResolvedValueOnce([
+    { id: 'notebook-1', title: 'Research notes', projectId: 'project-1', created: timestamp, lastOpened: null, lastActivity: timestamp },
+    { id: 'notebook-2', title: 'Other notes', projectId: null, created: timestamp, lastOpened: null, lastActivity: timestamp },
+  ])
+  vi.mocked(window.citadex.settings.get).mockResolvedValueOnce('list')
+  render(<App />)
+
+  await screen.findByRole('link', { name: 'Open Research notes' })
+  const rows = screen.getAllByRole('listitem')
+  expect(rows[0].querySelector('.bg-project-ocean.size-12 svg')).not.toBeNull()
+  expect(rows[1].querySelector('.bg-project-none.size-12 svg')).not.toBeNull()
+})
+
+test('Project pages put Back to Home, the title and Project actions in the header', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.workspace.listProjects).mockResolvedValueOnce([{ id: 'project-1', name: 'Research', color: 'project-ocean', created: '2026-03-18T12:00:00.000Z' }])
+  render(<App />)
+  await user.click(await screen.findByRole('link', { name: 'Open project Research' }))
+
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByRole('heading', { name: 'Research', level: 1 })).toBeDefined()
+  expect(header.getByRole('button', { name: 'Back to Home' }).querySelector('svg')).not.toBeNull()
+  await user.click(header.getByRole('button', { name: 'Options for Research' }))
+  expect(screen.getByRole('menuitem', { name: 'Change colour' })).toBeDefined()
+  expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDefined()
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Edit project' })).getByRole('button', { name: 'Cancel' }))
+  await user.click(header.getByRole('button', { name: 'Back to Home' }))
+  expect(await screen.findByRole('heading', { name: 'Projects' })).toBeDefined()
+})
+
+test('Home creates a Project with its next unused colour and lets you change it', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'New project' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+  const nameColumn = dialog.getByRole('textbox', { name: 'Name' }).parentElement?.parentElement
+  expect(nameColumn?.classList.contains('flex-1')).toBe(true)
+  expect(nameColumn?.classList.contains('min-w-0')).toBe(true)
+  expect(dialog.getByRole('button', { name: 'Project colour: Ruby. Change' }).parentElement?.classList.contains('h-13')).toBe(true)
+  await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Research')
+  expect(dialog.getByRole('button', { name: 'Project colour: Ruby. Change' })).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Create project' }))
+  expect(await screen.findByRole('link', { name: 'Open project Research' })).toBeDefined()
+  expect(window.citadex.workspace.createProject).toHaveBeenCalledWith({ name: 'Research', color: 'project-ruby' })
+  await user.click(screen.getByRole('button', { name: 'Options for Research' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Change colour' }))
+  const edit = within(screen.getByRole('dialog', { name: 'Edit project' }))
+  expect(edit.getByRole('textbox', { name: 'Name' }).parentElement?.parentElement?.classList.contains('flex-1')).toBe(true)
+  await user.click(edit.getByRole('button', { name: 'Project colour: Ruby. Change' }))
+  await user.click(screen.getByRole('radio', { name: 'Ocean' }))
+  await user.click(edit.getByRole('button', { name: 'Save project' }))
+  expect(window.citadex.workspace.changeProjectColor).toHaveBeenCalledWith('project-1', 'project-ocean')
+})
+
+test('Home moves a Notebook to a Project and offers both deletion choices', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'New project' }))
+  const createProject = within(screen.getByRole('dialog', { name: 'New project' }))
+  await user.type(createProject.getByRole('textbox', { name: 'Name' }), 'Research')
+  await user.click(createProject.getByRole('button', { name: 'Create project' }))
+  await user.click(screen.getByRole('button', { name: 'New notebook' }))
+  const notebookDialog = within(screen.getByRole('dialog', { name: 'New notebook' }))
+  await user.click(notebookDialog.getByRole('button', { name: 'Create notebook' }))
+  await user.click(await screen.findByRole('button', { name: 'Back to Home' }))
+  await user.click(screen.getByRole('button', { name: 'Options for Untitled notebook' }))
+  await user.click(screen.getByRole('menuitem', { name: /Move to project/ }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Move to project' })).getByRole('button', { name: 'Research' }))
+  expect(window.citadex.workspace.moveToProject).toHaveBeenCalledWith('notebook-1', 'project-1')
+  await user.click(screen.getByRole('button', { name: 'Options for Research' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  const deleteDialog = within(screen.getByRole('dialog', { name: 'Delete Research' }))
+  expect(deleteDialog.getByRole('button', { name: 'Keep Notebooks' })).toBeDefined()
+  await user.click(deleteDialog.getByRole('button', { name: 'Delete Notebooks' }))
+  expect(window.citadex.workspace.deleteProject).toHaveBeenCalledWith('project-1', 'delete-notebooks')
 })
 
 test.each([true, false])('Home loads its saved view without the placeholder bridge check (DEV=%s)', async (dev) => {

@@ -75,6 +75,10 @@ export interface Notebook {
   lastActivity: string
 }
 
+export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
+export interface Project { id: string; name: string; color: ProjectColor; created: string }
+export type ProjectDeleteChoice = 'delete-notebooks' | 'ungroup'
+
 export interface NotebookInput {
   title: string
 }
@@ -84,6 +88,12 @@ export interface Workspace {
   list(): Notebook[]
   rename(id: string, title: string): Notebook
   open(id: string): Notebook
+  listProjects(): Project[]
+  createProject(name: string, color?: ProjectColor): Project
+  renameProject(id: string, name: string): Project
+  changeProjectColor(id: string, color: ProjectColor): Project
+  moveToProject(notebookId: string, projectId: string | null): Notebook
+  deleteProject(id: string, choice: ProjectDeleteChoice): void
 }
 
 export interface Citadex {
@@ -92,6 +102,12 @@ export interface Citadex {
     list(): Promise<Notebook[]>
     rename(id: string, input: NotebookInput): Promise<Notebook>
     open(id: string): Promise<Notebook>
+    listProjects(): Promise<Project[]>
+    createProject(input: { name: string; color: ProjectColor }): Promise<Project>
+    renameProject(id: string, input: { name: string }): Promise<Project>
+    changeProjectColor(id: string, color: ProjectColor): Promise<Project>
+    moveToProject(notebookId: string, projectId: string | null): Promise<Notebook>
+    deleteProject(id: string, choice: ProjectDeleteChoice): Promise<void>
   }
   voices: {
     list(): Promise<Voice[]>
@@ -126,6 +142,8 @@ export const workspaceChannels = {
   list: 'workspace:list',
   rename: 'workspace:rename',
   open: 'workspace:open',
+  listProjects: 'workspace:list-projects', createProject: 'workspace:create-project', renameProject: 'workspace:rename-project',
+  changeProjectColor: 'workspace:change-project-color', moveToProject: 'workspace:move-to-project', deleteProject: 'workspace:delete-project',
 } as const
 
 export const rolesChannels = {
