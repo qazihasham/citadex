@@ -84,6 +84,12 @@ export interface Chat {
 }
 
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
+export type SourceState = 'queued' | 'reading' | 'ready' | 'failed'
+export interface Source {
+  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
+  parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
+}
+export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
 
 export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
 export interface Project { id: string; name: string; color: ProjectColor; created: string }
@@ -124,6 +130,12 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  library: {
+    import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
+    listNotebookSources(notebookId: string): Promise<Source[]>
+    retry(sourceId: string): Promise<Source>
+    onStateChange(listener: (source: Source) => void): () => void
+  }
   workspace: {
     create(input: NotebookInput): Promise<Notebook>
     list(): Promise<Notebook[]>
@@ -176,6 +188,13 @@ export interface Citadex {
 export const settingsChannels = {
   get: 'settings:get',
   set: 'settings:set',
+} as const
+
+export const libraryChannels = {
+  import: 'library:import',
+  listNotebookSources: 'library:list-notebook-sources',
+  retry: 'library:retry',
+  stateChanged: 'library:state-changed',
 } as const
 
 export const workspaceChannels = {

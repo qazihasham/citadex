@@ -1,7 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
+  library: {
+    import: (notebookId, filePaths) => ipcRenderer.invoke(libraryChannels.import, notebookId, filePaths),
+    listNotebookSources: (notebookId) => ipcRenderer.invoke(libraryChannels.listNotebookSources, notebookId),
+    retry: (sourceId) => ipcRenderer.invoke(libraryChannels.retry, sourceId),
+    onStateChange: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, source: Parameters<typeof listener>[0]) => listener(source)
+      ipcRenderer.on(libraryChannels.stateChanged, handler)
+      return () => ipcRenderer.removeListener(libraryChannels.stateChanged, handler)
+    },
+  },
   workspace: {
     create: (input) => ipcRenderer.invoke(workspaceChannels.create, input),
     list: () => ipcRenderer.invoke(workspaceChannels.list),

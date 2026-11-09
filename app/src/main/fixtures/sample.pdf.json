@@ -1,0 +1,29 @@
+{
+  "source": "sample.pdf",
+  "blocks": [
+    {
+      "type": "text",
+      "text": "PDF page one marker",
+      "location": {
+        "type": "page",
+        "number": 1,
+        "numbers": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "text": "PDF page two marker",
+      "location": {
+        "type": "page",
+        "number": 2,
+        "numbers": [
+          1,
+          2
+        ]
+      }
+    }
+  ]
+}

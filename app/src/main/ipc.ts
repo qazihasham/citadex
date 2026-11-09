@@ -1,7 +1,23 @@
-import { lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, voicesChannels, workspaceChannels, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import type { Library } from './library'
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void
+}
+
+export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library): void {
+  ipcMain.handle(libraryChannels.import, (_event, notebookId, filePaths) => {
+    if (typeof notebookId !== 'string' || !Array.isArray(filePaths) || filePaths.some(path => typeof path !== 'string')) throw new TypeError('Notebook id and file paths must be strings')
+    return library.import(notebookId, filePaths)
+  })
+  ipcMain.handle(libraryChannels.listNotebookSources, (_event, notebookId) => {
+    if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string')
+    return library.listNotebookSources(notebookId)
+  })
+  ipcMain.handle(libraryChannels.retry, (_event, sourceId) => {
+    if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
+    return library.retry(sourceId)
+  })
 }
 
 export function registerSettingsHandlers(ipcMain: IpcMainLike, settings: Settings): void {

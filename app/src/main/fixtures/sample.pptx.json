@@ -1,0 +1,27 @@
+{
+  "source": "sample.pptx",
+  "blocks": [
+    {
+      "type": "title",
+      "text": "First slide",
+      "location": {
+        "type": "slide",
+        "number": 1,
+        "numbers": [
+          1
+        ]
+      }
+    },
+    {
+      "type": "title",
+      "text": "Second slide",
+      "location": {
+        "type": "slide",
+        "number": 2,
+        "numbers": [
+          2
+        ]
+      }
+    }
+  ]
+}

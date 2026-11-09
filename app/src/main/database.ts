@@ -78,6 +78,53 @@ const migrations = [
     source_id TEXT NOT NULL,
     PRIMARY KEY (chat_id, source_id)
   );`,
+  `CREATE TABLE sources (
+    id TEXT PRIMARY KEY NOT NULL,
+    sha256 TEXT NOT NULL UNIQUE,
+    original_filename TEXT NOT NULL,
+    stored_path TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('pdf', 'docx', 'pptx', 'xlsx')),
+    parser_title TEXT,
+    property_title TEXT,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'reading', 'ready', 'failed')),
+    error TEXT,
+    created TEXT NOT NULL
+  );
+  CREATE TABLE notebook_sources (
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    PRIMARY KEY (notebook_id, source_id)
+  );
+  CREATE TABLE passages (
+    id TEXT PRIMARY KEY NOT NULL,
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    location_type TEXT NOT NULL CHECK (location_type IN ('page', 'slide', 'sheet', 'document')),
+    location_number INTEGER NOT NULL,
+    text TEXT NOT NULL
+  );
+  CREATE INDEX passages_source_id_idx ON passages(source_id);
+  CREATE VIRTUAL TABLE passages_fts USING fts5(text, content='passages', content_rowid='rowid');
+  CREATE TRIGGER passages_ai AFTER INSERT ON passages BEGIN
+    INSERT INTO passages_fts(rowid, text) VALUES (new.rowid, new.text);
+  END;
+  CREATE TRIGGER passages_ad AFTER DELETE ON passages BEGIN
+    INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+  END;
+  CREATE TRIGGER passages_au AFTER UPDATE ON passages BEGIN
+    INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+    INSERT INTO passages_fts(rowid, text) VALUES (new.rowid, new.text);
+  END;
+  ALTER TABLE chat_sources RENAME TO chat_sources_old;
+  CREATE TABLE chat_sources (
+    chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    PRIMARY KEY (chat_id, source_id)
+  );
+  INSERT INTO chat_sources (chat_id, source_id)
+    SELECT old.chat_id, old.source_id FROM chat_sources_old old JOIN sources s ON s.id = old.source_id;
+  DROP TABLE chat_sources_old;
+  CREATE INDEX chat_sources_source_id_idx ON chat_sources(source_id);`,
 ]
 
 export interface AppDatabase {

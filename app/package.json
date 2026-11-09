@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
+    "import:dev": "node scripts/import-dev.mjs",
     "smoke:llm": "vite build --config smoke.vite.config.ts --logLevel error && node out/smoke/smoke-llm.js",
     "eval:grounding": "vite build --config grounding-eval.vite.config.ts --logLevel error && node out/eval/eval-grounding.js",
     "check": "npm run typecheck && npm run lint && npm run test -- --reporter=dot"

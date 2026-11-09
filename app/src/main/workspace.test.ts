@@ -149,6 +149,7 @@ test('Chats keep independent Source selection and a newly added Source is select
   const notebook = workspace.create('Research')
   const first = workspace.createChat(notebook.id)
   const second = workspace.createChat(notebook.id)
+  for (const [id, sha256] of [['source-a', 'workspace-one'], ['source-b', 'workspace-two']]) database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, sha256, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', currentTime.toISOString())
   workspace.setChatSourceSelection(first.id, ['source-a'])
   workspace.selectNewSourceInAllChats(notebook.id, 'source-b')
 

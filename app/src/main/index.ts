@@ -3,8 +3,11 @@ import { createReadStream, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createLineUp } from './line-up'
+import { createDoclingParser } from './docling'
+import { createLibrary } from './library'
+import { libraryChannels } from '../shared/citadex'
 import { readGpuMemoryMiB } from './gpu-memory'
 import { createMediaResponse, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
@@ -49,10 +52,20 @@ void app.whenReady().then(async () => {
       return new Response(null, { status: 404 })
     }
   })
-  registerSettingsHandlers(ipcMain, createSettings(database))
+  const settings = createSettings(database)
+  registerSettingsHandlers(ipcMain, settings)
   const workspace = createWorkspace(database)
   workspace.purgeExpired()
   registerWorkspaceHandlers(ipcMain, workspace)
+  const library = createLibrary(database, {
+    storageRoot: settings.get('storage.root') ?? 'D:/Citadex',
+    workspace,
+    parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),
+    onStateChange: source => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
+    },
+  })
+  registerLibraryHandlers(ipcMain, library)
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerRolesHandlers(ipcMain, lineUp)

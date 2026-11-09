@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
 import { createWorkspace } from './workspace'
@@ -17,16 +17,21 @@ test('registered settings and Roles channels work through the explicit preload b
     registerSettingsHandlers({
       handle: (channel, handler) => { handlers.set(channel, handler) },
     }, createSettings(database))
+    registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
+      import: async () => [], listNotebookSources: () => [], retry: async () => { throw new Error('unused') },
+    })
     registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createWorkspace(database, () => 'notebook-1', () => new Date('2026-03-18T12:00:00.000Z')))
+    for (const [id, sha256] of [['source-through-ipc', 'ipc-one'], ['source-two', 'ipc-two']]) database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, sha256, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', '2026-03-18T12:00:00.000Z')
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
+    expect([...handlers.keys()].sort()).toEqual(['library:import', 'library:list-notebook-sources', 'library:retry', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:list', 'workspace:list-chats', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:trash'])
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
 
     let bridge: Citadex | undefined
+    const listeners = new Map<string, (event: unknown, source: unknown) => void>()
     vi.doMock('electron', () => ({
       contextBridge: {
         exposeInMainWorld(name: string, value: Citadex) {
@@ -38,12 +43,22 @@ test('registered settings and Roles channels work through the explicit preload b
         async invoke(channel: string, ...args: unknown[]) {
           return handlers.get(channel)!({}, ...args)
         },
+        on(channel: string, listener: (event: unknown, source: unknown) => void) { listeners.set(channel, listener) },
+        removeListener(channel: string) { listeners.delete(channel) },
       },
     }))
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['lineUp', 'roles', 'settings', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['library', 'lineUp', 'roles', 'settings', 'voices', 'workspace'])
+    expect(Object.keys(bridge!.library).sort()).toEqual(['import', 'listNotebookSources', 'onStateChange', 'retry'])
+    const stateChanges: unknown[] = []
+    const unsubscribe = bridge!.library.onStateChange(source => stateChanges.push(source))
+    const sourceUpdate = { id: 'source-through-event', state: 'ready' }
+    listeners.get('library:state-changed')!({}, sourceUpdate)
+    expect(stateChanges).toEqual([sourceUpdate])
+    unsubscribe()
+    expect(listeners.has('library:state-changed')).toBe(false)
     expect(Object.keys(bridge!.workspace).sort()).toEqual(['changeProjectColor', 'chatSourceSelection', 'create', 'createChat', 'createProject', 'deleteChat', 'deleteForever', 'deleteNotebook', 'deleteProject', 'emptyTrash', 'list', 'listChats', 'listProjects', 'moveToProject', 'open', 'recentNotebooks', 'rename', 'renameChat', 'renameProject', 'restoreTrashItem', 'selectNewSourceInAllChats', 'setChatSourceSelection', 'setFirstQuestion', 'trash'])
     const notebook = await bridge!.workspace.create({ title: '  Cognitive science  ' })
     expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z' })
@@ -140,6 +155,24 @@ test('Workspace channels validate ids and Notebook titles before invoking Worksp
   expect(workspace.deleteChat).not.toHaveBeenCalled()
   expect(workspace.setChatSourceSelection).not.toHaveBeenCalled()
   expect(workspace.selectNewSourceInAllChats).not.toHaveBeenCalled()
+})
+
+test('Library channels validate file paths and ids before invoking the Library', async () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const library = { import: vi.fn(async () => []), listNotebookSources: vi.fn(() => []), retry: vi.fn() }
+  registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, library)
+  for (const notebookId of [undefined, null, 12]) expect(() => handlers.get('library:import')!({}, notebookId, ['a.pdf'])).toThrow(TypeError)
+  for (const paths of [undefined, null, 'a.pdf', ['a.pdf', 2]]) expect(() => handlers.get('library:import')!({}, 'notebook-1', paths)).toThrow(TypeError)
+  for (const id of [undefined, null, 12]) {
+    expect(() => handlers.get('library:list-notebook-sources')!({}, id)).toThrow(TypeError)
+    expect(() => handlers.get('library:retry')!({}, id)).toThrow(TypeError)
+  }
+  await handlers.get('library:import')!({}, 'notebook-1', ['a.pdf'])
+  handlers.get('library:list-notebook-sources')!({}, 'notebook-1')
+  handlers.get('library:retry')!({}, 'source-1')
+  expect(library.import).toHaveBeenCalledWith('notebook-1', ['a.pdf'])
+  expect(library.listNotebookSources).toHaveBeenCalledWith('notebook-1')
+  expect(library.retry).toHaveBeenCalledWith('source-1')
 })
 
 test('Project channels validate names, colours, ids and deletion choices', () => {

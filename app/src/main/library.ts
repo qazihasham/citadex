@@ -1,0 +1,142 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { basename, extname, join } from 'node:path'
+import type { AppDatabase } from './database'
+import type { DoclingResult, ParsedPassage } from './docling'
+
+export type SourceState = 'queued' | 'reading' | 'ready' | 'failed'
+export interface Source {
+  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
+  parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
+}
+export interface SourceImportOutcome {
+  outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string
+}
+export interface LibraryParser {
+  readBatch(items: { id: string; path: string; filename: string }[], onResult: (id: string, result: DoclingResult) => void): Promise<void>
+}
+export interface Library {
+  import(notebookId: string, filePaths: string[]): Promise<SourceImportOutcome[]>
+  listNotebookSources(notebookId: string): Source[]
+  retry(sourceId: string): Promise<Source>
+}
+export interface LibraryOptions {
+  storageRoot: string
+  workspace: { recordActivity(notebookId: string): unknown; selectNewSourceInAllChats(notebookId: string, sourceId: string): void }
+  parser: LibraryParser
+  createId?: () => string
+  now?: () => Date
+  onStateChange?: (source: Source) => void
+}
+
+const supported = new Set(['.pdf', '.docx', '.pptx', '.xlsx'])
+
+function mapSource(row: Record<string, unknown>): Source {
+  return { id: row.id as string, sha256: row.sha256 as string, originalFilename: row.original_filename as string, storedPath: row.stored_path as string, type: row.type as Source['type'], parserTitle: row.parser_title as string | null, propertyTitle: row.property_title as string | null, title: row.title as string, state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
+}
+
+export function createLibrary(database: AppDatabase, options: LibraryOptions): Library {
+  const createId = options.createId ?? randomUUID
+  const now = options.now ?? (() => new Date())
+  const select = 'SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created FROM sources'
+  function get(id: string): Source {
+    const row = database.get(`${select} WHERE id = ?`, id)
+    if (!row) throw new Error('Source not found')
+    return mapSource(row)
+  }
+  function changeState(id: string, state: SourceState, error: string | null = null): Source {
+    database.run('UPDATE sources SET state = ?, error = ? WHERE id = ?', state, error, id)
+    const source = get(id)
+    options.onStateChange?.(source)
+    return source
+  }
+  function savePassages(sourceId: string, result: DoclingResult): Source {
+    const prior = get(sourceId)
+    const title = result.parserTitle?.trim() || result.propertyTitle?.trim() || basename(prior.originalFilename, extname(prior.originalFilename))
+    database.transaction(() => {
+      database.run('DELETE FROM passages WHERE source_id = ?', sourceId)
+      database.run('UPDATE sources SET parser_title = ?, property_title = ?, title = ? WHERE id = ?', result.parserTitle, result.propertyTitle, title, sourceId)
+      for (const passage of result.passages) insertPassage(sourceId, passage)
+    })
+    return changeState(sourceId, 'ready')
+  }
+  function insertPassage(sourceId: string, passage: ParsedPassage): void {
+    database.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', createId(), sourceId, passage.locationType, passage.locationNumber, passage.text)
+  }
+  async function read(sources: Source[]): Promise<void> {
+    if (sources.length === 0) return
+    const results = new Set<string>()
+    for (const source of sources) changeState(source.id, 'reading')
+    try {
+      await options.parser.readBatch(sources.map(source => ({ id: source.id, path: source.storedPath, filename: source.originalFilename })), (id, result) => {
+        if (!sources.some(source => source.id === id)) throw new Error('Parser returned an unknown Source')
+        savePassages(id, result)
+        results.add(id)
+      })
+      for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', 'Docling did not return a result for this Source')
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', reason)
+    }
+  }
+  function link(notebookId: string, sourceId: string): void {
+    const existed = database.get('SELECT 1 AS linked FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
+    database.run('INSERT OR IGNORE INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebookId, sourceId)
+    if (!existed) {
+      options.workspace.recordActivity(notebookId)
+      options.workspace.selectNewSourceInAllChats(notebookId, sourceId)
+    }
+  }
+  return {
+    async import(notebookId, filePaths) {
+      const outcomes: SourceImportOutcome[] = []
+      const pending: Source[] = []
+      for (const filePath of filePaths) {
+        const extension = extname(filePath).toLocaleLowerCase()
+        if (!supported.has(extension)) { outcomes.push({ outcome: 'skipped', reason: 'Not a supported file type' }); continue }
+        const filename = basename(filePath)
+        try {
+          const bytes = readFileSync(filePath)
+          const sha256 = createHash('sha256').update(bytes).digest('hex')
+          const duplicate = database.get(`${select} WHERE sha256 = ?`, sha256)
+          if (duplicate) {
+            const source = mapSource(duplicate)
+            link(notebookId, source.id)
+            outcomes.push({ outcome: 'duplicate', source, message: 'Already in your Library · added to this Notebook' })
+            continue
+          }
+          const id = createId()
+          const storedPath = join(options.storageRoot, 'Library', id, filename)
+          mkdirSync(join(options.storageRoot, 'Library', id), { recursive: true })
+          copyFileSync(filePath, storedPath)
+          const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
+          database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created)
+          options.onStateChange?.(source)
+          link(notebookId, source.id)
+          pending.push(source)
+          outcomes.push({ outcome: 'added', source })
+        } catch (error) {
+          outcomes.push({ outcome: 'failed', reason: error instanceof Error ? error.message : String(error) })
+        }
+      }
+      await read(pending)
+      for (const outcome of outcomes) if (outcome.source) {
+        outcome.source = get(outcome.source.id)
+        if (outcome.outcome === 'added' && outcome.source.state === 'failed') {
+          outcome.outcome = 'failed'
+          outcome.reason = outcome.source.error ?? 'Reading failed'
+        }
+      }
+      return outcomes
+    },
+    listNotebookSources(notebookId) {
+      return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource)
+    },
+    async retry(sourceId) {
+      get(sourceId)
+      const reading = changeState(sourceId, 'reading')
+      await read([reading])
+      return get(sourceId)
+    },
+  }
+}
