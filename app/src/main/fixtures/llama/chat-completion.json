@@ -1,0 +1,4 @@
+{
+  "choices": [{ "index": 0, "message": { "role": "assistant", "content": "ready", "reasoning_content": "thinking" }, "finish_reason": "stop" }],
+  "timings": { "prompt_n": 2048, "prompt_per_second": 123.4, "predicted_n": 256, "predicted_per_second": 21.5 }
+}

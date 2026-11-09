@@ -1,0 +1,3 @@
+{
+  "choices": [{ "index": 0, "message": { "role": "assistant", "content": "{\"verdict\":\"supported\",\"reason\":\"The unit is identical to the provided quote.\"}" }, "finish_reason": "stop" }]
+}
