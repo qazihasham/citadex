@@ -2,6 +2,11 @@
 @import 'tw-animate-css';
 @import 'katex/dist/katex.min.css';
 
+.switch-root[data-state='checked'] { border-color: transparent; background-color: var(--primary); }
+.switch-root[data-state='checked'] .switch-thumb { transform: translateX(var(--space-5)); background-color: var(--on-primary); }
+.switch-root:disabled { background-color: var(--surface-3); }
+.switch-root:disabled .switch-thumb { background-color: var(--ink-subtle); }
+
 .note-text {
   @apply text-body-lg text-ink;
   overflow-wrap: anywhere;
@@ -693,6 +698,7 @@ textarea,
 @utility stroke-strong { stroke-width: var(--icon-stroke-strong); }
 
 @utility duration-fade-slow { transition-duration: var(--dur-fade-slow); }
+@utility duration-hover-slow { transition-duration: var(--dur-hover-slow); }
 @utility duration-progress { transition-duration: var(--dur-progress); }
 
 @utility skeleton-pulse {

@@ -21,6 +21,7 @@ import { NotebookCard } from './NotebookCard'
 import { ProjectCard } from './ProjectCard'
 import { ColorPicker } from './ColorPicker'
 import { Checkbox } from './Checkbox'
+import { Switch } from './Switch'
 import { Badge } from './Badge'
 import { Progress } from './Progress'
 import { SourceRow } from './SourceRow'
@@ -121,6 +122,7 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-icon"><h2 className="m-0 text-panel-title font-semibold" id="gallery-icon">Icon</h2><div className="flex flex-wrap items-center gap-2"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-spinner"><h2 className="m-0 text-panel-title font-semibold" id="gallery-spinner">Spinner</h2><div className="flex flex-wrap items-center gap-2"><Spinner /><Spinner size={24} label="Loading sources" /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-checkbox"><h2 className="m-0 text-panel-title font-semibold" id="gallery-checkbox">Checkbox</h2><div className="flex flex-col"><Checkbox defaultChecked>Include source</Checkbox><Checkbox>Unchecked source</Checkbox><Checkbox disabled>Unavailable source</Checkbox></div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-switch"><h2 className="m-0 text-panel-title font-semibold" id="gallery-switch">Switch</h2><div className="flex flex-col gap-4"><Switch label="Ask about Sources" description="Find Sources left outside a Notebook." defaultChecked /><Switch label="Include source suggestions" /><Switch label="Unavailable setting" disabled /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-badge"><h2 className="m-0 text-panel-title font-semibold" id="gallery-badge">Badge</h2><div className="flex flex-wrap items-center gap-2"><Badge>Neutral</Badge><Badge tone="warning">Changed on disk</Badge><Badge tone="danger">Failed</Badge></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-progress"><h2 className="m-0 text-panel-title font-semibold" id="gallery-progress">Progress</h2><Progress value={42} max={100} label="Source indexing" /><Progress label="Preparing sources" showValue={false} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-row"><h2 className="m-0 text-panel-title font-semibold" id="gallery-source-row">SourceRow</h2><div className="flex w-full max-w-panel flex-col">
