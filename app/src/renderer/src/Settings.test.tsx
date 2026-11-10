@@ -71,9 +71,25 @@ beforeEach(() => {
       }), restoreDefault: vi.fn(), restoreAll: vi.fn(),
     },
     tags: { list: vi.fn(async () => []), create: vi.fn(), rename: vi.fn(), delete: vi.fn(async () => {}), usage: vi.fn(async () => 0), sourceTags: vi.fn(async () => []), setSourceTags: vi.fn(async () => {}), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}) },
-    settings: { get: vi.fn(), set: vi.fn() },
+    settings: { get: vi.fn(async () => null), set: vi.fn(async () => {}) },
     jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn() },
   } satisfies Citadex)
+})
+
+test.each([null, 'false'])('the Library setting reads %s and switches immediately with the keyboard', async initial => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.settings.get).mockResolvedValue(initial)
+  render(<Settings onBack={() => {}} />)
+  const section = within(await screen.findByRole('region', { name: 'Library' }))
+  const toggle = section.getByRole('switch', { name: 'Ask about Sources left in no Notebook' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  expect(window.citadex.settings.get).toHaveBeenCalledWith('library.askAboutOrphans')
+  expect(toggle.getAttribute('aria-checked')).toBe(initial === 'false' ? 'false' : 'true')
+  toggle.focus()
+  await user.keyboard(' ')
+  await waitFor(() => expect(window.citadex.settings.set).toHaveBeenCalledWith('library.askAboutOrphans', initial === 'false' ? 'true' : 'false'))
+  expect(toggle.getAttribute('aria-checked')).toBe(initial === 'false' ? 'true' : 'false')
+  expect(document.activeElement).toBe(toggle)
 })
 
 test('Settings lists Source tags and renames one with inline validation for a name clash', async () => {
@@ -209,7 +225,7 @@ test('Settings opens Setup again from its Setup section', async () => {
 
 test('Settings shows Default Line-up and Roles without a Voice library section', async () => {
   render(<Settings onBack={() => {}} />)
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Default Line-up', 'Roles', 'Tags'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Default Line-up', 'Roles', 'Tags', 'Library'])
   await screen.findByRole('group', { name: 'Host 1' })
   const lineUp = within(screen.getByRole('region', { name: 'Default Line-up' }))
   expect(lineUp.getByRole('group', { name: 'Hosts' })).toBeDefined()

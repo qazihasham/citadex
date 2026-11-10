@@ -8,6 +8,24 @@ import { Trash } from './Trash'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+test.each([null, { id: 'n1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 1 }])('Trash labels a Source and restores it with result %j', async result => {
+  const user = userEvent.setup()
+  const restoreTrashItem = vi.fn(async () => result)
+  vi.stubGlobal('citadex', { workspace: {
+    trash: vi.fn(async () => [{ id: 's1', kind: 'Source', title: 'Methods', deletedAt: '2026-03-18T12:00:00.000Z', expiresAt: '2026-04-17T12:00:00.000Z' }]),
+    restoreTrashItem,
+  } })
+  renderWithTooltipProvider(<Trash onBack={() => {}} />)
+  expect(await screen.findByText('Source · Deleted Mar 18, 2026 · Deleted forever in 0 days')).toBeDefined()
+  screen.getByRole('button', { name: 'Restore' }).focus()
+  await user.keyboard('{Enter}')
+  expect(restoreTrashItem).toHaveBeenCalledWith('s1')
+  expect(await screen.findByText('Trash is empty')).toBeDefined()
+  const message = "Restored to your Library. It isn't in any Notebook now."
+  if (result === null) expect(await screen.findByText(message)).toBeDefined()
+  else expect(screen.queryByText(message)).toBeNull()
+})
+
 test('places Back to Home beside the Trash title and keeps Empty Trash secondary in the header', async () => {
   const user = userEvent.setup()
   const onBack = vi.fn()

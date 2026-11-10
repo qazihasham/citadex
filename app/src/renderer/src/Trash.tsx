@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TrashItem } from '../../shared/citadex'
-import { Button, Dialog, EmptyState, IconButton, List, ListRow, Menu } from './components'
+import { Button, Dialog, EmptyState, IconButton, List, ListRow, Menu, ToastProvider, useToast } from './components'
 
 function dateLabel(value: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value))
@@ -11,7 +11,8 @@ function expiryLabel(item: TrashItem): string {
   return `Deleted ${dateLabel(item.deletedAt)} · Deleted forever in ${days} days`
 }
 
-export function Trash({ onBack }: { onBack: () => void }) {
+function TrashView({ onBack }: { onBack: () => void }) {
+  const { showToast } = useToast()
   const [items, setItems] = useState<TrashItem[]>([])
   const [loaded, setLoaded] = useState(false)
   const [target, setTarget] = useState<TrashItem | null>(null)
@@ -27,13 +28,16 @@ export function Trash({ onBack }: { onBack: () => void }) {
   }, [])
 
   async function restore(item: TrashItem) {
-    try { await window.citadex.workspace.restoreTrashItem(item.id); setItems(current => current.filter(value => value.id !== item.id && value.id !== item.parentNotebookId)) }
-    catch { setError('Could not restore the Notebook. Try again.') }
+    try {
+      const restored = await window.citadex.workspace.restoreTrashItem(item.id)
+      setItems(current => current.filter(value => value.id !== item.id && value.id !== item.parentNotebookId))
+      if (item.kind === 'Source' && restored === null) showToast({ message: "Restored to your Library. It isn't in any Notebook now." })
+    } catch { setError(`Could not restore the ${item.kind}. Try again.`) }
   }
   async function deleteForever() {
     if (!target) return
     try { await window.citadex.workspace.deleteForever(target.id); setItems(current => current.filter(value => value.id !== target.id)); setTarget(null) }
-    catch { setError('Could not delete the Notebook forever. Try again.') }
+    catch { setError(`Could not delete the ${target.kind} forever. Try again.`) }
   }
   async function emptyTrash() {
     try { await window.citadex.workspace.emptyTrash(); setItems([]); setEmptying(false) }
@@ -52,14 +56,18 @@ export function Trash({ onBack }: { onBack: () => void }) {
       {error && <p role="alert" className="m-0 text-meta text-danger">{error}</p>}
       {!loaded && <p className="m-0 text-meta text-ink-muted">Loading Trash</p>}
       {loaded && items.length === 0 && <EmptyState icon="trash" title="Trash is empty" action={<span />}>
-        Deleted Notebooks stay here for 30 days before they are deleted forever.
+        Deleted items stay here for 30 days before they are deleted forever.
       </EmptyState>}
-      {items.length > 0 && <List>{items.map(item => <ListRow key={item.id} title={item.title} meta={expiryLabel(item)} metaLines={2} trailing={<>
+      {items.length > 0 && <List>{items.map(item => <ListRow key={item.id} title={item.title} meta={`${item.kind === 'Source' ? 'Source · ' : ''}${expiryLabel(item)}`} metaLines={2} trailing={<>
         <Button size="sm" variant="ghost" onClick={() => void restore(item)}>Restore</Button>
         <Menu label={`Options for ${item.title}`} triggerIcon="more" align="end" items={[{ label: 'Delete forever', danger: true, onSelect: () => setTarget(item) }]} />
       </>} />)}</List>}
     </main>
-    {target && <Dialog open alert title="Delete Notebook forever" onClose={() => setTarget(null)} footer={<><Button variant="ghost" onClick={() => setTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteForever()}>Delete forever</Button></>}><p className="m-0 text-body">This Notebook will be permanently deleted.</p></Dialog>}
-    {emptying && <Dialog open alert title="Empty Trash" onClose={() => setEmptying(false)} footer={<><Button variant="ghost" onClick={() => setEmptying(false)}>Cancel</Button><Button variant="danger" onClick={() => void emptyTrash()}>Empty Trash</Button></>}><p className="m-0 text-body">All Notebooks in Trash will be permanently deleted.</p></Dialog>}
+    {target && <Dialog open alert title={`Delete ${target.kind} forever`} onClose={() => setTarget(null)} footer={<><Button variant="ghost" onClick={() => setTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteForever()}>Delete forever</Button></>}><p className="m-0 text-body">This {target.kind} will be permanently deleted.</p></Dialog>}
+    {emptying && <Dialog open alert title="Empty Trash" onClose={() => setEmptying(false)} footer={<><Button variant="ghost" onClick={() => setEmptying(false)}>Cancel</Button><Button variant="danger" onClick={() => void emptyTrash()}>Empty Trash</Button></>}><p className="m-0 text-body">All items in Trash will be permanently deleted.</p></Dialog>}
   </>
+}
+
+export function Trash(props: { onBack: () => void }) {
+  return <ToastProvider><TrashView {...props} /></ToastProvider>
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSourceTagPicker } from './useSourceTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
+import { useLibraryDeletion } from './useLibraryDeletion'
 import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag, ViewerSource } from '../../shared/citadex'
 import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, TagPicker, TextField } from './components'
 
@@ -50,6 +51,10 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
   const [libraryRevision, setLibraryRevision] = useState(0)
   const sourceTags = useSourceTagPicker(setLibraryError, () => setLibraryRevision(value => value + 1))
   const bibliographic = useBibliographicDetails(setLibraryError, () => setLibraryRevision(value => value + 1))
+  const libraryDeletion = useLibraryDeletion(setLibraryError, id => {
+    setLibrarySources(items => items.filter(item => item.id !== id))
+    setLibraryRevision(value => value + 1)
+  })
   const [sourceToRename, setSourceToRename] = useState<LibrarySource>()
   const [sourceTitle, setSourceTitle] = useState('')
   const [sourceTitleError, setSourceTitleError] = useState<string>()
@@ -273,11 +278,13 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
           ? <EmptyState title="No Sources match." action={<Button onClick={() => { setLibraryQuery(''); setInNoNotebook(false); setTagId(undefined) }}>Clear search</Button>}>{null}</EmptyState>
           : <EmptyState icon="book" title="Your Library is empty" action={null}>Sources you add to a Notebook appear here.</EmptyState>)}
         {librarySources.length > 0 && <div ref={libraryGrid} role="grid" aria-label="Library Sources" tabIndex={-1} className="focus-visible:focus-ring">
-          {librarySources.map(item => <LibraryRow key={item.id} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event) }} actions={[
+          {librarySources.map(item => <LibraryRow key={item.id} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event) }} actions={[
             { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
             { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
             { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
+            { type: 'separator' },
+            { label: 'Delete from Library', danger: true, onSelect: () => void libraryDeletion.open(item, sourceTags.triggers.current.get(item.id)) },
           ]} />)}
         </div>}
       </section> : <>
@@ -314,6 +321,7 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
       </>}
     </main>
     <TagPicker {...sourceTags.picker} />
+    {libraryDeletion.dialog}
     {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
       <Button variant="ghost" disabled={bibliographic.saving} onClick={bibliographic.close}>Cancel</Button>
       <Button variant="primary" loading={bibliographic.saving} onClick={() => void bibliographic.save()}>Save details</Button>

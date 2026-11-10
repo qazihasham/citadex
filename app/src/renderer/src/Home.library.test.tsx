@@ -46,6 +46,40 @@ function showHome() {
   return render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 }
 
+test('Delete from Library confirms usage, lists at most five Notebooks, and cancels with keyboard focus restored', async () => {
+  const user = userEvent.setup()
+  Object.assign(window.citadex.library, {
+    sourceUsage: vi.fn(async () => ({ notebooks: ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta'].map(title => ({ id: title, title })) })),
+    deleteFromLibrary: vi.fn(async () => {}),
+  })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const trigger = await screen.findByRole('button', { name: `Options for ${source.title}` })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  const action = screen.getByRole('menuitem', { name: 'Delete from Library' })
+  expect(action.classList.contains('text-danger')).toBe(true)
+  await user.click(action)
+  const dialog = within(await screen.findByRole('dialog', { name: 'Delete “Research methods” from your Library?' }))
+  expect(window.citadex.library.sourceUsage).toHaveBeenCalledWith(source.id)
+  expect(dialog.getByText("It's used in 7 Notebooks and will be removed from them. You can restore it from Trash for 30 days.")).toBeDefined()
+  for (const title of ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']) expect(dialog.getByText(title)).toBeDefined()
+  expect(dialog.queryByText('Zeta')).toBeNull()
+  expect(dialog.queryByText('Eta')).toBeNull()
+  expect(dialog.getByText('and 2 more')).toBeDefined()
+  expect(dialog.getByRole('button', { name: 'Delete from Library' }).getAttribute('data-variant')).toBe('danger')
+  expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Cancel' }))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(window.citadex.library.deleteFromLibrary).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Delete from Library' }))
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([])
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete from Library' }))
+  expect(window.citadex.library.deleteFromLibrary).toHaveBeenCalledWith(source.id)
+  expect(await screen.findByRole('heading', { name: 'Your Library is empty' })).toBeDefined()
+})
+
 test('Library Bibliographic details saves only changed fields and shows their saved origins on reopening', async () => {
   const user = userEvent.setup()
   let details: BibliographicDetails = {
@@ -332,7 +366,7 @@ test('Open shows the Source viewer and Back returns to the Library with keyboard
   expect(document.activeElement).toBe(screen.getByRole('grid', { name: 'Library Sources' }))
 
   await user.click(screen.getByRole('button', { name: `Options for ${source.title}` }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Bibliographic details…', 'Tags…'])
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Bibliographic details…', 'Tags…', 'Delete from Library'])
   await user.click(screen.getByRole('menuitem', { name: 'Open' }))
   expect(await screen.findByText('A passage from the Source.')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Library' }))

@@ -99,7 +99,7 @@ beforeEach(() => {
     { slot: 3 as const, voiceId: 'ethan', roleId: 'skeptic' },
     { slot: 4 as const, voiceId: 'isla', roleId: 'practitioner' },
   ] }
-  vi.stubGlobal('citadex', { jobs: {
+  vi.stubGlobal('citadex', { settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}) }, jobs: {
     startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
       const job = outputJob({ type: 'deep-dive', title: 'Deep Dive Audio', input })
       jobListener?.(job)
@@ -145,6 +145,89 @@ function outputJob(overrides: Partial<Job> = {}): Job {
   return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
+
+test('Remove from Notebook offers to keep an orphaned Source and saves Don’t ask again', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  removeFromNotebook.mockResolvedValue({ orphaned: true })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Remove from Notebook' }))
+  const dialog = within(await screen.findByRole('dialog', { name: "This Source isn't in any Notebook now" }))
+  expect(window.citadex.settings.get).toHaveBeenCalledWith('library.askAboutOrphans')
+  expect(dialog.getByText('Keep it in your Library, or move it to Trash?')).toBeDefined()
+  const keep = dialog.getByRole('button', { name: 'Keep in Library' })
+  expect(keep.getAttribute('data-variant')).toBe('primary')
+  expect(document.activeElement).toBe(keep)
+  dialog.getByRole('checkbox', { name: "Don't ask again" }).focus()
+  await user.keyboard(' ')
+  await user.click(keep)
+  await waitFor(() => expect(window.citadex.settings.set).toHaveBeenCalledWith('library.askAboutOrphans', 'false'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(window.citadex.library.deleteFromLibrary).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Options for Methods' })).toBeNull()
+})
+
+test('Notebook Source menu confirms Delete from Library with no Notebook usage and removes the Source after deletion', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  const items = screen.getAllByRole('menuitem')
+  const remove = screen.getByRole('menuitem', { name: 'Remove from Notebook' })
+  const action = screen.getByRole('menuitem', { name: 'Delete from Library' })
+  expect(items.indexOf(action)).toBe(items.indexOf(remove) + 1)
+  expect(action.classList.contains('text-danger')).toBe(true)
+  await user.click(action)
+  const dialog = within(await screen.findByRole('dialog', { name: 'Delete “Methods” from your Library?' }))
+  expect(dialog.getByText("It isn't in any Notebook. You can restore it from Trash for 30 days.")).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Delete from Library' }))
+  expect(window.citadex.library.deleteFromLibrary).toHaveBeenCalledWith(notebookSources[0].id)
+  expect(await screen.findByText('No Sources yet.')).toBeDefined()
+  expect(screen.queryByRole('checkbox', { name: 'Include Methods' })).toBeNull()
+})
+
+test('an orphaned Source can move to Trash without disabling future prompts', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  removeFromNotebook.mockResolvedValue({ orphaned: true })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Remove from Notebook' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const move = dialog.getByRole('button', { name: 'Move to Trash' })
+  expect(move.getAttribute('data-variant')).toBe('ghost')
+  await user.click(move)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(window.citadex.library.deleteFromLibrary).toHaveBeenCalledWith(notebookSources[0].id)
+  expect(window.citadex.settings.set).not.toHaveBeenCalled()
+})
+
+test.each([
+  { ask: 'false', orphaned: true, notebookOnly: false },
+  { ask: 'true', orphaned: false, notebookOnly: false },
+  { ask: 'true', orphaned: true, notebookOnly: true },
+])('removal skips the orphan pop-up when ask=$ask, orphaned=$orphaned, Notebook-only=$notebookOnly', async ({ ask, orphaned, notebookOnly }) => {
+  const user = userEvent.setup()
+  notebookSources = [source({ notebookOnly })]
+  removeFromNotebook.mockResolvedValue({ orphaned })
+  vi.mocked(window.citadex.settings.get).mockResolvedValue(ask)
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Remove from Notebook' }))
+  await screen.findByText(notebookOnly ? 'Sent to Trash' : 'Removed from this Notebook')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(window.citadex.library.deleteFromLibrary).not.toHaveBeenCalled()
+})
+
+test('Notebook-only Sources do not offer Delete from Library', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ notebookOnly: true })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  expect(screen.getByRole('menuitem', { name: 'Remove from Notebook' })).toBeDefined()
+  expect(screen.queryByRole('menuitem', { name: 'Delete from Library' })).toBeNull()
+})
 
 test('Source menu opens Bibliographic details, Cancel discards local edits, and Save changes only the edited field', async () => {
   const user = userEvent.setup()

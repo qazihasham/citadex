@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, TagWithUsage, Voice } from '../../shared/citadex'
-import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField } from './components'
+import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, Switch, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
 
 function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string }[] {
@@ -40,9 +40,16 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
   const [savingTag, setSavingTag] = useState(false)
   const [tagToDelete, setTagToDelete] = useState<TagWithUsage>()
   const [tagDeleteError, setTagDeleteError] = useState<string>()
+  const [askAboutOrphans, setAskAboutOrphans] = useState(true)
+  const [libraryLoaded, setLibraryLoaded] = useState(false)
+  const [librarySaving, setLibrarySaving] = useState(false)
+  const [libraryError, setLibraryError] = useState<string>()
 
   useEffect(() => {
     let active = true
+    void window.citadex.settings.get('library.askAboutOrphans').then(value => {
+      if (active) { setAskAboutOrphans(value !== 'false'); setLibraryLoaded(true) }
+    }).catch(() => { if (active) setLibraryError('Could not load Library settings. Go Back and open Settings to try again.') })
     void window.citadex.tags.list('source').then(tags => {
       if (active) { setSourceTags(tags); setTagsLoaded(true) }
     }).catch(() => { if (active) setTagsError('Could not load Source tags. Go Back and open Settings to try again.') })
@@ -58,6 +65,17 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     })
     return () => { active = false }
   }, [])
+
+  async function changeAskAboutOrphans(checked: boolean) {
+    if (librarySaving) return
+    setLibrarySaving(true)
+    setLibraryError(undefined)
+    try {
+      await window.citadex.settings.set('library.askAboutOrphans', String(checked))
+      setAskAboutOrphans(checked)
+    } catch { setLibraryError('Could not save Library settings. Try again.') }
+    finally { setLibrarySaving(false) }
+  }
 
   async function saveLineUp(change: () => Promise<void>) {
     setLineUpError(undefined)
@@ -252,6 +270,11 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
         ]} />} />)}</List> : <p className="cx-text-meta">No Source tags yet.</p>)}
       </section>
       {/* Notebook tags (CIT-100) will follow the Source tags sub-list. */}
+    </section>
+    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="library-settings-title">
+      <h2 className="cx-text-sheet-title m-0" id="library-settings-title">Library</h2>
+      <Switch label="Ask about Sources left in no Notebook" checked={askAboutOrphans} disabled={!libraryLoaded} onChange={checked => void changeAskAboutOrphans(checked)} />
+      {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
     </section>
     {tagToRename && <Dialog open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={savingTag} onClick={() => setTagToRename(undefined)}>Cancel</Button>

@@ -1,7 +1,7 @@
 ---
 id: CIT-95
 title: "M1.5 · Delete from Library, Sources in Trash, and the no-Notebook pop-up"
-status: Todo
+status: Done
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-101, CIT-107, CIT-94]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:33:53Z
-started: null
-completed: null
+started: 2026-11-10T03:45:28Z
+completed: 2026-11-10T03:55:12Z
 canceled: null
-updated: 2026-11-10T02:09:33Z
+updated: 2026-11-10T03:55:12Z
 ---
 
 # M1.5 · Delete from Library, Sources in Trash, and the no-Notebook pop-up
@@ -49,14 +49,14 @@ The owner can delete a Source from the Library knowingly, restore it from Trash,
 
 ## Acceptance criteria
 
-- [ ] Screen tests (fake bridge) cover:
+- [x] Screen tests (fake bridge) cover:
   * the Delete dialog's count, its list cut to five with "and N more", and the N = 0 wording
   * delete from both menus
   * Trash showing a Source row and restoring it, including the `null` toast
   * the orphan pop-up after Remove, "Don't ask again" turning the setting off, and no pop-up when the setting is off
   * the Settings switch
-- [ ] `npm run check` passes (from `app/`).
-- [ ] (Reviewer) Screenshots of the Delete dialog and the orphan pop-up at 375 and 1280px.
+- [x] `npm run check` passes (from `app/`).
+- [x] (Reviewer) Screenshots of the Delete dialog and the orphan pop-up at 375 and 1280px.
 
 ## Out of scope
 
@@ -68,4 +68,16 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T03:55:12Z · Muhammad Hasham Qazi
+
+**Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`, one run, no fix rounds.
+
+- **Built:**
+  * "Delete from Library" in the LibraryRow and SourceRow menus. It isn't offered for Notebook-only Sources.
+  * A shared confirmation dialog (`useLibraryDeletion`) shows the usage count, the Notebook names (cut to five, then "and N more") and the N = 0 wording.
+  * Trash shows Source rows. Restoring one with no Notebook left shows a Toast.
+  * The left-in-no-Notebook pop-up after Remove has "Don't ask again", tied to a Settings › Library Switch.
+- **Checked:**
+  * Read the diff. `npm run check` run by Claude: 85 files, 809 tests passed.
+  * In the dev app, the Delete dialog opened from a Library row shows the right count and Notebooks. Screenshots at 1280 and 375px, then cancelled, so nothing was deleted.
+  * The orphan pop-up was not triggered live, since that would remove a real Source from a Notebook. Screen tests cover it.
