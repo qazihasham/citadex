@@ -116,6 +116,7 @@ export interface Source {
 export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
 export interface LibraryListOptions { sort?: 'title' | 'added'; query?: string; inNoNotebook?: boolean; tagId?: string }
+export type NotebookOnlyResult<T> = ({ ok: true } & T) | { ok: false; code: 'notebook-only' }
 export type BibliographicType = 'article' | 'conference paper' | 'book' | 'chapter' | 'thesis' | 'report' | 'preprint' | 'other'
 export type BibliographicOrigin = 'user' | 'bibtex' | 'pdf' | 'ai'
 export interface BibliographicFields {
@@ -209,6 +210,10 @@ export interface Citadex {
     rename(sourceId: string, title: string): Promise<Source>
     searchLibrary(notebookId: string, query: string): Promise<Source[]>
     addToNotebook(notebookId: string, sourceId: string): Promise<Source>
+    copyToNotebooks(sourceId: string, notebookIds: string[]): Promise<NotebookOnlyResult<{ sourceId: string; added: string[] }>>
+    moveToNotebook(sourceId: string, fromNotebookId: string, toNotebookId: string): Promise<NotebookOnlyResult<{ sourceId: string; orphaned: boolean }>>
+    addToLibraryAndCopy(sourceId: string, notebookIds: string[]): Promise<{ sourceId: string; added: string[] }>
+    addToLibraryAndMove(sourceId: string, fromNotebookId: string, toNotebookId: string): Promise<{ sourceId: string; orphaned: boolean }>
     sourceUsage(sourceId: string): Promise<{ notebooks: { id: string; title: string }[] }>
     deleteFromLibrary(sourceId: string): Promise<void>
     removeFromNotebook(notebookId: string, sourceId: string): Promise<{ orphaned: boolean }>
@@ -310,6 +315,10 @@ export const libraryChannels = {
   rename: 'library:rename',
   searchLibrary: 'library:search-library',
   addToNotebook: 'library:add-to-notebook',
+  copyToNotebooks: 'library:copy-to-notebooks',
+  moveToNotebook: 'library:move-to-notebook',
+  addToLibraryAndCopy: 'library:add-to-library-and-copy',
+  addToLibraryAndMove: 'library:add-to-library-and-move',
   removeFromNotebook: 'library:remove-from-notebook',
   sourceUsage: 'library:source-usage',
   deleteFromLibrary: 'library:delete-from-library',

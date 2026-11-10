@@ -24,6 +24,10 @@ export interface SourceImportOutcome {
 export interface LibraryParser {
   readBatch(items: { id: string; path: string; filename: string }[], onResult: (id: string, result: DoclingResult) => void): Promise<void>
 }
+export class NotebookOnlySourceError extends Error {
+  readonly code = 'notebook-only'
+  constructor() { super('Notebook-only Sources must be added to the Library first'); this.name = 'NotebookOnlySourceError' }
+}
 export interface Library {
   import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   intake(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
@@ -32,6 +36,10 @@ export interface Library {
   rename(sourceId: string, title: string): Source
   searchLibrary(notebookId: string, query: string): Source[]
   addToNotebook(notebookId: string, sourceId: string): Source
+  copyToNotebooks(sourceId: string, notebookIds: string[]): { sourceId: string; added: string[] }
+  moveToNotebook(sourceId: string, fromNotebookId: string, toNotebookId: string): { sourceId: string; orphaned: boolean }
+  addToLibraryAndCopy(sourceId: string, notebookIds: string[]): { sourceId: string; added: string[] }
+  addToLibraryAndMove(sourceId: string, fromNotebookId: string, toNotebookId: string): { sourceId: string; orphaned: boolean }
   deleteFromLibrary(sourceId: string): void
   sourceUsage(sourceId: string): { notebooks: { id: string; title: string }[] }
   removeFromNotebook(notebookId: string, sourceId: string): { orphaned: boolean }
@@ -277,6 +285,63 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       options.workspace.selectNewSourceInAllChats(notebookId, sourceId)
     }
   }
+  function copyToNotebooks(sourceId: string, notebookIds: string[]): { sourceId: string; added: string[] } {
+    const source = get(sourceId)
+    if (source.notebookOnly) throw new NotebookOnlySourceError()
+    const added: string[] = []
+    for (const notebookId of new Set(notebookIds)) {
+      if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', notebookId)) continue
+      const existed = database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
+      link(notebookId, sourceId)
+      if (!existed) added.push(notebookId)
+    }
+    return { sourceId, added }
+  }
+  function removeFromNotebook(notebookId: string, sourceId: string, transactional = true): { orphaned: boolean } {
+    const source = get(sourceId)
+    const remove = () => {
+      database.run('DELETE FROM chat_sources WHERE source_id = ? AND chat_id IN (SELECT id FROM chats WHERE notebook_id = ?)', sourceId, notebookId)
+      database.run('DELETE FROM studio_source_exclusions WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
+      database.run('DELETE FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
+      if (source.notebookOnly) {
+        database.run('INSERT OR REPLACE INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) SELECT id, \'Source\', title, ?, ? FROM sources WHERE id = ?', now().toISOString(), notebookId, sourceId)
+      }
+      const linked = database.get(`SELECT 1 FROM notebook_sources ns JOIN notebooks n ON n.id = ns.notebook_id
+        WHERE ns.source_id = ? AND n.deleted_at IS NULL`, sourceId)
+      return { orphaned: !source.notebookOnly && !linked }
+    }
+    return transactional ? database.transaction(remove) : remove()
+  }
+  function addToLibrary(sourceId: string, transactional = true): Source {
+    const source = get(sourceId)
+    if (!source.notebookOnly) return source
+    const duplicate = database.get(`${select} WHERE sha256 = ? AND notebook_only = 0`, source.sha256)
+    if (duplicate) {
+      const merge = () => {
+        database.run('INSERT OR IGNORE INTO notebook_sources (notebook_id, source_id) SELECT notebook_id, ? FROM notebook_sources WHERE source_id = ?', duplicate.id as string, sourceId)
+        database.run('INSERT OR IGNORE INTO chat_sources (chat_id, source_id) SELECT chat_id, ? FROM chat_sources WHERE source_id = ?', duplicate.id as string, sourceId)
+        database.run('UPDATE answer_citations SET source_id = ? WHERE source_id = ?', duplicate.id as string, sourceId)
+        database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
+        database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
+        database.run('DELETE FROM passage_vectors WHERE source_id = ?', sourceId)
+        database.run('DELETE FROM sources WHERE id = ?', sourceId)
+        database.run('DELETE FROM trash_items WHERE id = ?', sourceId)
+      }
+      if (transactional) database.transaction(merge); else merge()
+      diskStates.delete(sourceId)
+      return get(duplicate.id as string)
+    }
+    const storedPath = join(options.storageRoot, 'Library', source.id, source.originalFilename)
+    mkdirSync(join(options.storageRoot, 'Library', source.id), { recursive: true })
+    copyFileSync(source.storedPath, storedPath)
+    const promote = () => {
+      database.run('UPDATE sources SET stored_path = ?, notebook_only = 0 WHERE id = ?', storedPath, sourceId)
+      database.run('DELETE FROM trash_items WHERE id = ?', sourceId)
+    }
+    if (transactional) database.transaction(promote); else promote()
+    diskStates.delete(sourceId)
+    return get(sourceId)
+  }
   function intake(notebookId: string, filePaths: string[], intakeOptions?: { notebookOnly?: boolean }): { outcomes: SourceImportOutcome[]; reading: Promise<void> } {
       const outcomes: SourceImportOutcome[] = []
       const pending: Source[] = []
@@ -392,6 +457,30 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       link(notebookId, sourceId)
       return get(sourceId)
     },
+    copyToNotebooks,
+    moveToNotebook(sourceId, fromNotebookId, toNotebookId) {
+      const source = get(sourceId)
+      if (source.notebookOnly) throw new NotebookOnlySourceError()
+      if (fromNotebookId === toNotebookId) return { sourceId, orphaned: false }
+      link(toNotebookId, sourceId)
+      const result = removeFromNotebook(fromNotebookId, sourceId)
+      return { sourceId, orphaned: result.orphaned }
+    },
+    addToLibraryAndCopy(sourceId, notebookIds) {
+      return database.transaction(() => {
+        const source = addToLibrary(sourceId, false)
+        return copyToNotebooks(source.id, notebookIds)
+      })
+    },
+    addToLibraryAndMove(sourceId, fromNotebookId, toNotebookId) {
+      return database.transaction(() => {
+        const source = addToLibrary(sourceId, false)
+        if (fromNotebookId === toNotebookId) return { sourceId: source.id, orphaned: false }
+        link(toNotebookId, source.id)
+        const result = removeFromNotebook(fromNotebookId, source.id, false)
+        return { sourceId: source.id, orphaned: result.orphaned }
+      })
+    },
     sourceUsage(sourceId) {
       get(sourceId)
       return { notebooks: database.all(`SELECT n.id, n.title FROM notebooks n JOIN notebook_sources ns ON ns.notebook_id = n.id
@@ -417,18 +506,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       })
     },
     removeFromNotebook(notebookId, sourceId) {
-      const source = get(sourceId)
-      return database.transaction(() => {
-        database.run('DELETE FROM chat_sources WHERE source_id = ? AND chat_id IN (SELECT id FROM chats WHERE notebook_id = ?)', sourceId, notebookId)
-        database.run('DELETE FROM studio_source_exclusions WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
-        database.run('DELETE FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
-        if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)) {
-          database.run('INSERT OR REPLACE INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) SELECT id, \'Source\', title, ?, ? FROM sources WHERE id = ?', now().toISOString(), notebookId, sourceId)
-        }
-        const linked = database.get(`SELECT 1 FROM notebook_sources ns JOIN notebooks n ON n.id = ns.notebook_id
-          WHERE ns.source_id = ? AND n.deleted_at IS NULL`, sourceId)
-        return { orphaned: !source.notebookOnly && !linked }
-      })
+      return removeFromNotebook(notebookId, sourceId)
     },
     async retry(sourceId) {
       const source = get(sourceId)
@@ -453,34 +531,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       diskStates.delete(sourceId)
       return get(sourceId)
     },
-    addToLibrary(sourceId) {
-      const source = get(sourceId)
-      if (!source.notebookOnly) return source
-      const duplicate = database.get(`${select} WHERE sha256 = ? AND notebook_only = 0`, source.sha256)
-      if (duplicate) {
-        database.transaction(() => {
-          database.run('INSERT OR IGNORE INTO notebook_sources (notebook_id, source_id) SELECT notebook_id, ? FROM notebook_sources WHERE source_id = ?', duplicate.id as string, sourceId)
-          database.run('INSERT OR IGNORE INTO chat_sources (chat_id, source_id) SELECT chat_id, ? FROM chat_sources WHERE source_id = ?', duplicate.id as string, sourceId)
-          database.run('UPDATE answer_citations SET source_id = ? WHERE source_id = ?', duplicate.id as string, sourceId)
-          database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
-          database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
-          database.run('DELETE FROM passage_vectors WHERE source_id = ?', sourceId)
-          database.run('DELETE FROM sources WHERE id = ?', sourceId)
-          database.run('DELETE FROM trash_items WHERE id = ?', sourceId)
-        })
-        diskStates.delete(sourceId)
-        return get(duplicate.id as string)
-      }
-      const storedPath = join(options.storageRoot, 'Library', source.id, source.originalFilename)
-      mkdirSync(join(options.storageRoot, 'Library', source.id), { recursive: true })
-      copyFileSync(source.storedPath, storedPath)
-      database.transaction(() => {
-        database.run('UPDATE sources SET stored_path = ?, notebook_only = 0 WHERE id = ?', storedPath, sourceId)
-        database.run('DELETE FROM trash_items WHERE id = ?', sourceId)
-      })
-      diskStates.delete(sourceId)
-      return get(sourceId)
-    },
+    addToLibrary(sourceId) { return addToLibrary(sourceId) },
     viewerSource,
     details,
     setDetails,

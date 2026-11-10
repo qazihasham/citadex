@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
 import { jobsChannels } from '../shared/jobs'
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
   jobs: {
@@ -40,6 +40,10 @@ const citadex: Citadex = {
     rename: (sourceId, title) => ipcRenderer.invoke(libraryChannels.rename, sourceId, title),
     searchLibrary: (notebookId, query) => ipcRenderer.invoke(libraryChannels.searchLibrary, notebookId, query),
     addToNotebook: (notebookId, sourceId) => ipcRenderer.invoke(libraryChannels.addToNotebook, notebookId, sourceId),
+    copyToNotebooks: (sourceId, notebookIds): Promise<NotebookOnlyResult<{ sourceId: string; added: string[] }>> => ipcRenderer.invoke(libraryChannels.copyToNotebooks, sourceId, notebookIds),
+    moveToNotebook: (sourceId, fromNotebookId, toNotebookId): Promise<NotebookOnlyResult<{ sourceId: string; orphaned: boolean }>> => ipcRenderer.invoke(libraryChannels.moveToNotebook, sourceId, fromNotebookId, toNotebookId),
+    addToLibraryAndCopy: (sourceId, notebookIds) => ipcRenderer.invoke(libraryChannels.addToLibraryAndCopy, sourceId, notebookIds),
+    addToLibraryAndMove: (sourceId, fromNotebookId, toNotebookId) => ipcRenderer.invoke(libraryChannels.addToLibraryAndMove, sourceId, fromNotebookId, toNotebookId),
     removeFromNotebook: (notebookId, sourceId) => ipcRenderer.invoke(libraryChannels.removeFromNotebook, notebookId, sourceId),
     sourceUsage: sourceId => ipcRenderer.invoke(libraryChannels.sourceUsage, sourceId),
     deleteFromLibrary: sourceId => ipcRenderer.invoke(libraryChannels.deleteFromLibrary, sourceId),

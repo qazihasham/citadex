@@ -2,6 +2,7 @@ import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setup
 import type { SetupService } from './setup-service'
 import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
+import { NotebookOnlySourceError } from './library'
 import { join } from 'node:path'
 import { chatChannels, type ChatPipeline } from '../shared/chat'
 import { jobsChannels, type Job } from '../shared/jobs'
@@ -123,6 +124,32 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
   ipcMain.handle(libraryChannels.addToNotebook, (_event, notebookId, sourceId) => {
     if (typeof notebookId !== 'string' || !notebookId.trim() || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Notebook and Source ids must be strings')
     return library.addToNotebook(notebookId, sourceId)
+  })
+  ipcMain.handle(libraryChannels.copyToNotebooks, (_event, sourceId, notebookIds) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim() || !Array.isArray(notebookIds) || notebookIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Source id and Notebook ids must be valid')
+    try {
+      return { ok: true as const, ...library.copyToNotebooks(sourceId, notebookIds) }
+    } catch (error) {
+      if (error instanceof NotebookOnlySourceError) return { ok: false as const, code: 'notebook-only' as const }
+      throw error
+    }
+  })
+  ipcMain.handle(libraryChannels.moveToNotebook, (_event, sourceId, fromNotebookId, toNotebookId) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim() || typeof fromNotebookId !== 'string' || !fromNotebookId.trim() || typeof toNotebookId !== 'string' || !toNotebookId.trim()) throw new TypeError('Source and Notebook ids must be valid')
+    try {
+      return { ok: true as const, ...library.moveToNotebook(sourceId, fromNotebookId, toNotebookId) }
+    } catch (error) {
+      if (error instanceof NotebookOnlySourceError) return { ok: false as const, code: 'notebook-only' as const }
+      throw error
+    }
+  })
+  ipcMain.handle(libraryChannels.addToLibraryAndCopy, (_event, sourceId, notebookIds) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim() || !Array.isArray(notebookIds) || notebookIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Source id and Notebook ids must be valid')
+    return library.addToLibraryAndCopy(sourceId, notebookIds)
+  })
+  ipcMain.handle(libraryChannels.addToLibraryAndMove, (_event, sourceId, fromNotebookId, toNotebookId) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim() || typeof fromNotebookId !== 'string' || !fromNotebookId.trim() || typeof toNotebookId !== 'string' || !toNotebookId.trim()) throw new TypeError('Source and Notebook ids must be valid')
+    return library.addToLibraryAndMove(sourceId, fromNotebookId, toNotebookId)
   })
   ipcMain.handle(libraryChannels.removeFromNotebook, (_event, notebookId, sourceId) => {
     if (typeof notebookId !== 'string' || !notebookId.trim() || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Notebook and Source ids must be strings')

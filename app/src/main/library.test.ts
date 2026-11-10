@@ -66,6 +66,88 @@ test('Library listing returns Library Sources with active Notebook counts, sorti
   } finally { db.close() }
 })
 
+test('Copy to Notebooks links one Library Source once and moves selection to the destination Notebook', () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const from = workspace.create('From')
+    const to = workspace.create('To')
+    const another = workspace.create('Another')
+    const trashed = workspace.create('Trashed')
+    db.run('UPDATE notebooks SET deleted_at = ? WHERE id = ?', '2026-01-01', trashed.id)
+    const chatFrom = workspace.createChat(from.id)
+    const chatTo = workspace.createChat(to.id)
+    const chatAnother = workspace.createChat(another.id)
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'shared-source', 'hash-shared', 'shared.pdf', 'shared.pdf', 'pdf', 'Shared', 'ready', '2026-01-01')
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', from.id, 'shared-source')
+    const library = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} } })
+
+    expect(library.copyToNotebooks('shared-source', [from.id, to.id, another.id, trashed.id])).toEqual({ sourceId: 'shared-source', added: [to.id, another.id] })
+    expect(db.get('SELECT COUNT(*) AS count FROM sources WHERE sha256 = ?', 'hash-shared')?.count).toBe(1)
+    expect(workspace.chatSourceSelection(chatTo.id)).toEqual(['shared-source'])
+    expect(workspace.chatSourceSelection(chatAnother.id)).toEqual(['shared-source'])
+    expect(workspace.studioSourceSelection(to.id)).toContain('shared-source')
+    expect(workspace.studioSourceSelection(another.id)).toContain('shared-source')
+
+    expect(library.moveToNotebook('shared-source', from.id, to.id)).toEqual({ sourceId: 'shared-source', orphaned: false })
+    expect(library.listNotebookSources(from.id)).toEqual([])
+    expect(library.listNotebookSources(to.id).map(source => source.id)).toEqual(['shared-source'])
+    expect(workspace.chatSourceSelection(chatFrom.id)).toEqual([])
+    expect(workspace.chatSourceSelection(chatTo.id)).toEqual(['shared-source'])
+  } finally { db.close() }
+})
+
+test('Copying or moving a Notebook-only Source throws a coded error', () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const first = workspace.create('First')
+    const second = workspace.create('Second')
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created, notebook_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)', 'private-source', 'private-hash', 'private.pdf', 'private.pdf', 'pdf', 'Private', 'ready', '2026-01-01')
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', first.id, 'private-source')
+    const library = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} } })
+    expect(() => library.copyToNotebooks('private-source', [second.id])).toThrow(expect.objectContaining({ code: 'notebook-only' }))
+    expect(() => library.moveToNotebook('private-source', first.id, second.id)).toThrow(expect.objectContaining({ code: 'notebook-only' }))
+  } finally { db.close() }
+})
+
+test('Adding a Notebook-only Source to the Library and copying or moving uses the resulting Library Source id', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const from = workspace.create('From')
+    const to = workspace.create('To')
+    const library = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} } })
+    const file = join(root, 'same.pdf')
+    writeFileSync(file, 'same bytes')
+    const imported = await library.import(from.id, [file], { notebookOnly: true })
+    const privateId = imported[0].source!.id
+    const stored = join(root, 'library-copy.pdf')
+    writeFileSync(stored, 'same bytes')
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'existing-library-id', imported[0].source!.sha256, 'same.pdf', stored, 'pdf', 'Same', 'ready', '2026-01-01')
+
+    const copied = library.addToLibraryAndCopy(privateId, [to.id])
+    expect(copied).toEqual({ sourceId: 'existing-library-id', added: [to.id] })
+    expect(db.get('SELECT id FROM sources WHERE id = ?', privateId)).toBeUndefined()
+    expect(library.listNotebookSources(to.id).map(source => source.id)).toEqual(['existing-library-id'])
+    expect(library.listNotebookSources(from.id).map(source => source.id)).toEqual(['existing-library-id'])
+
+    const secondFile = join(root, 'another.pdf')
+    writeFileSync(secondFile, 'other bytes')
+    const second = (await library.import(from.id, [secondFile], { notebookOnly: true }))[0].source!
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'move-duplicate-id', second.sha256, 'another.pdf', secondFile, 'pdf', 'Another', 'ready', '2026-01-01')
+    const moved = library.addToLibraryAndMove(second.id, from.id, to.id)
+    expect(moved).toEqual({ sourceId: 'move-duplicate-id', orphaned: false })
+    expect(library.listNotebookSources(from.id).map(source => source.id)).toEqual(['existing-library-id'])
+    expect(library.listNotebookSources(to.id).map(source => source.id)).toEqual(['existing-library-id', 'move-duplicate-id'])
+    expect(db.get('SELECT id FROM sources WHERE id = ?', second.id)).toBeUndefined()
+    expect(library.listLibrary({}).map(source => source.id)).toContain('move-duplicate-id')
+  } finally { db.close() }
+})
+
 test('Bibliographic details preserve owner edits and only fill PDF metadata printed on the first two pages', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))
