@@ -131,6 +131,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --conversation-min: 30rem;
   --zoom-field-w: 5.5rem;
   --popover-w: 20rem;
+  --figure-preview-max-h: 16rem;
   --host-container: 30rem;
   --source-viewer-wide: 40rem;
   --hairline: 1px;

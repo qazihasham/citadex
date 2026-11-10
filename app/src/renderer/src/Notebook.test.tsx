@@ -74,20 +74,22 @@ test('Notebook Sources identify a Source made from Your note', async () => {
   expect(within(screen.getByRole('group', { name: 'A paper' })).queryByRole('img', { name: 'Your note' })).toBeNull()
 })
 
-test('Chat answer citations identify Your note on focus and open its Source with Enter', async () => {
+test('Chat answer figure citations show the figure on focus and open its Source with Enter', async () => {
   const user = userEvent.setup()
   vi.mocked(window.citadex.chat.messages).mockResolvedValueOnce([{
     id: 'answer-own-note', chatId: 'chat-1', role: 'assistant', text: 'My finding.', created: notebook.created,
     units: [{ id: 'unit-own-note', kind: 'factual', text: 'My finding.', citations: [{
-      sourceId: 'own-source', sourceTitle: 'My synthesis', yourNote: true,
-      location: { type: 'document', number: 1 }, passage: { page: 1, text: 'My evidence.' }, quote: 'My evidence.',
+      sourceId: 'own-source', sourceTitle: 'My synthesis', yourNote: true, figureId: 'figure-9',
+      location: { type: 'page', number: 1 }, passage: { page: 1, text: 'My evidence.' }, quote: 'My evidence.',
     }] }], cutUnits: [], report: null,
   }])
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const chip = await screen.findByRole('button', { name: 'Citation 1: My synthesis, Document 1, your note' })
+  const chip = await screen.findByRole('button', { name: 'Citation 1: My synthesis, p. 1, your note' })
   chip.focus()
   expect(await screen.findByText('Your note · My synthesis')).toBeDefined()
   expect(screen.getByRole('img', { name: 'Your note' })).toBeDefined()
+  expect(await screen.findByText('Figure on page 1')).toBeDefined()
+  expect(document.querySelector('img')?.getAttribute('src')).toBe('citadex-media://figures/figure-9')
   await user.keyboard('{Enter}')
   expect(viewerSource).toHaveBeenCalledExactlyOnceWith('own-source')
 })
@@ -348,6 +350,7 @@ test('Save to note offers the eight newest Notes and appends to an existing open
 test('renderCitation shows the fetched quote and opens its Source with the quote highlighted', async () => {
   notebookNotes = [note({ title: 'Saved findings', markdown: 'A finding. [[cite:saved-1]] Again. [[cite:saved-1]]' })]
   const noteCitation = vi.fn(async () => ({
+    figureId: 'figure-note-3',
     sourceId: 'source-1', sourceTitle: 'Methods', location: { type: 'page', number: 3 },
     passage: { page: 3, text: 'A cited passage from the Source.' }, quote: 'A cited passage',
   }))
@@ -363,6 +366,8 @@ test('renderCitation shows the fetched quote and opens its Source with the quote
   expect(noteCitation).toHaveBeenCalledExactlyOnceWith('saved-1')
   await user.hover(buttons[0])
   expect(await screen.findByText('A cited passage')).toBeDefined()
+  expect(await screen.findByText('Figure on page 3')).toBeDefined()
+  expect(document.querySelector('img')?.getAttribute('src')).toBe('citadex-media://figures/figure-note-3')
   await user.click(buttons[0])
   expect(viewerSource).toHaveBeenCalledExactlyOnceWith('source-1')
   expect(await screen.findByRole('region', { name: 'Source viewer' })).toBeDefined()

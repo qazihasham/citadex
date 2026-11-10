@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ChatMessage } from './ChatMessage'
@@ -100,3 +100,48 @@ test('citation click opens the cited passage', async () => {
   await user.click(screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5' }))
   expect(onOpen).toHaveBeenCalledWith(citation)
 })
+
+test('figure citation preview shows the figure and accessible page description', async () => {
+  const user = userEvent.setup()
+  const figureCitation = { ...citation, figureId: 'figure-9' }
+  render(<CitationChip citation={figureCitation} onOpen={() => {}} />)
+  await user.hover(screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5' }))
+  expect((await screen.findByText('Figure on page 5')).parentElement?.querySelector('img')).toHaveProperty('src', 'citadex-media://figures/figure-9')
+  expect(await screen.findByText('Figure on page 5')).toBeTruthy()
+  expect(screen.getByText(citation.quote)).toBeTruthy()
+})
+
+test('figure preview releases its reserved height after the image loads', async () => {
+  const user = userEvent.setup()
+  render(<CitationChip citation={{ ...citation, figureId: 'figure-9' }} onOpen={() => {}} />)
+  await user.hover(screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5' }))
+  await screen.findByText('Figure on page 5')
+
+  const frame = screen.getByText('Figure on page 5').parentElement!
+  expect(frame.classList.contains('figure-preview-loading')).toBe(true)
+
+  fireEvent.load(frame.querySelector('img')!)
+
+  expect(frame.classList.contains('figure-preview-loading')).toBe(false)
+})
+
+test('citation without a figure remains quote only', async () => {
+  const user = userEvent.setup()
+  render(<CitationChip citation={citation} onOpen={() => {}} />)
+  await user.hover(screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5' }))
+  expect(await screen.findByText(citation.quote)).toBeTruthy()
+  expect(document.querySelector('img')).toBeNull()
+  expect(screen.queryByText('Figure on page 5')).toBeNull()
+})
+
+test('broken figure image hides its preview and keeps the quote', async () => {
+  const user = userEvent.setup()
+  render(<CitationChip citation={{ ...citation, figureId: 'missing-figure' }} onOpen={() => {}} />)
+  await user.hover(screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5' }))
+  await screen.findByText('Figure on page 5')
+  fireEvent.error(document.querySelector('img')!)
+  expect(await screen.findByText(citation.quote)).toBeTruthy()
+  expect(document.querySelector('img')).toBeNull()
+})
+
+

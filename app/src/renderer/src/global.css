@@ -417,6 +417,7 @@ html body[data-scroll-locked] {
   --menu-radius: var(--radius-md);
   --menu-row-radius: var(--radius-sm);
   --popover-w: 20rem;
+  --figure-preview-max-h: 16rem;
   --host-container: 30rem;
   --source-viewer-wide: 40rem;
   --hairline: 1px;
@@ -930,6 +931,9 @@ html body[data-scroll-locked] {
 @utility citation-preview-width {
   max-width: calc(100vw - var(--space-8));
 }
+
+.figure-preview-loading { height: var(--figure-preview-max-h); }
+.figure-preview-image { max-height: var(--figure-preview-max-h); }
 
 @utility citation-chip-state {
   &[data-state='open'] {

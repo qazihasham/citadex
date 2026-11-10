@@ -722,6 +722,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Width of a hover card or small popover."
       },
       {
+        "name": "figure-preview-max-h",
+        "value": "16rem",
+        "usage": "Maximum height and reserved loading height for a figure image in a CitationChip preview."
+      },
+      {
         "name": "host-container",
         "value": "30rem",
         "usage": "Container width below which a HostRow stacks its fields."

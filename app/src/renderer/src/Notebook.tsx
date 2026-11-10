@@ -365,7 +365,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     const page = data.location.type === 'page' ? `p. ${data.location.number}`
       : data.location.type === 'slide' ? `Slide ${data.location.number}`
         : data.location.type === 'sheet' ? `Sheet ${data.location.number}` : `Document ${data.location.number}`
-    return <CitationChip citation={{ id, n: index + 1, sourceTitle: data.sourceTitle, quote: data.quote, page, yourNote: data.yourNote }} onOpen={() => { void openSource(data.sourceId, data.location.number, data.quote) }} />
+    return <CitationChip citation={{ id, n: index + 1, sourceTitle: data.sourceTitle, quote: data.quote, page, yourNote: data.yourNote, figureId: data.figureId }} onOpen={() => { void openSource(data.sourceId, data.location.number, data.quote) }} />
   }
 
   const openAtSourceId = openAt?.sourceId
@@ -754,7 +754,7 @@ function toChatUnits(message: StoredChatMessage): ChatUnit[] {
       const location = citation.location.type === 'page' ? `p. ${citation.location.number}`
         : citation.location.type === 'slide' ? `Slide ${citation.location.number}`
           : citation.location.type === 'sheet' ? `Sheet ${citation.location.number}` : `Document ${citation.location.number}`
-      return { id: identity, n: numbers.get(identity)!, quote: citation.quote, sourceTitle: citation.sourceTitle, yourNote: citation.yourNote, page: location, sourceId: citation.sourceId, pageNumber: citation.location.number }
+      return { id: identity, n: numbers.get(identity)!, quote: citation.quote, sourceTitle: citation.sourceTitle, yourNote: citation.yourNote, figureId: citation.figureId, page: location, sourceId: citation.sourceId, pageNumber: citation.location.number }
     }),
   }))
 }

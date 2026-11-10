@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Icon } from './Icon'
+import { Skeleton } from './Skeleton'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card'
 import { MathText } from './Equation'
 
@@ -11,6 +12,7 @@ export type Citation = {
   page: string
   stale?: boolean
   yourNote?: boolean
+  figureId?: string
 }
 
 type CitationChipProps = {
@@ -20,7 +22,11 @@ type CitationChipProps = {
 
 export function CitationChip({ citation, onOpen }: CitationChipProps) {
   const [open, setOpen] = useState(false)
+  const [imageState, setImageState] = useState<{ src?: string; loaded: boolean; failed: boolean }>({ loaded: false, failed: false })
   const descriptionId = useId()
+  const figureSrc = citation.figureId ? `citadex-media://figures/${citation.figureId}` : undefined
+  const imageLoaded = imageState.src === figureSrc && imageState.loaded
+  const imageFailed = imageState.src === figureSrc && imageState.failed
   return <HoverCard open={open} onOpenChange={setOpen} openDelay={300} closeDelay={0}>
     <HoverCardTrigger asChild>
       <button
@@ -32,6 +38,17 @@ export function CitationChip({ citation, onOpen }: CitationChipProps) {
       >{citation.n}</button>
     </HoverCardTrigger>
     <HoverCardContent id={descriptionId} className="citation-preview-width flex flex-col gap-3">
+      {figureSrc && !imageFailed && <div className={`figure-preview-frame ${!imageLoaded ? 'figure-preview-loading' : ''} relative w-full overflow-hidden rounded-md bg-surface-2`}>
+        {!imageLoaded && <Skeleton aria-hidden="true" className="absolute inset-0 h-full w-full rounded-md" />}
+        <img
+          src={figureSrc}
+          alt=""
+          className={`figure-preview-image w-full rounded-md object-contain ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+          onLoad={() => setImageState({ src: figureSrc, loaded: true, failed: false })}
+          onError={() => setImageState({ src: figureSrc, loaded: false, failed: true })}
+        />
+        <span className="sr-only">Figure on page {citation.page.replace(/^p\.\s*/, '')}</span>
+      </div>}
       <div className="flex min-w-0 items-baseline gap-2">
         {citation.yourNote && <Icon name="note" size={16} label="Your note" className="shrink-0 text-ink-muted" />}
         <span className="truncate text-label font-medium text-ink">{citation.yourNote ? `Your note · ${citation.sourceTitle}` : citation.sourceTitle}</span>

@@ -160,3 +160,4 @@ Each component has a spec in `components/<Name>.md`. The app builds every compon
 - **Density.** Floating lists are high-frequency, pointer-first surfaces: 32px rows (`menu-row`), a 4px inset, 13px text. Under `pointer: coarse` rows grow to `touch-target`.
 - **Layers.** `z-sticky` < `z-dialog` < `z-menu` < `z-toast`. Anything that floats from a trigger (menus, popovers, Select lists, hover cards, tooltips) sits above Dialogs and Sheets, because it can be opened from inside one.
 - **Fixed-width readouts.** A value that changes in place between controls (a zoom level, a page count) sits in a fixed-width slot with `tabular-nums`, so the controls beside it never move. ZoomField uses `zoom-field-w`.
+- **Figure previews.** A figure image inside a floating card (CitationChip) is capped at `figure-preview-max-h` (16rem) and keeps its aspect ratio (`object-fit: contain`). Only while it loads is that height reserved, with a Skeleton.
