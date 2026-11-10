@@ -1,11 +1,11 @@
 ---
 id: CIT-94
 title: "M1.5 · Copy to Notebook and Move to Notebook (with add-to-Library-first)"
-status: Backlog
+status: Todo
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
-blocked_by: [CIT-72, CIT-75, CIT-91]
+blocked_by: [CIT-72, CIT-75, CIT-91, CIT-95, CIT-137]
 blocks: [CIT-101]
 related: []
 duplicate_of: null
@@ -13,26 +13,55 @@ created: 2026-11-08T23:33:52Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:33:52Z
+updated: 2026-11-10T03:36:09Z
 ---
 
 # M1.5 · Copy to Notebook and Move to Notebook (with add-to-Library-first)
 
-## What to build
+## Goal
 
-* **Copy to Notebook…** lets you pick one or more Notebooks. It's in a Notebook's SourceRow menu and in a LibraryRow's menu.
-* **Move to Notebook…** is in a Notebook's SourceRow menu. It copies to one Notebook, then removes the Source from this one.
-* A copied or moved Source starts ticked in every selection of the destination Notebook.
-* **Notebook-only Sources:** Copy and Move stay visible and clickable. Clicking either opens a Dialog: "Add to your Library first? A Source outside the Library can only be in one Notebook." Choosing "Add and copy" or "Add and move" adds the Source to the Library, using M1's Add to Library, then finishes the action. Cancel changes nothing.
+The owner can reuse a paper in several Notebooks, or move it to the right one, from the Library view or a Notebook's Source menu.
+
+## Facts
+
+* **Layout, not pixel spec:** the specs give the general layout. Follow the components and tokens.
+* **Data (CIT-137):**
+  * `library.copyToNotebooks`, `moveToNotebook`, `addToLibraryAndCopy` and `addToLibraryAndMove`;
+  * errors with `code: 'notebook-only'`;
+  * `workspace.list()` for the Notebooks.
+* **Menus:**
+  * "Copy to Notebook…" in a LibraryRow's ⋯ menu (`Home.tsx`) and a SourceRow's ⋯ menu (`Notebook.tsx`).
+  * "Move to Notebook…" in a SourceRow's ⋯ menu only.
+* **Copy picker:** a Dialog titled "Copy to Notebook".
+  * A SearchField ("Find a Notebook") over a List of Notebooks.
+  * Each row is a **Checkbox** with the Notebook title; Notebooks that already have the Source are ticked and disabled, with the reason "Already in this Notebook".
+  * Footer: ghost "Cancel" and primary "Copy" (disabled until one is ticked).
+  * After copying, a Toast: "Copied to 2 Notebooks".
+* **Move picker:** a Dialog titled "Move to Notebook".
+  * The same search and List, but each row is a button (**ListRow** with `onOpen`). The current Notebook is left out.
+  * Choosing one moves the Source, closes the Dialog and shows a Toast: "Moved to {title}".
+* **Add-first:** if the action fails with `notebook-only`, open a Dialog titled "Add to your Library first?" with the body "A Source outside the Library can only be in one Notebook."
+  * Buttons: ghost "Cancel" and primary "Add and copy" / "Add and move", which call the matching `addToLibraryAnd*` method.
+  * Cancel changes nothing.
+* After a move, refresh the Notebook's Source list.
+* **Tests:** stub NoteEditor in Notebook screen tests (AGENTS.md › Rules).
 
 ## Acceptance criteria
 
-- [ ] Library module tests against a real temporary database:
-  * Copy to several Notebooks (no duplication, ticks set in the destination).
-  * Move.
-  * The add-first path for a Notebook-only Source, which ends as an ordinary Source in both Notebooks.
-  * Cancel leaves everything unchanged.
-- [ ] Screen tests: the Notebook picker, both menus, the add-first Dialog. `npm run check` passes.
+- [ ] Screen tests (fake bridge) cover:
+  * the Copy picker from both menus, with search, the disabled already-in rows and the Toast
+  * the Move picker leaving out the current Notebook, moving, and the Toast
+  * the add-first Dialog for both actions, and its Cancel
+- [ ] `npm run check` passes (from `app/`).
+- [ ] (Reviewer) Screenshots of both pickers at 375 and 1280px.
+
+## Out of scope
+
+Bulk copy from multi-select (CIT-101). Data logic (CIT-137).
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 

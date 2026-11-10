@@ -6,7 +6,7 @@ labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
 blocked_by: [CIT-69, CIT-91, CIT-132, CIT-133]
-blocks: [CIT-101, CIT-107]
+blocks: [CIT-101, CIT-107, CIT-94]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:33:53Z
