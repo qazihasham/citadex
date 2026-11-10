@@ -39,7 +39,7 @@ test('ticking and menu actions stay separate from opening a Library Source', asy
   const checkbox = screen.getByRole('checkbox', { name: `Select ${source.title}`, checked: true })
   checkbox.focus()
   await user.keyboard(' ')
-  expect(onCheckedChange).toHaveBeenCalledWith(false)
+  expect(onCheckedChange).toHaveBeenCalledWith(false, false)
   expect(onOpen).not.toHaveBeenCalled()
   await user.tab()
   expect(document.activeElement).toBe(screen.getByRole('button', { name: source.title }))

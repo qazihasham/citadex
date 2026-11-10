@@ -3,9 +3,9 @@ import type { Notebook } from '../../shared/citadex'
 import { Button, Checkbox, Dialog, EmptyState, List, ListRow, SearchField, useToast } from './components'
 
 type TransferAction = { action: 'copy' } | { action: 'move'; fromNotebookId: string }
-type Transfer = { sourceId: string; notebooks: Notebook[]; existing: string[] } & TransferAction
+type Transfer = { sourceId: string; sourceIds?: string[]; notebooks: Notebook[]; existing: string[] } & TransferAction
 
-export function useNotebookTransfer(onError: (message: string) => void, onSaved?: (action: 'copy' | 'move', sourceId: string) => void | Promise<void>) {
+export function useNotebookTransfer(onError: (message: string) => void, onSaved?: (action: 'copy' | 'move', sourceId: string) => void | Promise<void>, onManySaved?: () => void) {
   const [target, setTarget] = useState<Transfer>()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
@@ -40,6 +40,13 @@ export function useNotebookTransfer(onError: (message: string) => void, onSaved?
     setSaving(true)
     setError(undefined)
     try {
+      if (target.sourceIds) {
+        await window.citadex.library.copyManyToNotebooks(target.sourceIds, selected)
+        setTarget(undefined)
+        showToast({ message: `Copied ${target.sourceIds.length} ${target.sourceIds.length === 1 ? 'Source' : 'Sources'} to ${selected.length} ${selected.length === 1 ? 'Notebook' : 'Notebooks'}` })
+        onManySaved?.()
+        return
+      }
       let added: string[]
       if (addToLibrary) {
         const result = await window.citadex.library.addToLibraryAndCopy(target.sourceId, selected)
@@ -78,6 +85,16 @@ export function useNotebookTransfer(onError: (message: string) => void, onSaved?
   const visible = target?.notebooks.filter(item => (target.action !== 'move' || item.id !== target.fromNotebookId) && item.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) ?? []
 
   return {
+    openCopyMany: async (sourceIds: string[]) => {
+      try {
+        const notebooks = await window.citadex.workspace.list()
+        setQuery('')
+        setSelected([])
+        setError(undefined)
+        setAddFirst(false)
+        setTarget({ sourceId: sourceIds[0], sourceIds, notebooks, existing: [], action: 'copy' })
+      } catch { onError('Could not load Notebooks. Try again.') }
+    },
     openCopy: (sourceId: string, trigger?: HTMLButtonElement) => open(sourceId, { action: 'copy' }, trigger),
     openMove: (sourceId: string, fromNotebookId: string, trigger?: HTMLButtonElement) => open(sourceId, { action: 'move', fromNotebookId }, trigger),
     onMenuCloseAutoFocus: (event: Event) => {

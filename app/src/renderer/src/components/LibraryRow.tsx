@@ -16,7 +16,7 @@ export type LibraryRowProps = {
   added: Date
   onOpen: () => void
   checked?: boolean
-  onCheckedChange?: (checked: boolean) => void
+  onCheckedChange?: (checked: boolean, shiftKey: boolean) => void
   actions?: MenuItem[]
   actionsTriggerRef?: Ref<HTMLButtonElement>
   onActionsCloseAutoFocus?: (event: Event) => void
@@ -29,7 +29,7 @@ export function LibraryRow({ title, icon, authors, year, tags, notebookCount, ad
   const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(added)
   const meta = [authors, year, usage, `Added ${date}`].filter(part => part != null && part !== '').join(' · ')
   return <div role="row" aria-selected={checked} data-selectable={Boolean(onCheckedChange)} onClick={onOpen} className={`library-row-grid grid min-h-18 min-w-0 items-center gap-3 border-t border-line px-3 py-2 transition-colors duration-press ease-standard first:border-t-0 motion-reduce:transition-none @container/library-row ${checked ? 'bg-selected' : 'fine-hover:bg-hover'}`}>
-    {onCheckedChange && <div role="gridcell" onClick={event => event.stopPropagation()}><Checkbox className="w-auto px-0" aria-label={`Select ${title}`} checked={checked} onChange={onCheckedChange} /></div>}
+    {onCheckedChange && <div role="gridcell" onClick={event => { event.stopPropagation(); onCheckedChange(!checked, event.shiftKey) }}><Checkbox className="w-auto px-0" aria-label={`Select ${title}`} checked={checked} /></div>}
     <div role="gridcell"><Icon name={icon} className="text-ink-muted" /></div>
     <div role="gridcell" className="min-w-0">
       <div className="flex min-w-0 items-center gap-1">

@@ -744,7 +744,7 @@ textarea,
 }
 
 @utility checkbox-root-state {
-  &[data-state='checked'] > [data-slot='checkbox-box'] { border-color: var(--accent); background-color: var(--accent); }
+  &[data-state='checked'] > [data-slot='checkbox-box'], &[data-state='indeterminate'] > [data-slot='checkbox-box'] { border-color: var(--accent); background-color: var(--accent); }
   &:disabled > [data-slot='checkbox-box'] { border-color: var(--line); background-color: var(--surface-3); color: var(--ink-muted); }
 }
 

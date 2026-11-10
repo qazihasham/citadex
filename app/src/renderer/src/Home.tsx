@@ -4,6 +4,8 @@ import { useSourceTagPicker } from './useSourceTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
+import { useLibraryBulkTags } from './useLibraryBulkTags'
+import { SelectionBar } from './components'
 import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
 import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider } from './components'
 
@@ -53,7 +55,10 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const [debouncedLibraryQuery, setDebouncedLibraryQuery] = useState('')
   const [openedLibrarySource, setOpenedLibrarySource] = useState<ViewerSource>()
   const [libraryRevision, setLibraryRevision] = useState(0)
-  const notebookTransfer = useNotebookTransfer(setLibraryError, () => setLibraryRevision(value => value + 1))
+  const [checkedSources, setCheckedSources] = useState<string[]>([])
+  const selectionAnchor = useRef<string | undefined>(undefined)
+  const bulkTags = useLibraryBulkTags(setLibraryError, finishBulkAction)
+  const notebookTransfer = useNotebookTransfer(setLibraryError, () => setLibraryRevision(value => value + 1), finishBulkAction)
   const notebookTags = useNotebookTagPicker(setLoadError, (id, tags, catalog) => {
     setNotebooks(items => items.map(item => item.id === id ? { ...item, tags } : item))
     setRecentNotebooks(items => items.map(item => item.id === id ? { ...item, tags } : item))
@@ -64,7 +69,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const libraryDeletion = useLibraryDeletion(setLibraryError, id => {
     setLibrarySources(items => items.filter(item => item.id !== id))
     setLibraryRevision(value => value + 1)
-  })
+  }, finishBulkAction)
   const [sourceToRename, setSourceToRename] = useState<LibrarySource>()
   const [sourceTitle, setSourceTitle] = useState('')
   const [sourceTitleError, setSourceTitleError] = useState<string>()
@@ -72,6 +77,31 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const [savingSourceTitle, setSavingSourceTitle] = useState(false)
   const libraryGrid = useRef<HTMLDivElement>(null)
   const libraryViewer = useRef<HTMLDivElement>(null)
+
+  function resetSelection() {
+    setCheckedSources([])
+    selectionAnchor.current = undefined
+  }
+
+  function clearSelection() {
+    resetSelection()
+    libraryGrid.current?.focus()
+  }
+
+  function finishBulkAction() {
+    clearSelection()
+    setLibraryRevision(value => value + 1)
+  }
+
+  function checkSource(id: string, checked: boolean, shiftKey: boolean) {
+    const anchor = librarySources.findIndex(item => item.id === selectionAnchor.current)
+    const index = librarySources.findIndex(item => item.id === id)
+    const ids = shiftKey && anchor !== -1
+      ? librarySources.slice(Math.min(anchor, index), Math.max(anchor, index) + 1).map(item => item.id)
+      : [id]
+    setCheckedSources(current => checked ? [...new Set([...current, ...ids])] : current.filter(item => !ids.includes(item)))
+    selectionAnchor.current = id
+  }
 
   useEffect(() => {
     if (openedLibrarySource) libraryViewer.current?.querySelector('button')?.focus()
@@ -225,8 +255,36 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   }
 
   function changeTab(value: string) {
+    resetSelection()
     setTab(value)
     try { localStorage.setItem('home.tab', value) } catch { /* Storage may be unavailable. */ }
+  }
+
+  function changeLibraryQuery(value: string) {
+    resetSelection()
+    setLibraryQuery(value)
+  }
+
+  function changeLibrarySort(value: LibraryListOptions['sort']) {
+    resetSelection()
+    setLibrarySort(value)
+  }
+
+  function changeLibraryTag(value: string | undefined) {
+    resetSelection()
+    setTagId(value)
+  }
+
+  function toggleInNoNotebook() {
+    resetSelection()
+    setInNoNotebook(value => !value)
+  }
+
+  function clearLibraryFilters() {
+    resetSelection()
+    setLibraryQuery('')
+    setInNoNotebook(false)
+    setTagId(undefined)
   }
 
   function actions(notebook: Notebook, slot = 'all') {
@@ -279,25 +337,27 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{selectedProject.name}</h1>
       </div>
       <div className="app-bar-end">{projectActions(selectedProject)}</div>
-    </header> : <AppBar tabs={<Tabs label="Home views" value={tab} onChange={changeTab} items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library' }]} />} search={tab === 'library' ? <SearchField label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} /> : undefined} end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
+    </header> : <AppBar tabs={<Tabs label="Home views" value={tab} onChange={changeTab} items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library' }]} />} search={tab === 'library' ? <SearchField label="Search your Library" value={libraryQuery} onChange={changeLibraryQuery} /> : undefined} end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
     <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4">
-      {tab === 'library' ? <section className="flex min-w-0 flex-col gap-6" aria-labelledby="library-title">
+      {tab === 'library' ? <section className="flex min-w-0 flex-col gap-6" aria-labelledby="library-title" onKeyDown={event => {
+        if (event.key === 'Escape' && !event.defaultPrevented && checkedSources.length) { event.preventDefault(); clearSelection() }
+      }}>
         <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
         <div className="flex flex-wrap items-end gap-4">
-          <Select label="Sort Library" value={librarySort} onChange={event => setLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
+          <Select label="Sort Library" value={librarySort} onChange={event => changeLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Chip selected={!tagId} onClick={() => setTagId(undefined)}>All</Chip>
-          {filterTags.map(tag => <Chip key={tag.id} selected={tagId === tag.id} onClick={() => setTagId(tag.id)}>{tag.name}</Chip>)}
-          <Chip selected={inNoNotebook} onClick={() => setInNoNotebook(value => !value)}>In no Notebook</Chip>
-        </div>
+        {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook\u2026', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Chip selected={!tagId} onClick={() => changeLibraryTag(undefined)}>All</Chip>
+          {filterTags.map(tag => <Chip key={tag.id} selected={tagId === tag.id} onClick={() => changeLibraryTag(tag.id)}>{tag.name}</Chip>)}
+          <Chip selected={inNoNotebook} onClick={toggleInNoNotebook}>In no Notebook</Chip>
+        </div>}
         {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
         {!libraryLoaded && !libraryError && <p className="m-0 text-meta text-ink-muted">Loading Library</p>}
         {libraryLoaded && !libraryError && librarySources.length === 0 && (debouncedLibraryQuery.trim() || inNoNotebook || tagId
-          ? <EmptyState title="No Sources match." action={<Button onClick={() => { setLibraryQuery(''); setInNoNotebook(false); setTagId(undefined) }}>Clear search</Button>}>{null}</EmptyState>
+          ? <EmptyState title="No Sources match." action={<Button onClick={clearLibraryFilters}>Clear search</Button>}>{null}</EmptyState>
           : <EmptyState icon="book" title="Your Library is empty" action={null}>Sources you add to a Notebook appear here.</EmptyState>)}
         {librarySources.length > 0 && <div ref={libraryGrid} role="grid" aria-label="Library Sources" tabIndex={-1} className="focus-visible:focus-ring">
-          {librarySources.map(item => <LibraryRow key={item.id} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event) }} actions={[
+          {librarySources.map(item => <LibraryRow key={item.id} checked={checkedSources.includes(item.id)} onCheckedChange={(checked, shiftKey) => checkSource(item.id, checked, shiftKey)} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event) }} actions={[
             { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
             { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
@@ -345,6 +405,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
       </>}
     </main>
     <TagPicker {...sourceTags.picker} />
+    <TagPicker {...bulkTags.picker} />
     <TagPicker {...notebookTags.picker} />
     {libraryDeletion.dialog}
     {notebookTransfer.dialog}

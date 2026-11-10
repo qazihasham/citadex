@@ -3,6 +3,7 @@
 A small popover for applying the person's own tags to a Source or a Notebook. Type to filter, tick existing tags, press Enter to create a new one.
 
 - Provide `tags: string[]` (all existing tags), `value: string[]` (ticked), `onChange(next)`, `onCreate(name)` and the trigger (`children`, usually a Button "Tags" or an IconButton).
+- Optional `mixed: string[]` contains tags applied to some of the selected Sources. These options expose `aria-checked="mixed"` and show a dash; ticking one adds it to `value`, applying it to all selected Sources. Fully ticked and unticked options expose `aria-checked="true"` and `"false"` respectively.
 - **Top:** a text field, "Find or create a tag". **Below:** the matching tags, each with a tickbox, sorted A–Z with ticked ones first.
 - When the typed text matches no tag exactly, the last option reads "Create “{text}”". Enter on it, or Enter while it's the only match, calls `onCreate` and ticks the new tag.
 - Ticking calls `onChange` at once. There is no Save button, and the popover stays open for more ticks.

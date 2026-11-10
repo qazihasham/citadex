@@ -278,14 +278,15 @@ test('Home tabs switch contents by keyboard and remember the chosen tab', async 
   expect(localStorage.getItem('home.tab')).toBe('notebooks')
 })
 
-test('Library lists Sources with usage and added dates, without selection tickboxes', async () => {
+test('Library lists Sources with usage and added dates, with selection tickboxes', async () => {
   const user = userEvent.setup()
   showHome()
   await user.click(screen.getByRole('button', { name: 'Library' }))
   const grid = await screen.findByRole('grid', { name: 'Library Sources' })
   expect(within(grid).getByRole('button', { name: 'Research methods' })).toBeDefined()
   expect(within(grid).getByText('Used in 2 Notebooks · Added Mar 18, 2026')).toBeDefined()
-  expect(within(grid).queryByRole('checkbox')).toBeNull()
+  expect(within(grid).getAllByRole('checkbox')).toHaveLength(1)
+  expect(within(grid).getByRole('checkbox', { name: 'Select Research methods' })).toBeDefined()
   expect(window.citadex.library.listLibrary).toHaveBeenCalledWith({ sort: 'added', query: '', inNoNotebook: false })
 })
 

@@ -4,7 +4,7 @@ import { CheckboxPrimitiveRoot } from './ui/checkbox'
 
 type CheckboxProps = {
   children?: ReactNode
-  checked?: boolean
+  checked?: boolean | 'indeterminate'
   defaultChecked?: boolean
   onChange?: (checked: boolean) => void
   disabled?: boolean

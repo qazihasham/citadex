@@ -70,6 +70,7 @@ function GalleryContent() {
   const [tagFilter, setTagFilter] = useState('All')
   const [sourceTags, setSourceTags] = useState(['AI', 'HCI', 'Reading list'])
   const [selectedTags, setSelectedTags] = useState(['HCI'])
+  const [mixedTags, setMixedTags] = useState(['AI'])
   const [newTags, setNewTags] = useState<string[]>([])
   const [selectedNewTags, setSelectedNewTags] = useState<string[]>([])
   const { showToast } = useToast()
@@ -114,7 +115,7 @@ function GalleryContent() {
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tag-picker">
       <h2 id="gallery-tag-picker" className="m-0 text-panel-title font-semibold">TagPicker</h2>
       <div className="flex flex-wrap items-center gap-2">
-        <TagPicker tags={sourceTags} value={selectedTags} onChange={setSelectedTags} onCreate={name => setSourceTags(previous => [...previous, name])}><Button>Choose Source tags</Button></TagPicker>
+        <TagPicker tags={sourceTags} value={selectedTags} mixed={mixedTags} onChange={next => { setSelectedTags(next); setMixedTags(previous => previous.filter(tag => !next.includes(tag))) }} onCreate={name => setSourceTags(previous => [...previous, name])}><Button>Choose Source tags</Button></TagPicker>
         <TagPicker tags={newTags} value={selectedNewTags} onChange={setSelectedNewTags} onCreate={name => setNewTags(previous => [...previous, name])}><Button>Add first tag</Button></TagPicker>
         {selectedTags.map(tag => <Tag key={tag}>{tag}</Tag>)}
       </div>

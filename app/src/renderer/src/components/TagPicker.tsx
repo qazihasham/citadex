@@ -4,11 +4,11 @@ import { TextField } from './TextField'
 import { Icon } from './Icon'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/popover'
 
-export type TagPickerProps = { tags: string[]; value: string[]; onChange: (next: string[]) => void; onCreate: (name: string) => void; children?: ReactElement; open?: boolean; onOpenChange?: (open: boolean) => void; anchor?: HTMLButtonElement }
+export type TagPickerProps = { tags: string[]; value: string[]; mixed?: string[]; onChange: (next: string[]) => void; onCreate: (name: string) => void; children?: ReactElement; open?: boolean; onOpenChange?: (open: boolean) => void; anchor?: HTMLButtonElement }
 const keyFor = (name: string) => name.trim().toLocaleLowerCase()
 const optionKey = (option: { name: string; create: boolean }) => option.create ? 'create' : `tag:${keyFor(option.name)}`
 
-export function TagPicker({ tags, value, onChange, onCreate, children, open: controlledOpen, onOpenChange, anchor }: TagPickerProps) {
+export function TagPicker({ tags, value, mixed = [], onChange, onCreate, children, open: controlledOpen, onOpenChange, anchor }: TagPickerProps) {
   const id = useId()
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
@@ -19,7 +19,8 @@ export function TagPicker({ tags, value, onChange, onCreate, children, open: con
   const [activeKey, setActiveKey] = useState('')
   const tabbing = useRef(false)
   const selected = (name: string) => value.some(tag => keyFor(tag) === keyFor(name))
-  const names = [...new Map([...tags, ...value].map(tag => [keyFor(tag), tag.trim()])).values()].filter(Boolean)
+  const isMixed = (name: string) => !selected(name) && mixed.some(tag => keyFor(tag) === keyFor(name))
+  const names = [...new Map([...tags, ...value, ...mixed].map(tag => [keyFor(tag), tag.trim()])).values()].filter(Boolean)
   const matches = names.filter(tag => keyFor(tag).includes(keyFor(query))).sort((a, b) => Number(selected(b)) - Number(selected(a)) || a.localeCompare(b))
   const options = matches.map(name => ({ name, create: false }))
   if (query.trim() && !names.some(name => keyFor(name) === keyFor(query))) options.push({ name: query.trim(), create: true })
@@ -72,8 +73,8 @@ export function TagPicker({ tags, value, onChange, onCreate, children, open: con
       }} className="min-h-9 px-3 text-label" />
       <div id={`${id}-list`} role="listbox" aria-label="Tags" aria-multiselectable="true" className="min-h-0 overflow-y-auto">
         {names.length === 0 && !query.trim() && <p className="m-0 px-3 py-2 text-meta text-ink-muted">No tags yet. Type to create one.</p>}
-        {options.map((option, index) => <div key={optionKey(option)} id={`${id}-option-${index}`} role="option" aria-selected={!option.create && selected(option.name)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} onPointerMove={() => { if (window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) setActiveKey(optionKey(option)) }} className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-sm px-3 text-label text-ink fine-hover:bg-hover ${index === activeIndex ? 'bg-hover' : ''}`}>
-          {option.create ? <Icon name="plus" size={20} className="text-ink-muted" /> : <span aria-hidden="true" inert className="pointer-events-none shrink-0"><Checkbox checked={selected(option.name)} className="min-h-0 w-auto p-0" /></span>}
+        {options.map((option, index) => <div key={optionKey(option)} id={`${id}-option-${index}`} role="option" aria-selected={!option.create && selected(option.name)} aria-checked={option.create ? undefined : isMixed(option.name) ? 'mixed' : selected(option.name)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} onPointerMove={() => { if (window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) setActiveKey(optionKey(option)) }} className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-sm px-3 text-label text-ink fine-hover:bg-hover ${index === activeIndex ? 'bg-hover' : ''}`}>
+          {option.create ? <Icon name="plus" size={20} className="text-ink-muted" /> : <span aria-hidden="true" inert className="pointer-events-none shrink-0"><Checkbox checked={isMixed(option.name) ? 'indeterminate' : selected(option.name)} className="min-h-0 w-auto p-0" /></span>}
           <span className="min-w-0 truncate">{option.create ? `Create “${option.name}”` : option.name}</span>
         </div>)}
       </div>
