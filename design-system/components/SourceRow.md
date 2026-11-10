@@ -15,6 +15,7 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
 - `possibleDuplicate`: a warning Badge "Possible duplicate" on the meta line of a Library Source. With `onCompareDuplicate`, wrap the Badge in a button labelled "Compare possible duplicate"; activating it opens DuplicateCompare without opening or ticking the Source. Use the existing `rounded-pill` and `focus-visible:focus-ring` token classes on the button.
 - `actions` (optional): a ⋯ Menu for the row (in the Notebook: Rename, Remove from Notebook). Its trigger is the `more` IconButton, labelled "Options for {name}".
 - `missingOnDisk`: a Notebook-only Source whose file isn't at its path. No Badge; the meta line reads "File not found", and the ⋯ Menu offers "Locate file…".
+- **Pick lists** (a SourceRow with a checkbox and no `onOpen`, as in the Deep Dive sheet): the whole row is the hit target. Clicking the icon or name toggles the checkbox, and the row's hover fill shows it is clickable. With `onOpen`, the name opens the Source and only the box toggles.
 - At most one Badge per row: `failed` shows "Failed", otherwise "Changed on disk" for a changed Notebook-only Source, otherwise "Possible duplicate" when set on a Library Source. Missing files keep their "File not found" meta without a Badge. The Badge starts the meta line under the name (never in the end slot), so the name keeps the row's width. The Notebook-only mark is an icon, not a Badge, so it shows alongside either.
 
 ## Reference

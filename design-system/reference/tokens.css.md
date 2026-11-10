@@ -134,6 +134,20 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --conversation-min: 30rem;
   --zoom-field-w: 5.5rem;
   --popover-w: 20rem;
+  /* Dialogs: every Dialog and Studio sheet reads these */
+  --dialog-w-sm: 26rem;
+  --dialog-w-md: 36rem;
+  --dialog-w-lg: var(--measure);
+  --dialog-inset: var(--space-5);
+  --dialog-gap: var(--space-4);
+  --dialog-radius: var(--radius-2xl);
+  /* Fields: every TextField, Select trigger, VoicePicker trigger and search box */
+  --field-h: var(--control-md);
+  --field-x: var(--space-3);
+  --field-radius: var(--radius-md);
+  --field-label-gap: var(--space-2);
+  /* Anything floating keeps this gap from the window edge */
+  --float-edge: var(--space-3);
   --figure-preview-max-h: 16rem;
   --host-container: 30rem;
   --source-viewer-wide: 40rem;
@@ -188,6 +202,9 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --type-label-size: 0.875rem; --type-label-leading: 1.35; --type-label-weight: 500; --type-label-tracking: 0;
   --type-meta-size: 0.8125rem; --type-meta-leading: 1.45; --type-meta-weight: 400; --type-meta-tracking: 0;
   --type-menu-size: 0.875rem; --type-menu-leading: 1.35; --type-menu-weight: 400; --type-menu-tracking: 0;
+  --type-field-size: 0.875rem; --type-field-leading: 1.35; --type-field-weight: 400; --type-field-tracking: 0;
+  --type-field-label-size: 0.8125rem; --type-field-label-leading: 1.35; --type-field-label-weight: 500; --type-field-label-tracking: 0;
+  --type-dialog-title-size: 1.0625rem; --type-dialog-title-leading: 1.3; --type-dialog-title-weight: 600; --type-dialog-title-tracking: -0.008em;
   --type-caption-size: 0.75rem; --type-caption-leading: 1.35; --type-caption-weight: 500; --type-caption-tracking: 0.005em;
   --type-overline-size: 0.75rem; --type-overline-leading: 1.3; --type-overline-weight: 600; --type-overline-tracking: 0.06em;
   --type-badge-size: 0.6875rem; --type-badge-leading: 1; --type-badge-weight: 600; --type-badge-tracking: 0.02em;
@@ -201,8 +218,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* Touch pointers get full-size menu rows */
-@media (pointer: coarse) { :root { --menu-row: var(--touch-target); } }
+/* Touch pointers get full-size menu rows and fields */
+@media (pointer: coarse) { :root { --menu-row: var(--touch-target); --field-h: var(--touch-target); } }
 
 /* Text styles: class="cx-text-<name>" */
 .cx-text-display{font-family:var(--font-sans);font-size:2.5rem;line-height:1.1;font-weight:600;letter-spacing:-0.022em}

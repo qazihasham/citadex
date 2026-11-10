@@ -45,24 +45,24 @@ Hierarchy comes from size, weight and leading together. Large text is tracked ti
 
 - `display` (40/1.1, 600, −0.022em) — the notebook title, once per screen.
 - `page-title` (26/1.2, 600, −0.018em) — section headings.
-- `sheet-title` (20/1.3, 600) and `project-title` (20/1.22, 600).
+- `sheet-title` (20/1.3, 600) for section headings inside a page (Settings, Setup), `dialog-title` (17/1.3, 600) for every Dialog and Studio sheet, and `project-title` (20/1.22, 600).
 - `card-title` (18/1.3, 500; two lines at most) and `panel-title` (16/1.3, 600).
-- `body-lg` (17/1.65) for reading text such as the notebook summary, kept under `measure` (about 72 characters); `body` (15/1.5) for UI text and field labels at 500; `label` (14/1.35, 500) for buttons, tabs, chips and tiles.
+- `body-lg` (17/1.65) for reading text such as the notebook summary, kept under `measure` (about 72 characters); `body` (15/1.5) for UI text; `field` (14/1.35, 400) for the text inside fields and `field-label` (13/1.35, 500) for the label above them; `label` (14/1.35, 500) for buttons, tabs, chips and tiles.
 - `meta` (13), `caption` (12, 500, +0.005em), `menu` (14, 400) for rows in Menus and every floating list, `overline` (12, 600, uppercase, +0.06em) for section labels, `badge` (11, 600).
 
-Sizes are in `rem`, so the whole interface grows with the reader's text-size setting; controls use `min-height` so they grow with it instead of clipping. Inputs use 16px text on phones so they do not zoom on focus; on desktop they use `body` (15px). Every role above is a named text utility in the app (`text-caption`, `text-meta`, `text-body`, …); the framework's own sizes (`text-sm`, `text-base`, `text-lg`) are never used, and a role with no defined size is a bug, not a fallback. Under 600px `display` steps down to 30px and `page-title` to 22px. Bold keywords in long text use weight 600 in `ink`; never colour them.
+Sizes are in `rem`, so the whole interface grows with the reader's text-size setting; controls use `min-height` so they grow with it instead of clipping. Fields use the `field` style (14px) on desktop. Every role above is a named text utility in the app (`text-caption`, `text-meta`, `text-body`, …); the framework's own sizes (`text-sm`, `text-base`, `text-lg`) are never used, and a role with no defined size is a bug, not a fallback. Under 600px `display` steps down to 30px and `page-title` to 22px. Bold keywords in long text use weight 600 in `ink`; never colour them.
 
 ## Space, shape and depth
 
 - Every spacing value comes from a 4px grid: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 20 · `space-6` 24 · `space-7` 32 · `space-8` 40 · `space-9` 48 · `space-10` 64. Never use a value between steps.
-- Use three insets. 16px (`space-4`) for panels, compact sheets and phone gutters; 20px (`space-5`) for cards; 24px (`space-6`) for sheets and desktop gutters. A header, body and footer inside one surface share the same inset so their edges line up.
-- Gaps: 8px between a label and its control and between items in a row of chips or buttons; 12px between cards; 16px between groups in a panel; 24px between stacked fields in a sheet; 40px between page sections. Rows inside one group (sources, outputs, checkboxes) sit flush and get their rhythm from their own height.
+- Use three insets. 16px (`space-4`) for panels, compact sheets and phone gutters; 20px (`space-5`) for cards; 24px (`space-6`) for desktop gutters; Dialogs and Studio sheets use `dialog-inset` (20px; 16px when narrower than 560px). A header, body and footer inside one surface share the same inset so their edges line up.
+- Gaps: 8px between a label and its control and between items in a row of chips or buttons; 12px between cards; 16px between groups in a panel; `dialog-gap` (16px) between stacked fields in a Dialog or sheet; 40px between page sections. Rows inside one group (sources, outputs, checkboxes) sit flush and get their rhythm from their own height.
 - A title gets at least as much space below it as the inset beside it, so it reads as the heading of what follows rather than squeezed against it.
 - Pull icon-only buttons 8px into the corner they sit in (negative margin) so the glyph, not the invisible 40px hit area, lines up with the content edge. Rows that hover (checkbox rows, source rows) extend 12px past the content edge for the same reason.
 - Radii grow with the surface: `radius-xs` checkboxes → `radius-sm` small icons and menu items → `radius-md` inputs, chips, 48px icons → `radius-lg` menus, alerts, tiles → `radius-xl` option and suggestion cards, lists → `radius-2xl` cards and panels → `radius-3xl` sheets. Buttons, tabs, segments, the composer and toasts are pills (`radius-pill`). When one rounded shape sits inside another, the inner radius is the outer radius minus the inset between them.
 - Depth comes from lightness, not shadow: each step up the surface scale is one layer closer. Shadows are reserved for things that float: `shadow-pop` (menus, toasts, tooltips), `shadow-sheet`, `shadow-composer`, and `shadow-tile` on saturated icons. Buttons and controls never cast a shadow or glow, the primary Button included: it is a flat `primary` fill.
 - Materials: the app bar is translucent `chrome` with a 20px backdrop blur so content scrolls visibly under it; a dialog's `scrim` blurs the page 8px. Under reduced transparency both turn solid.
-- Controls are at least 40px tall (`control-md`) and grow to `touch-target` 44px on touch screens. Primary sheet buttons and tiles are 48px (`control-lg`); inputs 52px (`control-xl`). Compact icon buttons inside dense rows and floating toolbars are `control-xs` (28px) with a 16px icon; on touch screens their hit area still reaches `touch-target`.
+- Controls are at least 40px tall (`control-md`) and grow to `touch-target` 44px on touch screens. Tiles are 48px (`control-lg`). Every field is `field-h` (40px), and Dialog footer buttons, the Studio "Generate now" included, are `md` (40px). Compact icon buttons inside dense rows and floating toolbars are `control-xs` (28px) with a 16px icon; on touch screens their hit area still reaches `touch-target`.
 
 ## Layout and responsiveness
 
@@ -73,11 +73,11 @@ Sizes are in `rem`, so the whole interface grows with the reader's text-size set
 - App bar: one row when expanded; tabs move to a second row at medium; at compact the order is brand and actions, then tabs (scrolling sideways with an edge fade), then a full-width search.
 - Notebook screen: Sources | conversation | Studio side by side above 900px; below it the conversation comes first and the panels stack under it at full width. See Panels.
 - Dialogs are centred above 600px. Below it they rise from the bottom edge as full-width sheets with square bottom corners.
-- Text never overflows its box: single-line titles truncate with an ellipsis, card titles clamp to two lines, and long labels in chips shrink before anything is clipped. Nothing scrolls sideways except tabs and the image picker, which both show an edge fade.
+- Text never overflows its box: single-line titles truncate with an ellipsis, card titles clamp to two lines, and long labels in chips shrink before anything is clipped. Any name that can be cut (Projects, Notebooks, Sources, Chats, Artifacts) is shown with TruncatedText, which ends it with "…" and shows the full name in a Tooltip on hover or focus. Unbroken strings break anywhere rather than overflow. Nothing scrolls sideways except tabs and the image picker, which both show an edge fade.
 
 ## Panels
 
-Sources and Studio are side panels; any new tool that sits beside the conversation (Notes, Citations, Outline, Chat history) is built the same way, from `Citadex.Panel` and `Citadex.PanelSection`.
+Sources and Studio are side panels, and both collapse to a rail; any new tool that sits beside the conversation (Notes, Citations, Outline, Chat history) is built the same way, from `Citadex.Panel` and `Citadex.PanelSection`.
 
 **Anatomy.** Header → scrolling body → optional footer, on `surface-1` with a `line` border and `radius-2xl`.
 
@@ -91,6 +91,8 @@ Sources and Studio are side panels; any new tool that sits beside the conversati
 - Rows inside a group (SourceRow, OutputRow, Checkbox) sit flush; their own 40–56px height sets the rhythm. They extend into the inset so their hover fills the width while their text stays on the 16px line.
 - Group related content with PanelSection: a 13px, weight 600 `ink-muted` title, 12px to its content, an optional single action at the end. Consecutive sections are divided by a hairline with 16px on each side.
 - Grids inside a panel (Studio tiles) use 8px gaps and fall to as many columns as fit: two at the default width.
+
+**Conversation header.** The centre column (the Conversation panel) gets the same header as the side panels: `panel-header` tall, `panel-title` text (the Chat title, truncated with TruncatedText), and a `line` hairline under it, so the title reads as the panel's heading and not as part of the conversation.
 
 **Size.**
 
@@ -154,10 +156,25 @@ Each component has a spec in `components/<Name>.md`. The app builds every compon
 
 **Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.
 
+## Density and standing preferences
+
+The owner's standing choices (2026-11-10), from repeated feedback. Every new screen, component and ticket follows them; reviewers reject work that doesn't.
+
+- **Compact, not oversized.** Floating lists, Dialogs and fields were all reported as "gigantic". Desktop UI uses the compact scale: 36px menu rows with 14px text, 40px fields with 14px text and 13px labels, 17px Dialog titles, 20px Dialog insets and 16px gaps. Larger sizes are only for page titles and reading text.
+- **Size by role, from one token set.** Each kind of surface (floating list, Dialog, field, panel) owns one set of tokens and one shared style. Change the token and every instance follows; no instance sets its own size, padding, radius or colour.
+- **One navy family.** Floating surfaces and highlights use the navy chrome (`surface-2`, `selected`), never a lighter neutral grey that stands apart from the panels.
+- **Nothing touches the window edge.** Menus, popovers, Select lists, hover cards and tooltips keep `float-edge` (12px) clear of the window, and flip or shift to stay inside it.
+- **Long names end in "…" with the full name on hover** (TruncatedText). Never a hard cut.
+- **Big targets for small controls.** In a pick list, the whole row (icon and name) toggles its checkbox, not only the box.
+- **Controls stay put.** Readouts that change (zoom level, page count) sit in fixed-width slots, so buttons never move.
+- **Symmetry.** What one side panel can do (collapse, resize), the other can too; panel headers look the same in all three columns.
+- **Every area has a name** in `docs/GLOSSARY.md` › Screens and areas, used in tickets, specs and as `data-area` in code.
+
 ## Floating lists and layers
 
 - **One list style.** Menus, Select lists, the VoicePicker list and TagPicker suggestions are one design, owned by Menu (`components/Menu.md` › List style) and driven only by the `menu-*` tokens and the `menu` text style. Change those tokens and every floating list follows. No floating list sets its own row height, padding, radius or text size.
 - **Density.** Floating lists are high-frequency, pointer-first surfaces: 36px rows (`menu-row`), a 4px inset, 14px text. Their colours are tokens too (`menu-surface`, `menu-line`, `menu-highlight`), in the same navy family as the panels and selection, never a lighter neutral grey. Under `pointer: coarse` rows grow to `touch-target`.
+- **Window edge.** Every floating surface passes `float-edge` as its collision padding, so it never sits closer than 12px to the window edge.
 - **Layers.** `z-sticky` < `z-dialog` < `z-menu` < `z-toast`. Anything that floats from a trigger (menus, popovers, Select lists, hover cards, tooltips) sits above Dialogs and Sheets, because it can be opened from inside one.
 - **Fixed-width readouts.** A value that changes in place between controls (a zoom level, a page count) sits in a fixed-width slot with `tabular-nums`, so the controls beside it never move. ZoomField uses `zoom-field-w`.
 - **Figure previews.** A figure image inside a floating card (CitationChip) is capped at `figure-preview-max-h` (16rem) and keeps its aspect ratio (`object-fit: contain`). Only while it loads is that height reserved, with a Skeleton.

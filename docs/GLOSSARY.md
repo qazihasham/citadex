@@ -166,3 +166,79 @@ _Avoid_: default hosts, preset
 **Presenter**:
 The one speaker in a video. Not a Host.
 _Avoid_: narrator, host
+
+### Screens and areas
+
+Names for the parts of the interface. Use them in tickets, specs and UI talk. Each area's root element carries the name in brackets as `data-area` in code, so an area can be found by searching for it.
+
+**Home screen** (`home`):
+The start screen: the App bar above the Notebooks tab or the Library tab.
+
+**App bar** (`app-bar`):
+The top bar of the Home screen: the brand, the Notebooks and Library tabs, the Library search, and the Trash and Settings buttons.
+
+**Notebooks tab** (`home-notebooks`):
+Home's Projects, Recent Notebooks and Notebooks, shown as cards.
+
+**Project view** (`project-view`):
+Home narrowed to one Project, with the Project's name in the header and its Notebooks below.
+
+**Library tab** (`home-library`):
+Home's list of every Library Source, with the Selection bar when Sources are ticked.
+
+**Selection bar** (`selection-bar`):
+The bar that appears over the Library tab while Sources are ticked, with bulk actions.
+
+**Notebook screen** (`notebook`):
+One Notebook: the Notebook header above the Sources panel, the Conversation panel and the Studio panel.
+
+**Notebook header** (`notebook-header`):
+The top of the Notebook screen: back button, Notebook title, its Notebook tags and the ⋯ menu.
+
+**Sources panel** (`sources-panel`):
+The left panel of the Notebook screen. It holds the Notebook Sources list (`notebook-sources`) and the Chats list (`chats-list`).
+_Avoid_: left sidebar
+
+**Conversation panel** (`conversation-panel`):
+The centre column of the Notebook screen: the Chat header (`chat-header`), the messages (`messages`) and the Composer (`composer`). The Source viewer and the Note editor open here too.
+_Avoid_: chat panel, centre panel
+
+**Composer** (`composer`):
+The question box at the bottom of the Conversation panel.
+
+**Studio panel** (`studio-panel`):
+The right panel of the Notebook screen: the Studio tools (`studio-tools`) and the Artifacts list (`artifacts-list`).
+_Avoid_: right sidebar
+
+**Rail** (`rail`):
+A side panel collapsed to a 56px strip of icon buttons.
+
+**Source viewer** (`source-viewer`):
+Shows one Source's pages (with zoom) and, for PDFs, its Figures tab. Opens in the Conversation panel or over the Library tab.
+
+**Note editor** (`note-editor`):
+Edits one Note in the Conversation panel.
+
+**Settings screen** (`settings`), **Setup screen** (`setup`), **Trash screen** (`trash`):
+Full-page screens reached from the App bar (Setup also on first run).
+
+**Dialog**:
+Any window that dims the screen and must be finished or cancelled. Named by its title: "New project dialog", "Rename Source dialog", "Delete forever dialog". `data-area` is `dialog`, plus the title in `aria-label`.
+_Avoid_: modal, popup, panel
+
+**Studio sheet**:
+The Dialog that sets up a Studio tool, such as the Deep Dive sheet (`deep-dive-sheet`).
+
+**Row menu**:
+The Menu opened from a ⋯ button on a card, row or header (Rename, Bibliographic details…, Tags…).
+_Avoid_: sub-menu, context menu
+
+**Tag picker** (`tag-picker`):
+The small floating list for ticking or creating tags ("Find or create a tag").
+_Avoid_: tag panel
+
+**Voice picker**, **Colour picker**:
+The floating lists for choosing a Host's Voice and a Project's colour.
+
+**Citation hover card**:
+The card that appears over a citation number in an answer, with the cited passage and, for figures, the image.

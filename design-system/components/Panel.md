@@ -8,6 +8,8 @@ A side column beside the conversation: Sources on the left, Studio on the right.
 - Body rhythm: 16px between groups (a row of buttons, a ResearchBox, a list); rows inside a group sit flush. Group related content with PanelSection.
 - Width: `panel-w` 360px by default, between `panel-min` 280px and `panel-max` 440px when resizable. Narrower than `panel-min`, collapse to the 56px rail instead of squeezing.
 - Below 900px panels stack under the conversation at full width and never collapse to a rail.
+- Both Notebook side panels collapse: Sources (rail: expand, then "Add sources") and Studio (rail: expand, then each Studio tool). The collapse button sits at the end of the header, uses `panel-left` / `panel-right` to match the side, and is labelled "Collapse Sources" / "Collapse Studio". The choice is remembered per panel.
+- The Conversation panel (centre) has the same header (`panel-header`, `panel-title`, hairline) holding the Chat title, but no collapse button.
 
 ## Reference
 

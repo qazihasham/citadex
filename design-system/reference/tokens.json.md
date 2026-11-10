@@ -427,6 +427,33 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
             "usage": "Hints and metadata (14px on cards)."
           },
           {
+            "name": "field",
+            "fontSize": "0.875rem",
+            "lineHeight": 1.35,
+            "fontWeight": 400,
+            "letterSpacing": "0",
+            "sample": "Ethan",
+            "usage": "Text inside every field: TextField, Select and VoicePicker triggers, search boxes."
+          },
+          {
+            "name": "field-label",
+            "fontSize": "0.8125rem",
+            "lineHeight": 1.35,
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Voice",
+            "usage": "The label above a field, a SegmentedControl or a group of choices."
+          },
+          {
+            "name": "dialog-title",
+            "fontSize": "1.0625rem",
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": "-0.008em",
+            "sample": "New project",
+            "usage": "The title of every Dialog and Studio sheet."
+          },
+          {
             "name": "menu",
             "fontSize": "0.875rem",
             "lineHeight": 1.35,
@@ -724,6 +751,17 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "value": "20rem",
         "usage": "Width of a hover card or small popover."
       },
+      { "name": "dialog-w-sm", "value": "26rem", "usage": "Width of a confirmation, rename or create Dialog (one field or a sentence)." },
+      { "name": "dialog-w-md", "value": "36rem", "usage": "Width of a form Dialog or Studio sheet (the default)." },
+      { "name": "dialog-w-lg", "value": "var(--measure)", "usage": "Width of a Dialog that shows a list or long content (Search your Library, Bibliographic details, Possible duplicate)." },
+      { "name": "dialog-inset", "value": "var(--space-5)", "usage": "Inset of a Dialog's header, body and footer; space-4 when narrower than 560px." },
+      { "name": "dialog-gap", "value": "var(--space-4)", "usage": "Gap between stacked fields or groups in a Dialog body." },
+      { "name": "dialog-radius", "value": "var(--radius-2xl)", "usage": "Corner radius of a Dialog." },
+      { "name": "field-h", "value": "var(--control-md)", "usage": "Height of every field (TextField, Select and VoicePicker triggers, search boxes); touch-target under pointer: coarse." },
+      { "name": "field-x", "value": "var(--space-3)", "usage": "Side padding inside a field." },
+      { "name": "field-radius", "value": "var(--radius-md)", "usage": "Corner radius of a field." },
+      { "name": "field-label-gap", "value": "var(--space-2)", "usage": "Gap between a field label and its control." },
+      { "name": "float-edge", "value": "var(--space-3)", "usage": "Smallest gap between anything floating (menus, popovers, Select lists, hover cards, tooltips) and the window edge." },
       {
         "name": "figure-preview-max-h",
         "value": "16rem",
