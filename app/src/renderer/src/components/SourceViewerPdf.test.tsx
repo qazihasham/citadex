@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { SourceViewer } from './SourceViewer'
 import { renderWithTooltipProvider } from './test-utils'
@@ -65,4 +66,33 @@ test('renders the requested PDF page at viewport size with a device pixel ratio 
   expect(textLayer.style.width).toBe('1200px')
   expect(textLayer.style.height).toBe('1600px')
   expect(textLayer.style.getPropertyValue('--total-scale-factor')).toBe('2')
+})
+
+test('opens at fit width, accepts typed real-size zoom, and steps with Ctrl plus', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1248)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
+  const scales: number[] = []
+  const getPage = vi.fn(async () => ({
+    getViewport: ({ scale }: { scale: number }) => { scales.push(scale); return { width: 600 * scale, height: 800 * scale, scale, userUnit: 1 } },
+    render: pdf.renderPage,
+    getTextContent: async () => ({ items: [], styles: {} }),
+    cleanup: vi.fn(),
+  }))
+  pdf.getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 1, getPage }), destroy: vi.fn() })
+  const user = userEvent.setup()
+
+  renderWithTooltipProvider(<SourceViewer title="Sensor survey" kind="pdf" file="citadex-media://sources/survey.pdf" onBack={() => {}} />)
+
+  const field = await screen.findByRole('textbox', { name: 'Zoom level' })
+  await waitFor(() => expect((field as HTMLInputElement).value).toBe('150%'))
+  await waitFor(() => expect(scales).toContain(2))
+  await user.click(field)
+  await user.clear(field)
+  await user.type(field, '100')
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(scales.some(scale => Math.abs(scale - 96 / 72) < Number.EPSILON * 4)).toBe(true))
+
+  fireEvent.keyDown(screen.getByLabelText('PDF pages'), { key: '+', ctrlKey: true })
+  await waitFor(() => expect((field as HTMLInputElement).value).toBe('125%'))
+  await waitFor(() => expect(scales.some(scale => Math.abs(scale - 96 / 72 * 1.25) < Number.EPSILON * 4)).toBe(true))
 })

@@ -4,6 +4,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { Alert } from './Alert'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
+import { ZoomField, type ZoomValue } from './ZoomField'
 import { Skeleton } from './Skeleton'
 import { findQuote } from '../../../shared/quote-matching'
 
@@ -26,7 +27,8 @@ type SourceViewerProps = {
 
 export function SourceViewer(props: SourceViewerProps) {
   const [page, setPage] = useState(props.page ?? 1)
-  const [zoom, setZoom] = useState(0)
+  const [zoom, setZoom] = useState<ZoomValue>('fit')
+  const [fitPercent, setFitPercent] = useState(100)
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState(false)
   const [showSkeleton, setShowSkeleton] = useState(false)
@@ -51,19 +53,22 @@ export function SourceViewer(props: SourceViewerProps) {
   useEffect(() => {
     if (props.kind !== 'pdf' || !document) return
     pageRefs.current.get(page)?.scrollIntoView({ block: 'start', behavior: 'instant' })
-  }, [document, page, props.kind])
+  }, [document, page, props.kind, zoom])
 
   const maxPage = document?.numPages ?? 1
-  const zoomSteps = [50, 75, 100, 125, 150, 200]
-  const zoomIndex = zoomSteps.indexOf(zoom)
   const changeZoom = (direction: -1 | 1) => {
     setZoom(current => {
-      const index = zoomSteps.indexOf(current)
-      return zoomSteps[Math.max(0, Math.min(zoomSteps.length - 1, (index < 0 ? 2 : index) + direction))]
+      const percentage = current === 'fit' ? fitPercent : current
+      const steps = [25, 50, 75, 100, 125, 150, 200, 300, 400]
+      return direction < 0 ? [...steps].reverse().find(step => step < percentage) ?? 25 : steps.find(step => step > percentage) ?? 400
     })
   }
 
-  return <section aria-label={props.title} className="@container/source-viewer flex h-full min-h-0 min-w-0 flex-col bg-bg text-ink">
+  return <section aria-label={props.title} className="@container/source-viewer flex h-full min-h-0 min-w-0 flex-col bg-bg text-ink" onKeyDown={event => {
+    if (props.kind !== 'pdf' || !event.ctrlKey) return
+    if (event.key === '+' || event.key === '=') { event.preventDefault(); changeZoom(1) }
+    if (event.key === '-') { event.preventDefault(); changeZoom(-1) }
+  }}>
     <header className="sticky top-0 z-sticky flex shrink-0 flex-col border-b border-line bg-surface-1 px-4 source-viewer-wide:flex-row source-viewer-wide:items-center source-viewer-wide:gap-3">
       <div className="flex min-h-14 min-w-0 items-center gap-3 source-viewer-wide:flex-1">
         <IconButton icon="arrow-left" label={props.backLabel ?? 'Back to chat'} onClick={props.onBack} />
@@ -75,11 +80,7 @@ export function SourceViewer(props: SourceViewerProps) {
           <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-meta text-ink-muted">Page {page} of {document?.numPages ?? '…'}</span>
           <IconButton icon="chevron-down" label="Next page" disabled={page >= maxPage} onClick={() => setPage(value => Math.min(maxPage, value + 1))} />
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton icon="zoom-out" label="Zoom out" disabled={zoomIndex === 0} onClick={() => changeZoom(-1)} />
-          <Button variant="ghost" size="sm" onClick={() => setZoom(0)}>{zoom === 0 ? 'Fit width' : `${zoom}%`}</Button>
-          <IconButton icon="zoom-in" label="Zoom in" disabled={zoomIndex === zoomSteps.length - 1} onClick={() => changeZoom(1)} />
-        </div>
+        <ZoomField value={zoom} fitPercent={fitPercent} onChange={setZoom} />
       </div>}
     </header>
     {props.kind === 'missing' ? <div className="flex flex-col gap-3 p-6"><Alert tone="danger" title={props.missingMessage ?? `Can't find ${props.title}`}>{props.onLocate ? 'Locate the file to continue reading this Notebook-only Source.' : 'Check that the Source is still in your Library.'}</Alert><div className="flex flex-wrap gap-2">{props.onLocate && <Button variant="tonal" onClick={props.onLocate}>Locate file…</Button>}{props.onRemove && <Button variant="ghost" onClick={props.onRemove}>Remove from Notebook</Button>}</div></div> : props.kind === 'pdf' ? <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:focus-ring" onKeyDown={event => {
@@ -87,14 +88,12 @@ export function SourceViewer(props: SourceViewerProps) {
       if (event.key === 'PageUp') { event.preventDefault(); setPage(value => Math.max(1, value - 1)) }
       if (event.key === 'Home') { event.preventDefault(); setPage(1) }
       if (event.key === 'End') { event.preventDefault(); setPage(maxPage) }
-      if (event.ctrlKey && (event.key === '+' || event.key === '=')) { event.preventDefault(); changeZoom(1) }
-      if (event.ctrlKey && event.key === '-') { event.preventDefault(); changeZoom(-1) }
       if (event.key === 'Escape') props.onBack()
     }}>
       {error ? <Alert tone="danger" title="This PDF couldn't be read.">Choose another Source to continue.</Alert>
         : showSkeleton && <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4"><Skeleton aria-label="Loading PDF page" className="pdf-page-placeholder w-full" /><Skeleton className="pdf-page-placeholder w-full" /></div>}
       {document && props.quote && quoteFound === false && <div className="mx-auto mb-4 max-w-measure"><Alert tone="warning" title="Couldn't mark the passage on this page. The citation's quote is shown below."><blockquote className="m-0">{props.quote}</blockquote></Alert></div>}
-      {document && <div className="mx-auto flex max-w-full flex-col items-center gap-4">{Array.from({ length: document.numPages }, (_, index) => <PdfPage key={`${index + 1}-${zoom}`} document={document} number={index + 1} activePage={page} zoom={zoom} quote={index + 1 === (props.page ?? 1) ? props.quote : undefined} onQuoteMatch={setQuoteFound} pageRef={element => { if (element) pageRefs.current.set(index + 1, element) }} />)}</div>}
+      {document && <div className="mx-auto flex max-w-full flex-col items-center gap-4">{Array.from({ length: document.numPages }, (_, index) => <PdfPage key={`${index + 1}-${zoom}`} document={document} number={index + 1} activePage={page} zoom={zoom} quote={index + 1 === (props.page ?? 1) ? props.quote : undefined} onQuoteMatch={setQuoteFound} onFitPercent={setFitPercent} pageRef={element => { if (element) pageRefs.current.set(index + 1, element) }} />)}</div>}
     </div> : <div className="min-h-0 flex-1 overflow-auto px-4 py-6">
       {props.quote && !textMatch && <div className="mx-auto mb-4 max-w-measure"><Alert tone="warning" title="Couldn't mark the passage on this page. The citation's quote is shown below."><blockquote className="m-0">{props.quote}</blockquote></Alert></div>}
       <div className="mx-auto max-w-measure">
@@ -116,7 +115,7 @@ function groupBlocks(blocks: SourceTextBlock[]) {
   return [...groups]
 }
 
-function PdfPage({ document, number, activePage, zoom, quote, onQuoteMatch, pageRef }: { document: PDFDocumentProxy; number: number; activePage: number; zoom: number; quote?: string; onQuoteMatch: (found: boolean) => void; pageRef: (element: HTMLElement | null) => void }) {
+function PdfPage({ document, number, activePage, zoom, quote, onQuoteMatch, onFitPercent, pageRef }: { document: PDFDocumentProxy; number: number; activePage: number; zoom: ZoomValue; quote?: string; onQuoteMatch: (found: boolean) => void; onFitPercent: (percent: number) => void; pageRef: (element: HTMLElement | null) => void }) {
   const container = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const layer = useRef<HTMLDivElement>(null)
@@ -132,7 +131,8 @@ function PdfPage({ document, number, activePage, zoom, quote, onQuoteMatch, page
       if (!active || !container.current || !canvas.current || !layer.current) return
       const availableWidth = (container.current.closest('[aria-label="PDF pages"]')?.clientWidth ?? 848) - 48
       const fitScale = Math.max(0.1, availableWidth / page.getViewport({ scale: 1 }).width)
-      const viewport = page.getViewport({ scale: fitScale * (zoom === 0 ? 1 : zoom / 100) })
+      onFitPercent(Math.round(fitScale * 72 / 96 * 100))
+      const viewport = page.getViewport({ scale: zoom === 'fit' ? fitScale : 96 / 72 * zoom / 100 })
       setDimensions({ width: viewport.width, height: viewport.height })
       const pixelRatio = window.devicePixelRatio || 1
       canvas.current.width = Math.ceil(viewport.width * pixelRatio)
@@ -168,7 +168,7 @@ function PdfPage({ document, number, activePage, zoom, quote, onQuoteMatch, page
       }
     }).catch(() => undefined)
     return () => { active = false; renderTask?.cancel(); textLayer?.cancel(); pdfPage?.cleanup() }
-  }, [document, number, onQuoteMatch, quote, zoom])
+  }, [document, number, onFitPercent, onQuoteMatch, quote, zoom])
 
   return <article ref={element => { pageRef(element) }} aria-label={`Page ${number}`} aria-current={activePage === number ? 'page' : undefined} className="pdf-page-placeholder relative shrink-0 overflow-hidden rounded-sm border border-line bg-on-saturated" style={{ width: dimensions.width || '100%', ...(dimensions.height ? { height: dimensions.height } : {}) }}>
     <div ref={container} className="relative size-full">

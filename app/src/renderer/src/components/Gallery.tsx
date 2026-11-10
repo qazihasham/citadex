@@ -33,7 +33,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, type BibDetails, type ComparedSource } from './index'
+import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, ZoomField, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -78,6 +78,16 @@ function GalleryContent() {
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
     <BibliographicGallery />
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-zoom-field">
+      <h2 className="m-0 text-panel-title font-semibold" id="gallery-zoom-field">ZoomField</h2>
+      <div className="flex flex-wrap items-center gap-4">
+        <ZoomField value="fit" fitPercent={88} onChange={() => {}} />
+        <ZoomField value={75} fitPercent={88} onChange={() => {}} />
+        <ZoomField value={45} fitPercent={88} onChange={() => {}} />
+        <ZoomField value={25} fitPercent={88} onChange={() => {}} />
+        <ZoomField value={400} fitPercent={88} onChange={() => {}} />
+      </div>
+    </section>
     <DuplicateCompare open={rowComparison} older={galleryOlder} newer={galleryNewer} onClose={() => setRowComparison(false)} onKeepBoth={() => { setRowComparison(false); showToast({ message: 'Kept both Sources' }) }} onReplace={() => { setRowComparison(false); showToast({ message: 'Replaced. The older copy is in Trash.' }) }} />
     <NoteGallery />
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-library-row">

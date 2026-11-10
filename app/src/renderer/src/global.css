@@ -555,6 +555,7 @@ html body[data-scroll-locked] {
 @theme inline {
   --color-*: initial;
   --spacing: var(--space-1);
+  --width-zoom-field: var(--zoom-field-w);
   --container-*: initial;
   --ease-*: initial;
   --ease-out: var(--ease-out);
