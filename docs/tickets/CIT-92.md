@@ -6,7 +6,7 @@ labels: [Feature, pipeline]
 milestone: M1.5
 parent: CIT-86
 blocked_by: [CIT-71]
-blocks: [CIT-98]
+blocks: [CIT-98, CIT-150]
 related: [CIT-24]
 duplicate_of: null
 created: 2026-11-08T23:33:10Z

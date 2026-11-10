@@ -1,11 +1,11 @@
 ---
 id: CIT-98
 title: "M1.5 · Enrichment job: background run, re-index, Enriching state, settings"
-status: Backlog
+status: Todo
 labels: [Feature, data, pipeline, ui]
 milestone: M1.5
 parent: CIT-86
-blocked_by: [CIT-70, CIT-77, CIT-78, CIT-90, CIT-92]
+blocked_by: [CIT-70, CIT-77, CIT-78, CIT-90, CIT-92, CIT-150]
 blocks: [CIT-104, CIT-105]
 related: []
 duplicate_of: null
@@ -13,46 +13,52 @@ created: 2026-11-08T23:33:56Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:33:56Z
+updated: 2026-11-10T09:47:10Z
 ---
 
-# M1.5 · Enrichment job: background run, re-index, Enriching state, settings
+# M1.5 · Enrichment on screen: Enriching rows, the setting, and Enrich now
 
-## What to build
+## Goal
 
-Enrichment becomes a low-priority job type on the Jobs queue.
+The owner sees which Sources are being enriched and how far along they are, can turn automatic enrichment off, and can start it by hand.
 
-**When it runs:**
+## Facts
 
-* It starts for each PDF after Ready, and only when nothing else is waiting.
-* It yields to any Chat question or podcast stage at the scheduler, and resumes after a restart.
-
-**What it does:**
-
-* It calls the sidecar's `enrich`, then re-indexes the Source with equation LaTeX in passages and table-row passages with headers.
-* Old citations keep their stored quotes.
-
-**What you see:**
-
-* The SourceRow and LibraryRow show the Enriching state ("Enriching · tables", "Enriching · figures 3 of 12"), and the Source stays tickable and usable.
-
-**Settings:**
-
-* A switch "Enrich new Sources automatically" (on).
-* When it's off, a Source's menu offers "Enrich now".
-
-Figure descriptions are the next ticket. Here, figures are stored with their captions only.
+* **Layout, not pixel spec:** the specs give the general layout. Follow the components and tokens.
+* **Data (CIT-150):**
+  * `enrichment: { state, step, done, total } | null` on `listLibrary` items and Notebook Source rows, pushed through the Source state event;
+  * `library.enrichNow(sourceId)`;
+  * the setting `enrichment.auto` (`'1'` or `'0'`) through the settings IPC.
+* **SourceRow** (Notebook Sources list, `Notebook.tsx`): its existing `enriching` prop (`design-system/components/SourceRow.md`, `{ step, done, total }`).
+  * The meta reads "Enriching · figures 3 of 12", or "Enriching · tables", or "Enriching · equations" when there is no count.
+  * There's a 16px Spinner in the end slot.
+  * Pass it only while `state` is `running`.
+  * `queued` shows "Waiting to enrich" as meta, with no Spinner.
+  * The row stays tickable and usable.
+* **LibraryRow** (Library view, `Home.tsx`): `badge="Enriching"` (`neutral`) while `queued` or `running` (`LibraryRow.md`).
+* **Failed:** no Badge. The Source's ⋯ Menu shows "Enrich again".
+* **Enrich now:**
+  * In both rows' ⋯ Menus, "Enrich now" shows for a PDF Source with no enrichment, or one that failed ("Enrich again").
+  * It calls `enrichNow`, and a Toast reads "Enriching {title} in the background".
+  * Hide it for non-PDFs and Note-Sources.
+* **Setting:** Settings › Library (`Settings.tsx`, next to "Ask about Sources left in no Notebook", line 294): a Switch "Enrich new Sources automatically", with the hint "Finds equations, tables and figures in new PDFs. Runs only when Citadex is idle." It saves at once, like the other switches there.
 
 ## Acceptance criteria
 
-- [ ] Enrichment and Jobs tests (fake sidecar):
-  * Runs only on an idle queue.
-  * Preempted by a Chat request and resumed.
-  * Survives a restart.
-  * Re-index adds table-row and equation passages.
-  * The switch and "Enrich now".
-- [ ] Screen tests: the Enriching row state in a Notebook and the Library view, and the setting. `npm run check` passes.
-- [ ] (Reviewer) On the owner's PDF with 15 equations, the Source is usable in Chat while Enriching runs, and the GPU and the Chat are never blocked by it.
+- [ ] Screen tests (fake bridge) cover:
+  * the SourceRow meta and Spinner while running
+  * "Waiting to enrich" while queued
+  * the LibraryRow Badge
+  * "Enrich now" and "Enrich again" calling `enrichNow`, with the Toast
+  * no menu item for non-PDFs
+  * the Switch saving `enrichment.auto`
+  * a pushed progress event updating the row
+- [ ] `npm run check` passes (from `app/`).
+- [ ] (Reviewer) In the dev app, during a real enrichment of a golden PDF: the row progress, and the Source still answering in Chat.
+
+## Notes for the implementer
+
+Use only design-system tokens; no literal colours, sizes, spacing, radii, shadows, durations or easings. If a token is missing, stop and report it.
 
 ## Comments
 
