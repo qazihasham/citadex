@@ -427,6 +427,14 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
             "usage": "Hints and metadata (14px on cards)."
           },
           {
+            "name": "menu",
+            "fontSize": "0.8125rem",
+            "lineHeight": 1.35,
+            "fontWeight": 400,
+            "sample": "Bibliographic details",
+            "usage": "Rows in Menus and every floating list."
+          },
+          {
             "name": "caption",
             "fontSize": "0.75rem",
             "lineHeight": 1.35,
@@ -670,8 +678,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
       },
       {
         "name": "panel-max",
-        "value": "440px",
-        "usage": "Widest a resizable side panel may get."
+        "value": "560px",
+        "usage": "Widest a resizable side panel may get, while the conversation keeps conversation-min."
       },
       {
         "name": "panel-header",
@@ -698,6 +706,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "value": "22rem",
         "usage": "Maximum width of a Menu or VoicePicker list."
       },
+      { "name": "menu-min-w", "value": "11rem", "usage": "Narrowest a Menu list gets; it otherwise sizes to its longest item." },
+      { "name": "menu-inset", "value": "var(--space-1)", "usage": "Padding inside every floating list (Menu, Select, VoicePicker, TagPicker)." },
+      { "name": "menu-row", "value": "32px", "usage": "Height of a row in every floating list; touch-target under pointer: coarse." },
+      { "name": "menu-row-x", "value": "var(--space-2)", "usage": "Side padding of a floating-list row and of its header." },
+      { "name": "menu-row-gap", "value": "var(--space-2)", "usage": "Gap between a row's icon, label and shortcut." },
+      { "name": "menu-icon", "value": "16px", "usage": "Icon size in floating-list rows." },
+      { "name": "menu-radius", "value": "var(--radius-md)", "usage": "Corner radius of a floating list." },
+      { "name": "menu-row-radius", "value": "var(--radius-sm)", "usage": "Corner radius of a highlighted row: menu-radius minus menu-inset." },
+      { "name": "zoom-field-w", "value": "5.5rem", "usage": "Fixed width of a ZoomField, so the buttons beside it never move." },
+      { "name": "conversation-min", "value": "30rem", "usage": "Narrowest the Notebook conversation column may be squeezed by the side panels." },
       {
         "name": "popover-w",
         "value": "20rem",
@@ -1192,18 +1210,18 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
       },
       {
         "name": "z-menu",
-        "value": "30",
-        "usage": "Menus, popovers, tooltips."
+        "value": "40",
+        "usage": "Menus, popovers, Select lists, hover cards and tooltips, including those opened from a Dialog."
       },
       {
         "name": "z-toast",
-        "value": "40",
+        "value": "50",
         "usage": "Toasts."
       },
       {
         "name": "z-dialog",
-        "value": "50",
-        "usage": "Dialog scrim and sheet."
+        "value": "30",
+        "usage": "Dialog scrim and sheet. Below z-menu, so anything that floats from inside a Dialog shows on top."
       }
     ]
   }

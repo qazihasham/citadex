@@ -113,12 +113,23 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --panel-rail: 56px;
   --panel-min: 280px;
   --panel-w: 360px;
-  --panel-max: 440px;
+  --panel-max: 560px;
   --panel-header: 56px;
   --bp-composer-narrow: 480px;
   --bp-panel-stack: 900px;
   --bp-panel-expanded: 1280px;
   --menu-w: 22rem;
+  /* Menu list: every floating list (Menu, Select, VoicePicker, TagPicker) reads these, so one change restyles them all */
+  --menu-min-w: 11rem;
+  --menu-inset: var(--space-1);
+  --menu-row: 32px;
+  --menu-row-x: var(--space-2);
+  --menu-row-gap: var(--space-2);
+  --menu-icon: 16px;
+  --menu-radius: var(--radius-md);
+  --menu-row-radius: var(--radius-sm);
+  --conversation-min: 30rem;
+  --zoom-field-w: 5.5rem;
   --popover-w: 20rem;
   --host-container: 30rem;
   --source-viewer-wide: 40rem;
@@ -172,18 +183,22 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --type-body-size: 0.9375rem; --type-body-leading: 1.5; --type-body-weight: 400; --type-body-tracking: 0;
   --type-label-size: 0.875rem; --type-label-leading: 1.35; --type-label-weight: 500; --type-label-tracking: 0;
   --type-meta-size: 0.8125rem; --type-meta-leading: 1.45; --type-meta-weight: 400; --type-meta-tracking: 0;
+  --type-menu-size: 0.8125rem; --type-menu-leading: 1.35; --type-menu-weight: 400; --type-menu-tracking: 0;
   --type-caption-size: 0.75rem; --type-caption-leading: 1.35; --type-caption-weight: 500; --type-caption-tracking: 0.005em;
   --type-overline-size: 0.75rem; --type-overline-leading: 1.3; --type-overline-weight: 600; --type-overline-tracking: 0.06em;
   --type-badge-size: 0.6875rem; --type-badge-leading: 1; --type-badge-weight: 600; --type-badge-tracking: 0.02em;
   /* Z-index */
   --z-sticky: 20;
-  --z-menu: 30;
-  --z-toast: 40;
-  --z-dialog: 50;
+  --z-dialog: 30;
+  --z-menu: 40;
+  --z-toast: 50;
   /* Type */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+/* Touch pointers get full-size menu rows */
+@media (pointer: coarse) { :root { --menu-row: var(--touch-target); } }
 
 /* Text styles: class="cx-text-<name>" */
 .cx-text-display{font-family:var(--font-sans);font-size:2.5rem;line-height:1.1;font-weight:600;letter-spacing:-0.022em}
@@ -195,6 +210,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
 .cx-text-body-lg{font-family:var(--font-sans);font-size:1.0625rem;line-height:1.65;font-weight:400}
 .cx-text-body{font-family:var(--font-sans);font-size:0.9375rem;line-height:1.5;font-weight:400}
 .cx-text-label{font-family:var(--font-sans);font-size:0.875rem;line-height:1.35;font-weight:500}
+.cx-text-menu{font-family:var(--font-sans);font-size:0.8125rem;line-height:1.35;font-weight:400}
 .cx-text-meta{font-family:var(--font-sans);font-size:0.8125rem;line-height:1.45;font-weight:400}
 .cx-text-caption{font-family:var(--font-sans);font-size:0.75rem;line-height:1.35;font-weight:500;letter-spacing:0.005em}
 .cx-text-overline{font-family:var(--font-sans);font-size:0.75rem;line-height:1.3;font-weight:600;letter-spacing:0.06em;text-transform:uppercase}

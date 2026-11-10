@@ -12,7 +12,7 @@ A small popover for applying the person's own tags to a Source or a Notebook. Ty
 
 ## Reference
 
-- **Built on:** shadcn Popover (Radix), like VoicePicker, with the app's TextField (in its compact size) and Checkbox inside a custom listbox. Copy the list's look from [VoicePicker](VoicePicker.md) and [Select](Select.md).
+- **Built on:** shadcn Popover (Radix), like VoicePicker, with the app's TextField (in its compact size) and Checkbox inside a custom listbox. Its list and rows use the Menu list style ([Menu](Menu.md) › List style).
 - **Markup:**
   * The input is `role=combobox`, with `aria-controls` pointing to the `div[role=listbox][aria-multiselectable=true]` and `aria-activedescendant`.
   * Options are `div[role=option]` with `aria-selected`, each a grid `tickbox · name`. The tickbox is presentational (`aria-hidden`), because the option carries the state.

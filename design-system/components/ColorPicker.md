@@ -13,7 +13,7 @@ Chooses a Project's colour: a small circle shows the current Project hue, and cl
 - **Markup:** the trigger is a `button` (`aria-haspopup="dialog"`, `aria-expanded`, `aria-label="Project colour: Ocean. Change"`) holding a 24px circle filled with the chosen hue, inside a `control-md` (40px) square hit area. The popover holds a `div role="radiogroup" aria-label="Project colour"` with ten `button role="radio" aria-checked` swatches in a 5 × 2 grid.
 - **Styles (tokens only):**
   - Trigger: circle 24px, `radius-pill`, filled with the hue, 1px inner `line-strong` ring so dark hues stay visible on `surface-1`. Hit area `control-md`, `radius-pill`, no fill until hover.
-  - Popover: `surface-3`, 1px `line-strong` border, `radius-lg`, `shadow-pop`, padding `space-3`. Grid gap `space-2`. Opens under the trigger, aligned to its start edge; flips when there is no room.
+  - Popover: `surface-3`, 1px `line-strong` border, `radius-lg`, `shadow-pop`, padding `space-3`. Grid gap `space-2`. Opens under the trigger, aligned to its start edge; flips when there is no room. It sits at `z-menu`, above the Dialog it is usually opened from.
   - Swatch: 32px circle (`radius-pill`) in the hue, inside a 40px hit area so touch targets stay large.
 - **States:**
   - Hover (inside `@media (hover:hover) and (pointer:fine)`): trigger gets a `hover` wash; a swatch's hit area gets a `hover` wash.

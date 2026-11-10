@@ -8,8 +8,8 @@ Shows one Source in the Notebook's centre view, opened at a page with a passage 
 - With a `quote`, the viewer scrolls so the marked passage sits a third of the way down the view, and marks it with the `passage` highlight. Only one passage is marked at a time.
 - Quote matching ignores differences in whitespace and line-break hyphens (pdfium writes U+FFFE at every line-break hyphen; see `fixtures/golden/README.md`). The match is found in the page's text, then mapped back to what's on screen.
 - If the quote can't be found on that page, the viewer still opens at the page and shows an Alert above it: "Couldn't mark the passage on this page. The citation's quote is shown below." with the quote, so people can still check it.
-- Header: Back (`arrow-left`, "Back to chat"), the title (one line, ellipsis), then the page control for PDFs ("Page 5 of 18" with `chevron-up` and `chevron-down` IconButtons) and zoom (`zoom-out`, a "Fit width" ghost Button showing the current percent, `zoom-in`).
-- Opens at fit-to-width. Zoom steps: 50, 75, 100, 125, 150, 200%.
+- Header: Back (`arrow-left`, "Back to chat"), the title (one line, ellipsis), then the page control for PDFs ("Page 5 of 18" with `chevron-up` and `chevron-down` IconButtons) and zoom as a [ZoomField](ZoomField.md) (zoom-out, the fixed-width editable percentage with its presets Menu, zoom-in).
+- Opens at fit width. 100% is the page at its real size (1 PDF point = 96/72 CSS px, as browsers' PDF viewers do); fit width shows the percentage it works out to. Typed zoom 25–400%; presets and steps: Fit width, 50, 75, 100, 125, 150, 200, 300%.
 
 ## Reference
 

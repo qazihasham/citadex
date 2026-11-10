@@ -48,7 +48,7 @@ Hierarchy comes from size, weight and leading together. Large text is tracked ti
 - `sheet-title` (20/1.3, 600) and `project-title` (20/1.22, 600).
 - `card-title` (18/1.3, 500; two lines at most) and `panel-title` (16/1.3, 600).
 - `body-lg` (17/1.65) for reading text such as the notebook summary, kept under `measure` (about 72 characters); `body` (15/1.5) for UI text and field labels at 500; `label` (14/1.35, 500) for buttons, tabs, chips and tiles.
-- `meta` (13), `caption` (12, 500, +0.005em), `overline` (12, 600, uppercase, +0.06em) for menu headers, `badge` (11, 600).
+- `meta` (13), `caption` (12, 500, +0.005em), `menu` (13, 400) for rows in Menus and every floating list, `overline` (12, 600, uppercase, +0.06em) for section labels, `badge` (11, 600).
 
 Sizes are in `rem`, so the whole interface grows with the reader's text-size setting; controls use `min-height` so they grow with it instead of clipping. Inputs use 16px text on phones so they do not zoom on focus; on desktop they use `body` (15px). Every role above is a named text utility in the app (`text-caption`, `text-meta`, `text-body`, …); the framework's own sizes (`text-sm`, `text-base`, `text-lg`) are never used, and a role with no defined size is a bug, not a fallback. Under 600px `display` steps down to 30px and `page-title` to 22px. Bold keywords in long text use weight 600 in `ink`; never colour them.
 
@@ -94,7 +94,7 @@ Sources and Studio are side panels; any new tool that sits beside the conversati
 
 **Size.**
 
-- Default width `panel-w` 360px; each side panel is resizable on its own, between `panel-min` 280px and `panel-max` 440px, by a handle on its inner edge (the edge facing the conversation). The conversation column stays centred in whatever space is left. Widths are remembered across launches; a double-click on the handle restores 360px.
+- Default width `panel-w` 360px; each side panel is resizable on its own, between `panel-min` 280px and `panel-max` 560px, as long as the conversation keeps `conversation-min` (30rem), by a handle on its inner edge (the edge facing the conversation). The conversation column stays centred in whatever space is left. Widths are remembered across launches; a double-click on the handle restores 360px.
 - Below `panel-min`, collapse to a `panel-rail` (56px) rail: the expand button, a short divider, then one IconButton per primary item (each Studio tool, for example), 4px apart. Rail buttons open the item directly and have tooltips.
 - From 900px down, panels stack under the conversation at full width and do not collapse to rails.
 
@@ -107,7 +107,7 @@ Sources and Studio are side panels; any new tool that sits beside the conversati
 
 **Scrollbars.** Every scrolling area uses the same thin scrollbar: 8px wide (`scrollbar-width: thin` plus the `::-webkit-scrollbar` equivalent), no arrow buttons, a transparent track, and a `line-strong` thumb with `radius-pill`, 2px clear of the track edges (a transparent border), turning `ink-subtle` on hover. It sits 4px in from the panel's or card's edge, never touching content or the border: scrolling areas reserve its room with `scrollbar-gutter: stable` so content doesn't shift when it appears.
 
-**Checklist for a new panel.** Noun title · collapse button with an "Expand/Collapse …" label · 16px inset everywhere · groups 16px apart, rows flush · sections via PanelSection · at most two header actions · rail items chosen · empty, loading and error states written · tested at 280, 360 and 440px and stacked on a phone.
+**Checklist for a new panel.** Noun title · collapse button with an "Expand/Collapse …" label · 16px inset everywhere · groups 16px apart, rows flush · sections via PanelSection · at most two header actions · rail items chosen · empty, loading and error states written · tested at 280, 360 and 560px and stacked on a phone.
 
 ## Motion
 
@@ -153,3 +153,10 @@ Each component has a spec in `components/<Name>.md`. The app builds every compon
 - Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer with one primary Button, "Generate now" (no "Generate later", no estimate; owner, 2026-11-10). Confirm with a Toast.
 
 **Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.
+
+## Floating lists and layers
+
+- **One list style.** Menus, Select lists, the VoicePicker list and TagPicker suggestions are one design, owned by Menu (`components/Menu.md` › List style) and driven only by the `menu-*` tokens and the `menu` text style. Change those tokens and every floating list follows. No floating list sets its own row height, padding, radius or text size.
+- **Density.** Floating lists are high-frequency, pointer-first surfaces: 32px rows (`menu-row`), a 4px inset, 13px text. Under `pointer: coarse` rows grow to `touch-target`.
+- **Layers.** `z-sticky` < `z-dialog` < `z-menu` < `z-toast`. Anything that floats from a trigger (menus, popovers, Select lists, hover cards, tooltips) sits above Dialogs and Sheets, because it can be opened from inside one.
+- **Fixed-width readouts.** A value that changes in place between controls (a zoom level, a page count) sits in a fixed-width slot with `tabular-nums`, so the controls beside it never move. ZoomField uses `zoom-field-w`.
