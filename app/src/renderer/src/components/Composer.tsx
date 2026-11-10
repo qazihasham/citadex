@@ -33,7 +33,7 @@ export function Composer({ placeholder = 'Ask a question or create something', m
     }
   }
 
-  return <div className="@container flex w-full flex-col gap-2">
+  return <div className="@container flex w-full flex-col gap-2" data-area="composer">
     <div className="flex min-h-12 w-full items-center gap-1 rounded-pill border border-line-strong bg-surface-1 p-1 pl-4 shadow-composer transition-colors focus-within:border-line-focus">
       {onSettings !== false && <IconButton icon="settings" label="Chat settings" className="size-9 min-h-9 p-0" onClick={typeof onSettings === 'function' ? onSettings : undefined} />}
       <textarea aria-label={placeholder} placeholder={placeholder} value={value} onChange={handleChange} onKeyDown={handleKeyDown} rows={1} className="composer-input field-sizing-content min-w-0 flex-1 resize-none overflow-y-auto bg-transparent p-0 text-body text-ink outline-none placeholder:text-ink-subtle focus-visible:outline-none" />

@@ -20,8 +20,10 @@ test('PanelHeader keeps a fixed token height including its hairline with a colla
 })
 
 test('renders a panel with named sections, actions, content and footer', () => {
-  render(<Panel title="Sources" side="right" width={320} actions={<button>Refresh</button>} footer={<button>Add source</button>}><PanelSection title="Library">One source</PanelSection><PanelSection title="Notebook">Another source</PanelSection></Panel>)
+  render(<Panel title="Sources" area="sources-panel" side="right" width={320} actions={<button>Refresh</button>} footer={<button>Add source</button>}><PanelSection area="notebook-sources" title="Library">One source</PanelSection><PanelSection title="Notebook">Another source</PanelSection></Panel>)
   expect(screen.getByRole('region', { name: 'Sources' })).toBeDefined()
+  expect(document.querySelectorAll('[data-area="sources-panel"]')).toHaveLength(1)
+  expect(document.querySelectorAll('[data-area="notebook-sources"]')).toHaveLength(1)
   expect(screen.getByRole('region', { name: 'Library' })).toBeDefined()
   expect(screen.getByText('Another source')).toBeDefined()
 })
@@ -35,6 +37,7 @@ test('collapses the panel and exposes rail actions', async () => {
   await user.click(screen.getByRole('button', { name: 'Collapse Studio' }))
   expect(onCollapse).toHaveBeenCalledOnce()
   rerender(<Panel title="Studio" collapsed onExpand={onExpand} rail={[{ icon: 'play', label: 'Audio', onClick }]} />)
+  expect(document.querySelector('[data-area="rail"]')).not.toBeNull()
   await user.click(screen.getByRole('button', { name: 'Expand Studio' }))
   await user.click(screen.getByRole('button', { name: 'Audio' }))
   expect(onExpand).toHaveBeenCalledOnce()

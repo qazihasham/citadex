@@ -72,6 +72,9 @@ test('Notebook Sources identify a Source made from Your note', async () => {
   const ownSource = within(await screen.findByRole('group', { name: 'My synthesis' }))
   expect(ownSource.getByRole('img', { name: 'Your note' })).toBeDefined()
   expect(within(screen.getByRole('group', { name: 'A paper' })).queryByRole('img', { name: 'Your note' })).toBeNull()
+  for (const area of ['notebook', 'notebook-header', 'sources-panel', 'notebook-sources', 'chats-list', 'conversation-panel', 'chat-header', 'messages', 'composer', 'studio-panel', 'studio-tools', 'artifacts-list']) {
+    expect(document.querySelectorAll(`[data-area="${area}"]`), area).toHaveLength(1)
+  }
 })
 
 test('Chat answer figure citations show the figure on focus and open its Source with Enter', async () => {

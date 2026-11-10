@@ -27,6 +27,7 @@ const advance = async (ms: number) => { await act(() => vi.advanceTimersByTimeAs
 
 test('autoFocus focuses the writing area with the initial Markdown already mounted', async () => {
   render(<NoteEditor autoFocus markdown="A draft" title="Note" onTitleChange={() => {}} onSave={() => {}} renderCitation={() => null} />)
+  expect(document.querySelector('[data-area="note-editor"]')).not.toBeNull()
   await advance(20)
   const text = screen.getByRole('textbox', { name: 'Note text' })
   expect(text.textContent).toBe('A draft')

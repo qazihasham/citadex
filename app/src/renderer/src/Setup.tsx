@@ -68,7 +68,7 @@ export function Setup({ onComplete, onBack }: { onComplete: () => void; onBack?:
   const done = !checking && checks.every(check => check.status === 'passed' || check.status === 'failed')
   const failures = checks.filter(check => check.status === 'failed').length
 
-  return <main className="mx-auto flex w-full max-w-content-max flex-col gap-8 px-6 py-8 max-compact:px-4">
+  return <main className="mx-auto flex w-full max-w-content-max flex-col gap-8 px-6 py-8 max-compact:px-4" data-area="setup">
     <header className="flex items-center gap-4">
       {onBack && <IconButton className="-ml-2" icon="arrow-left" label="Back" onClick={onBack} />}
       <div><h1 className="cx-text-page-title m-0">Setup</h1><p className="m-0 mt-2 text-body text-ink-muted">Choose where Citadex Notebook keeps your work, then check your computer and local models.</p></div>

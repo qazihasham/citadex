@@ -225,7 +225,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
   const visibleHosts = defaultLineUp?.hosts.slice(0, defaultLineUp.effectiveHostCount) ?? []
   const hostCountHint = hostCountOptions.find((option) => !option.allowed)?.reason
 
-  return <main className="mx-auto w-full max-w-content-max px-6 py-6 max-compact:px-4">
+  return <main className="mx-auto w-full max-w-content-max px-6 py-6 max-compact:px-4" data-area="settings">
     <header className="mb-6 flex items-center gap-4">
       <IconButton className="-ml-2" icon="arrow-left" label="Back" onClick={onBack} />
       <h1 className="cx-text-page-title m-0 min-w-0 flex-1 wrap-anywhere">Settings</h1>

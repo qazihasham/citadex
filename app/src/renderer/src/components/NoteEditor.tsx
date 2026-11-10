@@ -105,7 +105,7 @@ export function NoteEditor({ markdown, title, onTitleChange, onSave, renderCitat
     link: editor?.isActive('link'), heading: editor?.isActive('heading'), quote: editor?.isActive('blockquote'),
   }) })
 
-  return <div className="mx-auto w-full max-w-measure p-6 max-compact:p-4">
+  return <div className="mx-auto w-full max-w-measure p-6 max-compact:p-4" data-area="note-editor">
     <div className="mb-6 flex items-start gap-4">
       <input aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => onTitleChange(event.target.value)} className="min-w-0 flex-1 border-0 bg-transparent text-page-title text-ink outline-none focus-visible:focus-ring" />
       <span role="status" aria-live="polite" className="min-h-6 text-caption text-ink-subtle">{status === 'Saving…' ? '' : status}</span>

@@ -52,7 +52,7 @@ function TrashView({ onBack }: { onBack: () => void }) {
       </div>
       {items.length > 0 && <div className="app-bar-end"><Button variant="tonal" onClick={() => setEmptying(true)}>Empty Trash</Button></div>}
     </header>
-    <main className="mx-auto flex w-full max-w-content-max flex-col gap-6 px-6 py-8 max-compact:px-4">
+    <main className="mx-auto flex w-full max-w-content-max flex-col gap-6 px-6 py-8 max-compact:px-4" data-area="trash">
       {error && <p role="alert" className="m-0 text-meta text-danger">{error}</p>}
       {!loaded && <p className="m-0 text-meta text-ink-muted">Loading Trash</p>}
       {loaded && items.length === 0 && <EmptyState icon="trash" title="Trash is empty" action={<span />}>

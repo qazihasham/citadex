@@ -14,6 +14,7 @@ test.each([
 ] as const)('Dialog size $size uses $width', ({ size, width }) => {
   render(<Dialog open title="Sized Dialog" size={size}><p>Content</p></Dialog>)
   const dialog = screen.getByRole('dialog', { name: 'Sized Dialog' })
+  expect(dialog.getAttribute('data-area')).toBe('dialog')
   expect(dialog.classList.contains(width)).toBe(true)
   expect(dialog.style.maxWidth).toBe('')
 })

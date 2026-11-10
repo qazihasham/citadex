@@ -14,6 +14,7 @@ test('hides when nothing is selected and announces the selection count', () => {
 
   rerender(<SelectionBar count={3} actions={[]} onClear={() => {}} />)
   expect(screen.getByRole('toolbar', { name: 'Selection' })).toBeDefined()
+  expect(screen.getByRole('toolbar', { name: 'Selection' }).getAttribute('data-area')).toBe('selection-bar')
   expect(screen.getByText('3 selected').getAttribute('aria-live')).toBe('polite')
 })
 

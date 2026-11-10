@@ -68,6 +68,7 @@ test('opens with the Default Line-up after Length, including its saved Voices an
   expect(screen.getByText('Sources').classList.contains('mb-field-label-gap')).toBe(true)
   expect(lineUp.queryByText('Hosts')).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Deep Dive Audio' }).classList.contains('max-w-dialog-md')).toBe(true)
+  expect(document.querySelector('[data-area="deep-dive-sheet"]')).not.toBeNull()
   expect(screen.getByRole('button', { name: 'Generate now' }).getAttribute('data-size')).toBe('md')
   expect(lineUp.getAllByRole('group', { name: /^Host \d$/ })).toHaveLength(2)
   const hostCount = lineUp.getByRole('group', { name: 'Hosts' })

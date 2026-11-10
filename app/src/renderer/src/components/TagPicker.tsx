@@ -44,7 +44,7 @@ export function TagPicker({ tags, value, mixed = [], onChange, onCreate, childre
   }
   return <Popover open={open} onOpenChange={next => { setOpen(next); if (next) { setQuery(''); setAnnouncement(''); setActiveKey('') } }}>
     {anchor ? <PopoverAnchor virtualRef={{ current: anchor }} /> : <PopoverTrigger asChild id={`${id}-trigger`}>{children}</PopoverTrigger>}
-    <PopoverContent className="menu-surface flex max-h-(--radix-popover-content-available-height) w-(--popover-w) flex-col" onOpenAutoFocus={event => { event.preventDefault(); setQuery(''); setAnnouncement(''); setActiveKey(''); document.getElementById(`${id}-input`)?.focus() }} onCloseAutoFocus={event => {
+    <PopoverContent data-area="tag-picker" className="menu-surface flex max-h-(--radix-popover-content-available-height) w-(--popover-w) flex-col" onOpenAutoFocus={event => { event.preventDefault(); setQuery(''); setAnnouncement(''); setActiveKey(''); document.getElementById(`${id}-input`)?.focus() }} onCloseAutoFocus={event => {
       if (tabbing.current || anchor) event.preventDefault()
       if (anchor && !tabbing.current) anchor.focus()
       tabbing.current = false

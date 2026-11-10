@@ -63,6 +63,21 @@ test('filters only all Notebooks by one Notebook tag and clears with All', async
   expect(window.citadex.tags.list).toHaveBeenCalledWith('notebook')
 })
 
+test('names Home and each selected tab with its data area', async () => {
+  const user = userEvent.setup()
+  Object.assign(window.citadex, { library: { listLibrary: vi.fn(async () => []), onStateChange: vi.fn(() => () => {}) } })
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
+  await screen.findByRole('region', { name: 'Notebooks' })
+  expect(document.querySelectorAll('[data-area="home"]')).toHaveLength(1)
+  expect(document.querySelectorAll('[data-area="app-bar"]')).toHaveLength(1)
+  expect(document.querySelectorAll('[data-area="home-notebooks"]')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  expect(await screen.findByRole('heading', { name: 'Library' })).toBeDefined()
+  expect(document.querySelectorAll('[data-area="home"]')).toHaveLength(1)
+  expect(document.querySelectorAll('[data-area="app-bar"]')).toHaveLength(1)
+  expect(document.querySelectorAll('[data-area="home-library"]')).toHaveLength(1)
+})
+
 test.each(['grid', 'list'])('applies and creates Notebook tags from the %s menu and returns focus', async mode => {
   const user = userEvent.setup()
   vi.mocked(window.citadex.settings.get).mockResolvedValue(mode)

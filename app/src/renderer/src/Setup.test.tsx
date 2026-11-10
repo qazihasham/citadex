@@ -26,6 +26,7 @@ test('shows the setup checks and lets the owner continue with warnings after con
   const onComplete = vi.fn()
   renderWithTooltipProvider(<Setup onComplete={onComplete} />)
 
+  expect(document.querySelectorAll('[data-area="setup"]')).toHaveLength(1)
   expect(await screen.findByText('Use an NVIDIA GPU with at least 12,000 MiB VRAM.')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   await user.click(screen.getByRole('button', { name: 'Continue with warnings' }))

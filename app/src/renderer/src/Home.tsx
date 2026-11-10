@@ -362,19 +362,19 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     finally { setSavingSourceTitle(false) }
   }
 
-  if (openedLibrarySource) return <div ref={libraryViewer} className="fixed inset-0">
+  if (openedLibrarySource) return <div ref={libraryViewer} className="fixed inset-0" data-area="home">
     <SourceViewer title={openedLibrarySource.data.title} kind={openedLibrarySource.data.kind} sourceId={openedLibrarySource.sourceId} enrichment={librarySources.find(source => source.id === openedLibrarySource.sourceId)?.enrichment} backLabel="Back to Library" onBack={() => setOpenedLibrarySource(undefined)} file={openedLibrarySource.data.kind === 'pdf' ? openedLibrarySource.data.url : undefined} blocks={openedLibrarySource.data.kind === 'text' ? openedLibrarySource.data.blocks : undefined} missingMessage={openedLibrarySource.data.kind === 'missing' ? openedLibrarySource.data.message : undefined} />
   </div>
 
-  return <>
-    {selectedProject ? <header className="app-bar">
+  return <div data-area="home">
+    {selectedProject ? <header className="app-bar" data-area="app-bar">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <IconButton icon="arrow-left" label="Back to Home" onClick={() => setActiveProject(undefined)} />
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{selectedProject.name}</h1>
       </div>
       <div className="app-bar-end">{projectActions(selectedProject)}</div>
     </header> : <AppBar tabs={<Tabs label="Home views" value={tab} onChange={changeTab} items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library' }]} />} search={tab === 'library' ? <SearchField label="Search your Library" value={libraryQuery} onChange={changeLibraryQuery} /> : undefined} end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
-    <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4">
+    <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4" data-area={tab === 'library' ? 'home-library' : activeProject ? 'project-view' : 'home-notebooks'}>
       {tab === 'library' ? <section className="flex min-w-0 flex-col gap-6" aria-labelledby="library-title" onKeyDown={event => {
         if (event.key === 'Escape' && !event.defaultPrevented && checkedSources.length) { event.preventDefault(); clearSelection() }
       }}>
@@ -487,7 +487,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     {deleteTarget && <Dialog size="sm" open title={`Delete ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteProject('ungroup')}>Keep Notebooks</Button><Button variant="danger" onClick={() => void deleteProject('delete-notebooks')}>Delete Notebooks</Button></>}><p className="m-0 text-body">Delete this Project and either move its Notebooks to no Project or send them to Trash.</p></Dialog>}
     {movingNotebook && <Dialog size="sm" open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
     {deleteNotebookTarget && <Dialog size="sm" open title="Move Notebook to Trash" onClose={() => setDeleteNotebookTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteNotebookTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(deleteNotebookTarget.id).then(() => { setNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setRecentNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setDeleteNotebookTarget(null) }) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
-  </>
+  </div>
 }
 
 export function Home(props: HomeProps) {

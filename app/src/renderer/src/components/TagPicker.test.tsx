@@ -24,6 +24,7 @@ function setup(tags = ['Reading list', 'AI', 'HCI'], initialValue = ['HCI']) {
 test('filters case-insensitively, sorts ticked tags first and applies changes without closing', async () => {
   const { user, onChange } = setup()
   await user.click(screen.getByRole('button', { name: 'Tags' }))
+  expect(document.querySelector('[data-area="tag-picker"]')).not.toBeNull()
   const input = screen.getByRole('combobox', { name: 'Find or create a tag' })
   expect(input.getAttribute('aria-label')).toBe('Find or create a tag')
   expect(screen.queryByText('Find or create a tag', { selector: 'label' })).toBeNull()

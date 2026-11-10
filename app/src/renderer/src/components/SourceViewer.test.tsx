@@ -13,6 +13,7 @@ test('text view groups blocks by location and marks the matching quote', () => {
     { location: 'Page 2', text: 'Common types of wearable sensors include accelerometers, gyroscopes and heart rate monitors.' },
   ]} page={1} quote="We also identify key challenges, including data quality, computational requirements, interpretability, and privacy concerns." />)
 
+  expect(document.querySelector('[data-area="source-viewer"]')).not.toBeNull()
   expect(screen.getByRole('heading', { name: 'Page 1' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Page 2' })).toBeTruthy()
   expect(screen.getByLabelText('Cited passage').textContent).toContain('We also identify key challenges')

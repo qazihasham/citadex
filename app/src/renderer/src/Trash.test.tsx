@@ -16,6 +16,7 @@ test.each([null, { id: 'n1', title: 'Research', projectId: null, created: '2026-
     restoreTrashItem,
   } })
   renderWithTooltipProvider(<Trash onBack={() => {}} />)
+  expect(document.querySelectorAll('[data-area="trash"]')).toHaveLength(1)
   expect(await screen.findByText('Source · Deleted Mar 18, 2026 · Deleted forever in 0 days')).toBeDefined()
   screen.getByRole('button', { name: 'Restore' }).focus()
   await user.keyboard('{Enter}')

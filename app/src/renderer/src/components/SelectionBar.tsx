@@ -20,7 +20,7 @@ export function SelectionBar({ count, total, actions, onClear, onSelectAll }: Se
 
   const canSelectAll = onSelectAll && total !== undefined && count < total
 
-  return <div role="toolbar" aria-label="Selection" className="sticky top-0 z-sticky flex flex-wrap items-center gap-2 rounded-lg border border-line-strong bg-surface-1 px-3 py-2 selection-bar-motion" onKeyDown={event => {
+  return <div role="toolbar" aria-label="Selection" data-area="selection-bar" className="sticky top-0 z-sticky flex flex-wrap items-center gap-2 rounded-lg border border-line-strong bg-surface-1 px-3 py-2 selection-bar-motion" onKeyDown={event => {
     if (event.key === 'Escape') {
       event.preventDefault()
       const list = event.currentTarget.nextElementSibling

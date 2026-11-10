@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Citadex, DefaultLineUp, HostCountOption, Voice } from '../../shared/citadex'
 import { Settings } from './Settings'
+import { Home } from './Home'
+import { NotebookScreen } from './Notebook'
 
 const voices: Voice[] = [
   { id: 'theo', name: 'Theo', description: 'Friendly and relaxed', previewUrl: 'citadex-media://voices/theo/preview.wav' },
@@ -77,10 +79,35 @@ beforeEach(() => {
   } satisfies Citadex)
 })
 
+test('names the Home tabs, Notebook screen areas and Settings screen', async () => {
+  const user = userEvent.setup()
+  const notebook = { id: 'area-notebook', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
+
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
+  await screen.findByRole('region', { name: 'Projects' })
+  for (const area of ['home', 'app-bar', 'home-notebooks']) expect(document.querySelectorAll(`[data-area="${area}"]`), area).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await screen.findByRole('heading', { name: 'Library' })
+  for (const area of ['home', 'app-bar', 'home-library']) expect(document.querySelectorAll(`[data-area="${area}"]`), area).toHaveLength(1)
+
+  cleanup()
+  vi.mocked(window.citadex.workspace.createChat).mockResolvedValue({ id: 'area-chat', notebookId: notebook.id, title: 'Research chat', created: notebook.created, lastActivity: notebook.created })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('heading', { name: 'Sources' })
+  for (const area of ['notebook', 'notebook-header', 'sources-panel', 'notebook-sources', 'chats-list', 'conversation-panel', 'chat-header', 'messages', 'composer', 'studio-panel', 'studio-tools', 'artifacts-list']) {
+    expect(document.querySelectorAll(`[data-area="${area}"]`), area).toHaveLength(1)
+  }
+
+  cleanup()
+  render(<Settings onBack={() => {}} />)
+  expect(document.querySelectorAll('[data-area="settings"]')).toHaveLength(1)
+})
+
 test.each([null, 'false'])('the Library setting reads %s and switches immediately with the keyboard', async initial => {
   const user = userEvent.setup()
   vi.mocked(window.citadex.settings.get).mockResolvedValue(initial)
   render(<Settings onBack={() => {}} />)
+  expect(document.querySelectorAll('[data-area="settings"]')).toHaveLength(1)
   const section = within(await screen.findByRole('region', { name: 'Library' }))
   const toggle = section.getByRole('switch', { name: 'Ask about Sources left in no Notebook' })
   await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))

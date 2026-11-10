@@ -85,7 +85,7 @@ export function SourceViewer(props: SourceViewerProps) {
     })
   }
 
-  return <section aria-label={props.title} className="@container/source-viewer flex h-full min-h-0 min-w-0 flex-col bg-bg text-ink" onKeyDown={event => {
+  return <section aria-label={props.title} data-area="source-viewer" className="@container/source-viewer flex h-full min-h-0 min-w-0 flex-col bg-bg text-ink" onKeyDown={event => {
     if (props.kind !== 'pdf' || !event.ctrlKey) return
     if (event.key === '+' || event.key === '=') { event.preventDefault(); changeZoom(1) }
     if (event.key === '-') { event.preventDefault(); changeZoom(-1) }
