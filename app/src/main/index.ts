@@ -118,7 +118,7 @@ void app.whenReady().then(async () => {
     }
   })
   void library.backfill()
-  registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options) }, { readdirSync })
+  registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options), showSaveDialog: options => dialog.showSaveDialog(options) }, { readdirSync })
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,

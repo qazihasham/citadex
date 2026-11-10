@@ -53,6 +53,7 @@ export interface Library {
   viewerSource(sourceId: string): SourceViewerData
   details(sourceId: string): BibliographicDetails
   setDetails(sourceId: string, partial: BibliographicFieldsPartial): BibliographicDetails
+  exportBibtex(sourceIds: string[]): string
   fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails>
   sourceMediaPath(sourceId: string): string | null
   backfill(): Promise<void>
@@ -562,6 +563,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     viewerSource,
     details,
     setDetails,
+    exportBibtex: sourceIds => bibliography.exportBibtex(sourceIds),
     fillFromPdfMetadata,
     sourceMediaPath(sourceId) {
       const source = get(sourceId)

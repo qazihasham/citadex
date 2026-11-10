@@ -241,6 +241,7 @@ export interface Citadex {
     viewerSource(sourceId: string): Promise<ViewerSource>
     details(sourceId: string): Promise<BibliographicDetails>
     setDetails(sourceId: string, partial: BibliographicDetailsInput): Promise<BibliographicDetails>
+    exportBibtex(selection: { sourceIds: string[] } | { notebookId: string } | { all: true }): Promise<{ path: string; count: number } | null>
     onStateChange(listener: (source: SourceStateChange) => void): () => void
   }
   workspace: {
@@ -354,6 +355,7 @@ export const libraryChannels = {
   viewerSource: 'library:viewer-source',
   details: 'library:details',
   setDetails: 'library:set-details',
+  exportBibtex: 'library:export-bibtex',
   stateChanged: 'library:state-changed',
 } as const
 

@@ -4,6 +4,7 @@ import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
 import { NotebookOnlySourceError } from './library'
 import { join } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import { chatChannels, type ChatPipeline } from '../shared/chat'
 import { jobsChannels, type Job } from '../shared/jobs'
 import { DEEP_DIVE_MINUTES, type DeepDiveInput } from '../shared/deep-dive'
@@ -58,6 +59,7 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
 
 export interface LibraryFileDialogs {
   showOpenDialog(options: { properties: ('openFile' | 'multiSelections' | 'openDirectory')[]; filters?: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePaths: string[] }>
+  showSaveDialog?(options: { defaultPath: string; filters: { name: string; extensions: string[] }[] }): Promise<{ canceled: boolean; filePath?: string }>
 }
 export interface DirectoryReader {
   readdirSync(path: string, options: { withFileTypes: true }): { name: string; isDirectory(): boolean; isFile(): boolean }[]
@@ -95,6 +97,22 @@ export function registerChatHandlers(ipcMain: IpcMainLike, chat: ChatPipeline): 
 }
 
 export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, dialogs: LibraryFileDialogs, directories: DirectoryReader): void {
+  ipcMain.handle(libraryChannels.exportBibtex, async (_event, selection) => {
+    if (!selection || typeof selection !== 'object' || Array.isArray(selection)) throw new TypeError('BibTeX export selection is invalid')
+    const input = selection as Record<string, unknown>
+    const keys = Object.keys(input)
+    if (keys.length !== 1) throw new TypeError('Choose Sources, a Notebook, or the Library for BibTeX export')
+    let sourceIds: string[]
+    if (keys[0] === 'sourceIds' && Array.isArray(input.sourceIds) && input.sourceIds.every(id => typeof id === 'string' && id.trim())) sourceIds = input.sourceIds as string[]
+    else if (keys[0] === 'notebookId' && typeof input.notebookId === 'string' && input.notebookId.trim()) sourceIds = library.listNotebookSources(input.notebookId).map(source => source.id)
+    else if (keys[0] === 'all' && input.all === true) sourceIds = library.listLibrary({}).map(source => source.id)
+    else throw new TypeError('BibTeX export selection is invalid')
+    if (!dialogs.showSaveDialog || !library.exportBibtex) throw new Error('BibTeX export is unavailable')
+    const result = await dialogs.showSaveDialog({ defaultPath: 'citadex.bib', filters: [{ name: 'BibTeX', extensions: ['bib'] }] })
+    if (result.canceled || !result.filePath) return null
+    writeFileSync(result.filePath, library.exportBibtex(sourceIds), 'utf8')
+    return { path: result.filePath, count: sourceIds.length }
+  })
   ipcMain.handle(libraryChannels.import, (_event, notebookId, filePaths, options) => {
     if (typeof notebookId !== 'string' || !Array.isArray(filePaths) || filePaths.some(path => typeof path !== 'string')
       || (options !== undefined && (typeof options !== 'object' || options === null || Array.isArray(options) || ('notebookOnly' in options && typeof options.notebookOnly !== 'boolean')))) throw new TypeError('Notebook id, file paths and import options are invalid')
