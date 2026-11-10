@@ -55,7 +55,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const [filterTags, setFilterTags] = useState<StoredTag[]>([])
   const [libraryQuery, setLibraryQuery] = useState('')
   const [debouncedLibraryQuery, setDebouncedLibraryQuery] = useState('')
-  const [openedLibrarySource, setOpenedLibrarySource] = useState<ViewerSource>()
+  const [openedLibrarySource, setOpenedLibrarySource] = useState<{ data: ViewerSource; sourceId: string }>()
   const [libraryRevision, setLibraryRevision] = useState(0)
   const [importingBibtex, setImportingBibtex] = useState(false)
   const [bibtexImportReport, setBibtexImportReport] = useState<BibtexImportReport>()
@@ -337,7 +337,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   }
 
   async function openLibrarySource(id: string) {
-    try { setOpenedLibrarySource(await window.citadex.library.viewerSource(id)) }
+    try { setOpenedLibrarySource({ data: await window.citadex.library.viewerSource(id), sourceId: id }) }
     catch { setLibraryError('Could not open the Source. Try again.') }
   }
 
@@ -363,7 +363,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   }
 
   if (openedLibrarySource) return <div ref={libraryViewer} className="fixed inset-0">
-    <SourceViewer title={openedLibrarySource.title} kind={openedLibrarySource.kind} backLabel="Back to Library" onBack={() => setOpenedLibrarySource(undefined)} file={openedLibrarySource.kind === 'pdf' ? openedLibrarySource.url : undefined} blocks={openedLibrarySource.kind === 'text' ? openedLibrarySource.blocks : undefined} missingMessage={openedLibrarySource.kind === 'missing' ? openedLibrarySource.message : undefined} />
+    <SourceViewer title={openedLibrarySource.data.title} kind={openedLibrarySource.data.kind} sourceId={openedLibrarySource.sourceId} enrichment={librarySources.find(source => source.id === openedLibrarySource.sourceId)?.enrichment} backLabel="Back to Library" onBack={() => setOpenedLibrarySource(undefined)} file={openedLibrarySource.data.kind === 'pdf' ? openedLibrarySource.data.url : undefined} blocks={openedLibrarySource.data.kind === 'text' ? openedLibrarySource.data.blocks : undefined} missingMessage={openedLibrarySource.data.kind === 'missing' ? openedLibrarySource.data.message : undefined} />
   </div>
 
   return <>

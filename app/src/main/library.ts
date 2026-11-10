@@ -68,6 +68,7 @@ export interface Library {
   importBibtex(filePath: string): Promise<BibtexImportReport>
   fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails>
   sourceMediaPath(sourceId: string): string | null
+  figureMediaPath?(figureId: string): string | null
   backfill(): Promise<void>
   backfillBibliographicDetails(): Promise<void>
 }
@@ -432,7 +433,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       get(sourceId)
       return database.all('SELECT * FROM source_figures WHERE source_id = ? ORDER BY sort_order', sourceId).map(row => ({
         id: String(row.id), sourceId, sortOrder: Number(row.sort_order), page: Number(row.page), bbox: JSON.parse(String(row.bbox)) as number[],
-        caption: String(row.caption), imagePath: String(row.image_path),
+        caption: String(row.caption), imagePath: String(row.image_path), src: `citadex-media://figures/${String(row.id)}`,
       }))
     },
     async snapshotNote(note) {
@@ -733,6 +734,10 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     sourceMediaPath(sourceId) {
       const source = get(sourceId)
       return source.type === 'pdf' ? source.storedPath : null
+    },
+    figureMediaPath(figureId) {
+      const row = database.get('SELECT image_path FROM source_figures WHERE id = ?', figureId)
+      return row ? String(row.image_path) : null
     },
     async backfill() {
       if (!options.retriever) return

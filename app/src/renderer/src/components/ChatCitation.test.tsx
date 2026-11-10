@@ -85,6 +85,14 @@ test('citation preview opens after hovering the chip', async () => {
   expect(await screen.findByText(citation.quote)).toBeTruthy()
 })
 
+test('citation quotes typeset maths', async () => {
+  const user = userEvent.setup()
+  render(<CitationChip citation={{ ...citation, quote: 'Energy is $E=mc^2$.' }} onOpen={() => {}} />)
+  await user.hover(screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5' }))
+  const quote = await screen.findByText(/Energy is/)
+  expect(quote.closest('blockquote')?.querySelector('math')).toBeTruthy()
+})
+
 test('citation click opens the cited passage', async () => {
   const onOpen = vi.fn()
   const user = userEvent.setup()

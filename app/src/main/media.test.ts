@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { createMediaResponse, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
+import { createMediaResponse, resolveFigureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 
 let directory: string
 
@@ -24,6 +24,19 @@ test('resolves only PDF media URLs for a known Source', () => {
   expect(resolveSourceMediaPath('citadex-media://sources/unknown', sourcePath)).toBeNull()
   expect(resolveSourceMediaPath('citadex-media://sources/../secret', sourcePath)).toBeNull()
   expect(resolveSourceMediaPath('file:///D:/Library/source-1/paper.pdf', sourcePath)).toBeNull()
+})
+
+test('resolves a Figure image only when its path is inside the storage Library', () => {
+  const storageRoot = join(directory, 'storage')
+  const library = join(storageRoot, 'Library')
+  const outside = join(directory, 'outside.png')
+  mkdirSync(join(library, 'source-1'), { recursive: true })
+  writeFileSync(join(library, 'source-1/figure.png'), 'image')
+  writeFileSync(outside, 'secret')
+  const lookup = (id: string) => id === 'figure-1' ? join(library, 'source-1/figure.png') : id === 'figure-2' ? outside : null
+
+  expect(resolveFigureMediaPath(storageRoot, 'citadex-media://figures/figure-1', lookup)).toBe(join(library, 'source-1/figure.png'))
+  expect(resolveFigureMediaPath(storageRoot, 'citadex-media://figures/figure-2', lookup)).toBeNull()
 })
 
 test('serves the full media file with its type, size, and byte-range support', async () => {

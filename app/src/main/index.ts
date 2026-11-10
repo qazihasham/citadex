@@ -16,7 +16,7 @@ import { EngineScheduler } from './engine-scheduler'
 import { LlamaServer, readLlamaPaths } from './llama-server'
 import { libraryChannels } from '../shared/citadex'
 import { readGpuMemoryMiB } from './gpu-memory'
-import { createMediaResponse, mediaCorsHeaders, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
+import { createMediaResponse, mediaCorsHeaders, resolveFigureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 import { createWorkspace } from './workspace'
@@ -55,6 +55,7 @@ void app.whenReady().then(async () => {
   app.on('will-quit', () => database.close())
   const voicesDirectory = join(app.getAppPath(), 'resources/voices')
   const settings = createSettings(database)
+  const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
   const scheduler = new EngineScheduler()
@@ -64,7 +65,7 @@ void app.whenReady().then(async () => {
   const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath })
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
-    storageRoot: settings.get('storage.root') ?? 'D:/Citadex', scheduler,
+    storageRoot, scheduler,
     types: [...(devJobs ? [demoJobType] : []), createDeepDiveJobType({
       database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request),
     })],
@@ -93,7 +94,7 @@ void app.whenReady().then(async () => {
     },
   }))
   const enrichment = createEnrichment({
-    database, storageRoot: settings.get('storage.root') ?? 'D:/Citadex', jobs, scheduler, retriever,
+    database, storageRoot, jobs, scheduler, retriever,
     enrichPdf: (pdfPath, outDir, options) => enrichPdf(pdfPath, outDir, { ...options, projectDirectory: join(app.getAppPath(), '../spikes/parse'), artifactsPath: 'C:/Citadex/docling-models' }),
     onStateChange: sourceId => {
       const row = database.get('SELECT * FROM sources WHERE id = ?', sourceId)
@@ -107,7 +108,7 @@ void app.whenReady().then(async () => {
   })
   const library: Library = createLibrary(database, {
     enrichment,
-    storageRoot: settings.get('storage.root') ?? 'D:/Citadex',
+    storageRoot,
     workspace,
     parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),
     retriever,
@@ -123,7 +124,9 @@ void app.whenReady().then(async () => {
     ? new URL(process.env.ELECTRON_RENDERER_URL).origin
     : 'null'
   protocol.handle('citadex-media', async (request) => {
-    const path = resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId)) ?? resolveVoiceMediaPath(voicesDirectory, request.url)
+    const path = resolveFigureMediaPath(storageRoot, request.url, figureId => library.figureMediaPath?.(figureId) ?? null)
+      ?? resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId))
+      ?? resolveVoiceMediaPath(voicesDirectory, request.url)
     if (!path) return new Response(null, { status: 404, headers: mediaCorsHeaders(rendererOrigin) })
     try {
       const size = statSync(path).size

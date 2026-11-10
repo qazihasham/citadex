@@ -61,7 +61,7 @@ test('the NoteEditor and Equation gallery shows empty writing, a saved answer wi
   expect(screen.getByText('Opened Learning and memory from Note')).toBeDefined()
   expect(notes.querySelector('math[display="block"]')).toBeTruthy()
   const equations = screen.getByRole('region', { name: 'Equation' })
-  expect(equations.querySelectorAll('math')).toHaveLength(2)
+  expect(equations.querySelectorAll('math')).toHaveLength(5)
   expect(equations.querySelector('math[display="block"]')).toBeTruthy()
 })
 

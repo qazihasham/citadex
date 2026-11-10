@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Icon } from './Icon'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card'
+import { MathText } from './Equation'
 
 export type Citation = {
   id?: string
@@ -37,7 +38,7 @@ export function CitationChip({ citation, onOpen }: CitationChipProps) {
         <span className="shrink-0 text-meta text-ink-subtle">{citation.page}</span>
       </div>
       {citation.stale && <p className="m-0 flex items-center gap-2 text-meta text-ink-muted"><Icon name="alert-triangle" size={16} />This Source has changed since. Showing the saved quote.</p>}
-      <blockquote className="m-0 line-clamp-8 border-l-2 border-accent pl-3 text-body text-ink">{citation.quote}</blockquote>
+      <blockquote className="m-0 line-clamp-8 border-l-2 border-accent pl-3 text-body text-ink"><MathText text={citation.quote} /></blockquote>
       <span className="text-caption text-ink-muted">Click to open the Source</span>
     </HoverCardContent>
   </HoverCard>

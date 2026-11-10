@@ -33,7 +33,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, ZoomField, type BibDetails, type ComparedSource } from './index'
+import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, MathText, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, ZoomField, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -249,7 +249,10 @@ function NoteGallery() {
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-equation">
       <h2 id="gallery-equation" className="m-0 text-panel-title font-semibold">Equation</h2>
       <p className="m-0 text-body-lg">Inline maths: <Equation latex="E=mc^2" display="inline" /></p>
-      <Equation latex={'\\int_0^1 x^2\\,dx = \\frac{1}{3}'} display="block" />
+      <MathText text={'Plain Source text with $E=mc^2$ and \\(a+b\\).'} />
+      <MathText text={'$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$'} />
+      <MathText text={'Equation (page 4): \\frac{a}{b}'} />
+      <MathText text={'Cost is $5.'} />
       <Equation latex={'\\notACommand{'} display="inline" />
     </section>
   </>

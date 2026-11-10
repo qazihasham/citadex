@@ -123,7 +123,7 @@ export interface SourceEnrichment {
   done: number | null
   total: number | null
 }
-export interface SourceFigure { id: string; sourceId: string; sortOrder: number; page: number; bbox: number[]; caption: string; imagePath: string }
+export interface SourceFigure { id: string; sourceId: string; sortOrder: number; page: number; bbox: number[]; caption: string; imagePath: string; src: string }
 export interface Source {
   enrichment?: SourceEnrichment | null
   yourNote?: boolean

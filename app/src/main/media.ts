@@ -1,4 +1,5 @@
-import { extname, resolve } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 const contentTypes: Record<string, string> = {
   '.wav': 'audio/wav',
@@ -60,4 +61,16 @@ export function resolveSourceMediaPath(url: string, sourcePath: (sourceId: strin
   const match = /^citadex-media:\/\/sources\/([a-z0-9-]+)$/.exec(url)
   if (!match) return null
   try { return sourcePath(match[1]) } catch { return null }
+}
+
+export function resolveFigureMediaPath(storageRoot: string, url: string, figurePath: (figureId: string) => string | null): string | null {
+  const match = /^citadex-media:\/\/figures\/([a-z0-9-]+)$/.exec(url)
+  if (!match) return null
+  try {
+    const library = realpathSync(resolve(storageRoot, 'Library'))
+    const image = realpathSync(figurePath(match[1]) ?? '')
+    const pathFromLibrary = relative(library, image)
+    if (!pathFromLibrary || pathFromLibrary === '..' || pathFromLibrary.startsWith(`..${sep}`) || isAbsolute(pathFromLibrary)) return null
+    return image
+  } catch { return null }
 }

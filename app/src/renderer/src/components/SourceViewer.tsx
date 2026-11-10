@@ -7,6 +7,10 @@ import { IconButton } from './IconButton'
 import { ZoomField, type ZoomValue } from './ZoomField'
 import { Skeleton } from './Skeleton'
 import { findQuote } from '../../../shared/quote-matching'
+import { Tabs } from './Tabs'
+import { FigureGrid, type Figure } from './FigureGrid'
+import { MathText } from './Equation'
+import type { SourceEnrichment } from '../../../shared/citadex'
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -23,6 +27,8 @@ type SourceViewerProps = {
   missingMessage?: string
   onLocate?: () => void
   onRemove?: () => void
+  sourceId?: string
+  enrichment?: SourceEnrichment | null
 }
 
 export function SourceViewer(props: SourceViewerProps) {
@@ -33,6 +39,12 @@ export function SourceViewer(props: SourceViewerProps) {
   const [error, setError] = useState(false)
   const [showSkeleton, setShowSkeleton] = useState(false)
   const [quoteFound, setQuoteFound] = useState<boolean | null>(null)
+  const [tabSelection, setTabSelection] = useState({ sourceId: props.sourceId, value: 'pages' })
+  const activeTab = tabSelection.sourceId === props.sourceId ? tabSelection.value : 'pages'
+  const setActiveTab = (value: string) => setTabSelection({ sourceId: props.sourceId, value })
+  const [loadedFigures, setLoadedFigures] = useState<{ sourceId: string; items: Figure[] } | null>(null)
+  const figuresLoaded = loadedFigures?.sourceId === props.sourceId
+  const figures = loadedFigures && loadedFigures.sourceId === props.sourceId ? loadedFigures.items : []
   const scroller = useRef<HTMLDivElement>(null)
   const pageRefs = useRef(new Map<number, HTMLElement>())
   const textMatch = useMemo(() => {
@@ -56,6 +68,14 @@ export function SourceViewer(props: SourceViewerProps) {
   }, [document, page, props.kind, zoom])
 
   const maxPage = document?.numPages ?? 1
+  useEffect(() => {
+    if (activeTab !== 'figures' || figuresLoaded || !props.sourceId) return
+    let active = true
+    void window.citadex.library.figures(props.sourceId).then(items => {
+      if (active) setLoadedFigures({ sourceId: props.sourceId!, items })
+    }).catch(() => { if (active) setLoadedFigures({ sourceId: props.sourceId!, items: [] }) })
+    return () => { active = false }
+  }, [activeTab, figuresLoaded, props.sourceId])
   const changeZoom = (direction: -1 | 1) => {
     setZoom(current => {
       const percentage = current === 'fit' ? fitPercent : current
@@ -69,12 +89,13 @@ export function SourceViewer(props: SourceViewerProps) {
     if (event.key === '+' || event.key === '=') { event.preventDefault(); changeZoom(1) }
     if (event.key === '-') { event.preventDefault(); changeZoom(-1) }
   }}>
-    <header className="sticky top-0 z-sticky flex shrink-0 flex-col border-b border-line bg-surface-1 px-4 source-viewer-wide:flex-row source-viewer-wide:items-center source-viewer-wide:gap-3">
+    <header className="sticky top-0 z-sticky flex shrink-0 flex-col border-b border-line bg-surface-1 px-4">
+      <div className="source-viewer-wide:flex source-viewer-wide:items-center source-viewer-wide:gap-3">
       <div className="flex min-h-14 min-w-0 items-center gap-3 source-viewer-wide:flex-1">
         <IconButton icon="arrow-left" label={props.backLabel ?? 'Back to chat'} onClick={props.onBack} />
         <h1 className="m-0 min-w-0 flex-1 truncate text-panel-title">{props.title}</h1>
       </div>
-      {props.kind === 'pdf' && <div role="toolbar" aria-label="Source viewer" className="flex min-h-14 flex-wrap items-center justify-between gap-2 pb-2 source-viewer-wide:shrink-0 source-viewer-wide:gap-1 source-viewer-wide:pb-0">
+      {props.kind === 'pdf' && <div role="toolbar" aria-label="Source viewer" aria-hidden={activeTab !== 'pages'} inert={activeTab !== 'pages'} className={`flex min-h-14 flex-wrap items-center justify-between gap-2 pb-2 source-viewer-wide:shrink-0 source-viewer-wide:gap-1 source-viewer-wide:pb-0 ${activeTab !== 'pages' ? 'invisible' : ''}`}>
         <div className="flex shrink-0 items-center gap-1">
           <IconButton icon="chevron-up" label="Previous page" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))} />
           <span aria-live="polite" aria-atomic="true" className="whitespace-nowrap text-meta text-ink-muted">Page {page} of {document?.numPages ?? '…'}</span>
@@ -82,8 +103,10 @@ export function SourceViewer(props: SourceViewerProps) {
         </div>
         <ZoomField value={zoom} fitPercent={fitPercent} onChange={setZoom} />
       </div>}
+      </div>
+      {props.kind === 'pdf' && <Tabs label="Source viewer pages and figures" items={[{ value: 'pages', label: 'Pages' }, { value: 'figures', label: 'Figures' }]} value={activeTab} onChange={setActiveTab} />}
     </header>
-    {props.kind === 'missing' ? <div className="flex flex-col gap-3 p-6"><Alert tone="danger" title={props.missingMessage ?? `Can't find ${props.title}`}>{props.onLocate ? 'Locate the file to continue reading this Notebook-only Source.' : 'Check that the Source is still in your Library.'}</Alert><div className="flex flex-wrap gap-2">{props.onLocate && <Button variant="tonal" onClick={props.onLocate}>Locate file…</Button>}{props.onRemove && <Button variant="ghost" onClick={props.onRemove}>Remove from Notebook</Button>}</div></div> : props.kind === 'pdf' ? <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:focus-ring" onKeyDown={event => {
+    {props.kind === 'missing' ? <div className="flex flex-col gap-3 p-6"><Alert tone="danger" title={props.missingMessage ?? `Can't find ${props.title}`}>{props.onLocate ? 'Locate the file to continue reading this Notebook-only Source.' : 'Check that the Source is still in your Library.'}</Alert><div className="flex flex-wrap gap-2">{props.onLocate && <Button variant="tonal" onClick={props.onLocate}>Locate file…</Button>}{props.onRemove && <Button variant="ghost" onClick={props.onRemove}>Remove from Notebook</Button>}</div></div> : props.kind === 'pdf' ? activeTab === 'figures' ? <div className="min-h-0 flex-1 overflow-auto px-4 py-6"><FigureGrid figures={figures} state={figures.length ? 'ready' : props.enrichment?.state === 'queued' || props.enrichment?.state === 'running' ? 'finding' : 'empty'} onOpen={targetPage => { setActiveTab('pages'); setPage(targetPage) }} /></div> : <div ref={scroller} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto px-6 py-4 focus-visible:focus-ring" onKeyDown={event => {
       if (event.key === 'PageDown') { event.preventDefault(); setPage(value => Math.min(maxPage, value + 1)) }
       if (event.key === 'PageUp') { event.preventDefault(); setPage(value => Math.max(1, value - 1)) }
       if (event.key === 'Home') { event.preventDefault(); setPage(1) }
@@ -101,7 +124,7 @@ export function SourceViewer(props: SourceViewerProps) {
           {location && <h2 className="mb-3 mt-8 text-panel-title text-ink">{location}</h2>}
           <div className="flex flex-col gap-4">{blocks.map((block, index) => {
             const match = textMatch?.block === block ? textMatch.match : null
-            return <p key={`${location}-${index}`} className="m-0 whitespace-pre-wrap text-body-lg text-ink">{match && <>{block.text.slice(0, match.start)}<mark aria-label="Cited passage" className="rounded-xs bg-passage px-1 text-inherit underline decoration-accent decoration-passage underline-offset-passage">{block.text.slice(match.start, match.end)}</mark>{block.text.slice(match.end)}</>}{!match && block.text}</p>
+            return <p key={`${location}-${index}`} className="m-0 whitespace-pre-wrap text-body-lg text-ink"><MathText text={block.text} highlight={match ?? undefined} /></p>
           })}</div>
         </section>)}
       </div>

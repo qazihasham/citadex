@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from './database'
@@ -10,6 +10,17 @@ test.each([true, false])('startup registers services and serves media for the re
   const rendererOrigin = isPackaged ? 'null' : 'http://localhost:5173'
   const directory = mkdtempSync(join(tmpdir(), 'citadex-startup-'))
   const userData = join(directory, 'userData')
+  const storageRoot = join(directory, 'storage')
+  mkdirSync(userData, { recursive: true })
+  mkdirSync(join(storageRoot, 'Library', 'source-1'), { recursive: true })
+  writeFileSync(join(storageRoot, 'Library', 'source-1', 'figure.png'), 'inside image')
+  writeFileSync(join(directory, 'outside.png'), 'outside image')
+  const seededDatabase = openDatabase(join(userData, 'citadex.db'))
+  seededDatabase.run('INSERT INTO settings (key, value) VALUES (?, ?)', 'storage.root', storageRoot)
+  seededDatabase.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('figure-source', 'figure-source', 'study.pdf', ?, 'pdf', 'Study', 'ready', 'now')", join(storageRoot, 'Library', 'source-1', 'study.pdf'))
+  seededDatabase.run("INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES ('figure-inside', 'figure-source', 0, 1, '[]', 'Inside', ?)", join(storageRoot, 'Library', 'source-1', 'figure.png'))
+  seededDatabase.run("INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES ('figure-outside', 'figure-source', 1, 1, '[]', 'Outside', ?)", join(directory, 'outside.png'))
+  seededDatabase.close()
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const mediaHandlers = new Map<string, (request: { url: string; headers: Headers }) => Promise<Response>>()
   const registerSchemes = vi.fn()
@@ -100,6 +111,11 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(handlers.has('line-up:set-host')).toBe(true)
     expect(handlers.has('line-up:set-host-count')).toBe(true)
     const serveMedia = mediaHandlers.get('citadex-media')!
+    const figure = await serveMedia({ url: 'citadex-media://figures/figure-inside', headers: new Headers() })
+    expect(figure.status).toBe(200)
+    expect(figure.headers.get('Content-Type')).toBe('image/png')
+    expect(await figure.text()).toBe('inside image')
+    expect((await serveMedia({ url: 'citadex-media://figures/figure-outside', headers: new Headers() })).status).toBe(404)
     const preview = await serveMedia({ url: 'citadex-media://voices/theo/preview.wav', headers: new Headers() })
     expect(preview.status).toBe(200)
     expect(preview.headers.get('Content-Type')).toBe('audio/wav')
