@@ -64,6 +64,8 @@ function openSheet(sources: Source[] = [], onClose = () => {}) {
 test('opens with the Default Line-up after Length, including its saved Voices and Roles', async () => {
   openSheet()
   const lineUp = within(await screen.findByRole('group', { name: 'Line-up' }))
+  expect(lineUp.getByText('Line-up').classList.contains('mb-field-label-gap')).toBe(true)
+  expect(screen.getByText('Sources').classList.contains('mb-field-label-gap')).toBe(true)
   expect(lineUp.queryByText('Hosts')).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Deep Dive Audio' }).classList.contains('max-w-dialog-md')).toBe(true)
   expect(screen.getByRole('button', { name: 'Generate now' }).getAttribute('data-size')).toBe('md')

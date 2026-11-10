@@ -76,7 +76,7 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
       <SegmentedControl label="Length (minutes)" options={DEEP_DIVE_MINUTES.map(value => ({ value: String(value), label: String(value) }))} value={String(minutes)} onChange={value => { const selected = DEEP_DIVE_MINUTES.find(minutes => String(minutes) === value); if (selected !== undefined) setMinutes(selected) }} />
     </div>
     <fieldset className="m-0 flex min-w-0 flex-col gap-dialog-gap border-0 p-0">
-      <legend className="field-label">Line-up</legend>
+      <legend className="field-label mb-field-label-gap">Line-up</legend>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
       {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
       {lineUp && defaultLineUp && <>
@@ -98,7 +98,7 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
       </>}
     </fieldset>
     <fieldset className="m-0 flex min-w-0 flex-col gap-dialog-gap border-0 p-0">
-      <legend className="field-label">Sources</legend>
+      <legend className="field-label mb-field-label-gap">Sources</legend>
       <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => onRetrySource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} />)}</div>
     </fieldset>
   </Dialog>
