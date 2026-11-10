@@ -66,6 +66,71 @@ test('Library listing returns Library Sources with active Notebook counts, sorti
   } finally { db.close() }
 })
 
+test('Bibliographic details preserve owner edits and only fill PDF metadata printed on the first two pages', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'paper.pdf')
+    writeFileSync(file, 'pdf bytes')
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [
+        { locationType: 'page', locationNumber: 1, text: 'Printed article title. Jane Ng. 2024. doi:10.1234/example.' },
+        { locationType: 'page', locationNumber: 2, text: 'Journal of Tests, volume 8, issue 2, pages 10-20.' },
+      ] })) },
+      pdfMetadataReader: async () => ({ info: { Title: 'Printed article title', Author: 'Jane Ng' }, metadata: { doi: '10.1234/example)', publicationName: 'Journal of Tests', volume: '8', number: '2', startingPage: '10', endingPage: '20', coverDate: '2024' }, pageTexts: [] }),
+    })
+
+    const source = (await library.import(notebook.id, [file]))[0].source!
+    library.setDetails(source.id, { venue: 'Owner venue' } as never)
+    await library.fillFromPdfMetadata(source.id)
+
+    expect(library.details(source.id)).toMatchObject({
+      fields: { authors: [{ given: 'Jane', family: 'Ng' }], year: '2024', venue: 'Owner venue', volume: '8', issue: '2', pages: '10-20', doi: '10.1234/example' },
+      origins: { authors: 'pdf', year: 'pdf', venue: 'user', volume: 'pdf', issue: 'pdf', pages: 'pdf', doi: 'pdf' },
+    })
+    expect(library.details(source.id).fields.url).toBe('')
+    expect(library.listLibrary({})[0]).toMatchObject({ authorsShort: 'Ng', year: '2024' })
+    expect(library.listLibrary({ query: 'Ng' })).toHaveLength(1)
+    expect(library.listLibrary({ query: '2024' })).toHaveLength(1)
+    expect(library.listLibrary({ query: '10.1234/example' })).toHaveLength(1)
+    library.setDetails(source.id, { authors: [{ given: 'Jane', family: 'Ng' }, { given: 'Raj', family: 'Patel' }, { given: 'Mira', family: 'Shah' }] })
+    expect(library.listLibrary({})[0].authorsShort).toBe('Ng, Patel et al.')
+
+    library.setDetails(source.id, { authors: [], venue: '' })
+    await library.fillFromPdfMetadata(source.id)
+    expect(library.details(source.id)).toMatchObject({ fields: { authors: [], venue: '' }, origins: { authors: 'user', venue: 'user' } })
+
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'sheet', 'hash-sheet', 'sheet.xlsx', 'sheet.xlsx', 'xlsx', 'sheet', 'ready', '2026-01-01')
+    expect(library.details('sheet')).toMatchObject({ fields: { type: 'other', authors: [], year: '', venue: '' }, origins: {} })
+  } finally { db.close() }
+})
+
+test('PDF metadata absent from the first two pages is discarded while printed DOI punctuation is trimmed', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const file = join(root, 'metadata.pdf')
+    writeFileSync(file, 'metadata pdf bytes')
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'metadata', 'hash-metadata', 'metadata.pdf', file, 'pdf', 'metadata', 'ready', '2026-01-01')
+    db.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', 'p1', 'metadata', 'page', 1, 'A printed citation DOI 10.4444/printed.)')
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} },
+      pdfMetadataReader: async () => ({ info: { Author: 'Unprinted Author' }, metadata: { publicationName: 'Unprinted Venue', coverDate: '2025', volume: '99', number: '4', startingPage: '10' }, pageTexts: [] }),
+    })
+
+    await library.fillFromPdfMetadata('metadata')
+
+    expect(library.details('metadata')).toMatchObject({
+      fields: { authors: [], year: '', venue: '', volume: '', issue: '', pages: '', doi: '10.4444/printed' },
+      origins: { doi: 'pdf' },
+    })
+  } finally { db.close() }
+})
+
 test('Notebook listing hashes only after size or mtime changes and accepts unchanged content', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))

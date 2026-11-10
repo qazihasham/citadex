@@ -46,6 +46,8 @@ const citadex: Citadex = {
     locate: (sourceId, filePath, allowChanged) => ipcRenderer.invoke(libraryChannels.locate, sourceId, filePath, allowChanged),
     addToLibrary: (sourceId) => ipcRenderer.invoke(libraryChannels.addToLibrary, sourceId),
     viewerSource: (sourceId) => ipcRenderer.invoke(libraryChannels.viewerSource, sourceId),
+    details: (sourceId) => ipcRenderer.invoke(libraryChannels.details, sourceId),
+    setDetails: (sourceId, partial) => ipcRenderer.invoke(libraryChannels.setDetails, sourceId, partial),
     onStateChange: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, source: Parameters<typeof listener>[0]) => listener(source)
       ipcRenderer.on(libraryChannels.stateChanged, handler)

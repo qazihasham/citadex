@@ -7,6 +7,8 @@ import { chatChannels, type ChatPipeline } from '../shared/chat'
 import { jobsChannels, type Job } from '../shared/jobs'
 import { DEEP_DIVE_MINUTES, type DeepDiveInput } from '../shared/deep-dive'
 import type { Jobs } from './jobs'
+import { bibliographicFields } from './bibliography'
+import type { BibliographicFieldsPartial } from './bibliography'
 
 export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'> & Pick<Jobs, 'enqueue'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>): void {
   const register = (channel: string, action: (id: string) => unknown) => {
@@ -145,6 +147,24 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
   ipcMain.handle(libraryChannels.viewerSource, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
     return library.viewerSource(sourceId)
+  })
+  ipcMain.handle(libraryChannels.details, (_event, sourceId) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Source id must be a non-empty string')
+    return library.details(sourceId)
+  })
+  ipcMain.handle(libraryChannels.setDetails, (_event, sourceId, partial) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim() || !partial || typeof partial !== 'object' || Array.isArray(partial)) throw new TypeError('Source id and Bibliographic details must be valid')
+    const fields = partial as Record<string, unknown>
+    if (Object.keys(fields).some(field => !bibliographicFields.includes(field as typeof bibliographicFields[number]))) throw new TypeError('Bibliographic detail field is invalid')
+    for (const [field, value] of Object.entries(fields)) {
+      if (field === 'authors') {
+        if (!Array.isArray(value) || value.some(author => !author || typeof author !== 'object' || Array.isArray(author)
+          || typeof author.given !== 'string' || typeof author.family !== 'string')) throw new TypeError('Bibliographic authors are invalid')
+      } else if (field === 'type') {
+        if (typeof value !== 'string' || !['article', 'conference paper', 'book', 'chapter', 'thesis', 'report', 'preprint', 'other', ''].includes(value)) throw new TypeError('Bibliographic type is invalid')
+      } else if (typeof value !== 'string') throw new TypeError('Bibliographic detail must be a string')
+    }
+    return library.setDetails(sourceId, partial as BibliographicFieldsPartial)
   })
   ipcMain.handle(libraryChannels.browseFiles, (_event, ...args) => {
     if (args.length) throw new TypeError('File dialog does not accept arguments')

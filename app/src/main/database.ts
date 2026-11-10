@@ -252,6 +252,11 @@ const migrations = [
     deleted_at TEXT
   );
   CREATE INDEX notes_notebook_id_idx ON notes(notebook_id);`,
+  `CREATE TABLE source_details (source_id TEXT PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE, data TEXT NOT NULL);
+  INSERT INTO source_details (source_id, data)
+    SELECT id, json_object('fields', json_object('type', CASE WHEN type = 'pdf' THEN '' ELSE 'other' END,
+      'authors', json_array(), 'year', '', 'venue', '', 'volume', '', 'issue', '', 'pages', '', 'doi', '', 'url', '', 'citationKey', ''),
+      'origins', json_object(), 'aiPages', json_object()) FROM sources;`,
 ]
 
 export interface AppDatabase {

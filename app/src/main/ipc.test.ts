@@ -32,6 +32,7 @@ test('Library title and Notebook membership channels validate inputs and delegat
   const library = {
     import: async () => [], intake: async () => [], listNotebookSources: () => [], listLibrary: vi.fn(() => []), retry: async () => { throw new Error('unused') },
     viewerSource: () => ({ kind: 'pdf' as const, title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' }),
+    details: vi.fn(() => ({} as never)), setDetails: vi.fn(() => ({} as never)), fillFromPdfMetadata: async () => ({} as never),
     sourceMediaPath: () => null, backfill: async () => {}, reread: vi.fn(async () => ({} as never)), locate: vi.fn(() => ({} as never)), addToLibrary: vi.fn(() => ({} as never)), rename: vi.fn(), searchLibrary: vi.fn(() => []),
     addToNotebook: vi.fn(), removeFromNotebook: vi.fn(),
   }
@@ -45,6 +46,8 @@ test('Library title and Notebook membership channels validate inputs and delegat
   handlers.get('library:reread')!({}, 'source-1')
   handlers.get('library:locate')!({}, 'source-1', 'D:/papers/source.pdf', true)
   handlers.get('library:add-to-library')!({}, 'source-1')
+  handlers.get('library:details')!({}, 'source-1')
+  handlers.get('library:set-details')!({}, 'source-1', { year: '2024' })
   expect(library.rename).toHaveBeenCalledWith('source-1', '')
   expect(library.searchLibrary).toHaveBeenCalledWith('notebook-1', 'method')
   expect(library.listLibrary).toHaveBeenCalledWith({ sort: 'title', query: 'method', inNoNotebook: true })
@@ -53,12 +56,16 @@ test('Library title and Notebook membership channels validate inputs and delegat
   expect(library.reread).toHaveBeenCalledWith('source-1')
   expect(library.locate).toHaveBeenCalledWith('source-1', 'D:/papers/source.pdf', true)
   expect(library.addToLibrary).toHaveBeenCalledWith('source-1')
+  expect(library.details).toHaveBeenCalledWith('source-1')
+  expect(library.setDetails).toHaveBeenCalledWith('source-1', { year: '2024' })
   for (const [channel, args] of [
     ['library:rename', [1, 'title']], ['library:rename', ['source-1', 2]],
     ['library:search-library', ['notebook-1', null]], ['library:add-to-notebook', ['', 'source-1']],
     ['library:list-library', [null]], ['library:list-library', [{ sort: 'newest' }]], ['library:list-library', [{ tagId: 2 }]],
     ['library:list-library', [{ query: 4 }]], ['library:list-library', [{ inNoNotebook: 'yes' }]],
     ['library:remove-from-notebook', ['notebook-1', 2]],
+    ['library:details', ['']], ['library:set-details', ['source-1', { unknown: 'value' }]],
+    ['library:set-details', ['source-1', { authors: [{ given: 'Jane', family: 2 }] }]],
     ['library:locate', ['source-1', 'D:/papers/source.pdf', 'yes']],
   ] as const) expect(() => handlers.get(channel)!({}, ...args)).toThrow(TypeError)
 })
@@ -76,7 +83,7 @@ test('registered settings and Roles channels work through the explicit preload b
       selfTest: async () => ({ passed: true, detail: 'Ready' }),
     }), { mkdir: () => {} }))
     registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
-      import: async () => [], intake: async () => [], listNotebookSources: () => [], listLibrary: () => [], rename: () => ({} as never), searchLibrary: () => [], addToNotebook: () => ({} as never), removeFromNotebook: () => {}, retry: async () => { throw new Error('unused') }, reread: async () => ({} as never), locate: () => ({} as never), addToLibrary: () => ({} as never), viewerSource: () => ({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' }), sourceMediaPath: () => null, backfill: async () => {},
+      import: async () => [], intake: async () => [], listNotebookSources: () => [], listLibrary: () => [], rename: () => ({} as never), searchLibrary: () => [], addToNotebook: () => ({} as never), removeFromNotebook: () => {}, retry: async () => { throw new Error('unused') }, reread: async () => ({} as never), locate: () => ({} as never), addToLibrary: () => ({} as never), viewerSource: () => ({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' }), details: () => ({} as never), setDetails: () => ({} as never), fillFromPdfMetadata: async () => ({} as never), sourceMediaPath: () => null, backfill: async () => {},
     }, { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
     registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createWorkspace(database, () => 'notebook-1', () => new Date('2026-03-18T12:00:00.000Z')))
     registerTagsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createTags(database))
@@ -84,7 +91,7 @@ test('registered settings and Roles channels work through the explicit preload b
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['library:add-to-library', 'library:add-to-notebook', 'library:browse-files', 'library:browse-folder', 'library:import', 'library:list-library', 'library:list-notebook-sources', 'library:locate', 'library:remove-from-notebook', 'library:rename', 'library:reread', 'library:retry', 'library:search-library', 'library:viewer-source', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'setup:check', 'setup:complete', 'setup:paths', 'tags:create', 'tags:delete', 'tags:list', 'tags:notebook-tags', 'tags:rename', 'tags:set-notebook-tags', 'tags:set-source-tags', 'tags:source-tags', 'tags:usage', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-note', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-note', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:get-note', 'workspace:list', 'workspace:list-chats', 'workspace:list-notes', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-note', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:save-note', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:set-studio-source-selection', 'workspace:studio-source-selection', 'workspace:trash'])
+    expect([...handlers.keys()].sort()).toEqual(['library:add-to-library', 'library:add-to-notebook', 'library:browse-files', 'library:browse-folder', 'library:details', 'library:import', 'library:list-library', 'library:list-notebook-sources', 'library:locate', 'library:remove-from-notebook', 'library:rename', 'library:reread', 'library:retry', 'library:search-library', 'library:set-details', 'library:viewer-source', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'setup:check', 'setup:complete', 'setup:paths', 'tags:create', 'tags:delete', 'tags:list', 'tags:notebook-tags', 'tags:rename', 'tags:set-notebook-tags', 'tags:set-source-tags', 'tags:source-tags', 'tags:usage', 'voices:list', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-note', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-note', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:get-note', 'workspace:list', 'workspace:list-chats', 'workspace:list-notes', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-note', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:save-note', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:set-studio-source-selection', 'workspace:studio-source-selection', 'workspace:trash'])
     expect(await handlers.get('setup:paths')!({})).toEqual(defaultSetupPaths)
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
@@ -119,11 +126,13 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(await bridge!.setup.check(defaultSetupPaths)).toHaveLength(6)
     await bridge!.setup.complete(defaultSetupPaths, false)
     expect(await bridge!.settings.get('setup.completedAt')).toBeTruthy()
-    expect(Object.keys(bridge!.library).sort()).toEqual(['addToLibrary', 'addToNotebook', 'browseFiles', 'browseFolder', 'getPathForFile', 'import', 'listLibrary', 'listNotebookSources', 'locate', 'onStateChange', 'removeFromNotebook', 'rename', 'reread', 'retry', 'searchLibrary', 'viewerSource'])
+    expect(Object.keys(bridge!.library).sort()).toEqual(['addToLibrary', 'addToNotebook', 'browseFiles', 'browseFolder', 'details', 'getPathForFile', 'import', 'listLibrary', 'listNotebookSources', 'locate', 'onStateChange', 'removeFromNotebook', 'rename', 'reread', 'retry', 'searchLibrary', 'setDetails', 'viewerSource'])
     expect(await bridge!.library.listLibrary({ sort: 'added' })).toEqual([])
     expect(await bridge!.library.browseFiles()).toEqual([])
     expect(await bridge!.library.browseFolder()).toEqual([])
     expect(await bridge!.library.viewerSource('source-1')).toEqual({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' })
+    expect(await bridge!.library.details('source-through-ipc')).toEqual({})
+    expect(await bridge!.library.setDetails('source-through-ipc', { year: '2024' })).toEqual({})
     expect(bridge!.library.getPathForFile(new File([''], 'paper.pdf'))).toBe('D:/dropped/paper.pdf')
     const stateChanges: unknown[] = []
     const unsubscribe = bridge!.library.onStateChange(source => stateChanges.push(source))
@@ -258,7 +267,7 @@ test('Workspace channels validate ids and Notebook titles before invoking Worksp
 
 test('Library channels validate file paths and ids before invoking the Library', async () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  const library = { import: vi.fn(async () => []), intake: vi.fn(async () => [{ outcome: 'added' as const }]), listNotebookSources: vi.fn(() => []), listLibrary: vi.fn(() => []), rename: vi.fn(), searchLibrary: vi.fn(() => []), addToNotebook: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), viewerSource: vi.fn(() => ({ kind: 'pdf' as const, title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' })), sourceMediaPath: vi.fn(() => null), backfill: vi.fn(async () => {}) }
+  const library = { import: vi.fn(async () => []), intake: vi.fn(async () => [{ outcome: 'added' as const }]), listNotebookSources: vi.fn(() => []), listLibrary: vi.fn(() => []), rename: vi.fn(), searchLibrary: vi.fn(() => []), addToNotebook: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), viewerSource: vi.fn(() => ({ kind: 'pdf' as const, title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' })), details: vi.fn(() => ({} as never)), setDetails: vi.fn(() => ({} as never)), fillFromPdfMetadata: vi.fn(async () => ({} as never)), sourceMediaPath: vi.fn(() => null), backfill: vi.fn(async () => {}) }
   registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, library,
     { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
   for (const notebookId of [undefined, null, 12]) expect(() => handlers.get('library:import')!({}, notebookId, ['a.pdf'])).toThrow(TypeError)
@@ -286,7 +295,7 @@ test('Library file dialogs return selected files and recursively enumerate a sel
     showOpenDialog: vi.fn(async (options: { properties: string[] }) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? ['D:/papers'] : ['D:/paper.pdf', 'D:/slides.pptx'] })),
   }
   registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, {
-    import: async () => [], intake: async () => [], listNotebookSources: () => [], listLibrary: () => [], rename: () => ({} as never), searchLibrary: () => [], addToNotebook: () => ({} as never), removeFromNotebook: () => {}, retry: async () => { throw new Error('unused') }, reread: async () => ({} as never), locate: () => ({} as never), addToLibrary: () => ({} as never), viewerSource: () => ({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' }), sourceMediaPath: () => null, backfill: async () => {},
+    import: async () => [], intake: async () => [], listNotebookSources: () => [], listLibrary: () => [], rename: () => ({} as never), searchLibrary: () => [], addToNotebook: () => ({} as never), removeFromNotebook: () => {}, retry: async () => { throw new Error('unused') }, reread: async () => ({} as never), locate: () => ({} as never), addToLibrary: () => ({} as never), viewerSource: () => ({ kind: 'pdf', title: 'paper', fileName: 'paper.pdf', url: 'citadex-media://sources/source-1' }), details: () => ({} as never), setDetails: () => ({} as never), fillFromPdfMetadata: async () => ({} as never), sourceMediaPath: () => null, backfill: async () => {},
   }, dialog, {
     readdirSync: vi.fn((path: string) => path === 'D:/papers'
       ? [{ name: 'nested', isDirectory: () => true, isFile: () => false }, { name: 'paper.pdf', isDirectory: () => false, isFile: () => true }, { name: 'readme.txt', isDirectory: () => false, isFile: () => true }]

@@ -7,6 +7,8 @@ import type { LibraryListOptions, LibrarySource, SourceStateChange } from '../sh
 import type { Retriever } from './retrieval'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatResponse, LlamaServer } from './llama-server'
+import { createBibliography, pdfMetadataReader } from './bibliography'
+import type { BibliographicDetails, BibliographicFieldsPartial, PdfMetadataReader } from './bibliography'
 
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
@@ -35,6 +37,9 @@ export interface Library {
   locate(sourceId: string, filePath: string, allowChanged?: boolean): Source
   addToLibrary(sourceId: string): Source
   viewerSource(sourceId: string): SourceViewerData
+  details(sourceId: string): BibliographicDetails
+  setDetails(sourceId: string, partial: BibliographicFieldsPartial): BibliographicDetails
+  fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails>
   sourceMediaPath(sourceId: string): string | null
   backfill(): Promise<void>
 }
@@ -51,6 +56,7 @@ export interface LibraryOptions {
   now?: () => Date
   onStateChange?: (source: SourceStateChange) => void
   titler?: { scheduler: Pick<EngineScheduler, 'run'>; engine: Engine & Pick<LlamaServer, 'chat'> }
+  pdfMetadataReader?: PdfMetadataReader
 }
 
 const supported = new Set(['.pdf', '.docx', '.pptx', '.xlsx'])
@@ -71,6 +77,8 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   const createId = options.createId ?? randomUUID
   const now = options.now ?? (() => new Date())
   const diskStates = new Map<string, Pick<Source, 'changedOnDisk' | 'missingOnDisk'>>()
+  const bibliography = createBibliography(database)
+  const metadataReader = options.pdfMetadataReader ?? pdfMetadataReader
   const select = 'SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time FROM sources'
   function get(id: string): Source {
     const row = database.get(`${select} WHERE id = ?`, id)
@@ -122,6 +130,48 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   }
   function normalizedTitleText(value: string): string {
     return value.replace(/-\r?\n\s*/g, '').replace(/\s+/g, ' ').trim()
+  }
+  function details(sourceId: string): BibliographicDetails {
+    const source = get(sourceId)
+    return bibliography.details(sourceId, source.type === 'pdf' ? '' : 'other')
+  }
+  function setDetails(sourceId: string, partial: BibliographicFieldsPartial): BibliographicDetails {
+    const source = get(sourceId)
+    return bibliography.setDetails(sourceId, partial, source.type === 'pdf' ? '' : 'other')
+  }
+  async function fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails> {
+    const source = get(sourceId)
+    if (source.type !== 'pdf') return details(sourceId)
+    const parsed = await metadataReader(new Uint8Array(readFileSync(source.storedPath)))
+    const text = normalizedTitleText([titleText(source), ...parsed.pageTexts].join('\n'))
+    const evidenceText = text.replace(/10\.\d{4,9}\/[^ ]+/gi, '')
+    const candidate = (value: string | undefined): string => (value ?? '').trim()
+    const findPrinted = (value: string | undefined): string => {
+      const normalized = normalizedTitleText(candidate(value))
+      return normalized && evidenceText.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()) ? normalized : ''
+    }
+    const authors = (parsed.metadata?.creator ?? parsed.info?.Author ?? '').split(/\s*;\s*|\s+and\s+/i).map(author => {
+      const parts = author.includes(',') ? author.split(',').map(part => part.trim()) : author.trim().split(/\s+/)
+      const family = parts[0] && author.includes(',') ? parts[0] : parts.pop() ?? ''
+      const given = author.includes(',') ? parts.slice(1).join(' ') : parts.join(' ')
+      return { given, family }
+    }).filter(author => author.family && evidenceText.toLocaleLowerCase().includes(author.family.toLocaleLowerCase()))
+    const rawYear = candidate(parsed.metadata?.coverDate || parsed.metadata?.createDate).match(/\b\d{4}\b/)?.[0]
+    const rawDoi = text.match(/10\.\d{4,9}\/[^ ]+/i)?.[0]?.replace(/["<>].*$/, '') ?? ''
+    const doi = rawDoi.replace(/[.,;)]+$/, '')
+    const start = findPrinted(parsed.metadata?.startingPage)
+    const end = findPrinted(parsed.metadata?.endingPage)
+    const pages = findPrinted(start && end ? `${start}-${end}` : start || end)
+    const partial = {
+      authors: authors.length ? authors : undefined,
+      year: rawYear && evidenceText.includes(rawYear) ? rawYear : undefined,
+      venue: findPrinted(parsed.metadata?.publicationName) || undefined,
+      volume: findPrinted(parsed.metadata?.volume) || undefined,
+      issue: findPrinted(parsed.metadata?.number) || undefined,
+      pages: pages || undefined,
+      doi: doi && text.toLocaleLowerCase().includes(doi.toLocaleLowerCase()) ? doi : undefined,
+    }
+    return bibliography.fill(sourceId, partial, 'pdf')
   }
   async function suggestTitles(sources: Source[]): Promise<void> {
     const titler = options.titler
@@ -203,7 +253,11 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const reason = error instanceof Error ? error.message : String(error)
       for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', reason)
     }
-    await suggestTitles(sources.filter(source => get(source.id).state === 'ready'))
+    const readySources = sources.filter(source => get(source.id).state === 'ready')
+    for (const source of readySources) if (source.type === 'pdf') {
+      try { await fillFromPdfMetadata(source.id) } catch { /* PDF metadata never blocks a Ready Source. */ }
+    }
+    await suggestTitles(readySources)
   }
   function link(notebookId: string, sourceId: string): void {
     if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)
@@ -246,6 +300,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
           }
           const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, aiTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
           database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, notebook_only, file_size, modified_time) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created, notebookOnly ? 1 : 0, stats.size, stats.mtimeMs)
+          bibliography.details(source.id, source.type === 'pdf' ? '' : 'other')
           link(notebookId, source.id)
           emitStateChange(source)
           pending.push(source)
@@ -283,8 +338,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       if (term) {
         filters.push(`(lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\'
           OR EXISTS (SELECT 1 FROM source_tags st JOIN tags t ON t.id = st.tag_id WHERE st.source_id = sources.id
-            AND (lower(t.name) LIKE lower(?) ESCAPE '\\' OR lower(t.name) LIKE lower(?) ESCAPE '\\')))`)
-        parameters.push(`${term}%`, `% ${term}%`, `${term}%`, `% ${term}%`)
+            AND (lower(t.name) LIKE lower(?) ESCAPE '\\' OR lower(t.name) LIKE lower(?) ESCAPE '\\'))
+          OR EXISTS (SELECT 1 FROM source_details sd WHERE sd.source_id = sources.id AND lower(sd.data) LIKE lower(?) ESCAPE '\\'))`)
+        parameters.push(`${term}%`, `% ${term}%`, `${term}%`, `% ${term}%`, `%${term}%`)
       }
       if (listOptions.tagId) {
         filters.push('EXISTS (SELECT 1 FROM source_tags st WHERE st.source_id = sources.id AND st.tag_id = ?)')
@@ -298,10 +354,14 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         (SELECT COUNT(*) FROM notebook_sources linked JOIN notebooks n ON n.id = linked.notebook_id
           WHERE linked.source_id = sources.id AND n.deleted_at IS NULL) AS notebook_count
         FROM sources WHERE ${filters.join(' AND ')} ORDER BY ${order}`,
-      ...parameters).map(row => ({
-        ...mapSource(row), title: row.display_title as string, notebookCount: Number(row.notebook_count),
+      ...parameters).map(row => {
+        const sourceDetails = bibliography.details(row.id as string)
+        const authorFamilies = sourceDetails.fields.authors.map(author => author.family)
+        const authorsShort = authorFamilies.length === 1 ? authorFamilies[0] : authorFamilies.length === 2 ? `${authorFamilies[0]} and ${authorFamilies[1]}` : authorFamilies.length > 2 ? `${authorFamilies[0]}, ${authorFamilies[1]} et al.` : ''
+        return {
+        ...mapSource(row), title: row.display_title as string, notebookCount: Number(row.notebook_count), authorsShort, year: sourceDetails.fields.year,
         tags: database.all('SELECT tags.name FROM tags JOIN source_tags ON source_tags.tag_id = tags.id WHERE source_tags.source_id = ? ORDER BY lower(tags.name), tags.name', row.id as string).map(tag => tag.name as string),
-      }))
+      }})
     },
     rename(sourceId, title) {
       const source = get(sourceId)
@@ -316,8 +376,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
       return database.all(`${select} WHERE sources.notebook_only = 0 AND NOT EXISTS (
         SELECT 1 FROM notebook_sources linked WHERE linked.notebook_id = ? AND linked.source_id = sources.id
-      ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\')
-      ORDER BY sources.created, sources.id`, notebookId, `${term}%`, `% ${term}%`).map(mapSource)
+      ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM source_details sd WHERE sd.source_id = sources.id AND lower(sd.data) LIKE lower(?) ESCAPE '\\'))
+      ORDER BY sources.created, sources.id`, notebookId, `${term}%`, `% ${term}%`, `%${term}%`).map(mapSource)
     },
     addToNotebook(notebookId, sourceId) {
       link(notebookId, sourceId)
@@ -385,6 +446,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return get(sourceId)
     },
     viewerSource,
+    details,
+    setDetails,
+    fillFromPdfMetadata,
     sourceMediaPath(sourceId) {
       const source = get(sourceId)
       return source.type === 'pdf' ? source.storedPath : null

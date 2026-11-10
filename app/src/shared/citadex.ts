@@ -116,7 +116,21 @@ export interface Source {
 export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
 export interface LibraryListOptions { sort?: 'title' | 'added'; query?: string; inNoNotebook?: boolean; tagId?: string }
-export type LibrarySource = Source & { notebookCount: number; tags: string[] }
+export type BibliographicType = 'article' | 'conference paper' | 'book' | 'chapter' | 'thesis' | 'report' | 'preprint' | 'other'
+export type BibliographicOrigin = 'user' | 'bibtex' | 'pdf' | 'ai'
+export interface BibliographicFields {
+  type: BibliographicType | ''
+  authors: { given: string; family: string }[]
+  year: string; venue: string; volume: string; issue: string; pages: string; doi: string; url: string; citationKey: string
+}
+export type BibliographicField = keyof BibliographicFields
+export type BibliographicDetailsInput = Partial<BibliographicFields>
+export interface BibliographicDetails {
+  fields: BibliographicFields
+  origins: Partial<Record<BibliographicField, BibliographicOrigin>>
+  aiPages: Partial<Record<BibliographicField, 1 | 2>>
+}
+export type LibrarySource = Source & { notebookCount: number; tags: string[]; authorsShort: string; year: string }
 export type TagKind = 'source' | 'notebook'
 export interface Tag { id: string; name: string }
 export interface TagWithUsage extends Tag { usageCount: number }
@@ -201,6 +215,8 @@ export interface Citadex {
     locate(sourceId: string, filePath: string, allowChanged?: boolean): Promise<Source>
     addToLibrary(sourceId: string): Promise<Source>
     viewerSource(sourceId: string): Promise<ViewerSource>
+    details(sourceId: string): Promise<BibliographicDetails>
+    setDetails(sourceId: string, partial: BibliographicDetailsInput): Promise<BibliographicDetails>
     onStateChange(listener: (source: SourceStateChange) => void): () => void
   }
   workspace: {
@@ -298,6 +314,8 @@ export const libraryChannels = {
   locate: 'library:locate',
   addToLibrary: 'library:add-to-library',
   viewerSource: 'library:viewer-source',
+  details: 'library:details',
+  setDetails: 'library:set-details',
   stateChanged: 'library:state-changed',
 } as const
 

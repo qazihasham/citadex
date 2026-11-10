@@ -9,7 +9,7 @@ import type { LibrarySource, SourceStateChange } from '../../shared/citadex'
 const source: LibrarySource = {
   id: 'source-1', sha256: 'hash', originalFilename: 'research.docx', storedPath: 'library/research.docx',
   type: 'docx', missingOnDisk: false, userTitle: null, parserTitle: null, propertyTitle: null,
-  title: 'Research methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', notebookCount: 2, tags: [],
+  title: 'Research methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', notebookCount: 2, tags: [], authorsShort: '', year: '',
 }
 
 beforeEach(() => {
