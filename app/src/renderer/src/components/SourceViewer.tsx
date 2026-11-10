@@ -14,6 +14,7 @@ type SourceViewerProps = {
   title: string
   kind: 'pdf' | 'text' | 'missing'
   onBack: () => void
+  backLabel?: string
   page?: number
   quote?: string
   file?: string
@@ -65,7 +66,7 @@ export function SourceViewer(props: SourceViewerProps) {
   return <section aria-label={props.title} className="@container/source-viewer flex h-full min-h-0 min-w-0 flex-col bg-bg text-ink">
     <header className="sticky top-0 z-sticky flex shrink-0 flex-col border-b border-line bg-surface-1 px-4 source-viewer-wide:flex-row source-viewer-wide:items-center source-viewer-wide:gap-3">
       <div className="flex min-h-14 min-w-0 items-center gap-3 source-viewer-wide:flex-1">
-        <IconButton icon="arrow-left" label="Back to chat" onClick={props.onBack} />
+        <IconButton icon="arrow-left" label={props.backLabel ?? 'Back to chat'} onClick={props.onBack} />
         <h1 className="m-0 min-w-0 flex-1 truncate text-panel-title">{props.title}</h1>
       </div>
       {props.kind === 'pdf' && <div role="toolbar" aria-label="Source viewer" className="flex min-h-14 flex-wrap items-center justify-between gap-2 pb-2 source-viewer-wide:shrink-0 source-viewer-wide:gap-1 source-viewer-wide:pb-0">

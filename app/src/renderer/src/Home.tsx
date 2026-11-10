@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import type { Notebook, Project, ProjectColor, ProjectDeleteChoice } from '../../shared/citadex'
-import { AppBar, AppIcon, Button, CardGrid, ColorPicker, Dialog, EmptyState, IconButton, List, ListRow, Menu, NotebookCard, ProjectCard, SegmentedControl, TextField } from './components'
+import { useEffect, useRef, useState } from 'react'
+import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, ViewerSource } from '../../shared/citadex'
+import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, TextField } from './components'
 
 type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
 type ViewMode = 'grid' | 'list'
@@ -13,6 +13,10 @@ function notebookMeta(notebook: Notebook): string {
 }
 
 export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
+  const [tab, setTab] = useState(() => {
+    try { return localStorage.getItem('home.tab') === 'library' ? 'library' : 'notebooks' }
+    catch { return 'notebooks' }
+  })
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
   const [recentNotebooks, setRecentNotebooks] = useState<Notebook[]>([])
   const [projects, setProjects] = useState<Project[]>([])
@@ -31,6 +35,47 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [movingNotebook, setMovingNotebook] = useState<Notebook | null>(null)
   const [deleteNotebookTarget, setDeleteNotebookTarget] = useState<Notebook | null>(null)
+  const [librarySources, setLibrarySources] = useState<LibrarySource[]>([])
+  const [libraryLoaded, setLibraryLoaded] = useState(false)
+  const [libraryError, setLibraryError] = useState<string>()
+  const [librarySort, setLibrarySort] = useState<LibraryListOptions['sort']>('added')
+  const [inNoNotebook, setInNoNotebook] = useState(false)
+  const [libraryQuery, setLibraryQuery] = useState('')
+  const [debouncedLibraryQuery, setDebouncedLibraryQuery] = useState('')
+  const [openedLibrarySource, setOpenedLibrarySource] = useState<ViewerSource>()
+  const [libraryRevision, setLibraryRevision] = useState(0)
+  const [sourceToRename, setSourceToRename] = useState<LibrarySource>()
+  const [sourceTitle, setSourceTitle] = useState('')
+  const [sourceTitleError, setSourceTitleError] = useState<string>()
+  const [sourceSaveError, setSourceSaveError] = useState<string>()
+  const [savingSourceTitle, setSavingSourceTitle] = useState(false)
+  const libraryGrid = useRef<HTMLDivElement>(null)
+  const libraryViewer = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (openedLibrarySource) libraryViewer.current?.querySelector('button')?.focus()
+    else libraryGrid.current?.focus()
+  }, [openedLibrarySource])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedLibraryQuery(libraryQuery), 150)
+    return () => window.clearTimeout(timer)
+  }, [libraryQuery])
+
+  useEffect(() => {
+    if (tab !== 'library') return
+    let active = true
+    const refresh = () => {
+      void window.citadex.library.listLibrary({ sort: librarySort, query: debouncedLibraryQuery, inNoNotebook }).then(items => {
+        if (active) { setLibrarySources(items); setLibraryLoaded(true); setLibraryError(undefined) }
+      }).catch(() => {
+        if (active) setLibraryError('Could not load your Library. Try again.')
+      })
+    }
+    const unsubscribe = window.citadex.library.onStateChange(refresh)
+    refresh()
+    return () => { active = false; unsubscribe() }
+  }, [tab, librarySort, debouncedLibraryQuery, inNoNotebook, libraryRevision])
 
   useEffect(() => {
     let active = true
@@ -143,6 +188,11 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
     })
   }
 
+  function changeTab(value: string) {
+    setTab(value)
+    try { localStorage.setItem('home.tab', value) } catch { /* Storage may be unavailable. */ }
+  }
+
   function actions(notebook: Notebook) {
     return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
       { label: 'Rename', onSelect: () => startRename(notebook) },
@@ -161,6 +211,29 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
     ]} />
   }
 
+  async function openLibrarySource(id: string) {
+    try { setOpenedLibrarySource(await window.citadex.library.viewerSource(id)) }
+    catch { setLibraryError('Could not open the Source. Try again.') }
+  }
+
+  async function saveSourceTitle() {
+    if (!sourceToRename) return
+    if (!sourceTitle.trim()) { setSourceTitleError('Enter a Source title'); return }
+    setSourceTitleError(undefined)
+    setSourceSaveError(undefined)
+    setSavingSourceTitle(true)
+    try {
+      await window.citadex.library.rename(sourceToRename.id, sourceTitle)
+      setSourceToRename(undefined)
+      setLibraryRevision(value => value + 1)
+    } catch { setSourceSaveError('Could not rename the Source. Try again.') }
+    finally { setSavingSourceTitle(false) }
+  }
+
+  if (openedLibrarySource) return <div ref={libraryViewer} className="fixed inset-0">
+    <SourceViewer title={openedLibrarySource.title} kind={openedLibrarySource.kind} backLabel="Back to Library" onBack={() => setOpenedLibrarySource(undefined)} file={openedLibrarySource.kind === 'pdf' ? openedLibrarySource.url : undefined} blocks={openedLibrarySource.kind === 'text' ? openedLibrarySource.blocks : undefined} missingMessage={openedLibrarySource.kind === 'missing' ? openedLibrarySource.message : undefined} />
+  </div>
+
   return <>
     {selectedProject ? <header className="app-bar">
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -168,8 +241,26 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{selectedProject.name}</h1>
       </div>
       <div className="app-bar-end">{projectActions(selectedProject)}</div>
-    </header> : <AppBar end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
+    </header> : <AppBar tabs={<Tabs label="Home views" value={tab} onChange={changeTab} items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library' }]} />} search={tab === 'library' ? <SearchField label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} /> : undefined} end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
     <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4">
+      {tab === 'library' ? <section className="flex min-w-0 flex-col gap-6" aria-labelledby="library-title">
+        <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
+        <div className="flex flex-wrap items-end gap-4">
+          <Select label="Sort Library" value={librarySort} onChange={event => setLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
+          <Chip selected={inNoNotebook} icon={inNoNotebook ? 'check' : undefined} onClick={() => setInNoNotebook(value => !value)}>In no Notebook</Chip>
+        </div>
+        {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
+        {!libraryLoaded && !libraryError && <p className="m-0 text-meta text-ink-muted">Loading Library</p>}
+        {libraryLoaded && !libraryError && librarySources.length === 0 && (debouncedLibraryQuery.trim() || inNoNotebook
+          ? <EmptyState title="No Sources match." action={<Button onClick={() => { setLibraryQuery(''); setInNoNotebook(false) }}>Clear search</Button>}>{null}</EmptyState>
+          : <EmptyState icon="book" title="Your Library is empty" action={null}>Sources you add to a Notebook appear here.</EmptyState>)}
+        {librarySources.length > 0 && <div ref={libraryGrid} role="grid" aria-label="Library Sources" tabIndex={-1} className="focus-visible:focus-ring">
+          {librarySources.map(item => <LibraryRow key={item.id} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} tags={[]} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actions={[
+            { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
+            { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
+          ]} />)}
+        </div>}
+      </section> : <>
       {!activeProject && <section className="mb-10 flex flex-col gap-6" aria-labelledby="projects-title">
         <div className="flex items-center justify-between gap-4"><h2 id="projects-title" className="cx-text-page-title m-0 min-w-0 flex-1">Projects</h2><Button onClick={() => startProject()}>New project</Button></div>
         {projects.length > 0 && <CardGrid>{projects.map(project => <ProjectCard key={project.id} title={project.name} color={project.color} count={notebooks.filter(item => item.projectId === project.id).length} href={`/projects/${encodeURIComponent(project.id)}`} onOpen={() => setActiveProject(project.id)} menu={projectActions(project)} />)}</CardGrid>}
@@ -200,7 +291,15 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
           {visibleNotebooks.map((notebook) => <ListRow key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} leading={<AppIcon icon="notebook" color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} size="md" />} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} trailing={actions(notebook)} />)}
         </List>}
       </section>
+      </>}
     </main>
+    {sourceToRename && <Dialog open title="Rename Source" onClose={savingSourceTitle ? undefined : () => setSourceToRename(undefined)} footer={<>
+      <Button variant="ghost" disabled={savingSourceTitle} onClick={() => setSourceToRename(undefined)}>Cancel</Button>
+      <Button variant="primary" loading={savingSourceTitle} onClick={() => void saveSourceTitle()}>Save source title</Button>
+    </>}>
+      <TextField data-autofocus label="Source title" disabled={savingSourceTitle} error={sourceTitleError} value={sourceTitle} onChange={event => setSourceTitle(event.currentTarget.value)} />
+      {sourceSaveError && <p role="alert" className="m-0 text-meta text-danger">{sourceSaveError}</p>}
+    </Dialog>}
     {editing && <Dialog open title={editing === 'new' ? 'New notebook' : 'Rename notebook'} onClose={saving ? undefined : () => setEditing(null)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNotebook()}>{editing === 'new' ? 'Create notebook' : 'Save notebook'}</Button>
