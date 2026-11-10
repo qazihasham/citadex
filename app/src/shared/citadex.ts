@@ -105,6 +105,8 @@ export interface Source {
 }
 export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
+export interface LibraryListOptions { sort?: 'title' | 'added'; query?: string; inNoNotebook?: boolean }
+export type LibrarySource = Source & { notebookCount: number }
 
 export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
 export interface Project { id: string; name: string; color: ProjectColor; created: string }
@@ -160,6 +162,7 @@ export interface Citadex {
     browseFolder(): Promise<string[]>
     getPathForFile(file: File): string
     listNotebookSources(notebookId: string): Promise<Source[]>
+    listLibrary(options: LibraryListOptions): Promise<LibrarySource[]>
     rename(sourceId: string, title: string): Promise<Source>
     searchLibrary(notebookId: string, query: string): Promise<Source[]>
     addToNotebook(notebookId: string, sourceId: string): Promise<Source>
@@ -239,6 +242,7 @@ export const libraryChannels = {
   browseFiles: 'library:browse-files',
   browseFolder: 'library:browse-folder',
   listNotebookSources: 'library:list-notebook-sources',
+  listLibrary: 'library:list-library',
   rename: 'library:rename',
   searchLibrary: 'library:search-library',
   addToNotebook: 'library:add-to-notebook',

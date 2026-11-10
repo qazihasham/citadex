@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'nod
 import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
-import type { SourceStateChange } from '../shared/citadex'
+import type { LibraryListOptions, LibrarySource, SourceStateChange } from '../shared/citadex'
 import type { Retriever } from './retrieval'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatResponse, LlamaServer } from './llama-server'
@@ -25,6 +25,7 @@ export interface Library {
   import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   intake(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   listNotebookSources(notebookId: string): Source[]
+  listLibrary(options: LibraryListOptions): LibrarySource[]
   rename(sourceId: string, title: string): Source
   searchLibrary(notebookId: string, query: string): Source[]
   addToNotebook(notebookId: string, sourceId: string): Source
@@ -273,6 +274,25 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     },
     listNotebookSources(notebookId) {
       return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource).map(checkDisk)
+    },
+    listLibrary(listOptions) {
+      const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
+      const filters = ['sources.notebook_only = 0']
+      const parameters: (string | number | null)[] = []
+      const term = listOptions.query?.trim().replace(/[\\%_]/g, character => `\\${character}`) ?? ''
+      if (term) {
+        filters.push(`(lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\')`)
+        parameters.push(`${term}%`, `% ${term}%`)
+      }
+      if (listOptions.inNoNotebook) filters.push('NOT EXISTS (SELECT 1 FROM notebook_sources linked JOIN notebooks n ON n.id = linked.notebook_id WHERE linked.source_id = sources.id AND n.deleted_at IS NULL)')
+      const order = listOptions.sort === 'title'
+        ? 'lower(display_title) ASC, sources.id ASC'
+        : 'sources.created DESC, sources.id DESC'
+      return database.all(`SELECT sources.*, ${titleExpression} AS display_title,
+        (SELECT COUNT(*) FROM notebook_sources linked JOIN notebooks n ON n.id = linked.notebook_id
+          WHERE linked.source_id = sources.id AND n.deleted_at IS NULL) AS notebook_count
+        FROM sources WHERE ${filters.join(' AND ')} ORDER BY ${order}`,
+      ...parameters).map(row => ({ ...mapSource(row), title: row.display_title as string, notebookCount: Number(row.notebook_count) }))
     },
     rename(sourceId, title) {
       const source = get(sourceId)

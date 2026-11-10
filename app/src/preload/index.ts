@@ -36,6 +36,7 @@ const citadex: Citadex = {
     browseFolder: () => ipcRenderer.invoke(libraryChannels.browseFolder),
     getPathForFile: (file) => webUtils.getPathForFile(file),
     listNotebookSources: (notebookId) => ipcRenderer.invoke(libraryChannels.listNotebookSources, notebookId),
+    listLibrary: (options) => ipcRenderer.invoke(libraryChannels.listLibrary, options),
     rename: (sourceId, title) => ipcRenderer.invoke(libraryChannels.rename, sourceId, title),
     searchLibrary: (notebookId, query) => ipcRenderer.invoke(libraryChannels.searchLibrary, notebookId, query),
     addToNotebook: (notebookId, sourceId) => ipcRenderer.invoke(libraryChannels.addToNotebook, notebookId, sourceId),

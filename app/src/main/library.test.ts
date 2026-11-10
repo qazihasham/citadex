@@ -19,6 +19,45 @@ const directories: string[] = []
 afterEach(() => { vi.restoreAllMocks(); for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
 function temporaryDirectory() { const path = mkdtempSync(join(tmpdir(), 'citadex-library-')); directories.push(path); return path }
 
+test('Library listing returns Library Sources with active Notebook counts, sorting, title search and no-Notebook filtering', () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, (() => { let id = 0; return () => `notebook-${++id}` })())
+    const first = workspace.create('First')
+    const second = workspace.create('Second')
+    const trashed = workspace.create('Trashed')
+    db.run('UPDATE notebooks SET deleted_at = ? WHERE id = ?', '2026-01-01', trashed.id)
+    const insertSource = (id: string, title: string, created: string, notebookOnly = false) => {
+      db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created, notebook_only, user_title) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id, `hash-${id}`, `${id}.pdf`, `${id}.pdf`, 'pdf', title, 'ready', created, notebookOnly ? 1 : 0, null)
+    }
+    insertSource('shared', 'Zebra Study', '2026-01-01')
+    insertSource('alpha', 'alpha Methods', '2026-03-01')
+    insertSource('alone', 'Research Guide', '2026-02-01')
+    insertSource('private', 'Notebook Only', '2026-04-01', true)
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', first.id, 'shared')
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', second.id, 'shared')
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', trashed.id, 'shared')
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', first.id, 'private')
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async () => {} },
+    })
+
+    expect(library.listLibrary({})).toMatchObject([
+      { id: 'alpha', notebookCount: 0 },
+      { id: 'alone', notebookCount: 0 },
+      { id: 'shared', notebookCount: 2 },
+    ])
+    expect(library.listLibrary({ sort: 'title' }).map(source => source.id)).toEqual(['alpha', 'alone', 'shared'])
+    expect(library.listLibrary({ sort: 'added' }).map(source => source.id)).toEqual(['alpha', 'alone', 'shared'])
+    expect(library.listLibrary({ query: 'zebra' }).map(source => source.id)).toEqual(['shared'])
+    expect(library.listLibrary({ query: 'study' }).map(source => source.id)).toEqual(['shared'])
+    expect(library.listLibrary({ inNoNotebook: true }).map(source => source.id)).toEqual(['alpha', 'alone'])
+  } finally { db.close() }
+})
+
 test('Notebook listing hashes only after size or mtime changes and accepts unchanged content', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))

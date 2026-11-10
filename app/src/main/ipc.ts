@@ -1,4 +1,4 @@
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type HostCount, type HostSlot, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type HostCount, type HostSlot, type LibraryListOptions, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
 import type { SetupService } from './setup-service'
 import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
@@ -100,6 +100,14 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
   ipcMain.handle(libraryChannels.listNotebookSources, (_event, notebookId) => {
     if (typeof notebookId !== 'string') throw new TypeError('Notebook id must be a string')
     return library.listNotebookSources(notebookId)
+  })
+  ipcMain.handle(libraryChannels.listLibrary, (_event, rawOptions) => {
+    if (typeof rawOptions !== 'object' || rawOptions === null || Array.isArray(rawOptions)) throw new TypeError('Library listing options must be an object')
+    const options = rawOptions as Record<string, unknown>
+    if (options.sort !== undefined && options.sort !== 'title' && options.sort !== 'added') throw new TypeError('Library sort must be title or added')
+    if (options.query !== undefined && typeof options.query !== 'string') throw new TypeError('Library title query must be a string')
+    if (options.inNoNotebook !== undefined && typeof options.inNoNotebook !== 'boolean') throw new TypeError('In-no-Notebook filter must be a boolean')
+    return library.listLibrary(options as LibraryListOptions)
   })
   ipcMain.handle(libraryChannels.rename, (_event, sourceId, title) => {
     if (typeof sourceId !== 'string' || !sourceId.trim() || typeof title !== 'string') throw new TypeError('Source id and title must be strings')
