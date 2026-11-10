@@ -16,6 +16,15 @@ type PanelProps = {
   scrollable?: boolean
 }
 
+type PanelHeaderProps = { title: ReactNode; headingId: string; actions?: ReactNode; dataArea?: string }
+
+export function PanelHeader({ title, headingId, actions, dataArea }: PanelHeaderProps) {
+  return <div className="panel-header box-border flex h-(--panel-header) shrink-0 items-center justify-between gap-2 border-b border-line" data-area={dataArea}>
+    <h2 className="panel-title m-0 min-w-0" id={headingId}>{title}</h2>
+    {actions && <div className="flex flex-none items-center">{actions}</div>}
+  </div>
+}
+
 export function Panel({ title, side = 'left', width, actions, footer, onCollapse, collapsed, onExpand, rail = [], children, scrollable = true }: PanelProps) {
   const headingId = useId()
   const requestedWidth = width ?? 'var(--panel-w)'
@@ -28,10 +37,7 @@ export function Panel({ title, side = 'left', width, actions, footer, onCollapse
   </nav>
 
   return <section className={`flex h-full min-h-0 w-(--panel-width) min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface-1 max-panel-stack:h-auto max-panel-stack:w-full max-panel-stack:max-w-full ${side === 'right' ? 'ml-auto' : ''}`} aria-labelledby={headingId} style={panelStyle}>
-    <div className="flex min-h-14 items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2">
-      <h2 className="m-0 text-panel-title font-semibold text-ink" id={headingId}>{title}</h2>
-      {(actions || onCollapse) && <div className="flex flex-none items-center">{actions}{onCollapse && <IconButton icon={toggleIcon} label={`Collapse ${title}`} onClick={onCollapse} />}</div>}
-    </div>
+    <PanelHeader title={title} headingId={headingId} actions={(actions || onCollapse) && <>{actions}{onCollapse && <IconButton icon={toggleIcon} label={`Collapse ${title}`} onClick={onCollapse} />}</>} />
     <div className={`flex min-h-0 flex-1 flex-col gap-4 p-4 ${scrollable ? 'panel-scroll overflow-auto' : 'overflow-hidden'}`}>{children}</div>
     {footer && <div className="flex items-center gap-2 border-t border-line px-4 py-3 *:flex-1">{footer}</div>}
   </section>

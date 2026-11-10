@@ -1157,6 +1157,13 @@ test('shows waiting and failure states and retries the failed question', async (
 test('shows the Sources, resizable Chats and Studio panels with the latest Chat open', async () => {
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
 
+  const chatHeader = (await screen.findByRole('region', { name: 'Chat' })).querySelector('[data-area="chat-header"]')
+  expect(chatHeader).not.toBeNull()
+  expect(within(chatHeader as HTMLElement).getByRole('heading', { name: 'Latest Chat' })).toBeDefined()
+  expect(chatHeader?.classList.contains('panel-header')).toBe(true)
+  expect(chatHeader?.classList.contains('border-b')).toBe(true)
+  expect(chatHeader?.classList.contains('border-line')).toBe(true)
+  expect(chatHeader?.querySelector('.panel-title')).not.toBeNull()
   expect(await screen.findAllByRole('heading', { name: 'Sources' })).toHaveLength(1)
   expect(screen.getByRole('heading', { name: 'Chats' })).toBeDefined()
   expect(screen.getAllByRole('heading', { name: 'Studio' })).toHaveLength(1)

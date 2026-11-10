@@ -1,9 +1,23 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { renderWithTooltipProvider as render } from './test-utils'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
-import { Panel, PanelSection } from './Panel'
+import { afterEach, expect, test, vi } from 'vitest'
+import { Panel, PanelHeader, PanelSection } from './Panel'
+import { IconButton } from './IconButton'
+
+afterEach(cleanup)
+
+test('PanelHeader keeps a fixed token height including its hairline with a collapse action', () => {
+  render(<PanelHeader title="Studio" headingId="studio-title" actions={<IconButton icon="panel-right" label="Collapse Studio" />} />)
+  const header = screen.getByRole('heading', { name: 'Studio' }).parentElement!
+  expect(header.classList.contains('h-(--panel-header)')).toBe(true)
+  expect(header.classList.contains('box-border')).toBe(true)
+  expect(header.classList.contains('shrink-0')).toBe(true)
+  expect(header.classList.contains('items-center')).toBe(true)
+  expect(header.classList.contains('border-b')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Collapse Studio' })).toBeDefined()
+})
 
 test('renders a panel with named sections, actions, content and footer', () => {
   render(<Panel title="Sources" side="right" width={320} actions={<button>Refresh</button>} footer={<button>Add source</button>}><PanelSection title="Library">One source</PanelSection><PanelSection title="Notebook">Another source</PanelSection></Panel>)

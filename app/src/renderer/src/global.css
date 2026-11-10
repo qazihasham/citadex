@@ -210,6 +210,19 @@ html body[data-scroll-locked] {
   padding-inline-end: var(--space-1);
 }
 
+.panel-header {
+  padding-inline: var(--space-4) var(--space-2);
+}
+
+.panel-title {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--type-panel-title-size);
+  font-weight: var(--type-panel-title-weight);
+  letter-spacing: var(--type-panel-title-tracking);
+  line-height: var(--type-panel-title-leading);
+}
+
 .panel-section-scroll {
   margin-inline: calc(var(--space-3) * -1);
   padding-inline: var(--space-3) var(--space-1);

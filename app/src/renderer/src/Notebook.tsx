@@ -9,7 +9,7 @@ import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useDuplicateCompare } from './useDuplicateCompare'
-import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -579,11 +579,10 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   }
 
   const conversation = (
-      <section className={`flex h-full min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg ${openedSource ? 'p-0' : 'p-4'} min-panel-stack:min-h-0`} aria-label={openedSource ? 'Source viewer' : 'Chat'}>
+      <section className="flex h-full min-h-72 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg min-panel-stack:min-h-0" aria-label={openedSource ? 'Source viewer' : 'Chat'}>
         {openedSource && viewerData ? <SourceViewer title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : <>
-        <div className="mx-auto flex w-full max-w-measure shrink-0 items-center gap-2">
-          <h2 className="m-0 min-w-0 flex-1 text-panel-title font-semibold text-ink"><TruncatedText className="block min-w-0" text={chat?.title ?? 'Chat'} /></h2>
-        </div>
+        <PanelHeader headingId="chat-header-title" dataArea="chat-header" title={<TruncatedText className="block min-w-0" text={chat?.title ?? 'Chat'} />} />
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div ref={chatLog} role="log" aria-label="Chat messages" className="min-h-0 flex-1 overflow-y-auto">
           <div className={`mx-auto flex min-h-full w-full max-w-measure flex-col gap-4 ${messages.length || pendingAnswer ? '' : 'justify-center'}`}>
             {messages.map(message => message.role === 'user'
@@ -604,6 +603,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
           <fieldset disabled={Boolean(pendingAnswer && pendingAnswer.state !== 'failed')} className="m-0 min-w-0 border-0 p-0">
             <Composer placeholder="Ask a question about your Sources" meta={`${selectedSources.length} ${selectedSources.length === 1 ? 'source' : 'sources'}`} onSend={(text) => { void sendQuestion(text) }} onSettings={false} />
           </fieldset>
+        </div>
         </div>
         </>}
       </section>
