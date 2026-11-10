@@ -26,6 +26,7 @@ const slotDefaultRoleIds = ['lead', 'curious-co-host', 'skeptic', 'practitioner'
 
 interface VoiceCatalogueEntry {
   id: string
+  name: string
   reference: string
   referenceText: string
 }
@@ -33,13 +34,14 @@ interface VoiceCatalogueEntry {
 export interface VoiceReference {
   path: string
   text: string
+  name: string
 }
 
 export function getVoiceReference(voicesDirectory: string, id: string): VoiceReference {
   const catalogue = JSON.parse(readFileSync(join(voicesDirectory, 'catalogue.json'), 'utf8')) as { voices: VoiceCatalogueEntry[] }
   const voice = catalogue.voices.find((entry) => entry.id === id)
   if (!voice) throw new Error('Voice not found')
-  return { path: resolve(voicesDirectory, voice.reference), text: voice.referenceText }
+  return { path: resolve(voicesDirectory, voice.reference), text: voice.referenceText, name: voice.name }
 }
 
 export function createLineUp(

@@ -1,3 +1,4 @@
+import { posix } from 'node:path'
 import manifest from '../../resources/models.json' with { type: 'json' }
 
 export const modelManifest = manifest as Array<{ path: string; bytes: number }>
@@ -73,4 +74,9 @@ export const defaultLlamaPaths = {
   chatModelPath: defaultModelPath('Qwen3.5-9B-Q5_K_M.gguf'),
   mmprojPath: defaultModelPath('mmproj-F16.gguf'),
   embeddingModelPath: defaultModelPath('embeddinggemma-2-Q8_0.gguf'),
+}
+
+export const defaultHiggsPaths = {
+  executablePath: defaultSetupExecutables.audioCli,
+  modelPath: posix.dirname(defaultModelPath('higgs-audio-v3-tts-4b-q8_0.gguf')),
 }

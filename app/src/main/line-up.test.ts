@@ -36,7 +36,7 @@ test('getVoiceReference returns the local reference clip path and transcript wit
     { id: 'david', name: 'David', description: 'Real and laid back', reference: 'david/reference.wav', preview: 'david/preview.wav', referenceText: 'Reference transcript.' },
   ] }))
   expect(lineUp.listVoices()).toEqual([{ id: 'david', name: 'David', description: 'Real and laid back', previewUrl: 'citadex-media://voices/david/preview.wav' }])
-  expect(getVoiceReference(directory, 'david')).toEqual({ path: join(directory, 'david/reference.wav'), text: 'Reference transcript.' })
+  expect(getVoiceReference(directory, 'david')).toEqual({ path: join(directory, 'david/reference.wav'), text: 'Reference transcript.', name: 'David' })
   expect(() => getVoiceReference(directory, 'missing')).toThrow('Voice not found')
 })
 

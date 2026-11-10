@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectSetupChecks, modelManifest, type SetupPaths, type SetupProbes } from './setup'
+import { collectSetupChecks, defaultHiggsPaths, modelManifest, type SetupPaths, type SetupProbes } from './setup'
 
 const paths: SetupPaths = { storageRoot: 'D:/Citadex', appDataRoot: 'C:/Citadex', modelsRoot: 'C:/Citadex/models', doclingProject: 'D:/Citadex/spikes/parse' }
 const passing: SetupProbes = {
@@ -8,6 +8,16 @@ const passing: SetupProbes = {
   fileSize: async path => modelManifest.find(model => path.endsWith(model.path))?.bytes ?? null,
   selfTest: async () => ({ passed: true, detail: 'Ready' }),
 }
+
+test('setup uses the Higgs Q8_0 manifest entry and its folder for podcast voicing', () => {
+  expect(modelManifest.filter(model => model.path.startsWith('audio/'))).toEqual([
+    { path: 'audio/Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf', bytes: 5095359136 },
+  ])
+  expect(defaultHiggsPaths).toEqual({
+    executablePath: 'C:/Citadex/runtimes/audio.cpp/v0.9.4/audiocpp_cli.exe',
+    modelPath: 'C:/Citadex/models/audio/Higgs-Audio-v3-TTS-4B-GGUF',
+  })
+})
 
 test('setup checks pass with sufficient GPU, disk space, model files, and engines', async () => {
   const checks = await collectSetupChecks(paths, passing)
