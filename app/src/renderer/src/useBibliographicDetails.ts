@@ -6,6 +6,7 @@ export function useBibliographicDetails(onError: (message: string) => void, onSa
   const [editing, setEditing] = useState<{ sourceId: string; details: BibliographicDetails; initial: BibDetails; value: BibDetails }>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
+  const [citationKeyError, setCitationKeyError] = useState<string>()
   const afterMenuClose = useRef<(() => void) | undefined>(undefined)
 
   async function open(sourceId: string, trigger?: HTMLButtonElement) {
@@ -18,6 +19,7 @@ export function useBibliographicDetails(onError: (message: string) => void, onSa
       const value: BibDetails = { ...details.fields, type: details.fields.type || 'other' }
       setEditing({ sourceId, details, initial: value, value })
       setError(undefined)
+      setCitationKeyError(undefined)
     } catch { onError('Could not load Bibliographic details. Try again.') }
   }
 
@@ -29,11 +31,16 @@ export function useBibliographicDetails(onError: (message: string) => void, onSa
       JSON.stringify(value) !== JSON.stringify(editing.initial[field as keyof BibDetails])))
     setSaving(true)
     setError(undefined)
+    setCitationKeyError(undefined)
     try {
       await window.citadex.library.setDetails(editing.sourceId, partial)
       setEditing(undefined)
       onSaved?.()
-    } catch { setError('Could not save Bibliographic details. Try again.') }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : ''
+      if (message.startsWith('Citation key')) setCitationKeyError(message)
+      else setError('Could not save Bibliographic details. Try again.')
+    }
     finally { setSaving(false) }
   }
 
@@ -46,7 +53,7 @@ export function useBibliographicDetails(onError: (message: string) => void, onSa
       afterMenuClose.current = undefined
     },
     fields: editing ? {
-      value: editing.value, origins: editing.details.origins, aiPage: editing.details.aiPages,
+      value: editing.value, origins: editing.details.origins, aiPage: editing.details.aiPages, citationKeyError,
       onChange: (value: BibDetails) => setEditing({ ...editing, value }),
     } : undefined,
   }

@@ -598,6 +598,17 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </Panel></div>
   )
 
+  async function exportBibtex() {
+    try {
+      const result = await window.citadex.library.exportBibtex({ notebookId: notebook.id })
+      if (!result) return
+      const fileName = result.path.split(/[\\/]/).at(-1) ?? result.path
+      showToast({ message: `Exported ${result.count} ${result.count === 1 ? 'Source' : 'Sources'} to ${fileName}` })
+    } catch {
+      showToast({ message: 'Could not export BibTeX. Try again.', tone: 'danger' })
+    }
+  }
+
   return <div className="flex min-h-screen min-w-0 flex-col min-panel-stack:h-screen min-panel-stack:min-h-0 min-panel-stack:overflow-hidden">
     <header className="app-bar shrink-0">
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -609,6 +620,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </div>
       <div className="app-bar-end">
         <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(notebook.id, node); else notebookTags.triggers.current.delete(notebook.id) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
+          { label: 'Export BibTeX', onSelect: () => void exportBibtex() },
           { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },
           { label: 'Tags…', onSelect: () => void notebookTags.open(notebook.id) },
           { type: 'separator' },

@@ -7,7 +7,7 @@ import { useNotebookTransfer } from './useNotebookTransfer'
 import { useLibraryBulkTags } from './useLibraryBulkTags'
 import { SelectionBar } from './components'
 import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
-import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider } from './components'
+import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider, useToast } from './components'
 
 type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
 type ViewMode = 'grid' | 'list'
@@ -20,6 +20,7 @@ function notebookMeta(notebook: Notebook): string {
 }
 
 function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
+  const { showToast } = useToast()
   const [tab, setTab] = useState(() => {
     try { return localStorage.getItem('home.tab') === 'library' ? 'library' : 'notebooks' }
     catch { return 'notebooks' }
@@ -287,6 +288,17 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     setTagId(undefined)
   }
 
+  async function exportBibtex(selection: { sourceIds: string[] } | { all: true }) {
+    try {
+      const result = await window.citadex.library.exportBibtex(selection)
+      if (!result) return
+      const fileName = result.path.split(/[\\/]/).at(-1) ?? result.path
+      showToast({ message: `Exported ${result.count} ${result.count === 1 ? 'Source' : 'Sources'} to ${fileName}` })
+    } catch {
+      showToast({ message: 'Could not export BibTeX. Try again.', tone: 'danger' })
+    }
+  }
+
   function actions(notebook: Notebook, slot = 'all') {
     const triggerKey = `${slot}:${notebook.id}`
     return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(triggerKey, node); else notebookTags.triggers.current.delete(triggerKey) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
@@ -345,8 +357,9 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
         <div className="flex flex-wrap items-end gap-4">
           <Select label="Sort Library" value={librarySort} onChange={event => changeLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
+          <Menu label="Library options" triggerIcon="more" triggerLabel="Library options" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }]} />
         </div>
-        {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook\u2026', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook\u2026', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }, { label: 'Export BibTeX', onClick: () => void exportBibtex({ sourceIds: checkedSources }) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Chip selected={!tagId} onClick={() => changeLibraryTag(undefined)}>All</Chip>
           {filterTags.map(tag => <Chip key={tag.id} selected={tagId === tag.id} onClick={() => changeLibraryTag(tag.id)}>{tag.name}</Chip>)}
           <Chip selected={inNoNotebook} onClick={toggleInNoNotebook}>In no Notebook</Chip>

@@ -28,10 +28,11 @@ export type DetailsFieldsProps = {
   value: BibDetails
   origins?: Partial<Record<keyof BibDetails, DetailsOrigin>>
   aiPage?: Partial<Record<keyof BibDetails, 1 | 2>>
+  citationKeyError?: string
   onChange: (next: BibDetails) => void
 }
 
-export function DetailsFields({ value, origins = {}, aiPage = {}, onChange }: DetailsFieldsProps) {
+export function DetailsFields({ value, origins = {}, aiPage = {}, citationKeyError, onChange }: DetailsFieldsProps) {
   const id = useId()
   const [edited, setEdited] = useState<Partial<Record<keyof BibDetails, boolean>>>({})
   const [authorKeys, setAuthorKeys] = useState(() => value.authors.map((_, index) => index))
@@ -70,7 +71,7 @@ export function DetailsFields({ value, origins = {}, aiPage = {}, onChange }: De
   const originId = (field: keyof BibDetails) => originText(field) ? `${id}-${field}-origin` : undefined
   const originLine = (field: keyof BibDetails) => originText(field) && <p id={originId(field)} className="m-0 text-caption text-ink-subtle">{originText(field)}</p>
   const textField = (field: Exclude<keyof BibDetails, 'type' | 'authors'>, label: string, hint?: string) => <div className="flex min-w-0 flex-col gap-1">
-    <TextField label={label} value={value[field]} onChange={event => change(field, event.target.value)} aria-describedby={originId(field)} hint={hint} />
+    <TextField label={label} value={value[field]} onChange={event => change(field, event.target.value)} aria-describedby={originId(field)} hint={hint} error={field === 'citationKey' ? citationKeyError : undefined} />
     {originLine(field)}
   </div>
 

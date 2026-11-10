@@ -51,6 +51,17 @@ test('edits Notebook tags from the page header with keyboard focus returning to 
   expect(header.getByText('Research', { selector: 'span[title]' })).toBeDefined()
   expect(window.citadex.tags.notebookTags).toHaveBeenCalledWith(notebook.id)
 })
+
+test('Notebook menu exports BibTeX and confirms the exported file', async () => {
+  const user = userEvent.setup()
+  const exportBibtex = vi.fn(async () => ({ path: 'D:/Exports/research.bib', count: 3 }))
+  Object.assign(window.citadex.library, { exportBibtex })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Options for Research' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Export BibTeX' }))
+  expect(exportBibtex).toHaveBeenCalledExactlyOnceWith({ notebookId: notebook.id })
+  expect(await screen.findByText('Exported 3 Sources to research.bib')).toBeDefined()
+})
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
 let stackMedia: EventTarget & { matches: boolean; media: string }
 let expandedMedia: EventTarget & { matches: boolean; media: string }

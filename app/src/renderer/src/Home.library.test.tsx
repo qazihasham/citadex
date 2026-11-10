@@ -290,6 +290,48 @@ test('Library lists Sources with usage and added dates, with selection tickboxes
   expect(window.citadex.library.listLibrary).toHaveBeenCalledWith({ sort: 'added', query: '', inNoNotebook: false })
 })
 
+test('Library exports selected Sources and the whole Library, and stays quiet when export is cancelled', async () => {
+  const user = userEvent.setup()
+  const exportBibtex = vi.fn()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ path: 'C:\\Exports\\selected.bib', count: 1 })
+    .mockResolvedValueOnce({ path: 'C:\\Exports\\citadex.bib', count: 1 })
+  Object.assign(window.citadex.library, { exportBibtex })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await user.click(await screen.findByRole('checkbox', { name: `Select ${source.title}` }))
+  await user.click(screen.getByRole('button', { name: 'More selection actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Export BibTeX' }))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(exportBibtex).toHaveBeenLastCalledWith({ sourceIds: [source.id] })
+  await user.click(screen.getByRole('button', { name: 'More selection actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Export BibTeX' }))
+  expect(exportBibtex).toHaveBeenLastCalledWith({ sourceIds: [source.id] })
+  expect(await screen.findByText('Exported 1 Source to selected.bib')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.click(screen.getByRole('button', { name: 'Library options' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Export whole Library as BibTeX' }))
+  expect(exportBibtex).toHaveBeenLastCalledWith({ all: true })
+  expect(await screen.findByText('Exported 1 Source to citadex.bib')).toBeDefined()
+})
+
+test('Citation key clash is shown inline and leaves Bibliographic details open', async () => {
+  const user = userEvent.setup()
+  const details: BibliographicDetails = { fields: { type: 'article', authors: [], year: '', venue: '', volume: '', issue: '', pages: '', doi: '', url: '', citationKey: 'used-key' }, origins: {}, aiPages: {} }
+  Object.assign(window.citadex.library, {
+    details: vi.fn(async () => details),
+    setDetails: vi.fn(async () => { throw new Error('Citation key “used-key” is already used by another Source.') }),
+  })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await user.click(await screen.findByRole('button', { name: `Options for ${source.title}` }))
+  await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  await user.click(dialog.getByRole('button', { name: 'Save details' }))
+  expect(await dialog.findByText('Citation key “used-key” is already used by another Source.')).toBeDefined()
+  expect(screen.getByRole('dialog', { name: 'Bibliographic details' })).toBeDefined()
+})
+
 test('Library rows show the shortened authors and year provided by listLibrary', async () => {
   vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([{ ...source, authorsShort: 'Ng, Patel et al.', year: '2024' }])
   showHome()
