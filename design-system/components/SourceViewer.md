@@ -9,6 +9,7 @@ Shows one Source in the Notebook's centre view, opened at a page with a passage 
 - Quote matching ignores differences in whitespace and line-break hyphens (pdfium writes U+FFFE at every line-break hyphen; see `fixtures/golden/README.md`). The match is found in the page's text, then mapped back to what's on screen.
 - If the quote can't be found on that page, the viewer still opens at the page and shows an Alert above it: "Couldn't mark the passage on this page. The citation's quote is shown below." with the quote, so people can still check it.
 - Header: Back (`arrow-left`, "Back to chat"), the title (one line, ellipsis), then the page control for PDFs ("Page 5 of 18" with `chevron-up` and `chevron-down` IconButtons) and zoom as a [ZoomField](ZoomField.md) (zoom-out, the fixed-width editable percentage with its presets Menu, zoom-in).
+- PDFs get two Tabs under the header: "Pages" (the default, the page view above) and "Figures" (the Source's [FigureGrid](FigureGrid.md)). Clicking a figure switches to Pages and scrolls to its page. Text views (DOCX, PPTX, XLSX, Notes) have no tabs.
 - Opens at fit width. 100% is the page at its real size (1 PDF point = 96/72 CSS px, as browsers' PDF viewers do); fit width shows the percentage it works out to. Typed zoom 25–400%; presets and steps: Fit width, 50, 75, 100, 125, 150, 200, 300%.
 
 ## Reference

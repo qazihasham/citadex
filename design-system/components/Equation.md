@@ -7,6 +7,12 @@ LaTeX shown as typeset maths, wherever the app shows Source text: the Source vie
 - **Inline:** sits on the text baseline, at the surrounding text size.
 - **Block:** centred on its own line. When it's wider than the column, it scrolls sideways; it never shrinks.
 - **Errors:** if KaTeX can't parse the LaTeX, the raw LaTeX shows in mono with the Tooltip "Couldn't render this equation". There is never an error box.
+- **MathText:** a companion for plain Source text that may hold maths (text-view blocks, cited quotes in hover cards). It takes `text` and typesets:
+  * `$$…$$` as block;
+  * `$…$` and `\(…\)` as inline;
+  * an enrichment equation passage's first line ("Equation (page N): <latex>") as block, with the label kept as plain text.
+
+  Everything else stays plain text, and a single `$` (prices) is left alone. It uses Equation for each piece, so errors fall back the same way.
 - **Accessibility:** KaTeX's MathML output is kept for screen readers (`output: 'htmlAndMathml'`).
 
 ## Reference
