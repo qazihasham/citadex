@@ -5,7 +5,7 @@ status: Todo
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
-blocked_by: [CIT-69, CIT-91, CIT-132]
+blocked_by: [CIT-69, CIT-91, CIT-132, CIT-133]
 blocks: [CIT-101, CIT-107]
 related: []
 duplicate_of: null
@@ -45,7 +45,7 @@ The owner can delete a Source from the Library knowingly, restore it from Trash,
   * A Checkbox "Don't ask again", which sets the setting to false.
   * Buttons: "Move to Trash" (ghost; it calls `deleteFromLibrary`) and "Keep in Library" (primary).
 * **Settings:** under Settings › Tags (or a new "Library" section after it), a Switch "Ask about Sources left in no Notebook" bound to the setting.
-  * The design system has Switch (`design-system/components/Switch.md`). If the app doesn't have it built yet, build it from the spec first (reference `.cx-switch` in `reference/citadex.css.md`). Say so in the summary.
+  * Use **Switch** (CIT-133, `design-system/components/Switch.md`).
 
 ## Acceptance criteria
 

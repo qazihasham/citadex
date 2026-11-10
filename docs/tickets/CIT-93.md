@@ -1,7 +1,7 @@
 ---
 id: CIT-93
 title: "M1.5 · Notes: Add note, the editor, autosave, side by side with the Chat"
-status: Todo
+status: In Progress
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-99]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:33:11Z
-started: null
+started: 2026-11-10T02:08:34Z
 completed: null
 canceled: null
-updated: 2026-11-10T00:05:57Z
+updated: 2026-11-10T02:08:34Z
 ---
 
 # M1.5 · Notes: Add note, the editor, autosave, side by side with the Chat
