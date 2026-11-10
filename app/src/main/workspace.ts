@@ -1,5 +1,5 @@
 import type { AppDatabase } from './database'
-import type { Chat, Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
+import type { Chat, Note, Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
 
 const projectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
 
@@ -17,6 +17,24 @@ function mapNotebook(row: Record<string, unknown>): Notebook {
 
 function mapChat(row: Record<string, unknown>): Chat {
   return { id: row.id as string, notebookId: row.notebook_id as string, title: row.title as string, created: row.created as string, lastActivity: row.last_activity as string }
+}
+
+function noteTitle(row: Record<string, unknown>): string {
+  if (typeof row.title === 'string' && row.title.length > 0) return row.title
+  const heading = (row.markdown as string).match(/^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/m)?.[1]?.trim()
+  return heading || 'Untitled note'
+}
+
+function mapNote(row: Record<string, unknown>): Note {
+  return {
+    id: row.id as string,
+    notebookId: row.notebook_id as string,
+    title: noteTitle(row),
+    customTitle: typeof row.title === 'string' && row.title.length > 0,
+    markdown: row.markdown as string,
+    created: row.created as string,
+    updated: row.updated as string,
+  }
 }
 
 export function createWorkspace(
@@ -129,11 +147,13 @@ export function createWorkspace(
     trash(): TrashItem[] {
       const rows = database.all(`SELECT id, 'Notebook' AS kind, title, deleted_at, NULL AS parent_notebook_id FROM notebooks WHERE deleted_at IS NOT NULL
         UNION ALL SELECT id, 'Chat' AS kind, title, deleted_at, notebook_id AS parent_notebook_id FROM chats WHERE deleted_at IS NOT NULL
+        UNION ALL SELECT id, 'Note' AS kind, CASE WHEN title IS NOT NULL AND title != '' THEN title ELSE markdown END AS title, deleted_at, notebook_id AS parent_notebook_id FROM notes WHERE deleted_at IS NOT NULL
         UNION ALL SELECT id, kind, title, deleted_at, parent_notebook_id FROM trash_items
         ORDER BY deleted_at DESC, id`)
       return rows.map(row => {
         const deletedAt = row.deleted_at as string
-        return { id: row.id as string, kind: row.kind as string, title: row.title as string, deletedAt, expiresAt: new Date(new Date(deletedAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(), parentNotebookId: row.parent_notebook_id as string | null }
+        const title = row.kind === 'Note' ? noteTitle(database.get('SELECT title, markdown FROM notes WHERE id = ?', row.id as string)!) : row.title as string
+        return { id: row.id as string, kind: row.kind as string, title, deletedAt, expiresAt: new Date(new Date(deletedAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(), parentNotebookId: row.parent_notebook_id as string | null }
       })
     },
     restoreTrashItem(id: string): Notebook {
@@ -145,6 +165,13 @@ export function createWorkspace(
       if (chat) {
         const parentNotebookId = chat.notebook_id as string
         database.run('UPDATE chats SET deleted_at = NULL WHERE id = ?', id)
+        if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', parentNotebookId)) database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', parentNotebookId)
+        return get(parentNotebookId)
+      }
+      const note = database.get('SELECT notebook_id FROM notes WHERE id = ? AND deleted_at IS NOT NULL', id)
+      if (note) {
+        const parentNotebookId = note.notebook_id as string
+        database.run('UPDATE notes SET deleted_at = NULL WHERE id = ?', id)
         if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', parentNotebookId)) database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', parentNotebookId)
         return get(parentNotebookId)
       }
@@ -175,6 +202,10 @@ export function createWorkspace(
         database.run('DELETE FROM chats WHERE id = ?', id)
         return
       }
+      if (database.get('SELECT id FROM notes WHERE id = ? AND deleted_at IS NOT NULL', id)) {
+        database.run('DELETE FROM notes WHERE id = ?', id)
+        return
+      }
       const trashedSource = database.get("SELECT id FROM trash_items WHERE id = ? AND kind = 'Source'", id)
       if (!database.get('SELECT id FROM trash_items WHERE id = ?', id)) throw new Error('Trash item not found')
       database.run('DELETE FROM trash_items WHERE id = ?', id)
@@ -184,6 +215,7 @@ export function createWorkspace(
       database.transaction(() => {
         database.run('DELETE FROM notebooks WHERE deleted_at IS NOT NULL')
         database.run('DELETE FROM chats WHERE deleted_at IS NOT NULL')
+        database.run('DELETE FROM notes WHERE deleted_at IS NOT NULL')
         const trashedSources = database.all("SELECT id FROM trash_items WHERE kind = 'Source'").map(row => row.id as string)
         database.run('DELETE FROM trash_items')
         for (const sourceId of trashedSources) deleteNotebookOnlySource(sourceId)
@@ -194,12 +226,14 @@ export function createWorkspace(
       const cutoff = new Date(now().getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()
       const count = (database.get('SELECT COUNT(*) AS count FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
         + (database.get('SELECT COUNT(*) AS count FROM chats WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
+        + (database.get('SELECT COUNT(*) AS count FROM notes WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
         + (database.get('SELECT COUNT(*) AS count FROM trash_items WHERE deleted_at <= ?', cutoff)?.count as number ?? 0)
       database.transaction(() => {
         const expiredNotebooks = database.all('SELECT id FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff).map(row => row.id as string)
         for (const notebookId of expiredNotebooks) database.run('DELETE FROM trash_items WHERE parent_notebook_id = ?', notebookId)
         database.run('DELETE FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)
         database.run('DELETE FROM chats WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)
+        database.run('DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)
         const trashedSources = database.all("SELECT id FROM trash_items WHERE kind = 'Source' AND deleted_at <= ?", cutoff).map(row => row.id as string)
         database.run('DELETE FROM trash_items WHERE deleted_at <= ?', cutoff)
         for (const sourceId of trashedSources) deleteNotebookOnlySource(sourceId)
@@ -253,6 +287,42 @@ export function createWorkspace(
       const row = database.get('SELECT notebook_id FROM chats WHERE id = ? AND deleted_at IS NULL', id)
       if (!row) throw new Error('Chat not found')
       database.run('UPDATE chats SET deleted_at = ? WHERE id = ?', now().toISOString(), id)
+    },
+    listNotes(notebookId: string): Note[] {
+      return database.all('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE notebook_id = ? AND deleted_at IS NULL ORDER BY updated DESC, created DESC, rowid DESC', notebookId).map(mapNote)
+    },
+    createNote(notebookId: string): Note {
+      if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', notebookId)) throw new Error('Notebook not found')
+      const timestamp = now().toISOString()
+      const id = createId()
+      database.run("INSERT INTO notes (id, notebook_id, title, markdown, created, updated) VALUES (?, ?, NULL, '', ?, ?)", id, notebookId, timestamp, timestamp)
+      recordActivity(notebookId)
+      return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', id)!)
+    },
+    getNote(id: string): Note | null {
+      const row = database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', id)
+      return row ? mapNote(row) : null
+    },
+    saveNote(id: string, markdown: string): Note {
+      const row = database.get('SELECT notebook_id FROM notes WHERE id = ? AND deleted_at IS NULL', id)
+      if (!row) throw new Error('Note not found')
+      const timestamp = now().toISOString()
+      database.run('UPDATE notes SET markdown = ?, updated = ? WHERE id = ?', markdown, timestamp, id)
+      recordActivity(row.notebook_id as string)
+      return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', id)!)
+    },
+    renameNote(id: string, title: string): Note {
+      const row = database.get('SELECT notebook_id FROM notes WHERE id = ? AND deleted_at IS NULL', id)
+      if (!row) throw new Error('Note not found')
+      const normalized = title.trim()
+      const timestamp = now().toISOString()
+      database.run('UPDATE notes SET title = ?, updated = ? WHERE id = ?', normalized || null, timestamp, id)
+      recordActivity(row.notebook_id as string)
+      return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', id)!)
+    },
+    deleteNote(id: string): void {
+      if (!database.get('SELECT notebook_id FROM notes WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Note not found')
+      database.run('UPDATE notes SET deleted_at = ? WHERE id = ?', now().toISOString(), id)
     },
     chatSourceSelection(chatId: string): string[] {
       if (!database.get('SELECT id FROM chats WHERE id = ?', chatId)) throw new Error('Chat not found')

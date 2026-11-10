@@ -270,3 +270,53 @@ test('deleting a Chat sends it to Trash and restoring it restores its trashed No
   expect(workspace.list()).toEqual([notebook])
   expect(workspace.listChats(notebook.id)).toEqual([expect.objectContaining({ id: chat.id, title: 'New chat' })])
 })
+
+test('Notes preserve Markdown, follow the title rule, sort by update time and restore from Trash', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `note-${++nextId}`, () => currentTime)
+  const notebook = workspace.create('Research')
+  const note = workspace.createNote(notebook.id)
+  expect(note).toMatchObject({ id: 'note-2', notebookId: notebook.id, title: 'Untitled note', customTitle: false, markdown: '' })
+
+  const markdown = '#  First heading  \n\nText [[cite:abc]] and $x^2$\n'
+  currentTime = new Date('2026-03-19T12:00:00.000Z')
+  expect(workspace.saveNote(note.id, markdown)).toMatchObject({ markdown, title: 'First heading', customTitle: false })
+  expect(workspace.getNote(note.id)?.markdown).toBe(markdown)
+  expect(workspace.renameNote(note.id, '  My title  ')).toMatchObject({ title: 'My title', customTitle: true })
+  expect(workspace.renameNote(note.id, '')).toMatchObject({ title: 'First heading', customTitle: false })
+  const second = workspace.createNote(notebook.id)
+  expect(workspace.listNotes(notebook.id).map(item => item.id)).toEqual([second.id, note.id])
+  expect(workspace.getNote('missing')).toBeNull()
+
+  workspace.deleteNote(note.id)
+  expect(workspace.listNotes(notebook.id)).toEqual([second])
+  expect(workspace.trash()).toMatchObject([{ id: note.id, kind: 'Note', title: 'First heading', parentNotebookId: notebook.id }])
+  expect(workspace.restoreTrashItem(note.id)).toMatchObject({ id: notebook.id, title: notebook.title })
+  expect(workspace.getNote(note.id)).toMatchObject({ markdown, title: 'First heading' })
+})
+
+test('Notes can be permanently deleted or purged after 30 days and cascade with their Notebook', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `item-${++nextId}`, () => currentTime)
+  const notebook = workspace.create('Research')
+  const deleted = workspace.createNote(notebook.id)
+  workspace.deleteNote(deleted.id)
+  workspace.deleteForever(deleted.id)
+  expect(workspace.trash()).toEqual([])
+  expect(workspace.getNote(deleted.id)).toBeNull()
+
+  const expired = workspace.createNote(notebook.id)
+  workspace.deleteNote(expired.id)
+  currentTime = new Date('2026-04-17T11:59:59.999Z')
+  expect(workspace.purgeExpired()).toBe(0)
+  currentTime = new Date('2026-04-17T12:00:00.000Z')
+  expect(workspace.purgeExpired()).toBe(1)
+  expect(workspace.getNote(expired.id)).toBeNull()
+
+  const child = workspace.createNote(notebook.id)
+  workspace.deleteNote(child.id)
+  workspace.deleteNotebook(notebook.id)
+  expect(workspace.trash()).toMatchObject([{ id: notebook.id, kind: 'Notebook' }, { id: child.id, kind: 'Note', parentNotebookId: notebook.id }])
+  workspace.deleteForever(notebook.id)
+  expect(workspace.getNote(child.id)).toBeNull()
+})

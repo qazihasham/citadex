@@ -95,6 +95,16 @@ export interface Chat {
   lastActivity: string
 }
 
+export interface Note {
+  id: string
+  notebookId: string
+  title: string
+  customTitle: boolean
+  markdown: string
+  created: string
+  updated: string
+}
+
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
@@ -154,11 +164,16 @@ export interface Workspace {
   renameChat(id: string, title: string): Chat
   setFirstQuestion(id: string, question: string): Chat
   deleteChat(id: string): void
+  listNotes(notebookId: string): Note[]
+  createNote(notebookId: string): Note
+  getNote(id: string): Note | null
+  saveNote(id: string, markdown: string): Note
+  renameNote(id: string, title: string): Note
+  deleteNote(id: string): void
   chatSourceSelection(chatId: string): string[]
   setChatSourceSelection(chatId: string, sourceIds: string[]): void
   studioSourceSelection(notebookId: string): string[]
   setStudioSourceSelection(notebookId: string, sourceIds: string[]): void
-  selectNewSourceInAllChats(notebookId: string, sourceId: string): void
   selectNewSourceInAllChats(notebookId: string, sourceId: string): void
 }
 
@@ -210,6 +225,12 @@ export interface Citadex {
     renameChat(id: string, input: { title: string }): Promise<Chat>
     setFirstQuestion(id: string, question: string): Promise<Chat>
     deleteChat(id: string): Promise<void>
+    listNotes(notebookId: string): Promise<Note[]>
+    createNote(notebookId: string): Promise<Note>
+    getNote(id: string): Promise<Note | null>
+    saveNote(id: string, markdown: string): Promise<Note>
+    renameNote(id: string, title: string): Promise<Note>
+    deleteNote(id: string): Promise<void>
     chatSourceSelection(chatId: string): Promise<string[]>
     setChatSourceSelection(chatId: string, sourceIds: string[]): Promise<void>
     studioSourceSelection(notebookId: string): Promise<string[]>
@@ -292,6 +313,8 @@ export const workspaceChannels = {
   deleteForever: 'workspace:delete-forever', emptyTrash: 'workspace:empty-trash',
   listChats: 'workspace:list-chats', createChat: 'workspace:create-chat', renameChat: 'workspace:rename-chat',
   setFirstQuestion: 'workspace:set-first-question', deleteChat: 'workspace:delete-chat',
+  listNotes: 'workspace:list-notes', createNote: 'workspace:create-note', getNote: 'workspace:get-note',
+  saveNote: 'workspace:save-note', renameNote: 'workspace:rename-note', deleteNote: 'workspace:delete-note',
   chatSourceSelection: 'workspace:chat-source-selection', setChatSourceSelection: 'workspace:set-chat-source-selection',
   studioSourceSelection: 'workspace:studio-source-selection', setStudioSourceSelection: 'workspace:set-studio-source-selection',
   selectNewSourceInAllChats: 'workspace:select-new-source-in-all-chats',

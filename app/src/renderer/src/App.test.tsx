@@ -60,7 +60,7 @@ beforeEach(() => {
       listChats: vi.fn(async () => []), createChat: vi.fn(async (notebookId: string) => ({ id: 'chat-1', notebookId, title: 'New chat', created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })),
       renameChat: vi.fn(async (id: string, input: { title: string }) => ({ id, notebookId: 'notebook-1', title: input.title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })),
       setFirstQuestion: vi.fn(async (id: string, question: string) => ({ id, notebookId: 'notebook-1', title: question, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })),
-      deleteChat: vi.fn(async () => {}), chatSourceSelection: vi.fn(async () => []), setChatSourceSelection: vi.fn(async () => {}), studioSourceSelection: vi.fn(async () => []), setStudioSourceSelection: vi.fn(async () => {}), selectNewSourceInAllChats: vi.fn(async () => {}),
+      deleteChat: vi.fn(async () => {}), listNotes: vi.fn(async () => []), createNote: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), renameNote: vi.fn(), deleteNote: vi.fn(async () => {}), chatSourceSelection: vi.fn(async () => []), setChatSourceSelection: vi.fn(async () => {}), studioSourceSelection: vi.fn(async () => []), setStudioSourceSelection: vi.fn(async () => {}), selectNewSourceInAllChats: vi.fn(async () => {}),
     },
     voices: { list: vi.fn(async () => [
       { id: 'theo', name: 'Theo', description: 'Friendly', previewUrl: 'citadex-media://voices/theo/preview.wav' },

@@ -242,6 +242,16 @@ const migrations = [
     tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
     PRIMARY KEY (notebook_id, tag_id)
   );`,
+  `CREATE TABLE notes (
+    id TEXT PRIMARY KEY NOT NULL,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    title TEXT,
+    markdown TEXT NOT NULL DEFAULT '',
+    created TEXT NOT NULL,
+    updated TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX notes_notebook_id_idx ON notes(notebook_id);`,
 ]
 
 export interface AppDatabase {

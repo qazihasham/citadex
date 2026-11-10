@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 18 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 19 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -42,6 +42,8 @@ test('opening a fresh database applies the Library migration and links Chat sour
     .toEqual({ name: 'passage_vectors' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'studio_source_exclusions'"))
     .toEqual({ name: 'studio_source_exclusions' })
+  expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notes'"))
+    .toEqual({ name: 'notes' })
   database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('indexing', 'indexing', 'paper.pdf', 'paper.pdf', 'pdf', 'paper', 'indexing', 'now')")
   expect(database.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
   expect(database.all('PRAGMA foreign_key_list(chat_sources)').map(row => row.table)).toContain('sources')
@@ -63,7 +65,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 18 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 19 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -85,6 +87,7 @@ test('migration 15 preserves existing Source passages, Notebook membership and C
   database.run('DROP TABLE source_tags')
   database.run('DROP TABLE notebook_tags')
   database.run('DROP TABLE tags')
+  database.run('DROP TABLE notes')
   database.run('PRAGMA user_version = 13')
   database.close()
   databases.splice(databases.indexOf(database), 1)
