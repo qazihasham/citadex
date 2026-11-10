@@ -136,8 +136,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --popover-w: 20rem;
   /* Dialogs: every Dialog and Studio sheet reads these */
   --dialog-w-sm: 26rem;
-  --dialog-w-md: 36rem;
-  --dialog-w-lg: var(--measure);
+  --dialog-w-md: 32rem;
+  --dialog-w-lg: 40rem;
   --dialog-inset: var(--space-5);
   --dialog-gap: var(--space-4);
   --dialog-radius: var(--radius-2xl);

@@ -13,6 +13,6 @@ A dropdown for one value from a list (a language, a Voice, a Role). Built on sha
 
 - **Markup:** a visible `<label>` above the Radix trigger (8px gap). The trigger shows the chosen option's text or the placeholder when no option is selected, and a `chevron-down` Icon on the right. The list opens in a portal under the trigger, at least as wide as it.
 - **Styles (tokens only):** trigger: `min-height: field-h`, padding `0 field-x`, `field-radius`, `bg-well` fill, 1px `line-strong` border, `ink` text in the `field` style, label in `field-label`, no shadow. List and items: the Menu list style (`Menu.md` › List style), at least as wide as the trigger; the chosen item shows a `check` Icon (`menu-icon`) on the right.
-- **States:** focus: `accent` border plus the solid 2px `accent` ring 2px outside (no halo). Open: `accent` border. Disabled trigger: `surface-3` fill, `ink-muted` text.
+- **States:** focus: a 1px `accent` border only, no outer ring (BRAND › Calm focus). Open: `accent` border. Disabled trigger: `surface-3` fill, `ink-muted` text.
 - **Motion:** the list fades and scales from 0.97 at its trigger edge, 150ms `cx-ease-out`; it closes with no animation. Reduced motion: fade only.
 - **Keyboard and ARIA:** Radix's: Enter/Space/↓ open, arrows move, typing jumps to a match, Enter selects, Esc closes and returns focus to the trigger. The trigger is labelled by the visible label.

@@ -163,6 +163,10 @@ _Avoid_: cast, host settings
 The Line-up kept in Settings that every new podcast starts from: a Host count (2 unless changed) and a Voice and Role for each of the four Host slots. It starts as Host 1 = Lead and Host 2 = Curious co-host, then Host 3 = Skeptic and Host 4 = Practitioner.
 _Avoid_: default hosts, preset
 
+**Focus**:
+An optional note, written for one podcast, about what the Hosts should concentrate on, such as the methods or how two papers compare. It steers which findings are picked and how the script is written, but never overrides grounding. The podcast Artifact keeps it. About 300 characters is recommended, not enforced.
+_Avoid_: prompt, custom instructions, topic
+
 **Presenter**:
 The one speaker in a video. Not a Host.
 _Avoid_: narrator, host

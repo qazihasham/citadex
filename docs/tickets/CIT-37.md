@@ -1,7 +1,7 @@
 ---
 id: CIT-37
 title: "M1 · Settings › Roles: list, add and edit"
-status: In Review
+status: Done
 labels: [Feature, data, ui]
 milestone: M1
 parent: CIT-25
@@ -11,9 +11,9 @@ related: []
 duplicate_of: null
 created: 2026-11-08T11:59:09Z
 started: 2026-11-08T13:27:03Z
-completed: null
+completed: 2026-11-10T23:22:30Z
 canceled: null
-updated: 2026-11-08T13:39:22Z
+updated: 2026-11-10T23:22:30Z
 ---
 
 # M1 · Settings › Roles: list, add and edit
@@ -62,3 +62,7 @@ Claude ran the real Electron app over DevTools: Settings opens from the top-righ
 Design note carried into CIT-38: the default instructions live only in the SQL migration; CIT-38 moves them into one exported constant in the Line-up module (needed for Restore default) with a test that the seed matches it.
 
 **Human gate:** owner looks at the Roles screen.
+
+### 2026-11-10T23:22:30Z · Claude Code
+
+**Done: the owner reviewed it (human gate passed, 2026-11-11).**

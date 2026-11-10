@@ -24,4 +24,4 @@ The look of every floating list: Menu, Select's list, VoicePicker's list and Tag
 - **Shared classes** (defined once in `global.css` from the tokens): `menu-surface` (list), `menu-row` (row), `menu-header`, `menu-separator`, `menu-icon-slot`, `menu-shortcut`.
 - **Layer:** `z-menu`, above `z-dialog`, so a Menu or list opened from inside a Dialog or Sheet shows on top.
 - **Motion:** opens growing from its trigger edge (the Radix transform-origin variable), scale 0.97 to 1 with a fade, `dur-menu-open` `ease-out`; closes with no animation. Highlight changes are instant (no transition on a high-frequency hover). Reduced motion: fade only.
-- **Keyboard and ARIA:** Radix's: arrows move, typeahead jumps, Enter or Space picks, Esc closes and returns focus to the trigger. The list is labelled by `label`.
+- **Keyboard and ARIA:** Radix's: arrows move, typeahead jumps, Enter or Space picks, Esc closes and returns focus to the trigger. The list is labelled by `label`. Opened by pointer, no row is highlighted (focus goes to the list itself); opened by keyboard (Enter, Space, arrow keys), the first row is highlighted.

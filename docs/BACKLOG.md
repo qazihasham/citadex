@@ -21,6 +21,11 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Scripts to Podcasts in bulk.** Upload one or more ready-written scripts, choose the podcast settings once, and the app queues them and renders them one after another with those settings. Added 2026-11-11.
 - **MCP server.** Citadex exposes an MCP server, so MCP clients such as the Claude and ChatGPT desktop apps can make one podcast or a batch of them through the app (starting with Scripts to Podcasts). Added 2026-11-11.
 - **Bulk export Sources.** In a Notebook, select several Sources and export them as one zip file to a destination folder set in Settings. Added 2026-11-11.
+- **Resource optimisation across the app.** Memory, CPU and GPU use: idle LLM servers holding about 8 GB of VRAM, the dev app sharing the GPU with renders, startup and typing responsiveness. The owner felt typing lag in Settings › Add role on 2026-11-11; a measurement that day (41 keystrokes, no long tasks, no input event over 16ms) didn't reproduce it, and the GPU was busy with voice renders at the time. Added 2026-11-11.
+- **Harness for the Chat and Studio agents.** One shared harness for the LLM work in Chat and the Studio tools: prompts, tool calls, retries and tracing. Related to the agentic harness above. Added 2026-11-11.
+- **Prompt editing for audio and video generation.** Before generating, view and edit the whole prompt for that one generation. Wider than the per-podcast Focus. Added 2026-11-11.
+- **Default prompts screen.** A Settings screen to edit the default prompt of every generation type (audio, video and the rest), with Restore default. Added 2026-11-11.
+- **BibTeX import check with a real Zotero export (CIT-108).** The code passed review; the owner's check with their own `.bib` export is deferred. Added 2026-11-11.
 - **OpenRouter support.** Use OpenRouter as an LLM provider. It is a cloud service, so it clashes with the fully-offline rule and needs an owner decision first (opt-in only, off by default). Added 2026-11-11.
 
 ## Phase 2 (carried over from the planning kit)

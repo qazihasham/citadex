@@ -5,7 +5,7 @@ A labelled single- or multi-line text input in a recessed `bg-well`.
 - Provide `label`, `placeholder`, and optionally `hint`, `error`, `multiline`, `kbd` + `onAcceptSuggestion` (Tab fills the placeholder as a suggested prompt).
 - The field is `field-h` (40px) tall with `field-x` side padding, `field-radius`, and its text in the `field` style (14px). The label sits `field-label-gap` above it in `field-label` (14px, 500). Multiline fields start at three lines of `field` text. Put help in `hint`, not in the placeholder.
 - Validate on blur or submit, never while typing. `error` turns the border `danger` and adds an icon and a sentence that says how to fix it.
-- Focus shows the `accent` border and the solid 2px `accent` ring outside it (no halo).
+- Focus shows only a 1px `accent` border: no outer ring, no halo (owner, 2026-11-11; BRAND › Calm focus).
 - **Soft limit:** pass `recommendedLength` to show a live counter ("142 / 300") at the end of the hint row. Past the recommendation the counter switches to `warning` with the warning icon and the words "Longer than recommended". It never blocks typing, never turns the border `danger`, and never counts as an error. Use it where shorter is better but longer is allowed (Role instructions).
 
 ## Reference: soft limit

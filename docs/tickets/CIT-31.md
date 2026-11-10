@@ -1,7 +1,7 @@
 ---
 id: CIT-31
 title: "DS · Build Icon, Spinner, Button, IconButton, Panel and PanelSection in the app"
-status: In Review
+status: Done
 labels: [Feature, design-system, ui]
 milestone: M1
 parent: CIT-25
@@ -11,9 +11,9 @@ related: [CIT-33, CIT-39]
 duplicate_of: null
 created: 2026-11-08T11:58:25Z
 started: 2026-11-08T12:37:47Z
-completed: null
+completed: 2026-11-10T23:22:30Z
 canceled: null
-updated: 2026-11-08T12:47:10Z
+updated: 2026-11-10T23:22:30Z
 ---
 
 # DS · Build Icon, Spinner, Button, IconButton, Panel and PanelSection in the app
@@ -52,3 +52,7 @@ Owner looks at the gallery.
 Claude checked: `npm run check` passes (typecheck, lint, 26/26 tests); build passes; no hex colours or off-grid spacing in component code (only 1px hairlines and the 2px focus ring); hover gated by `(hover:hover) and (pointer:fine)`; press scale 0.97 with the ease-out curve; reduced motion respected; focus ring `accent`. Gallery screenshot: `C:\Citadex\spike-work\gallery-cit31.png` (open dev with `?view=gallery`). Small gap: the gallery doesn't show Panel's collapsed rail state (tests cover it). Commit in the log line above.
 
 **Human gate:** owner looks at the gallery.
+
+### 2026-11-10T23:22:30Z · Claude Code
+
+**Done: the owner reviewed it (human gate passed, 2026-11-11).**

@@ -1,7 +1,7 @@
 ---
 id: CIT-36
 title: "DS · VoiceRow and HostRow"
-status: In Review
+status: Done
 labels: [Feature, design-system, ui]
 milestone: M1
 parent: CIT-25
@@ -11,9 +11,9 @@ related: [CIT-34]
 duplicate_of: null
 created: 2026-11-08T11:58:52Z
 started: 2026-11-08T13:20:08Z
-completed: null
+completed: 2026-11-10T23:22:30Z
 canceled: null
-updated: 2026-11-08T13:26:50Z
+updated: 2026-11-10T23:22:30Z
 ---
 
 # DS · VoiceRow and HostRow
@@ -47,3 +47,7 @@ Owner looks at both in the gallery.
 **Review: passed (code); owner look pending.** Implementer: Codex `gpt-6-luna`, effort `high`, one run, plus one `--ephemeral` CSS fix (effort `medium`, ~12K tokens). Claude's browser check found HostRow had no horizontal inset (a gap in Claude's own spec): spec corrected to `padding: var(--space-4)` and CSS fixed. Checked: VoiceRow idle and playing (stop icon, "Playing preview"); HostRow with Voice "Name · description" options, used Voices disabled, preview button, Role Select, ⋯ only when actions are given; narrow HostRow stacks via the container query. `npm run check` passes (typecheck, lint, 44/44 tests). Screenshot: `C:\Citadex\spike-work\gallery-cit36.png`. Select now supports disabled options.
 
 **Human gate:** owner looks at both in the gallery.
+
+### 2026-11-10T23:22:30Z · Claude Code
+
+**Done: the owner reviewed it (human gate passed, 2026-11-11).**
