@@ -33,7 +33,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport, type BibDetails, type ComparedSource } from './index'
+import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -95,6 +95,12 @@ function GalleryContent() {
           { label: 'Delete from Library', danger: true, onSelect: () => showToast({ message: 'Delete from Library selected' }) },
         ]} />)}
       </List>
+    </section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-selection-bar">
+      <h2 id="gallery-selection-bar" className="m-0 text-panel-title font-semibold">SelectionBar</h2>
+      <SelectionBar count={1} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook…', onClick: () => {} }, { label: 'Tags', onClick: () => {} }, { label: 'Delete from Library', variant: 'danger', onClick: () => {} }]} />
+      <SelectionBar count={24} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook…', onClick: () => {} }, { label: 'Tags', onClick: () => {} }]} />
+      <div className="w-full max-w-panel"><SelectionBar count={4} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook…', onClick: () => {} }, { label: 'Tags', onClick: () => {} }, { label: 'Delete from Library', variant: 'danger', onClick: () => {} }]} /></div>
     </section>
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tag">
       <h2 id="gallery-tag" className="m-0 text-panel-title font-semibold">Tag</h2>

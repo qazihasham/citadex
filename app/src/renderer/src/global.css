@@ -851,6 +851,11 @@ textarea,
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 
+@utility selection-bar-motion {
+  transition: opacity var(--dur-menu) var(--ease-out);
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .popover-motion { animation-name: tooltip-fade; }
 }

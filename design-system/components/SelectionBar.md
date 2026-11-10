@@ -14,7 +14,7 @@ What appears above a list once something is ticked: how many are selected, the a
 - **Markup:** `div[role=toolbar]` with `aria-label="Selection"`. The count is a polite live region ("3 selected").
 - **Styles (tokens only):**
   * Layout: flex, wraps, `items-center`, `gap-2`.
-  * Box: padding `space-2 space-3`, `surface-2` fill, `radius-lg`, `hairline` `line` border.
+  * Box: padding `space-2 space-3`, `surface-1` fill (so `tonal` Buttons, which are `surface-2`, stand out), `radius-lg`, `hairline` `line-strong` border.
   * Position: sticky at the top of the scrolling list (`z-sticky`).
   * Count: `text-label` `font-medium` `ink`.
   * Spacing: "Select all" is a ghost `sm` Button. "Clear" is pushed to the end with `ml-auto` and is a ghost `sm` Button.
