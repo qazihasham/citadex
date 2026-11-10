@@ -10,6 +10,7 @@ One turn in a Chat: the person's question, or Citadex's answer. An answer shows 
   - `failed`: what went wrong in one sentence, plus a tonal "Try again" Button (`onRetry`).
 - `units`: the checked answer, in order. Each is `{ text, citations }`; connective units have no citations. Units join into paragraphs as given (`paragraphBreak` on the unit that starts one).
 - `removed` (optional): units that were cut because no Source supported them, each `{ text, reason }`. They show as a closed note at the end: "2 sentences removed: not supported by your Sources". Opening it lists each with its reason.
+- `actions` (optional, `done` answers only): a row of small ghost Buttons under the answer, such as "Save to note". At most two; more go in a ⋯ Menu.
 - Answers never show a sentence that didn't pass its checks. Nothing streams before checking finishes; the steps are what people watch.
 
 ## Reference
@@ -25,3 +26,4 @@ One turn in a Chat: the person's question, or Citadex's answer. An answer shows 
 - **States:** focus on the removed note's trigger: the solid 2px `accent` ring. Hover on the trigger: text turns `ink`. Waiting and steps: the article is `aria-busy="true"`.
 - **Motion:** a step moving to `done` swaps its Spinner for the check with a 160ms fade. The finished answer replaces the steps with a 200ms fade (opacity only, no movement, so the reader's eye stays put). The note's chevron rotates in 160ms `cx-ease-out`; the list appears with no height animation. Reduced motion: no fades.
 - **Keyboard and ARIA:** the answer area has a polite live region that announces each step change and then "Answer ready, {n} citations" (not the whole text). The removed-note trigger is a `button`; Enter or Space toggles it.
+- **Actions row:** `space-3` above it, `gap-2`, ghost `sm` Buttons with a 16px leading Icon. On pointer devices the row is always visible, never hover-only, so it's discoverable.
