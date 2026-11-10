@@ -20,7 +20,7 @@ function fixture(name: string): string {
 }
 
 test.each([
-  ['chat', ['-m', 'D:/models/model.gguf', '-ngl', '99', '-np', '1', '-c', '8192', '--host', '127.0.0.1', '--port', '43123', '--no-webui', '--reasoning', 'off']],
+  ['chat', ['-m', 'D:/models/model.gguf', '--mmproj', 'C:/Citadex/models/llm/qwen3.5-9b/mmproj-F16.gguf', '-ngl', '99', '-np', '1', '-c', '8192', '--host', '127.0.0.1', '--port', '43123', '--no-webui', '--reasoning', 'off']],
   ['embedding', ['-m', 'D:/models/model.gguf', '-ngl', '0', '-c', '4096', '-b', '4096', '-ub', '4096', '--embedding', '--pooling', 'mean', '--host', '127.0.0.1', '--port', '43123', '--no-webui', '--reasoning', 'off']],
 ] as const)('builds the measured %s llama-server flags', (mode, expected) => {
   expect(buildLlamaServerArgs({ mode, modelPath: 'D:/models/model.gguf', port: 43123 })).toEqual(expected)
@@ -30,16 +30,19 @@ test('resolves engine paths from settings with the M0 defaults in one place', ()
   expect(readLlamaPaths({ get: () => null })).toEqual({
     executablePath: 'C:/Citadex/runtimes/llama.cpp/b12192/llama-server.exe',
     chatModelPath: 'C:/Citadex/models/llm/qwen3.5-9b/Qwen3.5-9B-Q5_K_M.gguf',
+    mmprojPath: 'C:/Citadex/models/llm/qwen3.5-9b/mmproj-F16.gguf',
     embeddingModelPath: 'C:/Citadex/models/embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf',
   })
   const stored = new Map([
     ['engines.llamaServerPath', 'C:/custom/llama-server.exe'],
     ['models.chatPath', 'C:/custom/chat.gguf'],
+    ['models.mmprojPath', 'C:/custom/mmproj.gguf'],
     ['models.embeddingPath', 'C:/custom/embedding.gguf'],
   ])
   expect(readLlamaPaths({ get: (key) => stored.get(key) ?? null })).toEqual({
     executablePath: 'C:/custom/llama-server.exe',
     chatModelPath: 'C:/custom/chat.gguf',
+    mmprojPath: 'C:/custom/mmproj.gguf',
     embeddingModelPath: 'C:/custom/embedding.gguf',
   })
 })
@@ -50,7 +53,7 @@ test('starts on a free loopback port and waits through connection refusal and lo
     .mockRejectedValueOnce(new Error('ECONNREFUSED'))
     .mockResolvedValueOnce(new Response('{"status":"loading model"}', { status: 503 }))
     .mockResolvedValueOnce(new Response('{"status":"ok"}'))
-  const engine = new LlamaServer({ ...chatOptions, pollIntervalMs: 1 }, {
+  const engine = new LlamaServer({ ...chatOptions, mmprojPath: 'D:/models/mmproj.gguf', pollIntervalMs: 1 }, {
     createProcess: () => process, freePort: async () => 43123, fetch: request,
   })
   expect(engine.isRunning()).toBe(false)
@@ -58,7 +61,7 @@ test('starts on a free loopback port and waits through connection refusal and lo
   expect(engine.isRunning()).toBe(true)
   expect(engine.device).toBe('gpu')
   expect(process.start).toHaveBeenCalledWith('C:/runtime/llama-server.exe', [
-    '-m', 'D:/models/chat.gguf', '-ngl', '99', '-np', '1', '-c', '8192',
+    '-m', 'D:/models/chat.gguf', '--mmproj', 'D:/models/mmproj.gguf', '-ngl', '99', '-np', '1', '-c', '8192',
     '--host', '127.0.0.1', '--port', '43123', '--no-webui', '--reasoning', 'off',
   ])
   expect(request).toHaveBeenCalledTimes(3)

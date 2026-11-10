@@ -7,6 +7,7 @@ import type { Retriever } from './retrieval'
 import { groundUnits, type VerificationReport } from './grounding'
 import { createGroundingLlm } from './grounding-eval'
 import { findQuote } from '../shared/quote-matching'
+import { prepareFigurePassages } from './figure-passages'
 
 const writerSchema = {
   type: 'object', additionalProperties: false, required: ['units'], properties: {
@@ -58,6 +59,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
         id: unit.id as string, kind: unit.kind as ChatUnit['kind'], text: unit.text as string,
         citations: database.all('SELECT * FROM answer_citations WHERE unit_id = ? ORDER BY sort_order', unit.id as string).map(citation => ({
           ...(citation.your_note === 1 ? { yourNote: true } : {}),
+          ...(citation.figure_id != null ? { figureId: citation.figure_id as string } : {}),
           sourceId: citation.source_id as string, sourceTitle: citation.source_title as string,
           location: { type: citation.location_type as ChatCitation['location']['type'], number: citation.location_number as number },
           passage: { page: citation.location_number as number, text: citation.passage_text as string }, quote: citation.quote as string,
@@ -84,13 +86,13 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
           if (event.type === 'waiting') options.onProgress?.({ chatId, type: 'waiting', message: 'Waiting for the podcast to finish its current step' })
         }
         if (sourceIds.length) {
-          const passages = await options.retrieve({ notebookId, sourceIds, query: text, limit: 10 })
+          const { passages, hints } = prepareFigurePassages(database, await options.retrieve({ notebookId, sourceIds, query: text, limit: 10 }))
           await options.scheduler.run({
             engine: options.engine, onEvent: onEngineEvent,
             execute: async engine => {
               options.onProgress?.({ chatId, type: 'writing' })
               const response = await engine.chat({
-                messages: [{ role: 'user', content: `Answer the question using only these passages. Return concise Units, each a complete sentence. Every factual Unit must cite one or more passage ids and an exact, contiguous quote copied from each passage. Each cited quote must contain every proper name and number used by that Unit. Do not add facts unsupported by the quotes, and do not restate a claim in another Unit. Connective Units carry no facts and no citations. If the passages do not answer the question, return no Units.\n\nQuestion:\n${text}\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}` }],
+                messages: [{ role: 'user', content: `Answer the question using only these passages. Return concise Units, each a complete sentence. Every factual Unit must cite one or more passage ids and an exact, contiguous quote copied from each passage. Each cited quote must contain every proper name and number used by that Unit. Do not add facts unsupported by the quotes, and do not restate a claim in another Unit. Connective Units carry no facts and no citations. If the passages do not answer the question, return no Units.\n\nQuestion:\n${text}\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}${hints}` }],
                 temperature: 0, max_tokens: 3072,
                 response_format: { type: 'json_schema', json_schema: { name: 'cited_answer', strict: true, schema: writerSchema } },
               })
@@ -105,6 +107,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
                   if (!match) return []
                   const source = database.get('SELECT title, note_id FROM sources WHERE id = ?', passage.sourceId)
                   return [{ sourceId: passage.sourceId, sourceTitle: source?.title as string, ...(source?.note_id != null ? { yourNote: true } : {}),
+                    ...(passage.figureId ? { figureId: passage.figureId } : {}),
                     location: passage.location, passage: { page: passage.location.number, text: passage.text }, quote: passage.text.slice(match.start, match.end) }]
                 }),
               }))
@@ -129,8 +132,8 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
           units.forEach((unit, order) => {
             database.run('INSERT INTO answer_units (id, message_id, sort_order, kind, text) VALUES (?, ?, ?, ?, ?)', unit.id, answerId, order, unit.kind, unit.text)
             unit.citations.forEach((citation, order) => database.run(`INSERT INTO answer_citations
-              (unit_id, sort_order, source_id, source_title, location_type, location_number, passage_text, quote, your_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            unit.id, order, citation.sourceId, citation.sourceTitle, citation.location.type, citation.location.number, citation.passage.text, citation.quote, citation.yourNote ? 1 : 0))
+              (unit_id, sort_order, source_id, source_title, location_type, location_number, passage_text, quote, your_note, figure_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            unit.id, order, citation.sourceId, citation.sourceTitle, citation.location.type, citation.location.number, citation.passage.text, citation.quote, citation.yourNote ? 1 : 0, citation.figureId ?? null))
           })
           database.run('UPDATE chats SET last_activity = ? WHERE id = ?', created, chatId)
           options.workspace.recordActivity(notebookId)

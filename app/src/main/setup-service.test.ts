@@ -25,6 +25,7 @@ test('Setup paths default to the same llama and embedding model paths used by th
   expect(defaultLlamaPaths).toEqual({
     executablePath: 'C:/Citadex/runtimes/llama.cpp/b12192/llama-server.exe',
     chatModelPath: 'C:/Citadex/models/llm/qwen3.5-9b/Qwen3.5-9B-Q5_K_M.gguf',
+    mmprojPath: 'C:/Citadex/models/llm/qwen3.5-9b/mmproj-F16.gguf',
     embeddingModelPath: 'C:/Citadex/models/embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf',
   })
 })

@@ -71,5 +71,6 @@ const defaultModelPath = (suffix: string) => `${defaultSetupPaths.modelsRoot}/${
 export const defaultLlamaPaths = {
   executablePath: defaultSetupExecutables.llamaServer,
   chatModelPath: defaultModelPath('Qwen3.5-9B-Q5_K_M.gguf'),
+  mmprojPath: defaultModelPath('mmproj-F16.gguf'),
   embeddingModelPath: defaultModelPath('embeddinggemma-2-Q8_0.gguf'),
 }

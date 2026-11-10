@@ -9,6 +9,7 @@ import type { DeepDiveInput } from '../shared/deep-dive'
 import { findQuote } from '../shared/quote-matching'
 import { groundUnits, type Unit } from './grounding'
 import { createGroundingLlm } from './grounding-eval'
+import { prepareFigurePassages } from './figure-passages'
 
 interface DeepDiveDeps {
   database: AppDatabase
@@ -18,6 +19,7 @@ interface DeepDiveDeps {
 }
 
 interface LedgerClaim {
+  figureId?: string
   id: string
   sourceId: string
   sourceTitle: string
@@ -29,6 +31,8 @@ interface LedgerClaim {
 
 interface DraftClaim { passageId: string; claim: string; quote: string }
 interface LedgerPassage {
+  kind?: RetrievedPassage['kind']
+  figure_id?: string | null
   text: string
   location_type: LedgerClaim['location']['type']
   location_number: number
@@ -137,7 +141,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           const sourceTitle = deps.database.get('SELECT title FROM sources WHERE id = ?', sourceId)?.title as string
           let passages: LedgerPassage[] = []
           let characters = 0
-          for (const row of deps.database.all('SELECT text, location_type, location_number FROM passages WHERE source_id = ? ORDER BY rowid', sourceId)) {
+          for (const row of deps.database.all('SELECT text, location_type, location_number, kind, figure_id FROM passages WHERE source_id = ? ORDER BY rowid', sourceId)) {
             const passage = row as unknown as LedgerPassage
             if (passage.text.length > 14000) throw new Error('A Source passage exceeds the 14,000-character claim ledger batch limit')
             if (passages.length && characters + passage.text.length > 14000) {
@@ -150,10 +154,14 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           }
           if (passages.length) batches.push({ sourceId, sourceTitle, passages })
         }
-        for (const [batchIndex, { sourceId, sourceTitle, passages }] of batches.entries()) {
+        for (const [batchIndex, { sourceId, sourceTitle, passages: batch }] of batches.entries()) {
           ctx.signal.throwIfAborted()
+          const { passages, hints } = prepareFigurePassages(deps.database, batch.map(passage => ({
+            sourceId, text: passage.text, kind: passage.kind, ...(passage.figure_id ? { figureId: passage.figure_id } : {}),
+            location: { type: passage.location_type, number: passage.location_number },
+          })))
           const request: LlamaChatRequest = {
-            messages: [{ role: 'user', content: `List the most important specific findings, methods, data and results only as short self-contained claims, using only these passages; never publication dates, authors, affiliations, correspondence, funding, licences or journal details. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}` }],
+            messages: [{ role: 'user', content: `List the most important specific findings, methods, data and results only as short self-contained claims, using only these passages; never publication dates, authors, affiliations, correspondence, funding, licences or journal details. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}${hints}` }],
             temperature: 0, max_tokens: 2048,
             response_format: { type: 'json_schema', json_schema: { name: 'claim_ledger', strict: true, schema: ledgerSchema } },
           }
@@ -173,7 +181,8 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             const match = findQuote(text, draft.quote)
             if (!match) continue
             claims.push({ sourceId, sourceTitle,
-              location: { type: passage.location_type, number: passage.location_number },
+              ...(passage.figureId ? { figureId: passage.figureId } : {}),
+              location: passage.location,
               passageText: text, quote: text.slice(match.start, match.end), claim: draft.claim })
           }
           ctx.reportProgress((batchIndex + 1) / batches.length, 'Reading your Sources')
@@ -268,7 +277,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             id: randomUUID(), kind: unit.kind, text: unit.text,
             citations: unit.claimIds.flatMap(id => {
               const claim = claims.find(claim => claim.id === id)
-              return claim ? [{ sourceId: claim.sourceId, passage: { page: claim.location.number, text: claim.passageText }, quote: claim.quote }] : []
+              return claim ? [{ sourceId: claim.sourceId, ...(claim.figureId ? { figureId: claim.figureId } : {}), passage: { page: claim.location.number, text: claim.passageText }, quote: claim.quote }] : []
             }),
           })),
         })) } }

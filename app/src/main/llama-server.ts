@@ -8,7 +8,9 @@ import { defaultLlamaPaths } from './setup'
 export type LlamaMode = 'chat' | 'embedding'
 
 export interface LlamaChatRequest {
-  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string | Array<
+    { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
+  > }>
   max_tokens?: number
   temperature?: number
   response_format?: {
@@ -40,6 +42,7 @@ function finiteNumber(value: unknown): number | null {
 export interface LlamaPaths {
   executablePath: string
   chatModelPath: string
+  mmprojPath: string
   embeddingModelPath: string
 }
 
@@ -48,16 +51,17 @@ export function readLlamaPaths(settings: Pick<Settings, 'get'>): LlamaPaths {
   return {
     executablePath: settings.get('engines.llamaServerPath') || defaultLlamaPaths.executablePath,
     chatModelPath: settings.get('models.chatPath') || defaultLlamaPaths.chatModelPath,
+    mmprojPath: settings.get('models.mmprojPath') || defaultLlamaPaths.mmprojPath,
     embeddingModelPath: settings.get('models.embeddingPath') || defaultLlamaPaths.embeddingModelPath,
   }
 }
 
 /** Adapted from the measured M0 llama-server invocation. */
-export function buildLlamaServerArgs(options: { mode: LlamaMode; modelPath: string; port: number }): string[] {
+export function buildLlamaServerArgs(options: { mode: LlamaMode; modelPath: string; mmprojPath?: string; port: number }): string[] {
   return [
     '-m', options.modelPath,
     ...(options.mode === 'chat'
-      ? ['-ngl', '99', '-np', '1', '-c', '8192']
+      ? ['--mmproj', options.mmprojPath ?? defaultLlamaPaths.mmprojPath, '-ngl', '99', '-np', '1', '-c', '8192']
       : ['-ngl', '0', '-c', '4096', '-b', '4096', '-ub', '4096', '--embedding', '--pooling', 'mean']),
     '--host', '127.0.0.1', '--port', String(options.port), '--no-webui', '--reasoning', 'off',
   ]
@@ -68,6 +72,7 @@ interface LlamaServerOptions {
   mode: LlamaMode
   executablePath: string
   modelPath: string
+  mmprojPath?: string
   readinessTimeoutMs?: number
   pollIntervalMs?: number
 }

@@ -433,7 +433,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       get(sourceId)
       return database.all('SELECT * FROM source_figures WHERE source_id = ? ORDER BY sort_order', sourceId).map(row => ({
         id: String(row.id), sourceId, sortOrder: Number(row.sort_order), page: Number(row.page), bbox: JSON.parse(String(row.bbox)) as number[],
-        caption: String(row.caption), imagePath: String(row.image_path), src: `citadex-media://figures/${String(row.id)}`,
+        caption: String(row.caption), description: row.description as string | null, imagePath: String(row.image_path), src: `citadex-media://figures/${String(row.id)}`,
       }))
     },
     async snapshotNote(note) {

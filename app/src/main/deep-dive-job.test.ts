@@ -48,10 +48,41 @@ function addPassage(database: AppDatabase, sourceId: string, id: string, text: s
   database.run(`INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, 'page', ?, ?)`, id, sourceId, number, text)
 }
 
+test('the Deep Dive ledger gives descriptions no citation ids and carries a caption figureId into script citations', async () => {
+  const { database, type, ctx, engine, directory } = setup()
+  addSource(database, 'selected')
+  database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('description', 'selected', 'page', 3, 'Figure (page 3), described: Orange curves decrease.', 'figure-description', 'figure-3')")
+  database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('caption', 'selected', 'page', 3, 'Figure (page 3): Training used mean squared error.', 'figure-caption', 'figure-3')")
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    const prompt = String(request.messages[0].content)
+    const [passages, hints] = prompt.split('Figure hints (do not cite)')
+    expect(passages).toContain('[p1] Figure (page 3): Training used mean squared error.')
+    expect(passages).not.toContain('Orange curves')
+    expect(hints).toContain('Orange curves decrease.')
+    expect(hints).not.toMatch(/\[p\d+\]/)
+    return reply({ claims: [{ passageId: 'p1', claim: 'Training used mean squared error.', quote: 'Training used mean squared error.' },
+      { passageId: 'p2', claim: 'Orange curves decrease.', quote: 'Orange curves decrease.' }] })
+  })
+  const ledger = await type.stages[0].run(ctx)
+  expect(ledger).toMatchObject({ json: { claims: [{ figureId: 'figure-3', quote: 'Training used mean squared error.' }] } })
+  const ledgerJson = ('json' in ledger ? ledger.json : null) as { claims: unknown[] }
+  expect(ledgerJson.claims).toHaveLength(1)
+  const ledgerPath = join(directory, 'ledger.json')
+  writeFileSync(ledgerPath, JSON.stringify(ledgerJson))
+  ctx.outputPaths = [ledgerPath]
+  ctx.input = { minutes: 5, sourceIds: ['selected'], lineUp: { hosts: [
+    { slot: 1, voiceName: 'Ada', roleName: 'Lead', roleInstructions: 'Explain clearly.' },
+    { slot: 3, voiceName: 'Sam', roleName: 'Skeptic', roleInstructions: 'Ask careful questions.' },
+  ] } }
+  vi.mocked(engine.chat).mockResolvedValue(reply({ turns: [{ slot: 1, units: [{ kind: 'factual', text: 'Training used mean squared error.', claimIds: ['c1'] }] }] }))
+  const script = await type.stages[1].run(ctx)
+  expect(script).toMatchObject({ json: { turns: expect.arrayContaining([expect.objectContaining({ units: [expect.objectContaining({ citations: [expect.objectContaining({ figureId: 'figure-3' })] })] })]) } })
+})
+
 function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
   const setupResult = setup()
   vi.mocked(setupResult.engine.chat).mockImplementation(async request => {
-    const targetWords = Number(request.messages[0].content.match(/targeting (\d+) spoken words/)?.[1])
+    const targetWords = Number(String(request.messages[0].content).match(/targeting (\d+) spoken words/)?.[1])
     return reply(conversation(targetWords))
   })
   const input = { minutes, sourceIds: ['selected'], lineUp: { hosts: [
@@ -177,7 +208,7 @@ test('merges adjacent turns by the same Host after cuts, retaining all checked U
     { slot: 3, voiceName: 'Sam', units: [factualUnit('last-repeat')] },
   ])
   vi.mocked(engine.chat).mockImplementation(async request => reply({
-    claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }],
+    claims: String(request.messages[0].content).includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }],
     reason: 'Checked.',
   }))
 
@@ -195,7 +226,7 @@ test.each([{ turns: [] }, { turns: [{ slot: 1, voiceName: 'Ada', units: [
 ] }] }])('grounding fails when no factual Unit survives (%#)', async ({ turns }) => {
   const { type, ctx, engine } = groundingSetup(turns)
   vi.mocked(engine.chat).mockImplementation(async request => request.response_format
-    ? reply({ claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked.' })
+    ? reply({ claims: String(request.messages[0].content).includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked.' })
     : { ...reply(undefined), responseText: 'The rate was 15%.' })
 
   await expect(type.stages[2].run(ctx)).rejects.toThrow('Every line was cut by the checks. Try more Sources or a shorter length.')
@@ -288,7 +319,7 @@ test.each(['too few turns', 'repeated Host'])('retries a section with %s once an
   const result = await type.stages[1].run(ctx)
 
   expect(engine.chat).toHaveBeenCalledTimes(problem === 'too few turns' ? 5 : 4)
-  expect(vi.mocked(engine.chat).mock.calls.map(([request]) => request.messages[0].content.match(/Write section \d of \d/)?.[0])).toEqual([
+  expect(vi.mocked(engine.chat).mock.calls.map(([request]) => String(request.messages[0].content).match(/Write section \d of \d/)?.[0])).toEqual([
     'Write section 1 of 3', 'Write section 1 of 3', 'Write section 2 of 3',
     ...(problem === 'too few turns' ? ['Write section 2 of 3'] : []), 'Write section 3 of 3',
   ])
@@ -334,8 +365,8 @@ test('leaves greetings to grounding instead of requesting or inserting a script 
     { kind: 'connective', text: first.turns[0].units[0].text, citations: [] },
   ] })
   for (const [request] of vi.mocked(engine.chat).mock.calls) {
-    expect(request.messages[0].content).not.toContain('Welcome to Citadex')
-    expect(request.messages[0].content).toContain('Do not write a welcome or sign-off')
+    expect(String(request.messages[0].content)).not.toContain('Welcome to Citadex')
+    expect(String(request.messages[0].content)).toContain('Do not write a welcome or sign-off')
   }
   expect(turns[10].units.map(unit => unit.text)).toEqual(last.turns[0].units.map(unit => unit.text))
 })
@@ -363,7 +394,7 @@ test('script Units cite ledger claims, drop unknown ids and keep only the last t
   const ids = turns.flatMap(turn => turn.units.map(unit => unit.id))
   expect(new Set(ids).size).toBe(ids.length)
   expect(ids.every(id => id.length > 0)).toBe(true)
-  const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => request.messages[0].content)
+  const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => String(request.messages[0].content))
   const assigned = prompts.map(prompt => JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[])
   expect(assigned.map(claims => claims.map(claim => claim.id))).toEqual([
     ['c1', 'c2', 'c3', 'c4', 'c5'], ['c6', 'c7', 'c8', 'c9', 'c10'], ['c11', 'c12', 'c13', 'c14', 'c15'], ['c11', 'c12', 'c13', 'c14', 'c15'],
@@ -395,7 +426,7 @@ test.each([
   expect(turns.flatMap(turn => turn.units.map(unit => unit.text))).toEqual([...planned, ...extra].flatMap(draft => draft.turns.flatMap(turn => turn.units.map(unit => unit.text))))
   expect(turns.flatMap(turn => turn.units).reduce((total, unit) => total + (unit.text.match(/\S+/g)?.length ?? 0), 0)).toBe(totalWords)
   for (let index = 0; index < extraWords.length; index++) {
-    const prompt = vi.mocked(engine.chat).mock.calls[3 + index][0].messages[0].content
+    const prompt = String(vi.mocked(engine.chat).mock.calls[3 + index][0].messages[0].content)
     expect(prompt).toContain(`Write section ${4 + index} of ${4 + index}`)
     const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[]
     expect(assigned.map(claim => claim.id)).toEqual(claims.map(claim => claim.id).filter(id => !['c1', 'c6', 'c11', ...(index ? ['c2'] : [])].includes(id)))
@@ -427,7 +458,7 @@ test.each([
   expect(turns[0].units[0].text).toBe(firstText)
   if (retries) {
     expect(turns[first.turns.length + second.turns.length].units[0].text).toContain('replacement')
-    const prompt = vi.mocked(engine.chat).mock.calls[3][0].messages[0].content
+    const prompt = String(vi.mocked(engine.chat).mock.calls[3][0].messages[0].content)
     expect(prompt).toContain(`targeting ${adjusted} spoken words`)
     expect(prompt).toContain('section 3 of 3')
     expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(second.turns.slice(-3))
@@ -575,7 +606,7 @@ test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
         } } },
       })
     }
-    expect(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content).not.toContain('Welcome to Citadex')
+    expect(String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)).not.toContain('Welcome to Citadex')
     expect(ctx.reportProgress).toHaveBeenLastCalledWith(1, 'Writing the script')
   },
 )
@@ -607,7 +638,7 @@ test('the ledger prompt requests content claims and excludes front matter', asyn
 
   await type.stages[0].run(ctx)
 
-  const prompt = vi.mocked(engine.chat).mock.calls[0][0].messages[0].content
+  const prompt = String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)
   expect(prompt).toContain('findings, methods, data and results only')
   expect(prompt).toContain('never publication dates, authors, affiliations, correspondence, funding, licences or journal details')
 })
@@ -625,14 +656,14 @@ test('batches whole passages within 14,000 characters in Source and document ord
   input.sourceIds = ['first', 'selected']
   const batches: string[][] = []
   vi.mocked(engine.chat).mockImplementation(async request => {
-    const passages = request.messages[0].content.split('\n\nPassages:\n')[1].split('\n\n')
+    const passages = String(request.messages[0].content).split('\n\nPassages:\n')[1].split('\n\n')
     batches.push(passages)
     expect(request).toMatchObject({ temperature: 0, max_tokens: 2048,
       response_format: { type: 'json_schema', json_schema: { strict: true, schema: {
         properties: { claims: { maxItems: 12, items: { required: ['passageId', 'claim', 'quote'] } } },
       } } },
     })
-    expect(request.messages[0].content).toContain('every name and number')
+    expect(String(request.messages[0].content)).toContain('every name and number')
     return reply({ claims: [{ passageId: 'p1', claim: 'A finding.', quote: passages[0].slice(5, 15) }] })
   })
 
@@ -777,7 +808,7 @@ test('retrying after the script is saved resumes at grounding and finishes with 
   })) })
 
   vi.mocked(engine.chat).mockImplementation(async request => reply({
-    claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }],
+    claims: String(request.messages[0].content).includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }],
     reason: 'Checked.',
   }))
   jobs.retry(job.id)

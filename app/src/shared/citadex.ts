@@ -107,6 +107,7 @@ export interface Note {
 }
 
 export interface NoteCitation {
+  figureId?: string
   yourNote?: boolean
   sourceId: string
   sourceTitle: string
@@ -123,7 +124,7 @@ export interface SourceEnrichment {
   done: number | null
   total: number | null
 }
-export interface SourceFigure { id: string; sourceId: string; sortOrder: number; page: number; bbox: number[]; caption: string; imagePath: string; src: string }
+export interface SourceFigure { id: string; sourceId: string; sortOrder: number; page: number; bbox: number[]; caption: string; description?: string | null; imagePath: string; src: string }
 export interface Source {
   enrichment?: SourceEnrichment | null
   yourNote?: boolean

@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 25 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 26 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -71,7 +71,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 25 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 26 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -90,6 +90,8 @@ test('migration 15 preserves existing Source passages, Notebook membership and C
   database.run('DROP TABLE source_enrichment')
   database.run('DROP TABLE source_figures')
   database.run('ALTER TABLE passages DROP COLUMN kind')
+  database.run('ALTER TABLE passages DROP COLUMN figure_id')
+  database.run('ALTER TABLE answer_citations DROP COLUMN figure_id')
   database.run("DELETE FROM settings WHERE key = 'enrichment.auto'")
   database.run('ALTER TABLE answer_citations DROP COLUMN your_note')
   database.run('DROP TABLE duplicate_pairs')
@@ -120,4 +122,37 @@ test('migration 15 preserves existing Source passages, Notebook membership and C
 test('Sources store an AI title independently from parser titles', () => {
   const { database } = openTemporaryDatabase()
   expect(database.all('PRAGMA table_info(sources)').map(row => row.name)).toContain('ai_title')
+})
+
+test('figure storage migration preserves passage rowids, vectors and FTS triggers', () => {
+  const { database, path } = openTemporaryDatabase()
+  database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('source', 'hash', 'study.pdf', 'study.pdf', 'pdf', 'Study', 'ready', 'now')")
+  database.run("INSERT INTO passages (rowid, id, source_id, location_type, location_number, text) VALUES (42, 'old', 'source', 'page', 1, 'Original evidence')")
+  database.run('INSERT INTO passage_vectors (embedding, passage_id, source_id) VALUES (?, ?, ?)', JSON.stringify([1, ...Array<number>(767).fill(0)]), 'old', 'source')
+  // Recreate the pre-CIT-151 columns, then reopen through the public database API.
+  database.run('ALTER TABLE passages DROP COLUMN kind')
+  database.run("ALTER TABLE passages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'equation', 'table-row'))")
+  for (const table of ['passages', 'answer_citations', 'note_citations']) {
+    if (database.all(`PRAGMA table_info(${table})`).some(row => row.name === 'figure_id')) database.run(`ALTER TABLE ${table} DROP COLUMN figure_id`)
+  }
+  if (database.all('PRAGMA table_info(source_figures)').some(row => row.name === 'description')) database.run('ALTER TABLE source_figures DROP COLUMN description')
+  if (database.all('PRAGMA table_info(source_enrichment)').some(row => row.name === 'sidecar_saved')) database.run('ALTER TABLE source_enrichment DROP COLUMN sidecar_saved')
+  database.run('PRAGMA user_version = 25')
+  database.close()
+  databases.splice(databases.indexOf(database), 1)
+  const upgraded = openDatabase(path)
+  databases.push(upgraded)
+  expect(upgraded.get('SELECT rowid, text, kind FROM passages WHERE id = ?', 'old')).toEqual({ rowid: 42, text: 'Original evidence', kind: 'text' })
+  expect(upgraded.get('SELECT passage_id FROM passage_vectors')).toEqual({ passage_id: 'old' })
+  upgraded.run("INSERT INTO source_figures (id, source_id, description, image_path) VALUES ('figure', 'source', 'Loss curves', 'figure.png')")
+  upgraded.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('caption', 'source', 'page', 2, 'Caption evidence', 'figure-caption', 'figure')")
+  upgraded.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('description', 'source', 'page', 2, 'Visible curves', 'figure-description', 'figure')")
+  expect(upgraded.all("SELECT rowid FROM passages_fts WHERE passages_fts MATCH 'evidence'")).toHaveLength(2)
+  upgraded.run("UPDATE passages SET text = 'Revised caption' WHERE id = 'caption'")
+  expect(upgraded.all("SELECT rowid FROM passages_fts WHERE passages_fts MATCH 'evidence'")).toHaveLength(1)
+  upgraded.run("DELETE FROM passages WHERE id = 'description'")
+  expect(upgraded.all("SELECT rowid FROM passages_fts WHERE passages_fts MATCH 'curves'")).toEqual([])
+  expect(upgraded.all('PRAGMA foreign_key_check')).toEqual([])
+  upgraded.run("DELETE FROM sources WHERE id = 'source'")
+  expect(upgraded.all('SELECT * FROM passages')).toEqual([])
 })

@@ -12,6 +12,8 @@ export interface RetrievalRequest {
 }
 
 export interface RetrievedPassage {
+  kind?: 'text' | 'equation' | 'table-row' | 'figure-caption' | 'figure-description'
+  figureId?: string
   sourceId: string
   location: { type: 'page' | 'slide' | 'sheet' | 'document'; number: number }
   text: string
@@ -28,6 +30,8 @@ interface PassageRow extends Record<string, unknown> {
   location_type: RetrievedPassage['location']['type']
   location_number: number
   text: string
+  kind: RetrievedPassage['kind']
+  figure_id: string | null
 }
 
 const stopWords = new Set(`a an and are as at be been being but by can could did do does for from had has have
@@ -68,7 +72,7 @@ export function createRetriever(database: AppDatabase, embedder: Embedder): Retr
     const scope = `p.source_id IN (${marks}) AND EXISTS (SELECT 1 FROM notebook_sources ns WHERE ns.notebook_id = ? AND ns.source_id = p.source_id)`
     const params = [...selected, request.notebookId]
     const lexicalQuery = buildFtsQuery(request.query)
-    const lexical = lexicalQuery ? database.all(`SELECT p.id, p.source_id, p.location_type, p.location_number, p.text, bm25(passages_fts) AS score
+    const lexical = lexicalQuery ? database.all(`SELECT p.id, p.source_id, p.location_type, p.location_number, p.text, p.kind, p.figure_id, bm25(passages_fts) AS score
       FROM passages_fts JOIN passages p ON p.rowid = passages_fts.rowid
       WHERE passages_fts MATCH ? AND ${scope} ORDER BY score`, lexicalQuery, ...params) as (PassageRow & { score: number })[] : []
 
@@ -78,7 +82,7 @@ export function createRetriever(database: AppDatabase, embedder: Embedder): Retr
     const vectorRows = count ? database.all(`SELECT v.passage_id, v.distance FROM passage_vectors v
       WHERE v.embedding MATCH ? AND k = ? ORDER BY v.distance`, JSON.stringify(queryVector), count) : []
     const vectors = vectorRows.flatMap(row => {
-      const passage = database.get(`SELECT p.id, p.source_id, p.location_type, p.location_number, p.text FROM passages p
+      const passage = database.get(`SELECT p.id, p.source_id, p.location_type, p.location_number, p.text, p.kind, p.figure_id FROM passages p
         WHERE p.id = ? AND ${scope}`, row.passage_id as string, ...params) as PassageRow | undefined
       return passage ? [passage] : []
     })
@@ -92,7 +96,8 @@ export function createRetriever(database: AppDatabase, embedder: Embedder): Retr
     contribute(lexical)
     contribute(vectors)
     return [...scores.values()].sort((a, b) => b.score - a.score || a.passage.id.localeCompare(b.passage.id))
-      .slice(0, request.limit).map(({ passage }) => ({ sourceId: passage.source_id, location: { type: passage.location_type, number: passage.location_number }, text: passage.text }))
+      .slice(0, request.limit).map(({ passage }) => ({ sourceId: passage.source_id, location: { type: passage.location_type, number: passage.location_number }, text: passage.text,
+        ...(passage.kind !== 'text' ? { kind: passage.kind } : {}), ...(passage.figure_id != null ? { figureId: passage.figure_id } : {}) }))
   }
 
   return { indexSource, retrieve }

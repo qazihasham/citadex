@@ -93,7 +93,7 @@ export function createWorkspace(
     database.run('UPDATE notebooks SET last_activity = ? WHERE id = ?', now().toISOString(), id)
     return get(id)
   }
-  function answerMarkdown(messageId: string): { notebookId: string; title: string; markdown: string; citations: { id: string; sourceId: string; sourceTitle: string; locationType: string; locationNumber: number; passageText: string; quote: string; yourNote?: boolean }[] } {
+  function answerMarkdown(messageId: string): { notebookId: string; title: string; markdown: string; citations: { id: string; sourceId: string; sourceTitle: string; locationType: string; locationNumber: number; passageText: string; quote: string; yourNote?: boolean; figureId?: string }[] } {
     const answer = database.get(`SELECT m.chat_id, c.notebook_id, m.rowid AS message_order
       FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ? AND m.role = 'assistant'`, messageId)
     if (!answer) throw new Error('Answer not found')
@@ -103,10 +103,11 @@ export function createWorkspace(
     const paragraphs = database.all('SELECT id, kind, text FROM answer_units WHERE message_id = ? ORDER BY sort_order', messageId).map(unit => {
       let paragraph = unit.text as string
       if (unit.kind === 'factual') {
-        const unitCitations = database.all('SELECT source_id, source_title, location_type, location_number, passage_text, quote, your_note FROM answer_citations WHERE unit_id = ? ORDER BY sort_order', unit.id as string)
+        const unitCitations = database.all('SELECT source_id, source_title, location_type, location_number, passage_text, quote, your_note, figure_id FROM answer_citations WHERE unit_id = ? ORDER BY sort_order', unit.id as string)
         for (const citation of unitCitations) {
           const id = createId()
-          citations.push({ id, sourceId: citation.source_id as string, sourceTitle: citation.source_title as string, locationType: citation.location_type as string, locationNumber: citation.location_number as number, passageText: citation.passage_text as string, quote: citation.quote as string, yourNote: citation.your_note === 1 })
+          citations.push({ id, sourceId: citation.source_id as string, sourceTitle: citation.source_title as string, locationType: citation.location_type as string, locationNumber: citation.location_number as number, passageText: citation.passage_text as string, quote: citation.quote as string, yourNote: citation.your_note === 1,
+            ...(citation.figure_id != null ? { figureId: citation.figure_id as string } : {}) })
           paragraph += ` [[cite:${id}]]`
         }
       }
@@ -116,8 +117,8 @@ export function createWorkspace(
   }
   function insertNoteCitations(noteId: string, citations: ReturnType<typeof answerMarkdown>['citations']): void {
     for (const citation of citations) database.run(`INSERT INTO note_citations
-      (id, note_id, source_id, source_title, location_type, location_number, passage_text, quote, your_note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, citation.id, noteId, citation.sourceId, citation.sourceTitle, citation.locationType, citation.locationNumber, citation.passageText, citation.quote, citation.yourNote ? 1 : 0)
+      (id, note_id, source_id, source_title, location_type, location_number, passage_text, quote, your_note, figure_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, citation.id, noteId, citation.sourceId, citation.sourceTitle, citation.locationType, citation.locationNumber, citation.passageText, citation.quote, citation.yourNote ? 1 : 0, citation.figureId ?? null)
   }
 
   return {
@@ -423,9 +424,10 @@ export function createWorkspace(
       return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', noteId)!)
     },
     noteCitation(id: string): NoteCitation | null {
-      const row = database.get('SELECT source_id, source_title, location_type, location_number, passage_text, quote, your_note FROM note_citations WHERE id = ?', id)
+      const row = database.get('SELECT source_id, source_title, location_type, location_number, passage_text, quote, your_note, figure_id FROM note_citations WHERE id = ?', id)
       if (!row) return null
       return { sourceId: row.source_id as string, sourceTitle: row.source_title as string, ...(row.your_note === 1 ? { yourNote: true } : {}),
+        ...(row.figure_id != null ? { figureId: row.figure_id as string } : {}),
         location: { type: row.location_type as NoteCitation['location']['type'], number: row.location_number as number },
         passage: { page: row.location_number as number, text: row.passage_text as string }, quote: row.quote as string }
     },

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { AppDatabase } from './database'
 import type { enrichPdf } from './docling'
-import type { EngineScheduler } from './engine-scheduler'
+import type { Engine, EngineScheduler } from './engine-scheduler'
+import type { LlamaServer } from './llama-server'
 import type { Jobs } from './jobs'
 import type { Retriever } from './retrieval'
 
@@ -13,6 +14,7 @@ interface EnrichmentDeps {
   storageRoot: string
   jobs: Pick<Jobs, 'isIdle' | 'onBusy'>
   scheduler: EngineScheduler
+  engine: Engine & Pick<LlamaServer, 'chat'>
   retriever: Pick<Retriever, 'indexSource'>
   enrichPdf: typeof enrichPdf
   idleDelayMs?: number
@@ -28,6 +30,7 @@ export function createEnrichment(deps: EnrichmentDeps) {
   let idleSince: number | undefined
   const idleDelay = deps.idleDelayMs ?? 10_000
   let active: AbortController | undefined
+  let submitting = false
   let unsubscribe: (() => void)[] = []
   const lastPush = new Map<string, number>()
   const pendingPush = new Map<string, { timer: ReturnType<typeof setTimeout>; flushed: Promise<void>; resolve(): void }>()
@@ -64,8 +67,12 @@ export function createEnrichment(deps: EnrichmentDeps) {
     const index = queue.indexOf(sourceId)
     if (index >= 0) queue.splice(index, 1)
     if (front) queue.unshift(sourceId); else queue.push(sourceId)
+    const previous = state(sourceId)
+    const resume = previous?.step === 'figures' && previous.state !== 'done'
     database.run(`INSERT INTO source_enrichment (source_id, state, updated) VALUES (?, 'queued', ?)
-      ON CONFLICT(source_id) DO UPDATE SET state = 'queued', step = NULL, done = NULL, total = NULL, error = NULL, updated = excluded.updated`, sourceId, new Date().toISOString())
+      ON CONFLICT(source_id) DO UPDATE SET sidecar_saved = CASE WHEN state = 'done' THEN 0 ELSE sidecar_saved END,
+      state = 'queued', step = ?, done = ?, total = ?, error = NULL, updated = excluded.updated`,
+    sourceId, new Date().toISOString(), resume ? 'figures' : null, resume ? previous.done : null, resume ? previous.total : null)
     changed(sourceId)
     schedule()
   }
@@ -86,49 +93,88 @@ export function createEnrichment(deps: EnrichmentDeps) {
       database.run("UPDATE source_enrichment SET state = 'running', updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
       changed(sourceId)
       try {
-        const result = await deps.enrichPdf(String(source.stored_path), outDir, { signal: controller.signal, onProgress: progress => {
-          // The sidecar's done marker must not overwrite its final progress before it is pushed.
-          if (controller.signal.aborted || progress.step === 'done') return
-          database.run('UPDATE source_enrichment SET step = ?, done = ?, total = ?, updated = ? WHERE source_id = ?', progress.step, progress.done ?? null, progress.total ?? null, new Date().toISOString(), sourceId)
-          changed(sourceId)
-        } })
-        controller.signal.throwIfAborted()
-        active = undefined
-        const figureDir = join(deps.storageRoot, 'Library', sourceId, 'figures')
-        mkdirSync(figureDir, { recursive: true })
-        const figures = result.figures.map(figure => {
-          const id = randomUUID()
-          const path = join(figureDir, `${id}.png`)
-          copyFileSync(join(outDir, figure.image), path)
-          copiedImages.push(path)
-          return { ...figure, id, path }
-        })
-        const oldImages = database.all('SELECT image_path FROM source_figures WHERE source_id = ?', sourceId)
-        database.transaction(() => {
-          database.run("DELETE FROM passages WHERE source_id = ? AND kind IN ('equation', 'table-row')", sourceId)
-          database.run('DELETE FROM source_figures WHERE source_id = ?', sourceId)
-          for (const equation of result.equations) {
-            const latex = equation.latex.replace(/\s*&[\s&]*\(\s*\d+\s*\)[\s&\d]*$/, '').trimEnd()
-            database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind) VALUES (?, ?, 'page', ?, ?, 'equation')",
-              randomUUID(), sourceId, equation.page, `Equation (page ${equation.page}): ${latex}\n${equation.text}`)
+        if (database.get('SELECT sidecar_saved FROM source_enrichment WHERE source_id = ?', sourceId)?.sidecar_saved !== 1) {
+          const result = await deps.enrichPdf(String(source.stored_path), outDir, { signal: controller.signal, onProgress: progress => {
+            // The sidecar's done marker must not overwrite its final progress before it is pushed.
+            if (controller.signal.aborted || progress.step === 'done') return
+            database.run('UPDATE source_enrichment SET step = ?, done = ?, total = ?, updated = ? WHERE source_id = ?', progress.step, progress.done ?? null, progress.total ?? null, new Date().toISOString(), sourceId)
+            changed(sourceId)
+          } })
+          controller.signal.throwIfAborted()
+          active = undefined
+          const figureDir = join(deps.storageRoot, 'Library', sourceId, 'figures')
+          mkdirSync(figureDir, { recursive: true })
+          const figures = result.figures.map(figure => {
+            const id = randomUUID()
+            const path = join(figureDir, `${id}.png`)
+            copyFileSync(join(outDir, figure.image), path)
+            copiedImages.push(path)
+            return { ...figure, id, path }
+          })
+          const oldImages = database.all('SELECT image_path FROM source_figures WHERE source_id = ?', sourceId)
+          database.transaction(() => {
+            database.run("DELETE FROM passages WHERE source_id = ? AND kind IN ('equation', 'table-row', 'figure-caption', 'figure-description')", sourceId)
+            database.run('DELETE FROM source_figures WHERE source_id = ?', sourceId)
+            for (const equation of result.equations) {
+              const latex = equation.latex.replace(/\s*&[\s&]*\(\s*\d+\s*\)[\s&\d]*$/, '').trimEnd()
+              database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind) VALUES (?, ?, 'page', ?, ?, 'equation')",
+                randomUUID(), sourceId, equation.page, `Equation (page ${equation.page}): ${latex}\n${equation.text}`)
+            }
+            for (const row of result.tableRows) database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind) VALUES (?, ?, 'page', ?, ?, 'table-row')",
+              randomUUID(), sourceId, row.page, `Table ${row.table}, row ${row.row}: ${row.text}`)
+            figures.forEach((figure, index) => {
+              database.run('INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                figure.id, sourceId, index, figure.page, JSON.stringify(figure.bbox), figure.caption, figure.path)
+              if (figure.caption.trim()) database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES (?, ?, 'page', ?, ?, 'figure-caption', ?)",
+                randomUUID(), sourceId, figure.page, `Figure (page ${figure.page}): ${figure.caption}`, figure.id)
+            })
+            if (figures.length) database.run("UPDATE source_enrichment SET step = 'figures', done = 0, total = ? WHERE source_id = ?", figures.length, sourceId)
+            database.run('UPDATE source_enrichment SET sidecar_saved = 1 WHERE source_id = ?', sourceId)
+          })
+          saved = true
+          for (const row of oldImages) {
+            const path = resolve(String(row.image_path))
+            if (dirname(path) === resolve(figureDir)) rmSync(path, { force: true })
           }
-          for (const row of result.tableRows) database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind) VALUES (?, ?, 'page', ?, ?, 'table-row')",
-            randomUUID(), sourceId, row.page, `Table ${row.table}, row ${row.row}: ${row.text}`)
-          figures.forEach((figure, index) => database.run('INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            figure.id, sourceId, index, figure.page, JSON.stringify(figure.bbox), figure.caption, figure.path))
-        })
-        saved = true
-        for (const row of oldImages) {
-          const path = resolve(String(row.image_path))
-          if (dirname(path) === resolve(figureDir)) rmSync(path, { force: true })
         }
+        const figures = database.all('SELECT * FROM source_figures WHERE source_id = ? ORDER BY sort_order', sourceId)
+        let done = figures.filter(figure => figure.description != null).length
+        if (figures.length) {
+          database.run("UPDATE source_enrichment SET step = 'figures', done = ?, total = ? WHERE source_id = ?", done, figures.length, sourceId)
+          changed(sourceId)
+        }
+        for (const figure of figures.filter(figure => figure.description == null)) {
+          if (!started || !deps.jobs.isIdle() || !deps.scheduler.isIdle()) controller.abort()
+          controller.signal.throwIfAborted()
+          active = controller
+          submitting = true
+          const request = deps.scheduler.run({ engine: deps.engine, execute: engine => engine.chat({
+            messages: [{ role: 'user', content: [
+              { type: 'text', text: `This is a figure from page ${figure.page} of a research paper. Its caption: "${figure.caption || '(no caption)'}". Describe in at most 3 short factual sentences what the figure shows (type of chart or diagram, labelled parts, axes, visible values). Do not interpret beyond what is visible.` },
+              { type: 'image_url', image_url: { url: `data:image/png;base64,${readFileSync(String(figure.image_path)).toString('base64')}` } },
+            ] }], temperature: 0.2, max_tokens: 220,
+          }) })
+          submitting = false
+          // Wait for the scheduler's lane cleanup before checking for other work.
+          const response = await request.finally(() => {})
+          const description = response.responseText.trim()
+          if (!description || response.finishReason === 'length') throw new Error('Figure description is empty or truncated')
+          database.transaction(() => {
+            database.run('UPDATE source_figures SET description = ? WHERE id = ?', description, String(figure.id))
+            database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES (?, ?, 'page', ?, ?, 'figure-description', ?)",
+              randomUUID(), sourceId, Number(figure.page), `Figure (page ${figure.page}), described: ${description}`, String(figure.id))
+            database.run('UPDATE source_enrichment SET done = ?, updated = ? WHERE source_id = ?', ++done, new Date().toISOString(), sourceId)
+          })
+          changed(sourceId)
+        }
+        active = undefined
         await deps.retriever.indexSource(sourceId)
         await pendingPush.get(sourceId)?.flushed
         database.run("UPDATE source_enrichment SET state = 'done', step = 'done', updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
       } catch (error) {
         if (controller.signal.aborted) {
           queue.unshift(sourceId)
-          database.run("UPDATE source_enrichment SET state = 'queued', step = NULL, done = NULL, total = NULL, error = NULL, updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
+          database.run("UPDATE source_enrichment SET state = 'queued', error = NULL, updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
         } else database.run("UPDATE source_enrichment SET state = 'failed', error = ?, updated = ? WHERE source_id = ?", error instanceof Error ? error.message : String(error), new Date().toISOString(), sourceId)
       } finally {
         if (!saved) for (const path of copiedImages) rmSync(path, { force: true })
@@ -152,13 +198,13 @@ export function createEnrichment(deps: EnrichmentDeps) {
     start() {
       if (started) return
       started = true
-      database.run("UPDATE source_enrichment SET state = 'queued', step = NULL, done = NULL, total = NULL, updated = ? WHERE state = 'running'", new Date().toISOString())
+      database.run("UPDATE source_enrichment SET state = 'queued', updated = ? WHERE state = 'running'", new Date().toISOString())
       for (const row of database.all("SELECT source_id FROM source_enrichment WHERE state = 'queued' ORDER BY updated, rowid")) {
         const sourceId = String(row.source_id)
         if (!queue.includes(sourceId)) queue.push(sourceId)
       }
       idleSince = undefined
-      unsubscribe = [deps.jobs.onBusy(yieldToForeground), deps.scheduler.onBusy(yieldToForeground)]
+      unsubscribe = [deps.jobs.onBusy(yieldToForeground), deps.scheduler.onBusy(() => { if (!submitting) yieldToForeground() })]
       schedule()
     },
     async stop() {

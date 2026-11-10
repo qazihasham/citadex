@@ -1,9 +1,10 @@
 import { findQuote, normalizeQuote } from '../shared/quote-matching'
 
 export interface Citation {
+  figureId?: string
   yourNote?: boolean
   sourceId: string
-  passage: { page: number; text: string }
+  passage: { page: number; text: string; kind?: 'text' | 'equation' | 'table-row' | 'figure-caption' | 'figure-description' }
   quote: string
 }
 
@@ -217,6 +218,7 @@ function citationIssues(unit: Unit): string[] {
   if (unit.kind === 'connective') return unit.citations.length ? ['Connective Units must carry no Citations.'] : []
   if (!unit.citations.length) return ['Factual Units must cite at least one Source and Passage.']
   return unit.citations.flatMap((citation, index) => {
+    if (citation.passage.kind === 'figure-description') return ["Figure descriptions can't be cited; cite the caption or the text"]
     if (!citation.sourceId.trim() || !Number.isInteger(citation.passage.page) || citation.passage.page < 1) {
       return [`Citation ${index + 1} needs a Source and a valid Passage page.`]
     }

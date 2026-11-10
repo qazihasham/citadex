@@ -17,6 +17,7 @@ test('Enrichment IPC validates argument counts and Source ids, exposes figures a
   const scheduler = new EngineScheduler()
   const jobs = createJobs(database, { storageRoot: root, scheduler, types: [] })
   const enrichment = createEnrichment({ database, storageRoot: root, scheduler, jobs, retriever: { indexSource: async () => {} },
+    engine: { id: 'chat', device: 'gpu', isRunning: () => true, start: async () => {}, stop: async () => {}, chat: async () => { throw new Error('Unexpected figure description') } },
     enrichPdf: async () => ({ equations: [], tableRows: [], figures: [] }), idleDelayMs: 0,
   })
   try {

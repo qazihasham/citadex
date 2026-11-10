@@ -320,6 +320,37 @@ const migrations = [
   );
   ALTER TABLE passages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'equation', 'table-row'));
   INSERT INTO settings (key, value) VALUES ('enrichment.auto', '1');`,
+  `ALTER TABLE source_figures ADD COLUMN description TEXT;
+  ALTER TABLE source_enrichment ADD COLUMN sidecar_saved INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE answer_citations ADD COLUMN figure_id TEXT;
+  ALTER TABLE note_citations ADD COLUMN figure_id TEXT;
+  DROP TRIGGER passages_ai;
+  DROP TRIGGER passages_ad;
+  DROP TRIGGER passages_au;
+  CREATE TABLE passages_new (
+    id TEXT PRIMARY KEY NOT NULL,
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    location_type TEXT NOT NULL CHECK (location_type IN ('page', 'slide', 'sheet', 'document')),
+    location_number INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'equation', 'table-row', 'figure-caption', 'figure-description')),
+    figure_id TEXT
+  );
+  INSERT INTO passages_new (rowid, id, source_id, location_type, location_number, text, kind)
+    SELECT rowid, id, source_id, location_type, location_number, text, kind FROM passages;
+  DROP TABLE passages;
+  ALTER TABLE passages_new RENAME TO passages;
+  CREATE INDEX passages_source_id_idx ON passages(source_id);
+  CREATE TRIGGER passages_ai AFTER INSERT ON passages BEGIN
+    INSERT INTO passages_fts(rowid, text) VALUES (new.rowid, new.text);
+  END;
+  CREATE TRIGGER passages_ad AFTER DELETE ON passages BEGIN
+    INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+  END;
+  CREATE TRIGGER passages_au AFTER UPDATE ON passages BEGIN
+    INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+    INSERT INTO passages_fts(rowid, text) VALUES (new.rowid, new.text);
+  END;`,
 ]
 
 export interface AppDatabase {

@@ -9,6 +9,7 @@ import type { LlamaChatRequest, LlamaChatResponse } from './llama-server'
 import { createChat } from './chat'
 import { createLibrary } from './library'
 import type { RetrievalRequest, RetrievedPassage } from './retrieval'
+import { createRetriever } from './retrieval'
 
 const cleanups: (() => void)[] = []
 afterEach(() => { for (const cleanup of cleanups.splice(0).reverse()) cleanup() })
@@ -58,6 +59,41 @@ function reply(json: unknown, responseText = ''): LlamaChatResponse {
   return { json, responseText, reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
 }
 
+test('a question matching a Figure description cites its caption and preserves figureId in answers and Notes', async () => {
+  const app = setup()
+  addSource(app.database, app.notebook.id, 'selected')
+  app.workspace.setChatSourceSelection(app.conversation.id, ['selected'])
+  app.database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('caption', 'selected', 'page', 7, 'Figure (page 7): Training used mean squared error.', 'figure-caption', 'figure-7')")
+  app.database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('description', 'selected', 'page', 7, 'Figure (page 7), described: Orange loss curves decrease.', 'figure-description', 'figure-7')")
+  const retriever = createRetriever(app.database, { embed: async texts => texts.map(text => [text.includes('Orange') || text.includes('orange') ? 1 : -1, ...Array<number>(767).fill(0)]) })
+  await retriever.indexSource('selected')
+  const retrieved = await retriever.retrieve({ notebookId: app.notebook.id, sourceIds: ['selected'], query: 'orange loss curves', limit: 1 })
+  expect(retrieved).toMatchObject([{ kind: 'figure-description', figureId: 'figure-7' }])
+  vi.mocked(app.engine.chat).mockImplementation(async request => {
+    if (request.response_format?.json_schema.name === 'cited_answer') {
+      const prompt = String(request.messages[0].content)
+      const [passages, hints] = prompt.split('Figure hints (do not cite)')
+      expect(passages).toContain('[p1] Figure (page 7): Training used mean squared error.')
+      expect(passages).not.toContain('Orange loss curves')
+      expect(hints).toContain('Orange loss curves decrease.')
+      expect(hints).not.toMatch(/\[p\d+\]/)
+      return reply({ units: [{ kind: 'factual', text: 'Training used mean squared error.', citations: [{ passageId: 'p1', quote: 'Training used mean squared error.' }] }] })
+    }
+    return reply({ claims: [{ claim: 'Training used mean squared error.', status: 'stated' }], reason: 'Checked' })
+  })
+  const chat = createChat(app.database, { ...app, retrieve: request => retriever.retrieve({ ...request, limit: 1 }) })
+  const answer = await chat.ask(app.conversation.id, 'What objective produced the orange loss curves?')
+  expect(answer.units[0].citations).toMatchObject([{ figureId: 'figure-7', quote: 'Training used mean squared error.' }])
+  expect(chat.messages(app.conversation.id)[1]).toEqual(answer)
+  const note = app.workspace.saveAnswerToNewNote(answer.id)
+  const citationId = note.markdown.match(/\[\[cite:([^\]]+)\]\]/)![1]
+  expect(app.workspace.noteCitation(citationId)).toMatchObject({ figureId: 'figure-7', quote: 'Training used mean squared error.' })
+  const otherNote = app.workspace.createNote(app.notebook.id)
+  app.workspace.appendAnswerToNote(answer.id, otherNote.id)
+  const appendedId = app.workspace.getNote(otherNote.id)!.markdown.match(/\[\[cite:([^\]]+)\]\]/)![1]
+  expect(app.workspace.noteCitation(appendedId)?.figureId).toBe('figure-7')
+})
+
 test('joining an identical Library Source preserves earlier Chat citation links', async () => {
   const { database, path, chat, conversation, workspace, notebook, retrieve, engine } = setup()
   const file = join(dirname(path), 'study.pdf')
@@ -93,15 +129,15 @@ test('selected Ready Sources produce checked Units and durable Citations with st
   vi.mocked(engine.chat).mockImplementation(async request => {
     if (request.response_format?.json_schema.name === 'cited_answer') {
       expect(request.messages).toHaveLength(1)
-      expect(request.messages[0].content).toContain('[p1] The rate was 15% after training.')
-      expect(request.messages[0].content).toContain('Each cited quote must contain every proper name and number')
-      expect(request.messages[0].content).toContain('do not restate a claim in another Unit')
+      expect(String(request.messages[0].content)).toContain('[p1] The rate was 15% after training.')
+      expect(String(request.messages[0].content)).toContain('Each cited quote must contain every proper name and number')
+      expect(String(request.messages[0].content)).toContain('do not restate a claim in another Unit')
       return reply({ units: [
         { kind: 'factual', text: 'The rate was 15%.', citations: [{ passageId: 'p1', quote: 'The rate was 15%' }] },
         { kind: 'connective', text: 'Shall we continue?', citations: [] },
       ] })
     }
-    return reply({ claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked' })
+    return reply({ claims: String(request.messages[0].content).includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked' })
   })
   const answer = await chat.ask(conversation.id, 'What was the rate?')
   expect(retrieve).toHaveBeenCalledWith({ notebookId: notebook.id, sourceIds: ['selected'], query: 'What was the rate?', limit: 10 })
@@ -181,7 +217,7 @@ test('unmatched and unknown Citations are dropped; Units are repaired at most tw
       { kind: 'factual', text: 'The intervention helped 90%.', citations: [{ passageId: 'p1', quote: 'helped 90%' }] },
       { kind: 'factual', text: 'The intervention helped 60%.', citations: [{ passageId: 'missing', quote: 'helped 15%' }] },
     ] })
-    evidence.push(request.messages[0].content)
+    evidence.push(String(request.messages[0].content))
     if (!request.response_format) return reply(undefined, 'The intervention helped 15%.')
     return reply({ claims: [{ claim: 'helped', status: 'stated' }], reason: 'Supported' })
   })

@@ -20,6 +20,18 @@ const supported: GroundingLlm = {
   repair: async (unit) => unit.text,
 }
 
+test('Figure descriptions fail the citations check even when their quotes and semantics match', async () => {
+  const unit: Unit = { id: 'figure', kind: 'factual', text: 'The loss decreases.', citations: [
+    { sourceId: 'source', figureId: 'figure', passage: { page: 3, text: 'The loss decreases.', kind: 'figure-description' }, quote: 'The loss decreases.' },
+  ] }
+  const result = await groundUnits([unit], supported)
+  expect(result.units).toEqual([])
+  expect(result.report.cuts).toEqual(['figure'])
+  for (const attempt of result.report.units[0].attempts) expect(attempt.checks).toContainEqual({
+    check: 'citations', passed: false, issues: ["Figure descriptions can't be cited; cite the caption or the text"],
+  })
+})
+
 test('ships a supported golden Unit and records its Citation and checks', async () => {
   const unit = claimUnit('c10')
   const result = await groundUnits([unit], supported)

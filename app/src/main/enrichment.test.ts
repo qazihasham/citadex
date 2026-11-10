@@ -17,7 +17,7 @@ import { deferred } from './engine-deferred'
 import type { JobType } from './jobs'
 import { createSettings } from './settings'
 import { createChat } from './chat'
-import type { LlamaChatRequest } from './llama-server'
+import type { LlamaChatRequest, LlamaChatResponse } from './llama-server'
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => { vi.useRealTimers(); for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -30,7 +30,10 @@ function setup(sidecar: typeof enrichPdf, types: JobType[] = []) {
   const scheduler = new EngineScheduler()
   const jobs = createJobs(database, { storageRoot: root, scheduler, types })
   const retriever = createRetriever(database, { embed: async texts => texts.map(() => [1, ...Array<number>(767).fill(0)]) })
-  const runner = createEnrichment({ database, storageRoot: root, jobs, scheduler, retriever, enrichPdf: sidecar, idleDelayMs: 10 })
+  const chatEngine = { id: 'figure-chat', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {},
+    chat: vi.fn<(request: LlamaChatRequest) => Promise<LlamaChatResponse>>().mockResolvedValue({ responseText: 'A diagram with labelled parts.', reasoningChars: 0,
+      promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }) }
+  const runner = createEnrichment({ database, storageRoot: root, jobs, scheduler, retriever, engine: chatEngine, enrichPdf: sidecar, idleDelayMs: 10 })
   const library = createLibrary(database, { storageRoot: root, workspace, parser: { readBatch: async (items, onResult) => {
     for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'Original passage.' }] })
   } }, enrichment: runner, pdfMetadataReader: async () => ({ pageTexts: [] }) })
@@ -41,8 +44,113 @@ function setup(sidecar: typeof enrichPdf, types: JobType[] = []) {
     const [outcome] = await library.import(notebookId, [path], { notebookOnly })
     return outcome.source!.id
   }
-  return { root, database, workspace, notebook, scheduler, jobs, retriever, runner, library, importPdf }
+  return { root, database, workspace, notebook, scheduler, jobs, retriever, runner, library, importPdf, engine: chatEngine }
 }
+
+test('Enrichment describes stored figures once in order, reports figures progress and replaces figure passages on re-enrichment', async () => {
+  const app = setup(async (_pdf, outDir) => {
+    writeFileSync(join(outDir, 'figure.png'), 'pixels')
+    return { equations: [], tableRows: [], figures: [
+      { page: 3, bbox: [1, 2, 3, 4], caption: 'Training objective.', image: 'figure.png' },
+      { page: 4, bbox: [1, 2, 3, 4], caption: '', image: 'figure.png' },
+    ] }
+  })
+  const id = await app.importPdf()
+  const progress: unknown[] = []
+  app.engine.chat.mockImplementation(async () => {
+    progress.push(app.runner.state(id))
+    return { responseText: 'The loss curves decrease.', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
+  })
+  app.runner.start()
+  await expect.poll(() => app.runner.state(id)?.state).toBe('done')
+  expect(progress).toMatchObject([{ step: 'figures', done: 0, total: 2 }, { step: 'figures', done: 1, total: 2 }])
+  expect(app.runner.state(id)).toMatchObject({ done: 2, total: 2 })
+  expect(app.engine.chat.mock.calls.map(([request]) => request)).toEqual([3, 4].map(page => ({
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: `This is a figure from page ${page} of a research paper. Its caption: "${page === 3 ? 'Training objective.' : '(no caption)'}". Describe in at most 3 short factual sentences what the figure shows (type of chart or diagram, labelled parts, axes, visible values). Do not interpret beyond what is visible.` },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,cGl4ZWxz' } },
+    ] }], temperature: 0.2, max_tokens: 220,
+  })))
+  const figures = app.library.figures(id)
+  expect(figures).toMatchObject([{ description: 'The loss curves decrease.' }, { description: 'The loss curves decrease.' }])
+  const retrieve = () => app.retriever.retrieve({ notebookId: app.notebook.id, sourceIds: [id], query: 'loss curves', limit: 20 })
+  expect((await retrieve()).map(passage => passage.text)).toEqual(expect.arrayContaining([
+    'Figure (page 3): Training objective.', 'Figure (page 3), described: The loss curves decrease.', 'Figure (page 4), described: The loss curves decrease.',
+  ]))
+  app.runner.enrichNow(id)
+  await expect.poll(() => app.runner.state(id)?.state).toBe('done')
+  expect(app.engine.chat).toHaveBeenCalledTimes(4)
+  expect(await retrieve()).toHaveLength(4)
+  expect(app.library.figures(id).map(figure => figure.id)).not.toEqual(figures.map(figure => figure.id))
+})
+
+test.each(['Chat', 'Job'])('%s queued between figures preserves descriptions and a restarted runner describes only the rest', async kind => {
+  let sidecarRuns = 0
+  const app = setup(async (_pdf, outDir) => {
+    sidecarRuns++
+    writeFileSync(join(outDir, 'figure.png'), 'pixels')
+    return { equations: [], tableRows: [], figures: [1, 2, 3].map(page => ({ page, bbox: [1, 2, 3, 4], caption: `Caption ${page}`, image: 'figure.png' })) }
+  }, [{ type: 'foreground', stages: [{ name: 'work', step: 'Work', run: async () => { await foreground.promise; return { json: {} } } }] }])
+  const first = deferred<void>()
+  const foreground = deferred<void>()
+  cleanups.push(async () => { first.resolve(); foreground.resolve() })
+  const id = await app.importPdf()
+  app.engine.chat.mockImplementation(async () => {
+    if (app.engine.chat.mock.calls.length === 1) await first.promise
+    return { responseText: 'A labelled chart.', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
+  })
+  vi.useFakeTimers()
+  app.runner.start()
+  await vi.advanceTimersByTimeAsync(10)
+  expect(app.engine.chat).toHaveBeenCalledTimes(1)
+  const chat = kind === 'Chat' ? app.scheduler.run({ engine, execute: () => foreground.promise }) : undefined
+  if (kind === 'Job') app.jobs.enqueue({ notebookId: app.notebook.id, type: 'foreground', title: 'Foreground', input: {} })
+  first.resolve()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(app.runner.state(id)).toMatchObject({ state: 'queued', step: 'figures', done: 1, total: 3 })
+  expect(app.library.figures(id)).toMatchObject([{ description: 'A labelled chart.' }, { description: null }, { description: null }])
+  expect(app.engine.chat).toHaveBeenCalledTimes(1)
+  await app.runner.stop()
+  foreground.resolve()
+  await chat
+  await app.jobs.idle()
+  app.runner.start()
+  await vi.advanceTimersByTimeAsync(1010)
+  expect(app.runner.state(id)).toMatchObject({ state: 'done', done: 3, total: 3 })
+  expect(app.engine.chat).toHaveBeenCalledTimes(3)
+  expect(sidecarRuns).toBe(1)
+})
+
+test('interrupted sidecar figures progress does not resume descriptions from an earlier Enrichment', async () => {
+  let runs = 0
+  const app = setup(async (_pdf, outDir, options) => {
+    runs++
+    if (runs === 2) {
+      options?.onProgress?.({ step: 'figures', done: 1, total: 1 })
+      await new Promise<void>((_resolve, reject) => options?.signal?.addEventListener('abort', () => reject(options.signal!.reason), { once: true }))
+    }
+    writeFileSync(join(outDir, 'figure.png'), 'pixels')
+    return { equations: [], tableRows: [], figures: [{ page: 3, bbox: [1, 2, 3, 4], caption: runs === 1 ? 'Old caption.' : 'New caption.', image: 'figure.png' }] }
+  })
+  const id = await app.importPdf()
+  app.runner.start()
+  await expect.poll(() => app.runner.state(id)?.state).toBe('done')
+  const foreground = deferred<void>()
+  cleanups.push(async () => { foreground.resolve() })
+  vi.useFakeTimers()
+  app.runner.enrichNow(id)
+  await vi.advanceTimersByTimeAsync(10)
+  expect(runs).toBe(2)
+  const chat = app.scheduler.run({ engine, execute: () => foreground.promise })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(app.runner.state(id)?.state).toBe('queued')
+  foreground.resolve()
+  await chat
+  await vi.advanceTimersByTimeAsync(1010)
+  expect(app.runner.state(id)?.state).toBe('done')
+  expect(runs).toBe(3)
+  expect(app.library.figures(id)).toMatchObject([{ caption: 'New caption.' }])
+})
 
 test('Enrichment makes equations and table rows retrievable and replaces earlier passages and figures', async () => {
   const app = setup(async (_pdf, outDir) => {
@@ -67,7 +175,7 @@ test('Enrichment makes equations and table rows retrievable and replaces earlier
   expect(readFileSync(figures[0].imagePath, 'utf8')).toBe('figure pixels')
   app.runner.enrichNow(id)
   await expect.poll(() => app.runner.state(id)?.state).toBe('done')
-  expect(await retrieve()).toHaveLength(3)
+  expect(await retrieve()).toHaveLength(5)
   expect(app.library.figures(id)).toHaveLength(1)
   expect(readdirSync(join(app.root, 'Library', id, 'figures'))).toHaveLength(1)
 })

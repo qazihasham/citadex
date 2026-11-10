@@ -17,7 +17,7 @@ export async function runDevChat(arguments_: string[]): Promise<void> {
   try {
     const paths = readLlamaPaths(createSettings(database))
     const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: paths.executablePath, modelPath: paths.embeddingModelPath })
-    const engine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath })
+    const engine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath, mmprojPath: paths.mmprojPath })
     const retriever = createRetriever(database, { embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: model => model.embed(texts, kind) }) })
     const workspace = createWorkspace(database)
     const conversation = workspace.createChat(notebookId)

@@ -62,7 +62,7 @@ void app.whenReady().then(async () => {
   const retriever = createRetriever(database, {
     embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
   })
-  const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath })
+  const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath, mmprojPath: llamaPaths.mmprojPath })
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot, scheduler,
@@ -94,7 +94,7 @@ void app.whenReady().then(async () => {
     },
   }))
   const enrichment = createEnrichment({
-    database, storageRoot, jobs, scheduler, retriever,
+    database, storageRoot, jobs, scheduler, retriever, engine: chatEngine,
     enrichPdf: (pdfPath, outDir, options) => enrichPdf(pdfPath, outDir, { ...options, projectDirectory: join(app.getAppPath(), '../spikes/parse'), artifactsPath: 'C:/Citadex/docling-models' }),
     onStateChange: sourceId => {
       const row = database.get('SELECT * FROM sources WHERE id = ?', sourceId)
