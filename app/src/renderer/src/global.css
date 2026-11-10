@@ -88,6 +88,33 @@ textarea,
   padding-block: 0;
 }
 
+.figure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-min)), 1fr));
+  gap: var(--space-3);
+}
+
+.figure-grid-image {
+  aspect-ratio: var(--thumb-aspect);
+  object-fit: contain;
+}
+
+.figure-grid-button {
+  border: 0;
+  background: transparent;
+  transition: background-color var(--dur-press) var(--ease-standard), transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .figure-grid-button:hover { background: var(--hover); }
+}
+
+.figure-grid-button:active { transform: scale(var(--press-scale)); }
+@media (prefers-reduced-motion: reduce) {
+  .figure-grid-button { transition: color var(--dur-fade) var(--ease-standard); }
+  .figure-grid-button:active { transform: none; }
+}
+
 @utility output-row-grid {
   grid-template-columns: calc(var(--space-1) * 7) minmax(0, 1fr) auto;
 }
@@ -247,6 +274,7 @@ textarea,
 
   /* Sizes and layers. */
   --tile-min: 9.5rem;
+  --thumb-aspect: 4 / 3;
   --control-sm: 36px;
   --control-md: 40px;
   --control-lg: 48px;

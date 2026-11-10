@@ -118,3 +118,17 @@ test('a missing Notebook-only file shows File not found without a Badge and rema
   expect(screen.queryByText('Failed')).toBeNull()
   expect((screen.getByRole('checkbox', { name: 'Include Missing.pdf' }) as HTMLButtonElement).disabled).toBe(false)
 })
+
+test('an enriching Source stays tickable and explains the work in progress', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  render(<SourceRow name="Study.pdf" icon="doc" enriching={{ step: 'figures', done: 3, total: 12 }} onChange={onChange} />)
+  expect(screen.getByText('Enriching · figures 3 of 12')).toBeDefined()
+  expect(screen.getByRole('img', { name: 'Enriching' })).toBeDefined()
+  await user.hover(screen.getByText('Enriching · figures 3 of 12'))
+  expect((await screen.findByRole('tooltip')).textContent).toBe('You can use this Source now. Adding equations, tables and figure descriptions.')
+  const checkbox = screen.getByRole('checkbox', { name: 'Include Study.pdf' })
+  expect((checkbox as HTMLButtonElement).disabled).toBe(false)
+  await user.click(checkbox)
+  expect(onChange).toHaveBeenCalledWith(false)
+})

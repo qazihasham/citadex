@@ -30,4 +30,4 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
   - Focus: the tickbox's (and Retry's) solid 2px `accent` ring.
 - **Motion:** status changes swap instantly (no animation on frequent state changes); the tickbox keeps its 220ms check draw. Spinner obeys reduced motion.
 - **Keyboard and ARIA:** Tab reaches the ⋯ Menu, then Retry, then the tickbox. Space toggles. The row is `aria-busy="true"` while `queued`, `reading` or `indexing`. Badges are plain text, not controls.
-- **Enriching:** the meta text is `text-meta` in `ink-muted` and is the Tooltip trigger (`tabIndex=0`). The Spinner (size 16, label "Enriching") goes in the end slot after the Menu and before the tickbox. A `failed` status wins over `enriching`.
+- **Enriching:** the meta text uses the row's usual meta style (`caption`, `ink-subtle`) and is the Tooltip trigger (`tabIndex=0`). The Spinner (size 16, label "Enriching") goes in the end slot after the Menu and before the tickbox. A `failed` status wins over `enriching`.

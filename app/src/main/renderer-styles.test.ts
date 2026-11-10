@@ -4,6 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { compile } from '@tailwindcss/node'
 import { expect, test } from 'vitest'
 
+test('renderer CSP allows local and citadex-media images while denying other defaults', async () => {
+  const source = await readFile(new URL('../renderer/index.html', import.meta.url), 'utf8')
+  const policy = source.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? ''
+  expect(policy).toContain("img-src 'self' citadex-media:")
+  expect(policy).toContain("default-src 'none'")
+})
+
 test('global renderer rules use tokens for colours, dimensions and motion', async () => {
   const source = (await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
   const outsideRoot = source.replace(/:root\b[^{}]*\{[^{}]*\}/g, '')

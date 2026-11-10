@@ -32,7 +32,9 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, LibraryRow, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport } from './index'
+import { Chip, FigureGrid, LibraryRow, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport } from './index'
+import figurePage4Url from './gallery-assets/figure-page-4.png?url'
+import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
 
 const galleryVoices = [
@@ -121,6 +123,7 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-progress"><h2 className="m-0 text-panel-title font-semibold" id="gallery-progress">Progress</h2><Progress value={42} max={100} label="Source indexing" /><Progress label="Preparing sources" showValue={false} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-row"><h2 className="m-0 text-panel-title font-semibold" id="gallery-source-row">SourceRow</h2><div className="flex w-full max-w-panel flex-col">
       <SourceRow name="Cognitive science.pdf" icon="doc" />
+      <SourceRow name="Enriching source.pdf" icon="doc" enriching={{ step: 'figures', done: 3, total: 12 }} />
       <SourceRow name="Queued chapter.pdf" icon="doc" status="queued" />
       <SourceRow name="Presentation.pptx" icon="slides" status="reading" progress={{ current: 4, total: 18 }} />
       <SourceRow name="Spreadsheet.xlsx" icon="spreadsheet" status="indexing" />
@@ -128,6 +131,11 @@ function GalleryContent() {
       <SourceRow name="Missing source.pdf" icon="doc" notebookOnly path="C:/Research/missing.pdf" missingOnDisk actions={<Menu label="Missing Source options" triggerIcon="more" triggerLabel="Options for Missing source.pdf" items={[{ label: 'Locate file…' }, { label: 'Remove from Notebook' }]} />} />
       <SourceRow name="Failed import.xlsx" icon="spreadsheet" status="failed" error="The spreadsheet could not be read." onRetry={() => {}} actions={<Menu label="Failed Source options" triggerIcon="more" triggerLabel="Options for Failed import.xlsx" items={[{ label: 'Remove from Notebook' }]} />} />
     </div></section>
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-figure-grid"><h2 className="m-0 text-panel-title font-semibold" id="gallery-figure-grid">FigureGrid</h2>
+      <FigureGrid figures={[{ id: 'figure-one', src: figurePage4Url, caption: 'A detailed caption from the Source that demonstrates how figure text is presented in the catalogue.', page: 4 }, { id: 'figure-two', src: figurePage7Url, caption: 'Sensor placement and study overview', page: 7 }]} onOpen={() => {}} />
+      <FigureGrid state="finding" />
+      <FigureGrid state="empty" />
+    </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-studio-tile"><h2 className="m-0 text-panel-title font-semibold" id="gallery-studio-tile">StudioTile</h2><div className="grid grid-cols-1 gap-2 compact:grid-cols-2"><StudioTile label="Audio overview" description="A conversation about your sources." icon="play" color="cobalt" onClick={() => {}} badge="New" /><StudioTile label="Slides" description="A visual summary of key ideas." icon="slides" color="indigo" onClick={() => {}} /><StudioTile label="Video overview" description="A guided video from your sources." icon="slides" color="berry" onClick={() => {}} disabledReason="Add a source first." /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-option-cards"><h2 className="m-0 text-panel-title font-semibold" id="gallery-option-cards">OptionCards</h2><OptionCards label="Podcast length" defaultValue="brief" options={[{ value: 'brief', title: 'Brief', description: 'A quick overview.' }, { value: 'standard', title: 'Standard', description: 'A balanced conversation.' }, { value: 'deep', title: 'Deep dive', description: 'A detailed discussion.' }]} /><OptionCards label="Video focus" variant="compact" defaultValue="ideas" options={[{ value: 'ideas', title: 'Key ideas', icon: 'book' }, { value: 'evidence', title: 'Evidence', icon: 'search' }]} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-output-row"><h2 className="m-0 text-panel-title font-semibold" id="gallery-output-row">OutputRow</h2><div className="flex flex-col"><OutputRow title="Queued overview" meta="" icon="play" color="cobalt" job={{ state: 'queued' }} onCancel={() => {}} /><OutputRow title="Writing the script" meta="" icon="play" color="indigo" job={{ state: 'running', step: 'Writing the script · step 2 of 4', progress: 0.42 }} onCancel={() => {}} /><OutputRow title="Failed overview" meta="Voicing stopped: the audio engine closed. Your script is kept." icon="play" color="berry" job={{ state: 'failed' }} onRetry={() => {}} /><OutputRow title="Completed overview" meta="8:22 · Explainer · 1 source · 2d ago" icon="play" color="cobalt" playable job={{ state: 'done' }} onOpen={() => {}} /></div></section>

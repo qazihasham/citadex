@@ -16,6 +16,7 @@ type SourceRowProps = {
   onChange?: (checked: boolean) => void
   status?: SourceStatus
   progress?: { current: number; total: number }
+  enriching?: { step: string; done: number; total: number }
   error?: string
   onRetry?: () => void
   disabledReason?: string
@@ -27,14 +28,15 @@ type SourceRowProps = {
   actions?: ReactNode
 }
 
-export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
   const reason = failed ? 'Import failed' : disabledReason ?? (status === 'queued' ? 'Queued' : status === 'reading' ? 'Reading in progress' : status === 'indexing' ? 'Indexing in progress' : undefined)
   const pages = icon === 'slides' ? 'slides' : icon === 'spreadsheet' ? 'sheets' : 'pages'
   const missing = notebookOnly && missingOnDisk
-  const meta = missing ? 'File not found' : status === 'failed' ? error ?? 'The Source could not be read.' : status === 'queued' ? 'Queued' : status === 'reading' ? (progress ? `Reading · ${progress.current} of ${progress.total} ${pages}` : 'Reading') : status === 'indexing' ? 'Indexing' : disabledReason
+  const meta = missing ? 'File not found' : status === 'failed' ? error ?? 'The Source could not be read.' : status === 'queued' ? 'Queued' : status === 'reading' ? (progress ? `Reading · ${progress.current} of ${progress.total} ${pages}` : 'Reading') : status === 'indexing' ? 'Indexing' : disabledReason ?? (status === 'ready' && enriching ? `Enriching · ${enriching.step} ${enriching.done} of ${enriching.total}` : undefined)
+  const isEnriching = status === 'ready' && Boolean(enriching) && !missing
   const badge = missing ? null : failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : null
   const notebookOnlyLabel = `Notebook-only · read from ${path ?? ''}, not in your Library`
   const fileIcon: IconName = status === 'reading' || status === 'indexing' ? 'loader' : icon
@@ -45,11 +47,12 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
         {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink fine-hover:underline focus-visible:focus-ring" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>
-      {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && <span className="min-w-0 truncate">{meta}</span>}</p>}
+      {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && (isEnriching ? <Tooltip label="You can use this Source now. Adding equations, tables and figure descriptions."><span tabIndex={0} className="min-w-0 truncate rounded-sm focus-visible:focus-ring">{meta}</span></Tooltip> : <span className="min-w-0 truncate">{meta}</span>)}</p>}
     </div>
     <div className="source-row-controls flex items-center gap-2">
       {actions}
       {failed && <IconButton icon="retry" label={`Retry ${name}`} onClick={onRetry} />}
+      {isEnriching && <Spinner size={16} label="Enriching" />}
       {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:focus-ring"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}
     </div>
   </div>
