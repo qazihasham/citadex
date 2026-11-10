@@ -23,6 +23,7 @@ test('Select labels its trigger and reports the chosen option', async () => {
   await user.click(select)
   expect(screen.getByRole('listbox').className).toContain('menu-surface')
   expect(screen.getAllByRole('option')[0].className).toContain('menu-row')
+  expect(screen.getAllByRole('option')[0].className).not.toMatch(/(?:^|\s)(?:bg-hover|hover:bg-hover|focus:bg-hover)(?:\s|$)/)
   expect(screen.getAllByRole('option')[0].className).not.toMatch(/\b(?:min-h-11|text-label|p-2|min-w-60)\b/)
   await user.click(screen.getAllByRole('option')[1])
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: expect.objectContaining({ value: 'ur' }) }))

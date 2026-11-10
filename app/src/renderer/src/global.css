@@ -102,9 +102,9 @@ html body[data-scroll-locked] {
   min-width: max(var(--menu-min-w), var(--radix-select-trigger-width, var(--menu-min-w)));
   max-width: var(--menu-w);
   padding: var(--menu-inset);
-  border: var(--hairline) solid var(--line-strong);
+  border: var(--hairline) solid var(--menu-line);
   border-radius: var(--menu-radius);
-  background-color: var(--surface-3);
+  background-color: var(--menu-surface);
   color: var(--ink);
   box-shadow: var(--shadow-pop);
 }
@@ -123,7 +123,7 @@ html body[data-scroll-locked] {
   transition: none;
 }
 
-.menu-row[data-highlighted] { background-color: var(--hover); }
+.menu-row:is([data-highlighted], [data-active]) { background-color: var(--menu-highlight); color: var(--ink); }
 .menu-row.danger-row[data-highlighted] { color: var(--danger); }
 
 @utility menu-header {
@@ -408,9 +408,12 @@ html body[data-scroll-locked] {
   --bp-panel-stack: 900px;
   --bp-panel-expanded: 1280px;
   --menu-w: 22rem;
-  --menu-min-w: 11rem;
+  --menu-surface: var(--surface-2);
+  --menu-line: var(--line-strong);
+  --menu-highlight: var(--selected);
+  --menu-min-w: 12rem;
   --menu-inset: var(--space-1);
-  --menu-row: 32px;
+  --menu-row: 36px;
   --menu-row-x: var(--space-2);
   --menu-row-gap: var(--space-2);
   --menu-icon: 16px;
@@ -500,7 +503,7 @@ html body[data-scroll-locked] {
   --type-meta-leading: 1.45;
   --type-meta-weight: 400;
   --type-meta-tracking: 0;
-  --type-menu-size: 0.8125rem;
+  --type-menu-size: 0.875rem;
   --type-menu-leading: 1.35;
   --type-menu-weight: 400;
   --type-menu-tracking: 0;

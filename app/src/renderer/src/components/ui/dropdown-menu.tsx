@@ -33,11 +33,11 @@ function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof 
 }
 
 function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item>) {
-  return <DropdownMenuPrimitive.Item className={cn('menu-row flex w-full cursor-default items-center outline-none focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
+  return <DropdownMenuPrimitive.Item className={cn('menu-row flex w-full cursor-default items-center outline-none aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
 }
 
 function DropdownMenuCheckboxItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
-  return <DropdownMenuPrimitive.CheckboxItem className={cn('menu-row flex w-full cursor-default items-center outline-none focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
+  return <DropdownMenuPrimitive.CheckboxItem className={cn('menu-row flex w-full cursor-default items-center outline-none aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
 }
 
 function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {

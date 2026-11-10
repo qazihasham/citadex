@@ -120,9 +120,12 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --bp-panel-expanded: 1280px;
   --menu-w: 22rem;
   /* Menu list: every floating list (Menu, Select, VoicePicker, TagPicker) reads these, so one change restyles them all */
-  --menu-min-w: 11rem;
+  --menu-surface: var(--surface-2);
+  --menu-line: var(--line-strong);
+  --menu-highlight: var(--selected);
+  --menu-min-w: 12rem;
   --menu-inset: var(--space-1);
-  --menu-row: 32px;
+  --menu-row: 36px;
   --menu-row-x: var(--space-2);
   --menu-row-gap: var(--space-2);
   --menu-icon: 16px;
@@ -184,7 +187,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --type-body-size: 0.9375rem; --type-body-leading: 1.5; --type-body-weight: 400; --type-body-tracking: 0;
   --type-label-size: 0.875rem; --type-label-leading: 1.35; --type-label-weight: 500; --type-label-tracking: 0;
   --type-meta-size: 0.8125rem; --type-meta-leading: 1.45; --type-meta-weight: 400; --type-meta-tracking: 0;
-  --type-menu-size: 0.8125rem; --type-menu-leading: 1.35; --type-menu-weight: 400; --type-menu-tracking: 0;
+  --type-menu-size: 0.875rem; --type-menu-leading: 1.35; --type-menu-weight: 400; --type-menu-tracking: 0;
   --type-caption-size: 0.75rem; --type-caption-leading: 1.35; --type-caption-weight: 500; --type-caption-tracking: 0.005em;
   --type-overline-size: 0.75rem; --type-overline-leading: 1.3; --type-overline-weight: 600; --type-overline-tracking: 0.06em;
   --type-badge-size: 0.6875rem; --type-badge-leading: 1; --type-badge-weight: 600; --type-badge-tracking: 0.02em;

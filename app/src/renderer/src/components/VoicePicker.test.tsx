@@ -80,6 +80,8 @@ test('arrows, Home, End and type-ahead move the active Voice without choosing it
   const list = screen.getByRole('listbox', { name: 'Voice' })
   expect(document.querySelector('[data-slot="popover-content"]')?.className).toContain('menu-surface')
   expect(screen.getByRole('option', { name: /Maya/ }).className).toContain('menu-row')
+  expect(screen.getByRole('option', { name: /Maya/ }).className).not.toMatch(/(?:^|\s)(?:bg-hover|hover:bg-hover|focus:bg-hover)(?:\s|$)/)
+  expect(screen.getByRole('option', { name: /Maya/ }).getAttribute('data-active')).toBe('true')
   expect(screen.getByRole('option', { name: /Maya/ }).className).not.toMatch(/\b(?:min-h-11|text-label|p-2|min-w-60)\b/)
   const expectActive = (name: RegExp) => expect(list.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name }).id)
   expect(document.activeElement).toBe(list)

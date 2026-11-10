@@ -41,7 +41,7 @@ export function Select({ label, hint, error, placeholder, options, id: suppliedI
         <span className="block min-w-0 flex-1 overflow-hidden"><SelectValue className={!selectedLabel && placeholder ? 'text-ink-subtle' : undefined} placeholder={placeholder}>{selectedLabel ? <span className="block min-w-0 truncate">{selectedLabel}</span> : undefined}</SelectValue></span>
       </SelectTrigger>
       <SelectContent className="menu-surface max-h-(--radix-select-content-available-height)" position="popper" align="start">
-        {options.map(option => <SelectItem key={option.value} value={option.value} disabled={option.disabled} className="menu-row relative focus:bg-hover focus:text-ink aria-disabled:pointer-events-none aria-disabled:text-ink-subtle aria-disabled:opacity-100">
+        {options.map(option => <SelectItem key={option.value} value={option.value} disabled={option.disabled} className="menu-row relative aria-disabled:pointer-events-none aria-disabled:text-ink-subtle aria-disabled:opacity-100">
           <span className="min-w-0 truncate">{option.label}</span>
         </SelectItem>)}
       </SelectContent>

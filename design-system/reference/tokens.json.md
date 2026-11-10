@@ -428,7 +428,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
           },
           {
             "name": "menu",
-            "fontSize": "0.8125rem",
+            "fontSize": "0.875rem",
             "lineHeight": 1.35,
             "fontWeight": 400,
             "sample": "Bibliographic details",
@@ -706,9 +706,12 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "value": "22rem",
         "usage": "Maximum width of a Menu or VoicePicker list."
       },
-      { "name": "menu-min-w", "value": "11rem", "usage": "Narrowest a Menu list gets; it otherwise sizes to its longest item." },
+      { "name": "menu-surface", "value": "var(--surface-2)", "usage": "Fill of every floating list (Menu, Select, VoicePicker, TagPicker): the navy-grey of chat bubbles and tonal chips." },
+      { "name": "menu-line", "value": "var(--line-strong)", "usage": "Hairline border of every floating list." },
+      { "name": "menu-highlight", "value": "var(--selected)", "usage": "Fill of the highlighted (hovered or keyboard-focused) row in every floating list: the navy selection colour." },
+      { "name": "menu-min-w", "value": "12rem", "usage": "Narrowest a Menu list gets; it otherwise sizes to its longest item." },
       { "name": "menu-inset", "value": "var(--space-1)", "usage": "Padding inside every floating list (Menu, Select, VoicePicker, TagPicker)." },
-      { "name": "menu-row", "value": "32px", "usage": "Height of a row in every floating list; touch-target under pointer: coarse." },
+      { "name": "menu-row", "value": "36px", "usage": "Height of a row in every floating list; touch-target under pointer: coarse." },
       { "name": "menu-row-x", "value": "var(--space-2)", "usage": "Side padding of a floating-list row and of its header." },
       { "name": "menu-row-gap", "value": "var(--space-2)", "usage": "Gap between a row's icon, label and shortcut." },
       { "name": "menu-icon", "value": "16px", "usage": "Icon size in floating-list rows." },

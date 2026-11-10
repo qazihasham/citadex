@@ -52,6 +52,7 @@ test('Menu navigates enabled items, skips disabled items, and restores trigger f
   expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
   expect(screen.getByRole('menu').className).toContain('menu-surface')
   expect(edit.className).toContain('menu-row')
+  expect(edit.className).not.toMatch(/(?:^|\s)(?:bg-hover|hover:bg-hover|focus:bg-hover)(?:\s|$)/)
   expect(edit.className).not.toMatch(/\b(?:min-h-11|text-label|p-2|min-w-60)\b/)
   expect(document.activeElement).toBe(edit)
   await user.keyboard('{ArrowDown}')

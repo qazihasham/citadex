@@ -29,6 +29,8 @@ test('filters case-insensitively, sorts ticked tags first and applies changes wi
   expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['HCI', 'AI', 'Reading list'])
   expect(document.querySelector('[data-slot="popover-content"]')?.className).toContain('menu-surface')
   expect(screen.getByRole('option', { name: 'HCI' }).className).toContain('menu-row')
+  expect(screen.getByRole('option', { name: 'HCI' }).className).not.toMatch(/(?:^|\s)(?:bg-hover|hover:bg-hover|fine-hover:bg-hover|focus:bg-hover)(?:\s|$)/)
+  expect(screen.getByRole('option', { name: 'HCI' }).getAttribute('data-active')).toBe('true')
   expect(screen.getByRole('option', { name: 'HCI' }).className).not.toMatch(/\b(?:min-h-11|text-label|p-2|min-w-60)\b/)
   await user.type(input, 'ai')
   expect(screen.queryByRole('option', { name: 'HCI' })).toBeNull()

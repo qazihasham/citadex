@@ -11,12 +11,12 @@ A small floating list of actions or toggles anchored to its trigger. Its list is
 
 The look of every floating list: Menu, Select's list, VoicePicker's list and TagPicker's suggestions. They all read the `menu-*` tokens through shared classes in the app (`menu-surface` for the list, `menu-row` for a row; see Reference), so changing a token restyles them all. A floating list never sets its own row height, padding, radius or text size.
 
-- **List:** `surface-3`, `hairline` `line-strong` border, `menu-radius` (12px), `shadow-pop`, padding `menu-inset` (4px). Width fits the longest row, between `menu-min-w` (11rem) and `menu-w` (22rem); Select's list is at least as wide as its trigger. Height capped to the viewport; it scrolls with the thin scrollbar.
-- **Row:** `min-height: menu-row` (32px; `touch-target` under `pointer: coarse`), padding `0 menu-row-x` (8px), gap `menu-row-gap` (8px), `menu-row-radius` (8px, so it nests in the list's 12px with the 4px inset), the `menu` text style (13px, 400) in `ink`. The label truncates with an ellipsis.
+- **List:** `menu-surface` (`surface-2`), `hairline` `menu-line` (`line-strong`) border, `menu-radius` (12px), `shadow-pop`, padding `menu-inset` (4px). Width fits the longest row, between `menu-min-w` (12rem) and `menu-w` (22rem); Select's list is at least as wide as its trigger. Height capped to the viewport; it scrolls with the thin scrollbar.
+- **Row:** `min-height: menu-row` (36px; `touch-target` under `pointer: coarse`), padding `0 menu-row-x` (8px), gap `menu-row-gap` (8px), `menu-row-radius` (8px, so it nests in the list's 12px with the 4px inset), the `menu` text style (14px, 400) in `ink`. The label truncates with an ellipsis.
 - **Row parts:** an optional leading Icon at `menu-icon` (16px) in `ink-muted`; a checkable row reserves a `menu-icon` slot for its `check` (in `accent`) so labels line up; a shortcut sits at the end in `caption` `ink-subtle`.
 - **Header:** `caption` in `ink-subtle`, sentence case, padding `space-2 menu-row-x space-1`. Not focusable.
 - **Separator:** a `hairline` in `line`, edge to edge of the list (cancelling the inset), with `space-1` above and below.
-- **States:** highlighted (pointer hover or keyboard focus) gets the `hover` fill and `ink` text; danger rows are `danger` text and icon, and stay `danger` when highlighted; disabled rows are `ink-subtle`, not selectable.
+- **States:** highlighted (pointer hover or keyboard focus) gets the `menu-highlight` fill (`selected`, the navy selection colour) and `ink` text; danger rows are `danger` text and icon, and stay `danger` when highlighted; disabled rows are `ink-subtle`, not selectable.
 
 ## Reference
 

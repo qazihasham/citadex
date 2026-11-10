@@ -92,9 +92,9 @@ export function VoicePicker({ label, voices, value, onChange, previewingId, onTo
             if (match) setActiveId(match.id)
           }
         }}>
-          {voices.map(voice => <div key={voice.id} id={`${id}-${voice.id}`} role="option" aria-selected={voice.id === value} onClick={() => choose(voice.id)} onPointerMove={() => {
+          {voices.map(voice => <div key={voice.id} id={`${id}-${voice.id}`} role="option" aria-selected={voice.id === value} data-active={activeId === voice.id ? 'true' : undefined} onClick={() => choose(voice.id)} onPointerMove={() => {
             if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) setActiveId(voice.id)
-          }} className={`menu-row grid voice-picker-option-grid cursor-pointer items-center hover:bg-hover ${activeId === voice.id ? 'bg-hover' : ''}`}>
+          }} className="menu-row grid voice-picker-option-grid cursor-pointer items-center">
             <span className="flex min-w-0 items-baseline gap-1">
               <span className={`shrink-0 ${voice.usedBy == null ? 'text-ink' : 'text-ink-muted'}`}>{voice.name}</span>
               <span className="truncate text-caption text-ink-subtle">· {previewingId === voice.id ? 'Playing preview' : voice.description}</span>

@@ -44,8 +44,9 @@ test('the renderer defines every shared floating-list token with its reference v
   const referenceRoot = reference.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
   const declarations = new Map([...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2]]))
   const tokens = [...referenceRoot.matchAll(/(--menu-[\w-]+|--type-menu-[\w-]+|--conversation-min|--zoom-field-w):\s*([^;]+);/g)]
-  expect(tokens).toHaveLength(15)
+  expect(tokens).toHaveLength(18)
   for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
+  for (const token of ['--menu-surface', '--menu-line', '--menu-highlight']) expect(declarations.has(token), token).toBe(true)
 })
 
 test('floating lists layer above dialogs and toasts layer above both', async () => {
