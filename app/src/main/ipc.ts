@@ -134,6 +134,11 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
       throw error
     }
   })
+  ipcMain.handle(libraryChannels.copyManyToNotebooks, (_event, sourceIds, notebookIds) => {
+    const validIds = (value: unknown): value is string[] => Array.isArray(value) && value.length > 0 && value.every(id => typeof id === 'string' && id.trim())
+    if (!validIds(sourceIds) || !validIds(notebookIds)) throw new TypeError('Source and Notebook ids must be non-empty arrays of non-empty strings')
+    return library.copyManyToNotebooks(sourceIds, notebookIds)
+  })
   ipcMain.handle(libraryChannels.moveToNotebook, (_event, sourceId, fromNotebookId, toNotebookId) => {
     if (typeof sourceId !== 'string' || !sourceId.trim() || typeof fromNotebookId !== 'string' || !fromNotebookId.trim() || typeof toNotebookId !== 'string' || !toNotebookId.trim()) throw new TypeError('Source and Notebook ids must be valid')
     try {
@@ -159,9 +164,17 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
     if (typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Source id must be a non-empty string')
     return library.sourceUsage(sourceId)
   })
+  ipcMain.handle(libraryChannels.usageOfMany, (_event, sourceIds) => {
+    if (!Array.isArray(sourceIds) || sourceIds.length === 0 || sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Source ids must be a non-empty array of non-empty strings')
+    return library.usageOfMany(sourceIds)
+  })
   ipcMain.handle(libraryChannels.deleteFromLibrary, (_event, sourceId) => {
     if (typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Source id must be a non-empty string')
     return library.deleteFromLibrary(sourceId)
+  })
+  ipcMain.handle(libraryChannels.deleteManyFromLibrary, (_event, sourceIds) => {
+    if (!Array.isArray(sourceIds) || sourceIds.length === 0 || sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Source ids must be a non-empty array of non-empty strings')
+    return library.deleteManyFromLibrary(sourceIds)
   })
   ipcMain.handle(libraryChannels.retry, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
@@ -344,6 +357,12 @@ export function registerTagsHandlers(ipcMain: IpcMainLike, tags: Tags): void {
   ipcMain.handle(tagsChannels.usage, (_event, tagId) => tags.usage(id(tagId)))
   ipcMain.handle(tagsChannels.sourceTags, (_event, sourceId) => tags.sourceTags(id(sourceId)))
   ipcMain.handle(tagsChannels.setSourceTags, (_event, sourceId, tagIds) => tags.setSourceTags(id(sourceId), ids(tagIds)))
+  const sourceIds = (value: unknown): string[] => {
+    if (!Array.isArray(value) || value.length === 0 || value.some(entry => typeof entry !== 'string' || !entry.trim())) throw new TypeError('Source ids must be a non-empty array of non-empty strings')
+    return value
+  }
+  ipcMain.handle(tagsChannels.addTagToSources, (_event, tagId, values) => tags.addTagToSources(id(tagId), sourceIds(values)))
+  ipcMain.handle(tagsChannels.removeTagFromSources, (_event, tagId, values) => tags.removeTagFromSources(id(tagId), sourceIds(values)))
   ipcMain.handle(tagsChannels.notebookTags, (_event, notebookId) => tags.notebookTags(id(notebookId)))
   ipcMain.handle(tagsChannels.setNotebookTags, (_event, notebookId, tagIds) => tags.setNotebookTags(id(notebookId), ids(tagIds)))
 }

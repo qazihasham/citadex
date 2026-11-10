@@ -58,3 +58,27 @@ test('renames tags, replaces assignments, counts usage, rejects the other vocabu
     expect(tags.usage(topic.id)).toBe(0)
   })
 })
+
+test('adds and removes one Source tag across Sources as an all-or-nothing operation', () => {
+  withDatabase(database => {
+    database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('first', 'hash-1', 'first.pdf', 'first.pdf', 'pdf', 'First', 'ready', 'now')")
+    database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('second', 'hash-2', 'second.pdf', 'second.pdf', 'pdf', 'Second', 'ready', 'now')")
+    const tags = createTags(database)
+    const tag = tags.create('source', 'Methods')
+
+    tags.addTagToSources(tag.id, ['first', 'second', 'first'])
+    tags.addTagToSources(tag.id, ['first', 'second'])
+    expect(tags.sourceTags('first')).toEqual([tag])
+    expect(tags.sourceTags('second')).toEqual([tag])
+    expect(tags.usage(tag.id)).toBe(2)
+    tags.removeTagFromSources(tag.id, ['first', 'second'])
+    expect(tags.sourceTags('first')).toEqual([])
+    expect(tags.sourceTags('second')).toEqual([])
+
+    expect(() => tags.addTagToSources(tag.id, ['first', 'missing'])).toThrow()
+    expect(tags.sourceTags('first')).toEqual([])
+    tags.addTagToSources(tag.id, ['first'])
+    expect(() => tags.removeTagFromSources(tag.id, ['first', 'missing'])).toThrow()
+    expect(tags.sourceTags('first')).toEqual([tag])
+  })
+})

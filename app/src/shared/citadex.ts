@@ -153,6 +153,8 @@ export interface Tags {
   sourceTags(sourceId: string): Tag[]
   notebookTags(notebookId: string): Tag[]
   setSourceTags(sourceId: string, tagIds: string[]): void
+  addTagToSources(tagId: string, sourceIds: string[]): void
+  removeTagFromSources(tagId: string, sourceIds: string[]): void
   setNotebookTags(notebookId: string, tagIds: string[]): void
 }
 
@@ -223,11 +225,14 @@ export interface Citadex {
     searchLibrary(notebookId: string, query: string): Promise<Source[]>
     addToNotebook(notebookId: string, sourceId: string): Promise<Source>
     copyToNotebooks(sourceId: string, notebookIds: string[]): Promise<NotebookOnlyResult<{ sourceId: string; added: string[] }>>
+    copyManyToNotebooks(sourceIds: string[], notebookIds: string[]): Promise<void>
     moveToNotebook(sourceId: string, fromNotebookId: string, toNotebookId: string): Promise<NotebookOnlyResult<{ sourceId: string; orphaned: boolean }>>
     addToLibraryAndCopy(sourceId: string, notebookIds: string[]): Promise<{ sourceId: string; added: string[] }>
     addToLibraryAndMove(sourceId: string, fromNotebookId: string, toNotebookId: string): Promise<{ sourceId: string; orphaned: boolean }>
     sourceUsage(sourceId: string): Promise<{ notebooks: { id: string; title: string }[] }>
+    usageOfMany(sourceIds: string[]): Promise<{ sourceCount: number; notebooks: { id: string; title: string }[] }>
     deleteFromLibrary(sourceId: string): Promise<void>
+    deleteManyFromLibrary(sourceIds: string[]): Promise<void>
     removeFromNotebook(notebookId: string, sourceId: string): Promise<{ orphaned: boolean }>
     retry(sourceId: string): Promise<Source>
     reread(sourceId: string): Promise<Source>
@@ -301,6 +306,8 @@ export interface Citadex {
     usage(id: string): Promise<number>
     sourceTags(sourceId: string): Promise<Tag[]>
     setSourceTags(sourceId: string, tagIds: string[]): Promise<void>
+    addTagToSources(tagId: string, sourceIds: string[]): Promise<void>
+    removeTagFromSources(tagId: string, sourceIds: string[]): Promise<void>
     notebookTags(notebookId: string): Promise<Tag[]>
     setNotebookTags(notebookId: string, tagIds: string[]): Promise<void>
   }
@@ -331,12 +338,15 @@ export const libraryChannels = {
   searchLibrary: 'library:search-library',
   addToNotebook: 'library:add-to-notebook',
   copyToNotebooks: 'library:copy-to-notebooks',
+  copyManyToNotebooks: 'library:copy-many-to-notebooks',
   moveToNotebook: 'library:move-to-notebook',
   addToLibraryAndCopy: 'library:add-to-library-and-copy',
   addToLibraryAndMove: 'library:add-to-library-and-move',
   removeFromNotebook: 'library:remove-from-notebook',
   sourceUsage: 'library:source-usage',
+  usageOfMany: 'library:usage-of-many',
   deleteFromLibrary: 'library:delete-from-library',
+  deleteManyFromLibrary: 'library:delete-many-from-library',
   retry: 'library:retry',
   reread: 'library:reread',
   locate: 'library:locate',
@@ -380,6 +390,7 @@ export const rolesChannels = {
 export const tagsChannels = {
   list: 'tags:list', create: 'tags:create', rename: 'tags:rename', delete: 'tags:delete', usage: 'tags:usage',
   sourceTags: 'tags:source-tags', setSourceTags: 'tags:set-source-tags',
+  addTagToSources: 'tags:add-tag-to-sources', removeTagFromSources: 'tags:remove-tag-from-sources',
   notebookTags: 'tags:notebook-tags', setNotebookTags: 'tags:set-notebook-tags',
 } as const
 

@@ -37,11 +37,14 @@ export interface Library {
   searchLibrary(notebookId: string, query: string): Source[]
   addToNotebook(notebookId: string, sourceId: string): Source
   copyToNotebooks(sourceId: string, notebookIds: string[]): { sourceId: string; added: string[] }
+  copyManyToNotebooks(sourceIds: string[], notebookIds: string[]): void
   moveToNotebook(sourceId: string, fromNotebookId: string, toNotebookId: string): { sourceId: string; orphaned: boolean }
   addToLibraryAndCopy(sourceId: string, notebookIds: string[]): { sourceId: string; added: string[] }
   addToLibraryAndMove(sourceId: string, fromNotebookId: string, toNotebookId: string): { sourceId: string; orphaned: boolean }
   deleteFromLibrary(sourceId: string): void
   sourceUsage(sourceId: string): { notebooks: { id: string; title: string }[] }
+  usageOfMany(sourceIds: string[]): { sourceCount: number; notebooks: { id: string; title: string }[] }
+  deleteManyFromLibrary(sourceIds: string[]): void
   removeFromNotebook(notebookId: string, sourceId: string): { orphaned: boolean }
   retry(sourceId: string): Promise<Source>
   reread(sourceId: string): Promise<Source>
@@ -297,6 +300,27 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     }
     return { sourceId, added }
   }
+  function copyManyToNotebooks(sourceIds: string[], notebookIds: string[]): void {
+    database.transaction(() => {
+      for (const sourceId of new Set(sourceIds)) copyToNotebooks(sourceId, notebookIds)
+    })
+  }
+  function deleteFromLibrary(sourceId: string): void {
+    const source = get(sourceId)
+    if (source.notebookOnly) throw new Error('Delete from Library is only available for Library Sources')
+    if (database.get('SELECT id FROM trash_items WHERE id = ?', sourceId)) throw new Error('Source is already in Trash')
+    for (const row of database.all('SELECT notebook_id FROM notebook_sources WHERE source_id = ? ORDER BY notebook_id', sourceId)) {
+      const notebookId = row.notebook_id as string
+      const chatIds = database.all(`SELECT cs.chat_id FROM chat_sources cs JOIN chats c ON c.id = cs.chat_id
+        WHERE cs.source_id = ? AND c.notebook_id = ? ORDER BY cs.chat_id`, sourceId, notebookId).map(chat => chat.chat_id as string)
+      const excluded = database.get('SELECT 1 FROM studio_source_exclusions WHERE source_id = ? AND notebook_id = ?', sourceId, notebookId)
+      database.run('INSERT INTO trashed_source_links (source_id, notebook_id, chat_ids, studio_excluded) VALUES (?, ?, ?, ?)', sourceId, notebookId, JSON.stringify(chatIds), excluded ? 1 : 0)
+    }
+    database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
+    database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
+    database.run('DELETE FROM studio_source_exclusions WHERE source_id = ?', sourceId)
+    database.run("INSERT INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) VALUES (?, 'Source', ?, ?, NULL)", sourceId, source.title, now().toISOString())
+  }
   function removeFromNotebook(notebookId: string, sourceId: string, transactional = true): { orphaned: boolean } {
     const source = get(sourceId)
     const remove = () => {
@@ -458,6 +482,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return get(sourceId)
     },
     copyToNotebooks,
+    copyManyToNotebooks,
     moveToNotebook(sourceId, fromNotebookId, toNotebookId) {
       const source = get(sourceId)
       if (source.notebookOnly) throw new NotebookOnlySourceError()
@@ -487,22 +512,24 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         WHERE ns.source_id = ? AND n.deleted_at IS NULL ORDER BY lower(n.title), n.id`, sourceId)
         .map(row => ({ id: row.id as string, title: row.title as string })) }
     },
+    usageOfMany(sourceIds) {
+      const uniqueSourceIds = [...new Set(sourceIds)]
+      for (const sourceId of uniqueSourceIds) get(sourceId)
+      if (!uniqueSourceIds.length) return { sourceCount: 0, notebooks: [] }
+      const placeholders = uniqueSourceIds.map(() => '?').join(', ')
+      return {
+        sourceCount: uniqueSourceIds.length,
+        notebooks: database.all(`SELECT DISTINCT n.id, n.title FROM notebooks n JOIN notebook_sources ns ON ns.notebook_id = n.id
+          WHERE ns.source_id IN (${placeholders}) AND n.deleted_at IS NULL ORDER BY lower(n.title), n.id`, ...uniqueSourceIds)
+          .map(row => ({ id: row.id as string, title: row.title as string })),
+      }
+    },
     deleteFromLibrary(sourceId) {
-      const source = get(sourceId)
-      if (source.notebookOnly) throw new Error('Delete from Library is only available for Library Sources')
-      if (database.get('SELECT id FROM trash_items WHERE id = ?', sourceId)) throw new Error('Source is already in Trash')
+      database.transaction(() => deleteFromLibrary(sourceId))
+    },
+    deleteManyFromLibrary(sourceIds) {
       database.transaction(() => {
-        for (const row of database.all('SELECT notebook_id FROM notebook_sources WHERE source_id = ? ORDER BY notebook_id', sourceId)) {
-          const notebookId = row.notebook_id as string
-          const chatIds = database.all(`SELECT cs.chat_id FROM chat_sources cs JOIN chats c ON c.id = cs.chat_id
-            WHERE cs.source_id = ? AND c.notebook_id = ? ORDER BY cs.chat_id`, sourceId, notebookId).map(chat => chat.chat_id as string)
-          const excluded = database.get('SELECT 1 FROM studio_source_exclusions WHERE source_id = ? AND notebook_id = ?', sourceId, notebookId)
-          database.run('INSERT INTO trashed_source_links (source_id, notebook_id, chat_ids, studio_excluded) VALUES (?, ?, ?, ?)', sourceId, notebookId, JSON.stringify(chatIds), excluded ? 1 : 0)
-        }
-        database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
-        database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
-        database.run('DELETE FROM studio_source_exclusions WHERE source_id = ?', sourceId)
-        database.run("INSERT INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) VALUES (?, 'Source', ?, ?, NULL)", sourceId, source.title, now().toISOString())
+        for (const sourceId of new Set(sourceIds)) deleteFromLibrary(sourceId)
       })
     },
     removeFromNotebook(notebookId, sourceId) {

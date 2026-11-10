@@ -18,9 +18,13 @@ export function createTags(database: AppDatabase, createId: () => string = rando
     return Number(database.get(`SELECT COUNT(*) AS count FROM ${table} WHERE tag_id = ?`, id)?.count ?? 0)
   }
 
+  function requireTag(kind: TagKind, tagId: string): void {
+    if (!database.get('SELECT id FROM tags WHERE id = ? AND kind = ?', tagId, kind)) throw new Error(`Tag must be a ${kind} tag`)
+  }
+
   function assign(kind: TagKind, itemId: string, tagIds: string[], itemColumn: 'source_id' | 'notebook_id', table: 'source_tags' | 'notebook_tags'): void {
     for (const tagId of tagIds) {
-      if (!database.get('SELECT id FROM tags WHERE id = ? AND kind = ?', tagId, kind)) throw new Error(`Tag must be a ${kind} tag`)
+      requireTag(kind, tagId)
     }
     database.transaction(() => {
       database.run(`DELETE FROM ${table} WHERE ${itemColumn} = ?`, itemId)
@@ -61,6 +65,24 @@ export function createTags(database: AppDatabase, createId: () => string = rando
         .map(row => ({ id: row.id as string, name: row.name as string }))
     },
     setSourceTags(sourceId, tagIds) { assign('source', sourceId, tagIds, 'source_id', 'source_tags') },
+    addTagToSources(tagId, sourceIds) {
+      requireTag('source', tagId)
+      database.transaction(() => {
+        for (const sourceId of new Set(sourceIds)) {
+          if (!database.get('SELECT id FROM sources WHERE id = ?', sourceId)) throw new Error('Source not found')
+          database.run('INSERT OR IGNORE INTO source_tags (source_id, tag_id) VALUES (?, ?)', sourceId, tagId)
+        }
+      })
+    },
+    removeTagFromSources(tagId, sourceIds) {
+      requireTag('source', tagId)
+      database.transaction(() => {
+        for (const sourceId of new Set(sourceIds)) {
+          if (!database.get('SELECT id FROM sources WHERE id = ?', sourceId)) throw new Error('Source not found')
+          database.run('DELETE FROM source_tags WHERE source_id = ? AND tag_id = ?', sourceId, tagId)
+        }
+      })
+    },
     setNotebookTags(notebookId, tagIds) { assign('notebook', notebookId, tagIds, 'notebook_id', 'notebook_tags') },
   }
 }

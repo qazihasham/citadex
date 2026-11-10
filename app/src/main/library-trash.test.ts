@@ -78,6 +78,49 @@ test('deleting and restoring a Library Source preserves its Notebook links and e
   expect(workspace.trash()).toEqual([])
 })
 
+test('bulk Library actions copy and delete Sources atomically while preserving individual Trash entries', async () => {
+  const alpha = workspace.create('Alpha')
+  const beta = workspace.create('Beta')
+  const first = await importSource(alpha.id)
+  writeFileSync(join(directory, 'second.docx'), 'second')
+  const [secondOutcome] = await library.import(alpha.id, [join(directory, 'second.docx')])
+  const second = secondOutcome.source!
+  const alphaChat = workspace.createChat(alpha.id)
+  const betaChat = workspace.createChat(beta.id)
+
+  library.copyManyToNotebooks([first.id, second.id], [alpha.id, beta.id, beta.id])
+  expect(library.listNotebookSources(beta.id).map(source => source.id).sort()).toEqual([first.id, second.id].sort())
+  expect(workspace.chatSourceSelection(alphaChat.id).sort()).toEqual([first.id, second.id].sort())
+  expect(workspace.chatSourceSelection(betaChat.id).sort()).toEqual([first.id, second.id].sort())
+  library.copyManyToNotebooks([first.id], [beta.id])
+
+  expect(library.usageOfMany([first.id, second.id])).toEqual({
+    sourceCount: 2,
+    notebooks: [{ id: alpha.id, title: 'Alpha' }, { id: beta.id, title: 'Beta' }],
+  })
+  library.deleteManyFromLibrary([first.id, second.id])
+  expect(workspace.trash().filter(item => item.kind === 'Source').map(item => item.id).sort()).toEqual([first.id, second.id].sort())
+  expect(library.listNotebookSources(alpha.id)).toEqual([])
+  workspace.restoreTrashItem(first.id)
+  expect(library.listNotebookSources(alpha.id).map(source => source.id)).toEqual([first.id])
+  expect(library.listNotebookSources(beta.id).map(source => source.id)).toEqual([first.id])
+  expect(workspace.trash().map(item => item.id)).toContain(second.id)
+
+  writeFileSync(join(directory, 'private.pdf'), 'private source')
+  const [privateOutcome] = await library.import(alpha.id, [join(directory, 'private.pdf')], { notebookOnly: true })
+  expect(() => library.copyManyToNotebooks([privateOutcome.source!.id], [beta.id])).toThrow('Notebook-only Sources')
+})
+
+test('bulk Library actions roll back when a later Source id is unknown', async () => {
+  const notebook = workspace.create('Alpha')
+  const source = await importSource(notebook.id)
+  expect(() => library.copyManyToNotebooks([source.id, 'missing'], [workspace.create('Beta').id])).toThrow('Source not found')
+  expect(library.listNotebookSources('item-2')).toEqual([])
+  expect(() => library.deleteManyFromLibrary([source.id, 'missing'])).toThrow('Source not found')
+  expect(library.listNotebookSources(notebook.id).map(item => item.id)).toEqual([source.id])
+  expect(workspace.trash()).toEqual([])
+})
+
 test('Source usage lists only active Notebooks sorted by title', async () => {
   const beta = workspace.create('Beta')
   const alpha = workspace.create('Alpha')
