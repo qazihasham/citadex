@@ -44,6 +44,7 @@ let askChat: ReturnType<typeof vi.fn>
 let notebookJobs: Job[]
 let jobListener: ((job: Job) => void) | undefined
 let notebookNotes: Note[]
+let trashedNote: Note | undefined
 
 const note = (overrides: Partial<Note> = {}): Note => ({ id: 'note-1', notebookId: notebook.id, title: 'Untitled note', customTitle: false, markdown: '', created: '2026-03-18T12:00:00.000Z', updated: '2026-03-18T12:00:00.000Z', ...overrides })
 
@@ -90,6 +91,7 @@ beforeEach(() => {
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   notebookJobs = []
   notebookNotes = []
+  trashedNote = undefined
   jobListener = undefined
   const defaultLineUp = { hostCount: 2 as const, effectiveHostCount: 2 as const, hosts: [
     { slot: 1 as const, voiceId: 'theo', roleId: 'lead' },
@@ -125,8 +127,8 @@ beforeEach(() => {
     getNote: vi.fn(async (id: string) => notebookNotes.find(item => item.id === id) ?? null),
     saveNote: vi.fn(async (id: string, markdown: string) => { const saved = { ...notebookNotes.find(item => item.id === id)!, markdown }; notebookNotes = notebookNotes.map(item => item.id === id ? saved : item); return saved }),
     renameNote: vi.fn(async (id: string, title: string) => { const renamed = { ...notebookNotes.find(item => item.id === id)!, title }; notebookNotes = notebookNotes.map(item => item.id === id ? renamed : item); return renamed }),
-    deleteNote: vi.fn(async (id: string) => { notebookNotes = notebookNotes.filter(item => item.id !== id) }),
-    restoreTrashItem: vi.fn(async () => { notebookNotes = [note()]; return notebook }),
+    deleteNote: vi.fn(async (id: string) => { trashedNote = notebookNotes.find(item => item.id === id); notebookNotes = notebookNotes.filter(item => item.id !== id) }),
+    restoreTrashItem: vi.fn(async (id: string) => { if (trashedNote?.id === id) notebookNotes = [trashedNote, ...notebookNotes]; return notebook }),
     listChats: vi.fn(async () => [firstChat]), createChat: vi.fn(async () => chat('chat-2', 'New chat')),
     chatSourceSelection: vi.fn(async () => selectedSources), setChatSourceSelection: vi.fn(async (_id: string, ids: string[]) => { selectedSources = ids }), setFirstQuestion: vi.fn(async (_id: string, question: string) => chat('chat-1', question)),
     studioSourceSelection: vi.fn(async () => studioSourceSelection), setStudioSourceSelection: vi.fn(async (_id: string, ids: string[]) => { studioSourceSelection = ids }),
@@ -947,4 +949,49 @@ test('creates, renames and moves a Chat to Trash', async () => {
   await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Move Chat to Trash' })).getByRole('button', { name: 'Move to Trash' }))
   await waitFor(() => expect(window.citadex.workspace.deleteChat).toHaveBeenCalledWith('chat-2'))
+})
+
+test('renames a Note from its Artifacts menu', async () => {
+  notebookNotes = [note({ title: 'Research note' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  await user.click(await screen.findByRole('button', { name: 'More options for Research note' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+  const field = screen.getByRole('textbox', { name: 'Note title' })
+  expect(field).toHaveProperty('value', 'Research note')
+  await user.clear(field)
+  await user.type(field, 'Methods summary')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(window.citadex.workspace.renameNote).toHaveBeenCalledWith('note-1', 'Methods summary'))
+  expect(await screen.findByRole('button', { name: 'Open Methods summary' })).toBeDefined()
+})
+
+test('deletes an open Note immediately and offers Undo', async () => {
+  notebookNotes = [note({ title: 'Research note' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Research note' }))
+
+  await user.click(screen.getByRole('button', { name: 'More options for Research note' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+
+  expect(window.citadex.workspace.deleteNote).toHaveBeenCalledExactlyOnceWith('note-1')
+  expect(screen.queryByRole('textbox', { name: 'Note text' })).toBeNull()
+  expect((await screen.findByText('Note moved to Trash')).closest('[role="status"]')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeDefined()
+})
+
+test('Undo restores a deleted Note to Artifacts', async () => {
+  notebookNotes = [note({ title: 'Research note' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  await user.click(await screen.findByRole('button', { name: 'More options for Research note' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect(window.citadex.workspace.restoreTrashItem).toHaveBeenCalledExactlyOnceWith('note-1')
+  expect(await screen.findByRole('button', { name: 'Open Research note' })).toBeDefined()
 })

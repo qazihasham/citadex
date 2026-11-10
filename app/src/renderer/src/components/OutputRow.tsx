@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AppIcon } from './AppIcon'
 import { Badge } from './Badge'
 import { Button } from './Button'
@@ -23,13 +24,14 @@ type OutputRowProps = {
   onPlay?: () => void
   onOpen?: () => void
   onMenu?: () => void
+  actions?: ReactNode
   pending?: boolean
   job?: OutputJob
   onCancel?: () => void
   onRetry?: () => void
 }
 
-export function OutputRow({ title, meta, icon, color, playable = false, onPlay, onOpen, onMenu, pending = false, job, onCancel, onRetry }: OutputRowProps) {
+export function OutputRow({ title, meta, icon, color, playable = false, onPlay, onOpen, onMenu, actions, pending = false, job, onCancel, onRetry }: OutputRowProps) {
   const activeJob = job?.state === 'running' || job?.state === 'queued' || job?.state === 'waiting'
   const busy = activeJob || pending
   const displayMeta = pending ? 'Generating · usually a few minutes' : job?.state === 'queued' ? 'Queued' : job?.state === 'running' || job?.state === 'waiting' ? job.step : meta
@@ -47,6 +49,7 @@ export function OutputRow({ title, meta, icon, color, playable = false, onPlay, 
       {job?.state === 'failed' && <Button variant="tonal" size="sm" icon="retry" aria-label={`Retry ${title}`} onClick={onRetry}>Retry</Button>}
       {job?.state === 'done' && !onOpen && playable && <IconButton icon="play" label={`Play ${title}`} onClick={onPlay} />}
       {!job && !pending && playable && <IconButton icon="play" label={`Play ${title}`} onClick={onPlay} />}
+      {actions}
       {onMenu && <IconButton icon="more" label={`More options for ${title}`} onClick={onMenu} />}
     </div>
   </div>

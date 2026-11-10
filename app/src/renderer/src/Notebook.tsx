@@ -48,6 +48,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [chatTitle, setChatTitle] = useState('')
   const [chatToRename, setChatToRename] = useState<Chat>()
   const [chatToDelete, setChatToDelete] = useState<Chat>()
+  const [noteToRename, setNoteToRename] = useState<Note>()
+  const [noteTitle, setNoteTitle] = useState('')
   const [error, setError] = useState<string>()
   const sourceTags = useSourceTagPicker(setError)
   const [saving, setSaving] = useState(false)
@@ -128,6 +130,39 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   async function saveNote(note: Note, markdown: string) {
     updateNote({ ...note, markdown })
     updateNote(await window.citadex.workspace.saveNote(note.id, markdown))
+  }
+
+  async function saveNoteTitle() {
+    if (!noteToRename) return
+    setSaving(true)
+    try {
+      const updated = await window.citadex.workspace.renameNote(noteToRename.id, noteTitle)
+      updateNote(updated)
+      setNoteToRename(undefined)
+      setError(undefined)
+    } catch { setError('Could not rename the Note. Try again.') }
+    finally { setSaving(false) }
+  }
+
+  async function deleteNote(note: Note) {
+    try {
+      await window.citadex.workspace.deleteNote(note.id)
+      setNotes(items => items.filter(item => item.id !== note.id))
+      setOpenedNote(current => current?.id === note.id ? undefined : current)
+      if (lastNote.current?.id === note.id) lastNote.current = undefined
+      showToast({ message: 'Note moved to Trash', action: 'Undo', onAction: () => { void restoreNote(note.id) } })
+    } catch { showToast({ message: 'Could not move the Note to Trash. Try again.', tone: 'danger' }) }
+  }
+
+  async function restoreNote(id: string) {
+    try {
+      await window.citadex.workspace.restoreTrashItem(id)
+      const restored = await window.citadex.workspace.getNote(id)
+      if (restored) {
+        setNotes(items => items.some(item => item.id === restored.id) ? items : [restored, ...items])
+        lastNote.current = restored
+      }
+    } catch { showToast({ message: 'Could not restore the Note. Try again.', tone: 'danger' }) }
   }
 
   useEffect(() => {
@@ -464,7 +499,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection label="Studio tools"><StudioGrid><StudioTile label="Deep Dive Audio" description="A conversation between Hosts about your Sources." icon="play" color="cobalt" disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /></StudioGrid></PanelSection>
         <PanelSection title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
-          {notes.length > 0 && <div className="-ml-3 flex flex-col">{notes.map(note => <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} />)}</div>}
+          {notes.length > 0 && <div className="-ml-3 flex flex-col">{notes.map(note => <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`Options for ${note.title}`} triggerIcon="more" triggerLabel={`More options for ${note.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
           {jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
@@ -526,6 +561,10 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <Button variant="ghost" disabled={saving} onClick={() => setChatToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveChatTitle()}>Save chat</Button>
     </>}><TextField label="Title" disabled={saving} error={error} value={chatTitle} onChange={event => setChatTitle(event.currentTarget.value)} /></Dialog>}
+    {noteToRename && <Dialog open title="Rename note" onClose={saving ? undefined : () => setNoteToRename(undefined)} footer={<>
+      <Button variant="ghost" disabled={saving} onClick={() => setNoteToRename(undefined)}>Cancel</Button>
+      <Button variant="primary" loading={saving} onClick={() => void saveNoteTitle()}>Save</Button>
+    </>}><TextField label="Note title" disabled={saving} error={error} value={noteTitle} onChange={event => setNoteTitle(event.currentTarget.value)} /></Dialog>}
     {chatToDelete && <Dialog open title="Move Chat to Trash" onClose={() => setChatToDelete(undefined)} footer={<><Button variant="ghost" onClick={() => setChatToDelete(undefined)}>Cancel</Button><Button variant="danger" onClick={() => void deleteChat(chatToDelete)}>Move to Trash</Button></>}><p className="m-0 text-body">This Chat will stay in Trash for 30 days.</p></Dialog>}
     {confirmDelete && <Dialog open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </div>
