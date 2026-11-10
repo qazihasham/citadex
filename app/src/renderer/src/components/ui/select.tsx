@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Select as SelectPrimitive } from 'radix-ui'
 import { cn } from '../../lib/utils'
 import { Icon } from '../Icon'
+import { getFloatEdgeCollisionPadding } from '../../lib/floating'
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />
@@ -18,8 +19,8 @@ function SelectValue({ className, ...props }: React.ComponentProps<typeof Select
   return <SelectPrimitive.Value data-slot="select-value" className={cn('min-w-0 flex-1 truncate text-left', className)} {...props} />
 }
 
-function SelectContent({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
-  return <SelectPrimitive.Portal><SelectPrimitive.Content data-slot="select-content" className={cn('z-menu max-h-(--radix-select-content-available-height) overflow-y-auto outline-none', className)} {...props}>
+function SelectContent({ className, children, collisionPadding = getFloatEdgeCollisionPadding(), ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  return <SelectPrimitive.Portal><SelectPrimitive.Content data-slot="select-content" collisionPadding={collisionPadding} className={cn('z-menu max-h-(--radix-select-content-available-height) overflow-y-auto outline-none', className)} {...props}>
     <SelectPrimitive.Viewport className="min-w-(--radix-select-trigger-width)">{children}</SelectPrimitive.Viewport>
   </SelectPrimitive.Content></SelectPrimitive.Portal>
 }

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Dialog as DialogPrimitive, DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { cn } from '../../lib/utils'
+import { getFloatEdgeCollisionPadding } from '../../lib/floating'
 
 type DropdownMenuContentProps = React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
   onOpenAutoFocus?: React.ComponentProps<typeof DialogPrimitive.Content>['onOpenAutoFocus']
@@ -18,9 +19,9 @@ function DropdownMenuPortal(props: React.ComponentProps<typeof DropdownMenuPrimi
   return <DropdownMenuPrimitive.Portal {...props} />
 }
 
-function DropdownMenuContent({ className, sideOffset = 8, onOpenAutoFocus, ...props }: DropdownMenuContentProps) {
+function DropdownMenuContent({ className, sideOffset = 8, collisionPadding = getFloatEdgeCollisionPadding(), onOpenAutoFocus, ...props }: DropdownMenuContentProps) {
   return <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content {...({ ...props, onOpenAutoFocus }) as React.ComponentProps<typeof DropdownMenuPrimitive.Content>} sideOffset={sideOffset} className={cn('z-menu menu-surface menu-motion', className)} />
+    <DropdownMenuPrimitive.Content {...({ ...props, onOpenAutoFocus }) as React.ComponentProps<typeof DropdownMenuPrimitive.Content>} sideOffset={sideOffset} collisionPadding={collisionPadding} className={cn('z-menu menu-surface menu-motion', className)} />
   </DropdownMenuPrimitive.Portal>
 }
 
