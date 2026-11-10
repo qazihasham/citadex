@@ -3,6 +3,7 @@ import { Icon } from './Icon'
 import { Skeleton } from './Skeleton'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card'
 import { MathText } from './Equation'
+import { TruncatedText } from './TruncatedText'
 
 export type Citation = {
   id?: string
@@ -51,7 +52,7 @@ export function CitationChip({ citation, onOpen }: CitationChipProps) {
       </div>}
       <div className="flex min-w-0 items-baseline gap-2">
         {citation.yourNote && <Icon name="note" size={16} label="Your note" className="shrink-0 text-ink-muted" />}
-        <span className="truncate text-label font-medium text-ink">{citation.yourNote ? `Your note · ${citation.sourceTitle}` : citation.sourceTitle}</span>
+        <TruncatedText className="min-w-0 text-label font-medium text-ink" text={citation.yourNote ? `Your note · ${citation.sourceTitle}` : citation.sourceTitle} />
         <span className="shrink-0 text-meta text-ink-subtle">{citation.page}</span>
       </div>
       {citation.stale && <p className="m-0 flex items-center gap-2 text-meta text-ink-muted"><Icon name="alert-triangle" size={16} />This Source has changed since. Showing the saved quote.</p>}

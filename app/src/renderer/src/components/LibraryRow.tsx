@@ -4,6 +4,7 @@ import { Checkbox } from './Checkbox'
 import { Menu, type MenuItem } from './Menu'
 import { Badge } from './Badge'
 import { Tooltip } from './Tooltip'
+import { TruncatedText } from './TruncatedText'
 import type { Ref } from 'react'
 
 export type LibraryRowProps = {
@@ -34,7 +35,7 @@ export function LibraryRow({ title, icon, authors, year, tags, notebookCount, ad
     <div role="gridcell"><Icon name={icon} className="text-ink-muted" /></div>
     <div role="gridcell" className="min-w-0">
       <div className="flex min-w-0 items-center gap-1">
-        <button type="button" className="block min-w-0 max-w-full truncate rounded-sm text-left text-label text-ink focus-visible:focus-ring" title={title}>{title}</button>
+        <button type="button" className="block min-w-0 max-w-full rounded-sm text-left text-label text-ink focus-visible:focus-ring"><TruncatedText className="block min-w-0" text={title} /></button>
         {yourNote && <Tooltip label="Your note"><span className="shrink-0"><Icon name="note" size={16} label="Your note" className="text-ink-muted" /></span></Tooltip>}
       </div>
       <p className="m-0 truncate text-meta text-ink-muted">{badge && <>{badge === 'Possible duplicate' && onCompareDuplicate

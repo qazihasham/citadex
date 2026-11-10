@@ -9,7 +9,7 @@ import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useDuplicateCompare } from './useDuplicateCompare'
-import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -582,7 +582,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <section className={`flex h-full min-h-72 min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-bg ${openedSource ? 'p-0' : 'p-4'} min-panel-stack:min-h-0`} aria-label={openedSource ? 'Source viewer' : 'Chat'}>
         {openedSource && viewerData ? <SourceViewer title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : <>
         <div className="mx-auto flex w-full max-w-measure shrink-0 items-center gap-2">
-          <h2 className="m-0 min-w-0 flex-1 truncate text-panel-title font-semibold text-ink">{chat?.title ?? 'Chat'}</h2>
+          <h2 className="m-0 min-w-0 flex-1 text-panel-title font-semibold text-ink"><TruncatedText className="block min-w-0" text={chat?.title ?? 'Chat'} /></h2>
         </div>
         <div ref={chatLog} role="log" aria-label="Chat messages" className="min-h-0 flex-1 overflow-y-auto">
           <div className={`mx-auto flex min-h-full w-full max-w-measure flex-col gap-4 ${messages.length || pendingAnswer ? '' : 'justify-center'}`}>
@@ -659,7 +659,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <IconButton icon="arrow-left" label="Back to Home" onClick={onBack} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h1 className="notebook-title cx-text-page-title m-0 min-w-0 truncate">{notebook.title}</h1>
+          <h1 className="notebook-title cx-text-page-title m-0 min-w-0"><TruncatedText className="block min-w-0" text={notebook.title} /></h1>
           {notebook.tags.map(tag => <Tag key={tag}>{tag}</Tag>)}
         </div>
       </div>

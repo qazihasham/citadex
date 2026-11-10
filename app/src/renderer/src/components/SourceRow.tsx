@@ -6,6 +6,7 @@ import type { IconName } from './Icon'
 import { IconButton } from './IconButton'
 import { Spinner } from './Spinner'
 import { Tooltip } from './Tooltip'
+import { TruncatedText } from './TruncatedText'
 
 type SourceStatus = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 type SourceRowProps = {
@@ -59,7 +60,7 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
     {status === 'reading' || status === 'indexing' ? <span className="grid size-5 place-items-center"><Spinner size={16} label={status === 'reading' ? 'Reading source' : 'Indexing source'} /></span> : <Icon name={fileIcon} size={20} className={failed || status === 'queued' ? 'text-ink-subtle' : 'text-ink-muted'} />}
     <div className="flex min-w-0 flex-col justify-center">
       <div className="flex min-w-0 items-center gap-1">
-        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink fine-hover:underline focus-visible:focus-ring" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
+        {onOpen ? <button type="button" onClick={onOpen} className="block min-w-0 rounded-sm text-left text-label font-medium text-ink fine-hover:underline focus-visible:focus-ring"><TruncatedText className="block min-w-0" text={name} /></button> : <TruncatedText className="min-w-0 text-label font-medium text-ink" text={name} />}
         {yourNote && <Tooltip label="Your note"><span className="shrink-0"><Icon name="note" size={16} label="Your note" className="text-ink-muted" /></span></Tooltip>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>

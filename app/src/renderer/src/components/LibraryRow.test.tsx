@@ -20,6 +20,18 @@ test('a Library Source shows its known Bibliographic details, usage, date and tw
   expect(within(row).queryByRole('checkbox')).toBeNull()
 })
 
+test('LibraryRow truncates its Source name through TruncatedText without a title', async () => {
+  const user = userEvent.setup()
+  const onOpen = vi.fn()
+  const title = 'A long Library Source title.pdf'
+  render(<div role="grid"><LibraryRow {...source} title={title} onOpen={onOpen} /></div>)
+  const nameButton = screen.getByRole('button', { name: title })
+  expect(nameButton.hasAttribute('title')).toBe(false)
+  expect(nameButton.querySelector('.wrap-anywhere.pointer-events-auto')?.textContent).toBe(title)
+  await user.click(nameButton)
+  expect(onOpen).toHaveBeenCalledOnce()
+})
+
 test.each([
   [0, 'In no Notebook', 'Possible duplicate'],
   [1, 'Used in 1 Notebook', 'Enriching'],

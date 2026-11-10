@@ -97,6 +97,18 @@ test('Notebook-only SourceRow keeps its mark accessible beside a long truncated 
   expect(screen.getByRole('checkbox', { name: 'Include A very long academic source title that should truncate.pdf' })).toBeDefined()
 })
 
+test('SourceRow truncates its Source name without a title and keeps the open action', async () => {
+  const user = userEvent.setup()
+  const onOpen = vi.fn()
+  const name = 'A long Source name.pdf'
+  render(<SourceRow name={name} icon="doc" onOpen={onOpen} />)
+  const nameButton = screen.getByRole('button', { name })
+  expect(nameButton.hasAttribute('title')).toBe(false)
+  expect(nameButton.querySelector('.wrap-anywhere.pointer-events-auto')?.textContent).toBe(name)
+  await user.click(nameButton)
+  expect(onOpen).toHaveBeenCalledOnce()
+})
+
 test.each(['failed', 'changed'] as const)('SourceRow keeps the %s Badge under the name, outside the end controls', state => {
   const name = 'A very long academic Source title that keeps its width.pdf'
   render(<SourceRow name={name} icon="doc" notebookOnly path="C:/Research/source.pdf" changedOnDisk

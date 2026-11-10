@@ -6,6 +6,7 @@ import { Icon, type IconName } from './Icon'
 import { IconButton } from './IconButton'
 import { Progress } from './Progress'
 import { Spinner } from './Spinner'
+import { TruncatedText } from './TruncatedText'
 import type { StudioToolHue } from './StudioTile'
 
 export type OutputJob =
@@ -39,7 +40,7 @@ export function OutputRow({ title, meta, icon, color, playable = false, onPlay, 
   return <div role="group" aria-label={title} aria-busy={busy || undefined} className={`output-row-grid grid min-h-12 items-center gap-3 rounded-md px-3 py-1 ${busy ? 'output-row-pending' : ''} ${busy || job?.state === 'failed' ? 'min-h-16' : ''} fine-hover:bg-hover`}>
     <AppIcon color={color} size="sm">{busy && job?.state !== 'queued' ? <Spinner size={16} label="Generating" /> : <Icon name={icon} size={16} />}</AppIcon>
     <div className="flex min-w-0 flex-col">
-      {job?.state === 'done' && onOpen ? <button type="button" className="w-fit max-w-full truncate text-left text-label font-medium text-ink focus-visible:focus-ring" aria-label={`Open ${title}`} onClick={onOpen}>{title}</button> : <span className={`truncate text-label font-medium ${pending ? 'text-ink-muted' : 'text-ink'}`}>{title}</span>}
+      {job?.state === 'done' && onOpen ? <button type="button" className="w-fit max-w-full text-left text-label font-medium text-ink focus-visible:focus-ring" aria-label={`Open ${title}`} onClick={onOpen}><TruncatedText className="block min-w-0" text={title} /></button> : <TruncatedText className={`min-w-0 text-label font-medium ${pending ? 'text-ink-muted' : 'text-ink'}`} text={title} />}
       {job?.state === 'failed' && <Badge tone="danger" className="self-start">Failed</Badge>}
       <span aria-live={job?.state === 'running' || job?.state === 'waiting' ? 'polite' : undefined} className={`truncate text-caption ${job && job.state !== 'queued' && job.state !== 'done' ? 'text-ink-muted' : 'text-ink-subtle'}`}>{displayMeta}</span>
       {job?.state === 'running' && job.progress != null && <Progress variant="job" value={Math.round(job.progress * 100)} max={100} label={`${title} progress`} showValue={false} className="gap-0" />}

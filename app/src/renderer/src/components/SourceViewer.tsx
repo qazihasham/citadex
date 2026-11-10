@@ -10,6 +10,7 @@ import { findQuote } from '../../../shared/quote-matching'
 import { Tabs } from './Tabs'
 import { FigureGrid, type Figure } from './FigureGrid'
 import { MathText } from './Equation'
+import { TruncatedText } from './TruncatedText'
 import type { SourceEnrichment } from '../../../shared/citadex'
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl
@@ -93,7 +94,7 @@ export function SourceViewer(props: SourceViewerProps) {
       <div className="source-viewer-wide:flex source-viewer-wide:items-center source-viewer-wide:gap-3">
       <div className="flex min-h-14 min-w-0 items-center gap-3 source-viewer-wide:flex-1">
         <IconButton icon="arrow-left" label={props.backLabel ?? 'Back to chat'} onClick={props.onBack} />
-        <h1 className="m-0 min-w-0 flex-1 truncate text-panel-title">{props.title}</h1>
+        <h1 className="m-0 min-w-0 flex-1 text-panel-title"><TruncatedText className="block min-w-0" text={props.title} /></h1>
       </div>
       {props.kind === 'pdf' && <div role="toolbar" aria-label="Source viewer" aria-hidden={activeTab !== 'pages'} inert={activeTab !== 'pages'} className={`flex min-h-14 flex-wrap items-center justify-between gap-2 pb-2 source-viewer-wide:shrink-0 source-viewer-wide:gap-1 source-viewer-wide:pb-0 ${activeTab !== 'pages' ? 'invisible' : ''}`}>
         <div className="flex shrink-0 items-center gap-1">

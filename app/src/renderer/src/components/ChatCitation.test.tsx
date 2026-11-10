@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ChatMessage } from './ChatMessage'
 import { Button } from './Button'
 import { CitationChip } from './CitationChip'
 import { TooltipProvider } from './ui/tooltip'
+import { renderWithTooltipProvider as render } from './test-utils'
 
 const citation = { id: 'source-1-p5', n: 1, quote: 'Learning improved after spaced practice.', sourceTitle: 'Learning and memory', page: 'p. 5' }
 
