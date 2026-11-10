@@ -93,6 +93,69 @@ textarea,
 @utility overflow-x-scroll { scrollbar-gutter: stable; }
 @utility overflow-y-scroll { scrollbar-gutter: stable; }
 
+@utility menu-surface {
+  width: max-content;
+  min-width: max(var(--menu-min-w), var(--radix-select-trigger-width, var(--menu-min-w)));
+  max-width: var(--menu-w);
+  padding: var(--menu-inset);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--menu-radius);
+  background-color: var(--surface-3);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
+@utility menu-row {
+  min-height: var(--menu-row);
+  gap: var(--menu-row-gap);
+  padding-inline: var(--menu-row-x);
+  border-radius: var(--menu-row-radius);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--type-menu-size);
+  font-weight: var(--type-menu-weight);
+  line-height: var(--type-menu-leading);
+  letter-spacing: var(--type-menu-tracking);
+  transition: none;
+}
+
+.menu-row[data-highlighted] { background-color: var(--hover); }
+.menu-row.danger-row[data-highlighted] { color: var(--danger); }
+
+@utility menu-header {
+  padding: var(--space-2) var(--menu-row-x) var(--space-1);
+  color: var(--ink-subtle);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-leading);
+  letter-spacing: var(--type-caption-tracking);
+}
+
+@utility menu-separator {
+  height: var(--hairline);
+  margin-block: var(--space-1);
+  margin-inline: calc(var(--menu-inset) * -1);
+  background-color: var(--line);
+}
+
+@utility menu-icon-slot {
+  display: flex;
+  width: var(--menu-icon);
+  height: var(--menu-icon);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+@utility menu-shortcut {
+  margin-inline-start: auto;
+  color: var(--ink-subtle);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-leading);
+  letter-spacing: var(--type-caption-tracking);
+}
+
 @utility transition-tabs {
   transition-property: background-color, color, transform;
 }
@@ -331,14 +394,24 @@ textarea,
   --panel-rail: 56px;
   --panel-min: 280px;
   --panel-w: 360px;
-  --panel-max: 440px;
+  --panel-max: 560px;
   --panel-header: 56px;
+  --conversation-min: 30rem;
+  --zoom-field-w: 5.5rem;
 
   /* Motion, type and component geometry from the design-system reference. */
   --bp-composer-narrow: 480px;
   --bp-panel-stack: 900px;
   --bp-panel-expanded: 1280px;
   --menu-w: 22rem;
+  --menu-min-w: 11rem;
+  --menu-inset: var(--space-1);
+  --menu-row: 32px;
+  --menu-row-x: var(--space-2);
+  --menu-row-gap: var(--space-2);
+  --menu-icon: 16px;
+  --menu-radius: var(--radius-md);
+  --menu-row-radius: var(--radius-sm);
   --popover-w: 20rem;
   --host-container: 30rem;
   --source-viewer-wide: 40rem;
@@ -422,6 +495,10 @@ textarea,
   --type-meta-leading: 1.45;
   --type-meta-weight: 400;
   --type-meta-tracking: 0;
+  --type-menu-size: 0.8125rem;
+  --type-menu-leading: 1.35;
+  --type-menu-weight: 400;
+  --type-menu-tracking: 0;
   --type-caption-size: 0.75rem;
   --type-caption-leading: 1.35;
   --type-caption-weight: 500;
@@ -443,6 +520,10 @@ textarea,
   /* Platform system fonts; no network or font assets. */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (pointer: coarse) {
+  :root, [data-theme='dark'] { --menu-row: var(--touch-target); }
 }
 
 /* shadcn names are aliases; Citadex tokens above remain the source values. */
@@ -613,6 +694,10 @@ textarea,
   --text-meta--line-height: var(--type-meta-leading);
   --text-meta--font-weight: var(--type-meta-weight);
   --text-meta--letter-spacing: var(--type-meta-tracking);
+  --text-menu: var(--type-menu-size);
+  --text-menu--line-height: var(--type-menu-leading);
+  --text-menu--font-weight: var(--type-menu-weight);
+  --text-menu--letter-spacing: var(--type-menu-tracking);
   --text-caption: var(--type-caption-size);
   --text-caption--line-height: var(--type-caption-leading);
   --text-caption--font-weight: var(--type-caption-weight);
@@ -647,6 +732,13 @@ textarea,
   --font-mono: var(--font-mono);
   --spacing-control-xl: var(--control-xl);
   --spacing-control-xs: var(--control-xs);
+  --spacing-menu-inset: var(--menu-inset);
+  --spacing-menu-row: var(--menu-row);
+  --spacing-menu-row-x: var(--menu-row-x);
+  --spacing-menu-row-gap: var(--menu-row-gap);
+  --spacing-menu-icon: var(--menu-icon);
+  --radius-menu: var(--menu-radius);
+  --radius-menu-row: var(--menu-row-radius);
   --container-host: var(--host-container);
   --container-source-viewer-wide: var(--source-viewer-wide);
 }

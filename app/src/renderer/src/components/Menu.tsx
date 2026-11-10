@@ -30,15 +30,15 @@ export function Menu({ label, items, trigger: customTrigger, triggerIcon, trigge
         if ('type' in item && item.type === 'header') return <DropdownMenuLabel key={`header-${index}`}>{item.label}</DropdownMenuLabel>
         if ('type' in item) return <DropdownMenuSeparator key={`separator-${index}`} />
         const content = <>
-          {item.icon && <Icon name={item.icon} size={18} className="text-ink-muted" />}
+          {item.icon && <Icon name={item.icon} size="menu" className="text-ink-muted" />}
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {item.shortcut && <kbd className="ml-auto text-caption text-ink-subtle">{item.shortcut}</kbd>}
+          {item.shortcut && <kbd className="menu-shortcut">{item.shortcut}</kbd>}
         </>
-        const className = item.danger ? 'text-danger focus:text-danger' : undefined
+        const className = item.danger ? 'danger-row text-danger focus:text-danger' : undefined
         return item.checked == null
           ? <DropdownMenuItem key={`${item.label}-${index}`} disabled={item.disabled} className={className} onSelect={item.onSelect}>{content}</DropdownMenuItem>
           : <DropdownMenuCheckboxItem key={`${item.label}-${index}`} checked={item.checked} disabled={item.disabled} className={className} onSelect={item.onSelect}>
-            <span className="flex size-4 items-center justify-center">{item.checked && <Icon name="check" size={16} className="text-accent" />}</span>{content}
+            <span className="menu-icon-slot">{item.checked && <Icon name="check" size="menu" className="text-accent" />}</span>{content}
           </DropdownMenuCheckboxItem>
       })}
     </DropdownMenuContent>

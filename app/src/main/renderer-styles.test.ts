@@ -37,6 +37,17 @@ test('the renderer defines every added design token with its reference value', a
   for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
 })
 
+test('the renderer defines every shared floating-list token with its reference value', async () => {
+  const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
+  const reference = await readFile(new URL('../../../design-system/reference/tokens.css.md', import.meta.url), 'utf8')
+  const root = source.match(/:root,\s*\[data-theme='dark'\]\s*\{([^}]+)\}/)?.[1] ?? ''
+  const referenceRoot = reference.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
+  const declarations = new Map([...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2]]))
+  const tokens = [...referenceRoot.matchAll(/(--menu-[\w-]+|--type-menu-[\w-]+|--conversation-min|--zoom-field-w):\s*([^;]+);/g)]
+  expect(tokens).toHaveLength(15)
+  for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
+})
+
 test('floating lists layer above dialogs and toasts layer above both', async () => {
   const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
   const layer = (name: string) => Number(source.match(new RegExp(`--z-${name}:\\s*(\\d+);`))?.[1])

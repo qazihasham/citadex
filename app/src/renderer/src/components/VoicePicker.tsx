@@ -53,7 +53,7 @@ export function VoicePicker({ label, voices, value, onChange, previewingId, onTo
           <Icon name="chevron-down" size={16} className="text-ink-muted" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="max-h-(--radix-popover-content-available-height) min-w-(--radix-popover-trigger-width) max-w-menu overflow-y-auto p-2" onOpenAutoFocus={event => {
+      <PopoverContent className="menu-surface max-h-(--radix-popover-content-available-height) min-w-(--radix-popover-trigger-width) overflow-y-auto" onOpenAutoFocus={event => {
         event.preventDefault()
         listRef.current?.focus()
       }} onCloseAutoFocus={event => {
@@ -94,14 +94,14 @@ export function VoicePicker({ label, voices, value, onChange, previewingId, onTo
         }}>
           {voices.map(voice => <div key={voice.id} id={`${id}-${voice.id}`} role="option" aria-selected={voice.id === value} onClick={() => choose(voice.id)} onPointerMove={() => {
             if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) setActiveId(voice.id)
-          }} className={`grid voice-picker-option-grid min-h-10 cursor-pointer items-center gap-2 rounded-sm pr-1 pl-3 hover:bg-hover ${activeId === voice.id ? 'bg-hover' : ''}`}>
+          }} className={`menu-row grid voice-picker-option-grid cursor-pointer items-center hover:bg-hover ${activeId === voice.id ? 'bg-hover' : ''}`}>
             <span className="flex min-w-0 items-baseline gap-1">
-              <span className={`shrink-0 text-label ${voice.usedBy == null ? 'text-ink' : 'text-ink-muted'}`}>{voice.name}</span>
+              <span className={`shrink-0 ${voice.usedBy == null ? 'text-ink' : 'text-ink-muted'}`}>{voice.name}</span>
               <span className="truncate text-caption text-ink-subtle">· {previewingId === voice.id ? 'Playing preview' : voice.description}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
               {voice.usedBy != null && <span className="text-caption text-ink-subtle">used by Host {voice.usedBy}</span>}
-              {voice.id === value && <Icon name="check" size={16} className="text-accent" />}
+              {voice.id === value && <Icon name="check" size="menu" className="text-accent" />}
               <IconButton icon={previewingId === voice.id ? 'stop' : 'play'} label={`${previewingId === voice.id ? 'Stop' : 'Play'} preview of ${voice.name}`} pressed={previewingId === voice.id} tabIndex={-1} className={`size-7 min-h-7 p-0 *:size-4 ${previewingId === voice.id ? 'bg-surface-3' : ''}`} onPointerDown={event => event.preventDefault()} onClick={event => {
                 event.stopPropagation()
                 onTogglePreview(voice.id)

@@ -25,9 +25,9 @@ function SelectContent({ className, children, ...props }: React.ComponentProps<t
 }
 
 function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
-  return <SelectPrimitive.Item data-slot="select-item" className={cn('relative flex w-full cursor-default items-center gap-2 outline-none select-none aria-disabled:cursor-not-allowed', className)} {...props}>
+  return <SelectPrimitive.Item data-slot="select-item" className={cn('relative flex w-full cursor-default items-center outline-none select-none aria-disabled:cursor-not-allowed', className)} {...props}>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-    <span className="absolute right-3 flex items-center justify-center"><SelectPrimitive.ItemIndicator><Icon name="check" size={16} className="text-accent" /></SelectPrimitive.ItemIndicator></span>
+    <span className="absolute right-menu-row-x flex items-center justify-center"><SelectPrimitive.ItemIndicator><Icon name="check" size="menu" className="text-accent" /></SelectPrimitive.ItemIndicator></span>
   </SelectPrimitive.Item>
 }
 

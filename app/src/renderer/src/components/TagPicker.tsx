@@ -45,7 +45,7 @@ export function TagPicker({ tags, value, mixed = [], onChange, onCreate, childre
   }
   return <Popover open={open} onOpenChange={next => { setOpen(next); if (next) { setQuery(''); setAnnouncement(''); setActiveKey('') } }}>
     {anchor ? <PopoverAnchor virtualRef={{ current: anchor }} /> : <PopoverTrigger asChild id={`${id}-trigger`}>{children}</PopoverTrigger>}
-    <PopoverContent className="flex max-h-(--radix-popover-content-available-height) w-(--popover-w) flex-col gap-2 p-2 citation-preview-width" onOpenAutoFocus={event => { event.preventDefault(); setQuery(''); setAnnouncement(''); setActiveKey(''); document.getElementById(`${id}-input`)?.focus() }} onCloseAutoFocus={event => {
+    <PopoverContent className="menu-surface flex max-h-(--radix-popover-content-available-height) w-(--popover-w) flex-col gap-2 citation-preview-width" onOpenAutoFocus={event => { event.preventDefault(); setQuery(''); setAnnouncement(''); setActiveKey(''); document.getElementById(`${id}-input`)?.focus() }} onCloseAutoFocus={event => {
       if (tabbing.current || anchor) event.preventDefault()
       if (anchor && !tabbing.current) anchor.focus()
       tabbing.current = false
@@ -73,8 +73,8 @@ export function TagPicker({ tags, value, mixed = [], onChange, onCreate, childre
       }} className="min-h-9 px-3 text-label" />
       <div id={`${id}-list`} role="listbox" aria-label="Tags" aria-multiselectable="true" className="min-h-0 overflow-y-auto">
         {names.length === 0 && !query.trim() && <p className="m-0 px-3 py-2 text-meta text-ink-muted">No tags yet. Type to create one.</p>}
-        {options.map((option, index) => <div key={optionKey(option)} id={`${id}-option-${index}`} role="option" aria-selected={!option.create && selected(option.name)} aria-checked={option.create ? undefined : isMixed(option.name) ? 'mixed' : selected(option.name)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} onPointerMove={() => { if (window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) setActiveKey(optionKey(option)) }} className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-sm px-3 text-label text-ink fine-hover:bg-hover ${index === activeIndex ? 'bg-hover' : ''}`}>
-          {option.create ? <Icon name="plus" size={20} className="text-ink-muted" /> : <span aria-hidden="true" inert className="pointer-events-none shrink-0"><Checkbox checked={isMixed(option.name) ? 'indeterminate' : selected(option.name)} className="min-h-0 w-auto p-0" /></span>}
+        {options.map((option, index) => <div key={optionKey(option)} id={`${id}-option-${index}`} role="option" aria-selected={!option.create && selected(option.name)} aria-checked={option.create ? undefined : isMixed(option.name) ? 'mixed' : selected(option.name)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} onPointerMove={() => { if (window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) setActiveKey(optionKey(option)) }} className={`menu-row flex cursor-pointer items-center fine-hover:bg-hover ${index === activeIndex ? 'bg-hover' : ''}`}>
+          {option.create ? <Icon name="plus" size="menu" className="text-ink-muted" /> : <span aria-hidden="true" inert className="pointer-events-none shrink-0"><Checkbox checked={isMixed(option.name) ? 'indeterminate' : selected(option.name)} className="min-h-0 w-auto p-0" /></span>}
           <span className="min-w-0 truncate">{option.create ? `Create “${option.name}”` : option.name}</span>
         </div>)}
       </div>

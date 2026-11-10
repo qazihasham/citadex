@@ -19,9 +19,9 @@ const icons: Record<IconName, LucideIcon> = {
   spreadsheet: FileSpreadsheet, 'notebook-only': FileSymlink, retry: RefreshCw, upload: Upload,
 }
 
-type IconProps = { name: IconName; size?: 16 | 18 | 20 | 24; label?: string; className?: string }
+type IconProps = { name: IconName; size?: 16 | 18 | 20 | 24 | 'menu'; label?: string; className?: string }
 
-const sizeClasses = { 16: 'size-4', 18: 'size-icon', 20: 'size-5', 24: 'size-6' } as const
+const sizeClasses = { 16: 'size-4', 18: 'size-icon', 20: 'size-5', 24: 'size-6', menu: 'size-menu-icon' } as const
 
 export function Icon({ name, size = 20, label, className }: IconProps) {
   const LucideIcon = icons[name]
