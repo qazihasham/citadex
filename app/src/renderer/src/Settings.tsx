@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, Voice } from '../../shared/citadex'
+import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, TagWithUsage, Voice } from '../../shared/citadex'
 import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
 
@@ -31,9 +31,21 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
   const [deleting, setDeleting] = useState<{ role: Role; usage: RoleUsage[] } | null>(null)
   const [restoringAll, setRestoringAll] = useState(false)
   const [actionError, setActionError] = useState<string>()
+  const [sourceTags, setSourceTags] = useState<TagWithUsage[]>([])
+  const [tagsLoaded, setTagsLoaded] = useState(false)
+  const [tagsError, setTagsError] = useState<string>()
+  const [tagToRename, setTagToRename] = useState<TagWithUsage>()
+  const [tagName, setTagName] = useState('')
+  const [tagNameError, setTagNameError] = useState<string>()
+  const [savingTag, setSavingTag] = useState(false)
+  const [tagToDelete, setTagToDelete] = useState<TagWithUsage>()
+  const [tagDeleteError, setTagDeleteError] = useState<string>()
 
   useEffect(() => {
     let active = true
+    void window.citadex.tags.list('source').then(tags => {
+      if (active) { setSourceTags(tags); setTagsLoaded(true) }
+    }).catch(() => { if (active) setTagsError('Could not load Source tags. Go Back and open Settings to try again.') })
     void Promise.all([window.citadex.voices.list(), window.citadex.lineUp.getDefault(), window.citadex.lineUp.hostCountOptions()]).then(([voices, lineUp, options]) => {
       if (active) { setVoices(voices); setDefaultLineUp(lineUp); setHostCountOptions(options) }
     }).catch(() => {
@@ -133,6 +145,40 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     setEditing(role)
   }
 
+  async function renameTag() {
+    if (!tagToRename) return
+    if (!tagName.trim()) { setTagNameError('Enter a tag name'); return }
+    setTagNameError(undefined)
+    setSavingTag(true)
+    try {
+      const renamed = await window.citadex.tags.rename(tagToRename.id, tagName.trim())
+      setSourceTags(tags => tags.map(tag => tag.id === renamed.id ? { ...tag, ...renamed } : tag).sort((a, b) => a.name.localeCompare(b.name)))
+      setTagToRename(undefined)
+    } catch (error) {
+      setTagNameError(error instanceof Error && error.message.includes('A tag with that name already exists')
+        ? 'A tag with that name already exists' : 'Could not rename the tag. Try again.')
+    } finally { setSavingTag(false) }
+  }
+
+  async function prepareTagDelete(tag: TagWithUsage) {
+    setTagsError(undefined)
+    setTagDeleteError(undefined)
+    try { setTagToDelete({ ...tag, usageCount: await window.citadex.tags.usage(tag.id) }) }
+    catch { setTagsError('Could not check which Sources use the tag. Try again.') }
+  }
+
+  async function deleteTag() {
+    if (!tagToDelete) return
+    setTagDeleteError(undefined)
+    setSavingTag(true)
+    try {
+      await window.citadex.tags.delete(tagToDelete.id)
+      setSourceTags(tags => tags.filter(tag => tag.id !== tagToDelete.id))
+      setTagToDelete(undefined)
+    } catch { setTagDeleteError('Could not delete the tag. Try again.') }
+    finally { setSavingTag(false) }
+  }
+
   const visibleHosts = defaultLineUp?.hosts.slice(0, defaultLineUp.effectiveHostCount) ?? []
   const hostCountHint = hostCountOptions.find((option) => !option.allowed)?.reason
 
@@ -193,6 +239,33 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
         <Button variant="ghost" disabled={!loaded} onClick={() => { setActionError(undefined); setRestoringAll(true) }}>Restore all defaults</Button>
       </div>
     </section>
+    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="tags-title">
+      <h2 className="cx-text-sheet-title m-0" id="tags-title">Tags</h2>
+      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="source-tags-title">
+        <h3 className="m-0 text-panel-title font-semibold" id="source-tags-title">Source tags</h3>
+        {tagsError && <p className="cx-text-meta" role="alert">{tagsError}</p>}
+        {!tagsLoaded && !tagsError && <p className="cx-text-meta">Loading Source tags</p>}
+        {tagsLoaded && (sourceTags.length ? <List>{sourceTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Source' : 'Sources'}`} trailing={<Menu label={`Options for ${tag.name}`} triggerIcon="more" align="end" items={[
+          { label: 'Rename', onSelect: () => { setTagToRename(tag); setTagName(tag.name); setTagNameError(undefined) } },
+          { type: 'separator' },
+          { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag) },
+        ]} />} />)}</List> : <p className="cx-text-meta">No Source tags yet.</p>)}
+      </section>
+      {/* Notebook tags (CIT-100) will follow the Source tags sub-list. */}
+    </section>
+    {tagToRename && <Dialog open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
+      <Button variant="ghost" disabled={savingTag} onClick={() => setTagToRename(undefined)}>Cancel</Button>
+      <Button variant="primary" loading={savingTag} onClick={() => void renameTag()}>Save tag</Button>
+    </>}>
+      <TextField data-autofocus label="Tag name" disabled={savingTag} error={tagNameError} value={tagName} onChange={event => setTagName(event.currentTarget.value)} />
+    </Dialog>}
+    {tagToDelete && <Dialog open alert title="Delete tag" onClose={savingTag ? undefined : () => setTagToDelete(undefined)} footer={<>
+      <Button data-autofocus variant="ghost" disabled={savingTag} onClick={() => setTagToDelete(undefined)}>Cancel</Button>
+      <Button variant="danger" loading={savingTag} onClick={() => void deleteTag()}>Delete tag</Button>
+    </>}>
+      <p className="cx-text-body">{`Delete the tag “${tagToDelete.name}”? It's on ${tagToDelete.usageCount} ${tagToDelete.usageCount === 1 ? 'Source' : 'Sources'}. The Sources stay; only the tag goes.`}</p>
+      {tagDeleteError && <p className="cx-text-meta" role="alert">{tagDeleteError}</p>}
+    </Dialog>}
     {editing && <Dialog open title={editing === 'new' ? 'Add role' : 'Edit role'} onClose={saving ? undefined : () => setEditing(null)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveRole()}>Save role</Button>

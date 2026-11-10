@@ -1,7 +1,7 @@
 ---
 id: CIT-96
 title: "M1.5 · Source tags: apply, filter, manage in Settings"
-status: Todo
+status: Done
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-100, CIT-101]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:33:54Z
-started: null
-completed: null
+started: 2026-11-10T01:43:28Z
+completed: 2026-11-10T01:56:50Z
 canceled: null
-updated: 2026-11-09T23:51:06Z
+updated: 2026-11-10T01:56:50Z
 ---
 
 # M1.5 · Source tags: apply, filter, manage in Settings
@@ -44,12 +44,12 @@ The owner tags Sources with their own words, filters the Library by one tag, and
 
 ## Acceptance criteria
 
-- [ ] Screen tests (fake bridge) cover:
+- [x] Screen tests (fake bridge) cover:
   * TagPicker from the LibraryRow menu and from the SourceRow menu, including creating a tag
   * the tag filter Chip calling `listLibrary` with `tagId`, one at a time
   * the Settings Tags list, Rename (including the clash error) and Delete with its usage count
-- [ ] `npm run check` passes (from `app/`).
-- [ ] (Reviewer) Screenshots of the Library view with tags and of Settings › Tags at 375 and 1280px.
+- [x] `npm run check` passes (from `app/`).
+- [x] (Reviewer) Screenshots of the Library view with tags and of Settings › Tags at 375 and 1280px.
 
 ## Out of scope
 
@@ -61,4 +61,17 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T01:56:50Z · Muhammad Hasham Qazi
+
+**Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`, one run, no fix rounds.
+
+- **Built:**
+  * "Tags…" opens a TagPicker from the LibraryRow ⋯ menu and the Notebook's SourceRow ⋯ menu, anchored to the row's ⋯ button through a shared `useSourceTagPicker` hook.
+  * Library rows show their tags.
+  * The Library view has single-tag filter Chips: All, one per Source tag, then "In no Notebook".
+  * Settings gets a Tags section with a "Source tags" list: Rename (with the clash error) and Delete (with the usage count).
+- **Checked:**
+  * Read the diff. `npm run check` run by Claude: 81 files, 757 tests passed.
+  * Dev app: Claude added two test tags, "Wearables" and "Stress", to two golden-set Sources. The Library rows and chips show them, and Settings › Tags lists them with usage counts. Screenshots at 1280 and 375px; no sideways scroll at 375.
+  * A first screenshot showed no tags because the Library view loaded before the tags were created. After a reload it was correct.
+  * The test tags are still in the dev database, for the owner's cleanup list.

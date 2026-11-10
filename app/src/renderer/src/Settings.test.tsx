@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -76,6 +76,67 @@ beforeEach(() => {
   } satisfies Citadex)
 })
 
+test('Settings lists Source tags and renames one with inline validation for a name clash', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.tags.list).mockResolvedValue([
+    { id: 'hci', name: 'HCI', usageCount: 3 }, { id: 'ai', name: 'AI', usageCount: 1 },
+  ])
+  vi.mocked(window.citadex.tags.rename).mockRejectedValueOnce(new Error('A tag with that name already exists'))
+    .mockResolvedValueOnce({ id: 'hci', name: 'Interaction' })
+  render(<Settings onBack={() => {}} />)
+  const tags = within(await screen.findByRole('region', { name: 'Tags' }))
+  expect(tags.getByRole('heading', { name: 'Source tags' })).toBeDefined()
+  expect(await tags.findByText('Used by 3 Sources')).toBeDefined()
+  expect(tags.getByText('Used by 1 Source')).toBeDefined()
+  expect(window.citadex.tags.list).toHaveBeenCalledWith('source')
+  const trigger = tags.getByRole('button', { name: 'Options for HCI' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Rename tag' }))
+  const input = dialog.getByRole<HTMLInputElement>('textbox', { name: 'Tag name' })
+  expect(input.value).toBe('HCI')
+  expect(document.activeElement).toBe(input)
+  await user.clear(input)
+  await user.click(dialog.getByRole('button', { name: 'Save tag' }))
+  expect(dialog.getByText('Enter a tag name')).toBeDefined()
+  expect(window.citadex.tags.rename).not.toHaveBeenCalled()
+  await user.type(input, 'AI')
+  await user.click(dialog.getByRole('button', { name: 'Save tag' }))
+  expect(await dialog.findByText('A tag with that name already exists')).toBeDefined()
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  await user.clear(input)
+  await user.type(input, 'Interaction')
+  await user.click(dialog.getByRole('button', { name: 'Save tag' }))
+  await waitFor(() => expect(window.citadex.tags.rename).toHaveBeenLastCalledWith('hci', 'Interaction'))
+  expect(await tags.findByText('Interaction')).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('deleting a Source tag confirms current usage, supports Cancel and leaves an empty Source tags list', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.tags.list).mockResolvedValue([{ id: 'hci', name: 'HCI', usageCount: 2 }])
+  vi.mocked(window.citadex.tags.usage).mockResolvedValue(3)
+  render(<Settings onBack={() => {}} />)
+  const tags = within(await screen.findByRole('region', { name: 'Tags' }))
+  await user.click(await tags.findByRole('button', { name: 'Options for HCI' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  const confirmation = within(await screen.findByRole('alertdialog', { name: 'Delete tag' }))
+  expect(confirmation.getByText('Delete the tag “HCI”? It\'s on 3 Sources. The Sources stay; only the tag goes.')).toBeDefined()
+  expect(window.citadex.tags.usage).toHaveBeenCalledWith('hci')
+  expect(document.activeElement).toBe(confirmation.getByRole('button', { name: 'Cancel' }))
+  await user.keyboard('{Enter}')
+  expect(window.citadex.tags.delete).not.toHaveBeenCalled()
+  expect(tags.getByText('HCI')).toBeDefined()
+  await user.click(tags.getByRole('button', { name: 'Options for HCI' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  const dialog = within(await screen.findByRole('alertdialog', { name: 'Delete tag' }))
+  await user.click(dialog.getByRole('button', { name: 'Delete tag' }))
+  await waitFor(() => expect(window.citadex.tags.delete).toHaveBeenCalledExactlyOnceWith('hci'))
+  expect(await tags.findByText('No Source tags yet.')).toBeDefined()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+})
+
 test('deleting a used Role names the affected Host and fallback, and Cancel leaves both sections unchanged', async () => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
@@ -148,7 +209,7 @@ test('Settings opens Setup again from its Setup section', async () => {
 
 test('Settings shows Default Line-up and Roles without a Voice library section', async () => {
   render(<Settings onBack={() => {}} />)
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Default Line-up', 'Roles'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Default Line-up', 'Roles', 'Tags'])
   await screen.findByRole('group', { name: 'Host 1' })
   const lineUp = within(screen.getByRole('region', { name: 'Default Line-up' }))
   expect(lineUp.getByRole('group', { name: 'Hosts' })).toBeDefined()

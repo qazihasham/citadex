@@ -4,6 +4,7 @@ import { Checkbox } from './Checkbox'
 import { Menu, type MenuItem } from './Menu'
 import { Badge } from './Badge'
 import { Tooltip } from './Tooltip'
+import type { Ref } from 'react'
 
 export type LibraryRowProps = {
   title: string
@@ -17,11 +18,13 @@ export type LibraryRowProps = {
   checked?: boolean
   onCheckedChange?: (checked: boolean) => void
   actions?: MenuItem[]
+  actionsTriggerRef?: Ref<HTMLButtonElement>
+  onActionsCloseAutoFocus?: (event: Event) => void
   yourNote?: boolean
   badge?: 'Possible duplicate' | 'Enriching'
 }
 
-export function LibraryRow({ title, icon, authors, year, tags, notebookCount, added, onOpen, checked = false, onCheckedChange, actions, yourNote = false, badge }: LibraryRowProps) {
+export function LibraryRow({ title, icon, authors, year, tags, notebookCount, added, onOpen, checked = false, onCheckedChange, actions, actionsTriggerRef, onActionsCloseAutoFocus, yourNote = false, badge }: LibraryRowProps) {
   const usage = notebookCount === 0 ? 'In no Notebook' : `Used in ${notebookCount} ${notebookCount === 1 ? 'Notebook' : 'Notebooks'}`
   const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(added)
   const meta = [authors, year, usage, `Added ${date}`].filter(part => part != null && part !== '').join(' · ')
@@ -40,7 +43,7 @@ export function LibraryRow({ title, icon, authors, year, tags, notebookCount, ad
         {tags.slice(0, 2).map(tag => <Tag key={tag}>{tag}</Tag>)}
         {tags.length > 2 && <Tag>{`+${tags.length - 2}`}</Tag>}
       </div>
-      {actions && <div className="shrink-0" onClick={event => event.stopPropagation()}><Menu label={`Options for ${title}`} triggerIcon="more" items={actions} align="end" /></div>}
+      {actions && <div className="shrink-0" onClick={event => event.stopPropagation()}><Menu label={`Options for ${title}`} triggerIcon="more" items={actions} align="end" triggerRef={actionsTriggerRef} onCloseAutoFocus={onActionsCloseAutoFocus} /></div>}
     </div>
   </div>
 }

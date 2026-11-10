@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, ViewerSource } from '../../shared/citadex'
-import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, TextField } from './components'
+import { useSourceTagPicker } from './useSourceTagPicker'
+import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag, ViewerSource } from '../../shared/citadex'
+import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, TagPicker, TextField } from './components'
 
 type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
 type ViewMode = 'grid' | 'list'
@@ -40,10 +41,13 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
   const [libraryError, setLibraryError] = useState<string>()
   const [librarySort, setLibrarySort] = useState<LibraryListOptions['sort']>('added')
   const [inNoNotebook, setInNoNotebook] = useState(false)
+  const [tagId, setTagId] = useState<string>()
+  const [filterTags, setFilterTags] = useState<Tag[]>([])
   const [libraryQuery, setLibraryQuery] = useState('')
   const [debouncedLibraryQuery, setDebouncedLibraryQuery] = useState('')
   const [openedLibrarySource, setOpenedLibrarySource] = useState<ViewerSource>()
   const [libraryRevision, setLibraryRevision] = useState(0)
+  const sourceTags = useSourceTagPicker(setLibraryError, () => setLibraryRevision(value => value + 1))
   const [sourceToRename, setSourceToRename] = useState<LibrarySource>()
   const [sourceTitle, setSourceTitle] = useState('')
   const [sourceTitleError, setSourceTitleError] = useState<string>()
@@ -66,7 +70,7 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
     if (tab !== 'library') return
     let active = true
     const refresh = () => {
-      void window.citadex.library.listLibrary({ sort: librarySort, query: debouncedLibraryQuery, inNoNotebook }).then(items => {
+      void window.citadex.library.listLibrary({ sort: librarySort, query: debouncedLibraryQuery, inNoNotebook, ...(tagId ? { tagId } : {}) }).then(items => {
         if (active) { setLibrarySources(items); setLibraryLoaded(true); setLibraryError(undefined) }
       }).catch(() => {
         if (active) setLibraryError('Could not load your Library. Try again.')
@@ -75,7 +79,15 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
     const unsubscribe = window.citadex.library.onStateChange(refresh)
     refresh()
     return () => { active = false; unsubscribe() }
-  }, [tab, librarySort, debouncedLibraryQuery, inNoNotebook, libraryRevision])
+  }, [tab, librarySort, debouncedLibraryQuery, inNoNotebook, tagId, libraryRevision])
+
+  useEffect(() => {
+    if (tab !== 'library') return
+    let active = true
+    void window.citadex.tags.list('source').then(tags => { if (active) setFilterTags(tags) })
+      .catch(() => { if (active) setLibraryError('Could not load Source tags. Try again.') })
+    return () => { active = false }
+  }, [tab, libraryRevision])
 
   useEffect(() => {
     let active = true
@@ -247,17 +259,22 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
         <div className="flex flex-wrap items-end gap-4">
           <Select label="Sort Library" value={librarySort} onChange={event => setLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
-          <Chip selected={inNoNotebook} icon={inNoNotebook ? 'check' : undefined} onClick={() => setInNoNotebook(value => !value)}>In no Notebook</Chip>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Chip selected={!tagId} onClick={() => setTagId(undefined)}>All</Chip>
+          {filterTags.map(tag => <Chip key={tag.id} selected={tagId === tag.id} onClick={() => setTagId(tag.id)}>{tag.name}</Chip>)}
+          <Chip selected={inNoNotebook} onClick={() => setInNoNotebook(value => !value)}>In no Notebook</Chip>
         </div>
         {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
         {!libraryLoaded && !libraryError && <p className="m-0 text-meta text-ink-muted">Loading Library</p>}
-        {libraryLoaded && !libraryError && librarySources.length === 0 && (debouncedLibraryQuery.trim() || inNoNotebook
-          ? <EmptyState title="No Sources match." action={<Button onClick={() => { setLibraryQuery(''); setInNoNotebook(false) }}>Clear search</Button>}>{null}</EmptyState>
+        {libraryLoaded && !libraryError && librarySources.length === 0 && (debouncedLibraryQuery.trim() || inNoNotebook || tagId
+          ? <EmptyState title="No Sources match." action={<Button onClick={() => { setLibraryQuery(''); setInNoNotebook(false); setTagId(undefined) }}>Clear search</Button>}>{null}</EmptyState>
           : <EmptyState icon="book" title="Your Library is empty" action={null}>Sources you add to a Notebook appear here.</EmptyState>)}
         {librarySources.length > 0 && <div ref={libraryGrid} role="grid" aria-label="Library Sources" tabIndex={-1} className="focus-visible:focus-ring">
-          {librarySources.map(item => <LibraryRow key={item.id} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} tags={[]} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actions={[
+          {librarySources.map(item => <LibraryRow key={item.id} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={sourceTags.onMenuCloseAutoFocus} actions={[
             { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
             { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
+            { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
           ]} />)}
         </div>}
       </section> : <>
@@ -293,6 +310,7 @@ export function Home({ onSettings, onTrash, onOpen }: HomeProps) {
       </section>
       </>}
     </main>
+    <TagPicker {...sourceTags.picker} />
     {sourceToRename && <Dialog open title="Rename Source" onClose={savingSourceTitle ? undefined : () => setSourceToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={savingSourceTitle} onClick={() => setSourceToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={savingSourceTitle} onClick={() => void saveSourceTitle()}>Save source title</Button>

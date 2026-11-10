@@ -21,6 +21,12 @@ beforeEach(() => {
       listProjects: vi.fn(async () => []),
     },
     settings: { get: vi.fn(async () => 'grid'), set: vi.fn(async () => {}) },
+    tags: {
+      list: vi.fn(async () => [{ id: 'hci', name: 'HCI', usageCount: 1 }]),
+      sourceTags: vi.fn(async () => []),
+      create: vi.fn(async (_kind: string, name: string) => ({ id: 'new-tag', name })),
+      setSourceTags: vi.fn(async () => {}),
+    },
     library: {
       listLibrary: vi.fn(async () => [source]), onStateChange: vi.fn(() => () => {}),
       viewerSource: vi.fn(async () => ({ kind: 'text', title: source.title, fileName: source.originalFilename, blocks: [{ location: 'Page 1', text: 'A passage from the Source.' }] })),
@@ -39,6 +45,97 @@ afterEach(() => {
 function showHome() {
   return render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 }
+
+test('Library Tags menu applies, removes and creates Source tags and returns focus to the row menu', async () => {
+  const user = userEvent.setup()
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const trigger = await screen.findByRole('button', { name: `Options for ${source.title}` })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  const input = await screen.findByRole('combobox', { name: 'Find or create a tag' })
+  expect(document.activeElement).toBe(input)
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(window.citadex.tags.setSourceTags).toHaveBeenLastCalledWith(source.id, ['hci']))
+  expect(screen.getByRole('option', { name: 'HCI', selected: true })).toBeDefined()
+  await user.keyboard(' ')
+  await waitFor(() => expect(window.citadex.tags.setSourceTags).toHaveBeenLastCalledWith(source.id, []))
+  await user.type(input, 'CG')
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(window.citadex.tags.create).toHaveBeenCalledWith('source', 'CG'))
+  await waitFor(() => expect(window.citadex.tags.setSourceTags).toHaveBeenLastCalledWith(source.id, ['new-tag']))
+  expect(screen.getByRole('option', { name: 'CG', selected: true })).toBeDefined()
+  await user.type(input, 'HCI')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(screen.queryByRole('listbox')).toBeNull()
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  const reopened = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Find or create a tag' })
+  expect(reopened.value).toBe('')
+  expect(document.activeElement).toBe(reopened)
+})
+
+test('Library shows Source tags and filters by one tag at a time, with All clearing the filter', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.tags.list).mockResolvedValue([
+    { id: 'hci', name: 'HCI', usageCount: 1 }, { id: 'ai', name: 'AI', usageCount: 1 },
+  ])
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([{ ...source, tags: ['HCI', 'AI'] }])
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const row = within(await screen.findByRole('row'))
+  expect(row.getByText('HCI')).toBeDefined()
+  expect(row.getByText('AI')).toBeDefined()
+  const hci = await screen.findByRole('button', { name: 'HCI' })
+  hci.focus()
+  await user.keyboard(' ')
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenLastCalledWith({ sort: 'added', query: '', inNoNotebook: false, tagId: 'hci' }))
+  await user.click(screen.getByRole('button', { name: 'AI' }))
+  expect(hci.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByRole('button', { name: 'AI' }).getAttribute('aria-pressed')).toBe('true')
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenLastCalledWith({ sort: 'added', query: '', inNoNotebook: false, tagId: 'ai' }))
+  await user.click(screen.getByRole('button', { name: 'In no Notebook' }))
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenLastCalledWith({ sort: 'added', query: '', inNoNotebook: true, tagId: 'ai' }))
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([])
+  await user.click(hci)
+  expect(await screen.findByRole('heading', { name: 'No Sources match.' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Clear search' }))
+  expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true')
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenLastCalledWith({ sort: 'added', query: '', inNoNotebook: false }))
+  await user.click(hci)
+  await user.click(screen.getByRole('button', { name: 'All' }))
+  expect(hci.getAttribute('aria-pressed')).toBe('false')
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenLastCalledWith({ sort: 'added', query: '', inNoNotebook: false }))
+})
+
+test('a failed tag creation while another change is saving restores saved tags and allows retry', async () => {
+  const user = userEvent.setup()
+  let finishSave = () => {}
+  vi.mocked(window.citadex.tags.setSourceTags).mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve }))
+  vi.mocked(window.citadex.tags.create).mockRejectedValueOnce(new Error('Could not create tag'))
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await user.click(await screen.findByRole('button', { name: `Options for ${source.title}` }))
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  const input = await screen.findByRole('combobox', { name: 'Find or create a tag' })
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(window.citadex.tags.setSourceTags).toHaveBeenCalledWith(source.id, ['hci']))
+  await user.type(input, 'CG')
+  await user.keyboard('{Enter}')
+  // The first bridge write can remain pending across event-loop turns.
+  await act(async () => { await new Promise(resolve => window.setTimeout(resolve, 0)) })
+  vi.mocked(window.citadex.tags.sourceTags).mockResolvedValue([{ id: 'hci', name: 'HCI' }])
+  await act(async () => { finishSave() })
+  expect(await screen.findByText('Could not save Source tags. Try again.')).toBeDefined()
+  await waitFor(() => expect(screen.queryByRole('option', { name: 'CG', selected: true })).toBeNull())
+  expect(screen.getByRole('option', { name: 'HCI', selected: true })).toBeDefined()
+  await user.type(input, 'CG')
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(window.citadex.tags.setSourceTags).toHaveBeenLastCalledWith(source.id, ['hci', 'new-tag']))
+  expect(screen.getByRole('option', { name: 'CG', selected: true })).toBeDefined()
+})
 
 test('Home tabs switch contents by keyboard and remember the chosen tab', async () => {
   const user = userEvent.setup()
@@ -173,7 +270,7 @@ test('Open shows the Source viewer and Back returns to the Library with keyboard
   expect(document.activeElement).toBe(screen.getByRole('grid', { name: 'Library Sources' }))
 
   await user.click(screen.getByRole('button', { name: `Options for ${source.title}` }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename'])
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Tags…'])
   await user.click(screen.getByRole('menuitem', { name: 'Open' }))
   expect(await screen.findByText('A passage from the Source.')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Library' }))

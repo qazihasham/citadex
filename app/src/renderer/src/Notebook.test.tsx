@@ -92,6 +92,11 @@ beforeEach(() => {
     }),
     list: vi.fn(async () => notebookJobs), cancel: vi.fn(async () => {}), retry: vi.fn(async () => ({})),
     onStateChange: (listener: (job: Job) => void) => { jobListener = listener; return () => { jobListener = undefined } },
+  }, tags: {
+    list: vi.fn(async () => [{ id: 'hci', name: 'HCI', usageCount: 1 }]),
+    sourceTags: vi.fn(async () => [{ id: 'hci', name: 'HCI' }]),
+    create: vi.fn(async (_kind: string, name: string) => ({ id: 'cg', name })),
+    setSourceTags: vi.fn(async () => {}),
   }, library: {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
@@ -118,6 +123,32 @@ function outputJob(overrides: Partial<Job> = {}): Job {
   return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
+
+test.each([false, true])('SourceRow Tags menu creates tags, retains existing tags and restores focus (Notebook-only: %s)', async notebookOnly => {
+  const user = userEvent.setup()
+  notebookSources = [source({ notebookOnly })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  const input = await screen.findByRole('combobox', { name: 'Find or create a tag' })
+  expect(document.activeElement).toBe(input)
+  expect(screen.getByRole('option', { name: 'HCI', selected: true })).toBeDefined()
+  await user.type(input, 'CG')
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(window.citadex.tags.create).toHaveBeenCalledWith('source', 'CG'))
+  await waitFor(() => expect(window.citadex.tags.setSourceTags).toHaveBeenLastCalledWith(notebookSources[0].id, ['hci', 'cg']))
+  expect(screen.getByRole('option', { name: 'CG', selected: true })).toBeDefined()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  await screen.findByRole('combobox', { name: 'Find or create a tag' })
+  await user.keyboard('{Tab}')
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+  expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Include Methods' }))
+})
 
 test('Studio offers a disabled Deep Dive Audio tile without Sources and an Artifacts section', async () => {
   const user = userEvent.setup()

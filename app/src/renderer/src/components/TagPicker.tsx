@@ -2,15 +2,18 @@ import { useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import { Checkbox } from './Checkbox'
 import { TextField } from './TextField'
 import { Icon } from './Icon'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/popover'
 
-export type TagPickerProps = { tags: string[]; value: string[]; onChange: (next: string[]) => void; onCreate: (name: string) => void; children: ReactElement }
+export type TagPickerProps = { tags: string[]; value: string[]; onChange: (next: string[]) => void; onCreate: (name: string) => void; children?: ReactElement; open?: boolean; onOpenChange?: (open: boolean) => void; anchor?: HTMLButtonElement }
 const keyFor = (name: string) => name.trim().toLocaleLowerCase()
 const optionKey = (option: { name: string; create: boolean }) => option.create ? 'create' : `tag:${keyFor(option.name)}`
 
-export function TagPicker({ tags, value, onChange, onCreate, children }: TagPickerProps) {
+export function TagPicker({ tags, value, onChange, onCreate, children, open: controlledOpen, onOpenChange, anchor }: TagPickerProps) {
   const id = useId()
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = (next: boolean) => { setInternalOpen(next); onOpenChange?.(next) }
+  const trigger = () => anchor ?? document.getElementById(`${id}-trigger`)
   const [query, setQuery] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const [activeKey, setActiveKey] = useState('')
@@ -40,14 +43,15 @@ export function TagPicker({ tags, value, onChange, onCreate, children }: TagPick
     } else toggle(option.name)
   }
   return <Popover open={open} onOpenChange={next => { setOpen(next); if (next) { setQuery(''); setAnnouncement(''); setActiveKey('') } }}>
-    <PopoverTrigger asChild id={`${id}-trigger`}>{children}</PopoverTrigger>
-    <PopoverContent className="flex max-h-(--radix-popover-content-available-height) w-(--popover-w) flex-col gap-2 p-2 citation-preview-width" onOpenAutoFocus={event => { event.preventDefault(); document.getElementById(`${id}-input`)?.focus() }} onCloseAutoFocus={event => {
-      if (tabbing.current) event.preventDefault()
+    {anchor ? <PopoverAnchor virtualRef={{ current: anchor }} /> : <PopoverTrigger asChild id={`${id}-trigger`}>{children}</PopoverTrigger>}
+    <PopoverContent className="flex max-h-(--radix-popover-content-available-height) w-(--popover-w) flex-col gap-2 p-2 citation-preview-width" onOpenAutoFocus={event => { event.preventDefault(); setQuery(''); setAnnouncement(''); setActiveKey(''); document.getElementById(`${id}-input`)?.focus() }} onCloseAutoFocus={event => {
+      if (tabbing.current || anchor) event.preventDefault()
+      if (anchor && !tabbing.current) anchor.focus()
       tabbing.current = false
     }} onKeyDown={event => {
       if (event.key === 'Tab') {
         tabbing.current = true
-        document.getElementById(`${id}-trigger`)?.focus()
+        trigger()?.focus()
         setOpen(false)
         if (event.shiftKey) event.preventDefault()
       }

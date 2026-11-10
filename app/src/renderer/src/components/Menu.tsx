@@ -3,14 +3,15 @@ import { Button } from './Button'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
+import type { Ref } from 'react'
 
 export type MenuItem =
   | { type: 'header'; label: string }
   | { type: 'separator' }
   | { label: string; icon?: IconName; onSelect?: () => void; checked?: boolean; shortcut?: string; danger?: boolean; disabled?: boolean }
-type MenuProps = { label: string; items: MenuItem[]; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void }
+type MenuProps = { label: string; items: MenuItem[]; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
 
-export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start', open, defaultOpen = false, onOpenChange }: MenuProps) {
+export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start', open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
   const menuOpen = open ?? internalOpen
   const changeOpen = (nextOpen: boolean) => { setInternalOpen(nextOpen); onOpenChange?.(nextOpen) }
@@ -19,8 +20,8 @@ export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start',
     : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>
 
   return <DropdownMenu open={menuOpen} onOpenChange={changeOpen}>
-    <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-    <DropdownMenuContent align={align} aria-label={label} onOpenAutoFocus={(event) => {
+    <DropdownMenuTrigger asChild ref={triggerRef}>{trigger}</DropdownMenuTrigger>
+    <DropdownMenuContent align={align} aria-label={label} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => {
       event.preventDefault()
       const content = event.currentTarget as HTMLDivElement | null
       content?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')?.focus()
