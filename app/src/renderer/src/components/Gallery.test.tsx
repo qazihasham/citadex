@@ -7,6 +7,36 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('the Bibliographic details gallery shows populated and empty forms and comparison states', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  const fields = screen.getByRole('region', { name: 'DetailsFields' })
+  await user.click(within(fields).getByRole('button', { name: 'Edit populated details' }))
+  let dialog = screen.getByRole('dialog', { name: 'Bibliographic details' })
+  expect(within(dialog).getByText('Found by AI on page 2')).toBeDefined()
+  expect(within(dialog).getByText('From the PDF')).toBeDefined()
+  expect(within(dialog).getByText('From BibTeX')).toBeDefined()
+  expect(within(dialog).getByText('Edited by you')).toBeDefined()
+  await user.click(within(dialog).getByRole('button', { name: 'Save details' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(within(fields).getByRole('button', { name: 'Edit empty details' }))
+  dialog = screen.getByRole('dialog', { name: 'Bibliographic details' })
+  expect(within(dialog).getByRole('combobox', { name: 'Type' }).textContent).toBe('Other')
+  expect(within(within(dialog).getByRole('list', { name: 'Authors' })).queryAllByRole('listitem')).toHaveLength(0)
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  const compare = screen.getByRole('region', { name: 'DuplicateCompare' })
+  for (const state of ['differences', 'matching values', 'empty values']) {
+    await user.click(within(compare).getByRole('button', { name: `Compare ${state}` }))
+    dialog = screen.getByRole('dialog', { name: 'Possible duplicate' })
+    expect(within(dialog).getByRole('table', { name: 'Comparison of the two Sources' })).toBeDefined()
+    if (state === 'differences') expect(within(dialog).getAllByText('Differs').length).toBeGreaterThan(0)
+    if (state === 'matching values') expect(within(dialog).queryByText('Differs')).toBeNull()
+    if (state === 'empty values') expect(within(dialog).getAllByText('—').length).toBeGreaterThan(0)
+    await user.click(within(dialog).getByRole('button', { name: state === 'differences' ? 'Keep both' : state === 'matching values' ? 'Replace' : 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+})
+
 test('the Library component gallery demonstrates interactive states', async () => {
   const user = userEvent.setup()
   render(<Gallery />)

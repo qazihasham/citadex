@@ -133,6 +133,7 @@ textarea,
 }
 
 @custom-variant library-narrow (@container library-row (width < theme(--breakpoint-composer-narrow)));
+@custom-variant bibliographic-wide (@container bibliographic (width >= theme(--breakpoint-compact)));
 
 .composer-input {
   min-height: calc(var(--type-body-size) * var(--type-body-leading));

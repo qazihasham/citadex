@@ -32,7 +32,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, FigureGrid, LibraryRow, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport } from './index'
+import { Chip, DetailsFields, DuplicateCompare, FigureGrid, LibraryRow, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -74,6 +74,7 @@ function GalleryContent() {
   const { showToast } = useToast()
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
+    <BibliographicGallery />
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-library-row">
       <h2 id="gallery-library-row" className="m-0 text-panel-title font-semibold">LibraryRow</h2>
       <List role="grid" aria-label="Library Sources">
@@ -203,4 +204,45 @@ function GalleryContent() {
     </List></section>
     <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>
+}
+
+const galleryDetails: BibDetails = {
+  type: 'article', authors: [{ given: 'Maya', family: 'Ng' }, { given: 'Ravi', family: 'Patel' }],
+  year: '2024', venue: 'Learning journal', volume: '12', issue: '3', pages: '10–18',
+  doi: '10.1234/learning', url: 'https://example.com/study', citationKey: 'ng2024learning',
+}
+const emptyDetails: BibDetails = { type: 'other', authors: [], year: '', venue: '', volume: '', issue: '', pages: '', doi: '', url: '', citationKey: '' }
+const galleryOlder: ComparedSource = { title: 'Learning and memory', details: galleryDetails, notebooks: ['Learning', 'Methods', 'Reading'], added: new Date(2026, 2, 18) }
+const galleryNewer: ComparedSource = { title: 'Learning and memory: revised study', details: { ...galleryDetails, year: '2025', pages: '10–24' }, notebooks: [], added: new Date(2026, 2, 19) }
+
+function BibliographicGallery() {
+  const [detailsExample, setDetailsExample] = useState<'populated' | 'empty' | null>(null)
+  const [draft, setDraft] = useState(galleryDetails)
+  const [comparison, setComparison] = useState<'differences' | 'matching values' | 'empty values' | null>(null)
+  const { showToast } = useToast()
+  const closeComparison = (message: string) => { setComparison(null); showToast({ message }) }
+  const older = comparison === 'empty values' ? { ...galleryOlder, details: emptyDetails, notebooks: [] } : galleryOlder
+  const newer = comparison === 'differences' ? galleryNewer : older
+  return <>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-details-fields">
+      <h2 id="gallery-details-fields" className="m-0 text-panel-title font-semibold">DetailsFields</h2>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => { setDraft(galleryDetails); setDetailsExample('populated') }}>Edit populated details</Button>
+        <Button onClick={() => { setDraft(emptyDetails); setDetailsExample('empty') }}>Edit empty details</Button>
+      </div>
+    </section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-duplicate-compare">
+      <h2 id="gallery-duplicate-compare" className="m-0 text-panel-title font-semibold">DuplicateCompare</h2>
+      <div className="flex flex-wrap gap-2">
+        {(['differences', 'matching values', 'empty values'] as const).map(example => <Button key={example} onClick={() => setComparison(example)}>Compare {example}</Button>)}
+      </div>
+    </section>
+    <Dialog open={detailsExample !== null} title="Bibliographic details" onClose={() => setDetailsExample(null)} footer={<>
+      <Button variant="ghost" onClick={() => setDetailsExample(null)}>Cancel</Button>
+      <Button variant="primary" onClick={() => { setDetailsExample(null); showToast({ message: 'Saved Bibliographic details' }) }}>Save details</Button>
+    </>}>
+      <DetailsFields key={detailsExample} value={draft} onChange={setDraft} origins={detailsExample === 'populated' ? { type: 'pdf', year: 'bibtex', venue: 'ai', citationKey: 'user' } : undefined} aiPage={{ venue: 2 }} />
+    </Dialog>
+    <DuplicateCompare open={comparison !== null} older={older} newer={newer} onClose={() => setComparison(null)} onKeepBoth={() => closeComparison('Kept both Sources')} onReplace={() => closeComparison('Replaced the older Source')} />
+  </>
 }

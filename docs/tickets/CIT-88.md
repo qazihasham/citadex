@@ -1,7 +1,7 @@
 ---
 id: CIT-88
 title: "DS · DetailsSheet fields and DuplicateCompare"
-status: Todo
+status: Done
 labels: [Feature, design-system, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-97, CIT-107]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:32:47Z
-started: null
-completed: null
+started: 2026-11-10T00:31:47Z
+completed: 2026-11-10T00:42:58Z
 canceled: null
-updated: 2026-11-09T23:51:06Z
+updated: 2026-11-10T00:42:58Z
 ---
 
 # DS · DetailsSheet fields and DuplicateCompare
@@ -37,8 +37,8 @@ updated: 2026-11-09T23:51:06Z
 
 ## Acceptance criteria
 
-- [ ] Each matches its spec and appears in the gallery. Author reordering works by keyboard.
-- [ ] Behaviour tests pass, and so does `npm run check`.
+- [x] Each matches its spec and appears in the gallery. Author reordering works by keyboard.
+- [x] Behaviour tests pass, and so does `npm run check`.
 
 ## Notes for the implementer
 
@@ -46,4 +46,14 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T00:42:58Z · Muhammad Hasham Qazi
+
+**Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`. The first run stopped early over a test file name it had guessed wrong, so it was resumed once with pointers. There were no fix rounds.
+
+- **Built:**
+  * DetailsFields: every field with its origin line; an ordered author list with a ⋯ menu and Alt+↑/↓ reordering, announced politely; Volume, Issue and Pages in one row on wide Sheets.
+  * DuplicateCompare: a table with "Differs" Badges, bold values on differing rows and muted values on matching rows; it stacks under 600px through a container variant. The footer has Cancel, Keep both (tonal), Replace (danger) and the hint.
+  * Gallery buttons that open both.
+- **Checked:**
+  * Read the code. `npm run check` run by Claude: 76 files, 707 tests passed.
+  * Screenshots of DuplicateCompare at 1280 and 375px, and DetailsFields at 1280px; no sideways scroll at 375.
