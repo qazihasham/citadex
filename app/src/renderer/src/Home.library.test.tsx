@@ -421,6 +421,58 @@ test('Library exports selected Sources and the whole Library, and stays quiet wh
   expect(await screen.findByText('Exported 1 Source to citadex.bib')).toBeDefined()
 })
 
+test('Import BibTeX calls the bridge and stays quiet when the file picker is cancelled', async () => {
+  const user = userEvent.setup()
+  const importBibtex = vi.fn(async () => null)
+  Object.assign(window.citadex.library, { importBibtex })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const options = screen.getByRole('button', { name: 'Library options' })
+  options.focus()
+  await user.keyboard('{Enter}')
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Export whole Library as BibTeX' }))
+  await user.keyboard('{ArrowDown}{Enter}')
+  expect(importBibtex).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('dialog', { name: 'BibTeX import' })).toBeNull()
+  expect(screen.getByText('Importing BibTeX…')).toBeDefined()
+})
+
+test('BibTeX import shows a toast and disables its menu item while the bridge is working', async () => {
+  const user = userEvent.setup()
+  let finishImport: (report: null) => void = () => {}
+  const importBibtex = vi.fn(() => new Promise<null>(resolve => { finishImport = resolve }))
+  Object.assign(window.citadex.library, { importBibtex })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await user.click(screen.getByRole('button', { name: 'Library options' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Import BibTeX…' }))
+  expect(await screen.findByText('Importing BibTeX…')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Library options' }))
+  expect(screen.getByRole('menuitem', { name: 'Import BibTeX…' }).getAttribute('aria-disabled')).toBe('true')
+  await act(async () => { finishImport(null) })
+})
+
+test('BibTeX import shows its report and refreshes the Library after Done', async () => {
+  const user = userEvent.setup()
+  Object.assign(window.citadex.library, { importBibtex: vi.fn(async () => ({
+    matched: 12,
+    imported: 5,
+    skipped: [{ key: 'unmatched-key', title: 'Unmatched paper', reason: 'No matching Source in the Library' }],
+  })) })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await user.click(screen.getByRole('button', { name: 'Library options' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Import BibTeX…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'BibTeX import' }))
+  expect(dialog.getByText('12 matched · 5 imported · 1 skipped')).toBeDefined()
+  expect(dialog.getByText('Unmatched paper')).toBeDefined()
+  expect(dialog.getByText('No matching Source in the Library')).toBeDefined()
+  const listCallsBeforeDone = vi.mocked(window.citadex.library.listLibrary).mock.calls.length
+  await user.click(dialog.getByRole('button', { name: 'Done' }))
+  expect(screen.queryByRole('dialog', { name: 'BibTeX import' })).toBeNull()
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenCalledTimes(listCallsBeforeDone + 1))
+})
+
 test('Citation key clash is shown inline and leaves Bibliographic details open', async () => {
   const user = userEvent.setup()
   const details: BibliographicDetails = { fields: { type: 'article', authors: [], year: '', venue: '', volume: '', issue: '', pages: '', doi: '', url: '', citationKey: 'used-key' }, origins: {}, aiPages: {} }

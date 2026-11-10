@@ -7,7 +7,7 @@ import { useNotebookTransfer } from './useNotebookTransfer'
 import { useLibraryBulkTags } from './useLibraryBulkTags'
 import { useDuplicateCompare } from './useDuplicateCompare'
 import { SelectionBar } from './components'
-import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
+import type { BibtexImportReport, LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
 import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider, useToast } from './components'
 
 type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
@@ -57,6 +57,8 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const [debouncedLibraryQuery, setDebouncedLibraryQuery] = useState('')
   const [openedLibrarySource, setOpenedLibrarySource] = useState<ViewerSource>()
   const [libraryRevision, setLibraryRevision] = useState(0)
+  const [importingBibtex, setImportingBibtex] = useState(false)
+  const [bibtexImportReport, setBibtexImportReport] = useState<BibtexImportReport>()
   const [checkedSources, setCheckedSources] = useState<string[]>([])
   const selectionAnchor = useRef<string | undefined>(undefined)
   const bulkTags = useLibraryBulkTags(setLibraryError, finishBulkAction)
@@ -301,6 +303,19 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     }
   }
 
+  async function importBibtex() {
+    setImportingBibtex(true)
+    showToast({ message: 'Importing BibTeX…', icon: 'loader' })
+    try {
+      const report = await window.citadex.library.importBibtex()
+      if (report) setBibtexImportReport(report)
+    } catch {
+      showToast({ message: 'Could not import BibTeX. Try again.', tone: 'danger' })
+    } finally {
+      setImportingBibtex(false)
+    }
+  }
+
   function actions(notebook: Notebook, slot = 'all') {
     const triggerKey = `${slot}:${notebook.id}`
     return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(triggerKey, node); else notebookTags.triggers.current.delete(triggerKey) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
@@ -359,7 +374,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
         <div className="flex flex-wrap items-end gap-4">
           <Select label="Sort Library" value={librarySort} onChange={event => changeLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
-          <Menu label="Library options" triggerIcon="more" triggerLabel="Library options" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }]} />
+          <Menu label="Library options" triggerIcon="more" triggerLabel="Library options" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }, { label: 'Import BibTeX…', disabled: importingBibtex, onSelect: () => void importBibtex() }]} />
         </div>
         {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook\u2026', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }, { label: 'Export BibTeX', onClick: () => void exportBibtex({ sourceIds: checkedSources }) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Chip selected={!tagId} onClick={() => changeLibraryTag(undefined)}>All</Chip>
@@ -426,6 +441,14 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     {libraryDeletion.dialog}
     {duplicateCompare.dialog}
     {notebookTransfer.dialog}
+    {bibtexImportReport && <Dialog open title="BibTeX import" onClose={() => setBibtexImportReport(undefined)} footer={<Button variant="primary" onClick={() => { setBibtexImportReport(undefined); setLibraryRevision(value => value + 1) }}>Done</Button>}>
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-body">{bibtexImportReport.matched} matched · {bibtexImportReport.imported} imported · {bibtexImportReport.skipped.length} skipped</p>
+        {bibtexImportReport.skipped.length > 0 && <List>
+          {bibtexImportReport.skipped.map(entry => <ListRow key={entry.key} title={entry.title || entry.key} trailing={<p className="m-0 text-meta text-ink-muted">{entry.reason}</p>} />)}
+        </List>}
+      </div>
+    </Dialog>}
     {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
       <Button variant="ghost" disabled={bibliographic.saving} onClick={bibliographic.close}>Cancel</Button>
       <Button variant="primary" loading={bibliographic.saving} onClick={() => void bibliographic.save()}>Save details</Button>
