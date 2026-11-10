@@ -105,8 +105,22 @@ export interface Source {
 }
 export interface SourceStateChange extends Source { notebookIds: string[] }
 export type SourceImportOutcome = { outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string }
-export interface LibraryListOptions { sort?: 'title' | 'added'; query?: string; inNoNotebook?: boolean }
-export type LibrarySource = Source & { notebookCount: number }
+export interface LibraryListOptions { sort?: 'title' | 'added'; query?: string; inNoNotebook?: boolean; tagId?: string }
+export type LibrarySource = Source & { notebookCount: number; tags: string[] }
+export type TagKind = 'source' | 'notebook'
+export interface Tag { id: string; name: string }
+export interface TagWithUsage extends Tag { usageCount: number }
+export interface Tags {
+  list(kind: TagKind): TagWithUsage[]
+  create(kind: TagKind, name: string): Tag
+  rename(id: string, name: string): Tag
+  delete(id: string): void
+  usage(id: string): number
+  sourceTags(sourceId: string): Tag[]
+  notebookTags(notebookId: string): Tag[]
+  setSourceTags(sourceId: string, tagIds: string[]): void
+  setNotebookTags(notebookId: string, tagIds: string[]): void
+}
 
 export type ProjectColor = 'project-ruby' | 'project-copper' | 'project-bronze' | 'project-moss' | 'project-pine' | 'project-ocean' | 'project-violet' | 'project-plum' | 'project-wine' | 'project-cocoa'
 export interface Project { id: string; name: string; color: ProjectColor; created: string }
@@ -220,6 +234,17 @@ export interface Citadex {
     restoreDefault(id: string): Promise<Role>
     restoreAll(): Promise<void>
   }
+  tags: {
+    list(kind: TagKind): Promise<TagWithUsage[]>
+    create(kind: TagKind, name: string): Promise<Tag>
+    rename(id: string, name: string): Promise<Tag>
+    delete(id: string): Promise<void>
+    usage(id: string): Promise<number>
+    sourceTags(sourceId: string): Promise<Tag[]>
+    setSourceTags(sourceId: string, tagIds: string[]): Promise<void>
+    notebookTags(notebookId: string): Promise<Tag[]>
+    setNotebookTags(notebookId: string, tagIds: string[]): Promise<void>
+  }
   settings: {
     [Method in keyof Settings]: (...args: Parameters<Settings[Method]>) => Promise<ReturnType<Settings[Method]>>
   }
@@ -280,6 +305,12 @@ export const rolesChannels = {
   delete: 'roles:delete',
   restoreDefault: 'roles:restore-default',
   restoreAll: 'roles:restore-all',
+} as const
+
+export const tagsChannels = {
+  list: 'tags:list', create: 'tags:create', rename: 'tags:rename', delete: 'tags:delete', usage: 'tags:usage',
+  sourceTags: 'tags:source-tags', setSourceTags: 'tags:set-source-tags',
+  notebookTags: 'tags:notebook-tags', setNotebookTags: 'tags:set-notebook-tags',
 } as const
 
 export const voicesChannels = { list: 'voices:list' } as const

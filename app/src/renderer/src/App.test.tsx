@@ -98,6 +98,7 @@ beforeEach(() => {
       restoreDefault: vi.fn(async (id) => ({ id, name: 'Lead', instructions: 'Guide the conversation: introduce the topic, explain the main ideas from the Sources in plain language, and bring the discussion back on track when it drifts.', predefined: true, matchesDefaults: true })),
       restoreAll: vi.fn(async () => {}),
     },
+    tags: { list: vi.fn(async () => []), create: vi.fn(), rename: vi.fn(), delete: vi.fn(async () => {}), usage: vi.fn(async () => 0), sourceTags: vi.fn(async () => []), setSourceTags: vi.fn(async () => {}), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}) },
     jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn() },
   } satisfies Citadex)
 })

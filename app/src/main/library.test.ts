@@ -7,6 +7,7 @@ import { openDatabase } from './database'
 import { createLibrary } from './library'
 import type { SourceImportOutcome, SourceStateChange } from '../shared/citadex'
 import { createWorkspace } from './workspace'
+import { createTags } from './tags'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatRequest, LlamaServer } from './llama-server'
 
@@ -44,6 +45,10 @@ test('Library listing returns Library Sources with active Notebook counts, sorti
       storageRoot: join(root, 'storage'), workspace,
       parser: { readBatch: async () => {} },
     })
+    const tags = createTags(db, (() => { let id = 0; return () => `source-tag-${++id}` })())
+    const methods = tags.create('source', 'Methods')
+    const humanComputerInteraction = tags.create('source', 'Human Computer Interaction')
+    tags.setSourceTags('shared', [methods.id, humanComputerInteraction.id])
 
     expect(library.listLibrary({})).toMatchObject([
       { id: 'alpha', notebookCount: 0 },
@@ -54,6 +59,9 @@ test('Library listing returns Library Sources with active Notebook counts, sorti
     expect(library.listLibrary({ sort: 'added' }).map(source => source.id)).toEqual(['alpha', 'alone', 'shared'])
     expect(library.listLibrary({ query: 'zebra' }).map(source => source.id)).toEqual(['shared'])
     expect(library.listLibrary({ query: 'study' }).map(source => source.id)).toEqual(['shared'])
+    expect(library.listLibrary({ tagId: methods.id }).map(source => source.id)).toEqual(['shared'])
+    expect(library.listLibrary({ query: 'computer' }).map(source => source.id)).toEqual(['shared'])
+    expect(library.listLibrary({})[2].tags).toEqual(['Human Computer Interaction', 'Methods'])
     expect(library.listLibrary({ inNoNotebook: true }).map(source => source.id)).toEqual(['alpha', 'alone'])
   } finally { db.close() }
 })

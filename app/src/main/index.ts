@@ -3,7 +3,7 @@ import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerChatHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerChatHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
@@ -18,6 +18,7 @@ import { createMediaResponse, mediaCorsHeaders, resolveSourceMediaPath, resolveV
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 import { createWorkspace } from './workspace'
+import { createTags } from './tags'
 import { createSetupService } from './setup-service'
 import { createSetupProbes } from './setup-runtime'
 import { createJobs } from './jobs'
@@ -79,6 +80,7 @@ void app.whenReady().then(async () => {
   registerSettingsHandlers(ipcMain, settings)
   registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
   const workspace = createWorkspace(database)
+  registerTagsHandlers(ipcMain, createTags(database))
   workspace.purgeExpired()
   registerWorkspaceHandlers(ipcMain, workspace)
   registerChatHandlers(ipcMain, createChat(database, {

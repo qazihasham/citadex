@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
 import { jobsChannels } from '../shared/jobs'
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex } from '../shared/citadex'
 
 const citadex: Citadex = {
   jobs: {
@@ -97,6 +97,17 @@ const citadex: Citadex = {
     delete: (id) => ipcRenderer.invoke(rolesChannels.delete, id),
     restoreDefault: (id) => ipcRenderer.invoke(rolesChannels.restoreDefault, id),
     restoreAll: () => ipcRenderer.invoke(rolesChannels.restoreAll),
+  },
+  tags: {
+    list: kind => ipcRenderer.invoke(tagsChannels.list, kind),
+    create: (kind, name) => ipcRenderer.invoke(tagsChannels.create, kind, name),
+    rename: (id, name) => ipcRenderer.invoke(tagsChannels.rename, id, name),
+    delete: id => ipcRenderer.invoke(tagsChannels.delete, id),
+    usage: id => ipcRenderer.invoke(tagsChannels.usage, id),
+    sourceTags: sourceId => ipcRenderer.invoke(tagsChannels.sourceTags, sourceId),
+    setSourceTags: (sourceId, tagIds) => ipcRenderer.invoke(tagsChannels.setSourceTags, sourceId, tagIds),
+    notebookTags: notebookId => ipcRenderer.invoke(tagsChannels.notebookTags, notebookId),
+    setNotebookTags: (notebookId, tagIds) => ipcRenderer.invoke(tagsChannels.setNotebookTags, notebookId, tagIds),
   },
   settings: {
     get: (key) => ipcRenderer.invoke(settingsChannels.get, key),

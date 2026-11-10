@@ -225,6 +225,23 @@ const migrations = [
     source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
     PRIMARY KEY (notebook_id, source_id)
   );`,
+  `CREATE TABLE tags (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('source', 'notebook')),
+    name TEXT NOT NULL,
+    created TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX tags_kind_name_idx ON tags(kind, lower(name));
+  CREATE TABLE source_tags (
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (source_id, tag_id)
+  );
+  CREATE TABLE notebook_tags (
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (notebook_id, tag_id)
+  );`,
 ]
 
 export interface AppDatabase {

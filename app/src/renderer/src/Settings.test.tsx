@@ -70,6 +70,7 @@ beforeEach(() => {
         defaultLineUp.hosts[0].roleId = 'curious-co-host'
       }), restoreDefault: vi.fn(), restoreAll: vi.fn(),
     },
+    tags: { list: vi.fn(async () => []), create: vi.fn(), rename: vi.fn(), delete: vi.fn(async () => {}), usage: vi.fn(async () => 0), sourceTags: vi.fn(async () => []), setSourceTags: vi.fn(async () => {}), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}) },
     settings: { get: vi.fn(), set: vi.fn() },
     jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn() },
   } satisfies Citadex)

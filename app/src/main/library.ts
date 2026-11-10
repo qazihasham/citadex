@@ -281,8 +281,14 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const parameters: (string | number | null)[] = []
       const term = listOptions.query?.trim().replace(/[\\%_]/g, character => `\\${character}`) ?? ''
       if (term) {
-        filters.push(`(lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\')`)
-        parameters.push(`${term}%`, `% ${term}%`)
+        filters.push(`(lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM source_tags st JOIN tags t ON t.id = st.tag_id WHERE st.source_id = sources.id
+            AND (lower(t.name) LIKE lower(?) ESCAPE '\\' OR lower(t.name) LIKE lower(?) ESCAPE '\\')))`)
+        parameters.push(`${term}%`, `% ${term}%`, `${term}%`, `% ${term}%`)
+      }
+      if (listOptions.tagId) {
+        filters.push('EXISTS (SELECT 1 FROM source_tags st WHERE st.source_id = sources.id AND st.tag_id = ?)')
+        parameters.push(listOptions.tagId)
       }
       if (listOptions.inNoNotebook) filters.push('NOT EXISTS (SELECT 1 FROM notebook_sources linked JOIN notebooks n ON n.id = linked.notebook_id WHERE linked.source_id = sources.id AND n.deleted_at IS NULL)')
       const order = listOptions.sort === 'title'
@@ -292,7 +298,10 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         (SELECT COUNT(*) FROM notebook_sources linked JOIN notebooks n ON n.id = linked.notebook_id
           WHERE linked.source_id = sources.id AND n.deleted_at IS NULL) AS notebook_count
         FROM sources WHERE ${filters.join(' AND ')} ORDER BY ${order}`,
-      ...parameters).map(row => ({ ...mapSource(row), title: row.display_title as string, notebookCount: Number(row.notebook_count) }))
+      ...parameters).map(row => ({
+        ...mapSource(row), title: row.display_title as string, notebookCount: Number(row.notebook_count),
+        tags: database.all('SELECT tags.name FROM tags JOIN source_tags ON source_tags.tag_id = tags.id WHERE source_tags.source_id = ? ORDER BY lower(tags.name), tags.name', row.id as string).map(tag => tag.name as string),
+      }))
     },
     rename(sourceId, title) {
       const source = get(sourceId)

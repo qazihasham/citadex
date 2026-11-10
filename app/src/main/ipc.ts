@@ -1,4 +1,4 @@
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, voicesChannels, workspaceChannels, type HostCount, type HostSlot, type LibraryListOptions, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type Workspace } from '../shared/citadex'
+import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type HostCount, type HostSlot, type LibraryListOptions, type LineUp, type ProjectColor, type ProjectDeleteChoice, type RoleInput, type Settings, type TagKind, type Tags, type Workspace } from '../shared/citadex'
 import type { SetupService } from './setup-service'
 import { validateSetupPaths } from './setup-service'
 import type { Library } from './library'
@@ -107,6 +107,7 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
     if (options.sort !== undefined && options.sort !== 'title' && options.sort !== 'added') throw new TypeError('Library sort must be title or added')
     if (options.query !== undefined && typeof options.query !== 'string') throw new TypeError('Library title query must be a string')
     if (options.inNoNotebook !== undefined && typeof options.inNoNotebook !== 'boolean') throw new TypeError('In-no-Notebook filter must be a boolean')
+    if (options.tagId !== undefined && typeof options.tagId !== 'string') throw new TypeError('Source tag id must be a string')
     return library.listLibrary(options as LibraryListOptions)
   })
   ipcMain.handle(libraryChannels.rename, (_event, sourceId, title) => {
@@ -251,6 +252,36 @@ export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp,
     return lineUp.restoreRoleDefault(id)
   })
   ipcMain.handle(rolesChannels.restoreAll, () => lineUp.restoreAllDefaults())
+}
+
+export function registerTagsHandlers(ipcMain: IpcMainLike, tags: Tags): void {
+  const kind = (value: unknown): TagKind => {
+    if (value !== 'source' && value !== 'notebook') throw new TypeError('Tag kind must be source or notebook')
+    return value
+  }
+  const id = (value: unknown): string => {
+    if (typeof value !== 'string') throw new TypeError('Tag or item id must be a string')
+    return value
+  }
+  const ids = (value: unknown): string[] => {
+    if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) throw new TypeError('Tag ids must be an array of strings')
+    return value
+  }
+  ipcMain.handle(tagsChannels.list, (_event, value) => tags.list(kind(value)))
+  ipcMain.handle(tagsChannels.create, (_event, value, name) => {
+    if (typeof name !== 'string') throw new TypeError('Tag name must be a string')
+    return tags.create(kind(value), name)
+  })
+  ipcMain.handle(tagsChannels.rename, (_event, tagId, name) => {
+    if (typeof name !== 'string') throw new TypeError('Tag name must be a string')
+    return tags.rename(id(tagId), name)
+  })
+  ipcMain.handle(tagsChannels.delete, (_event, tagId) => tags.delete(id(tagId)))
+  ipcMain.handle(tagsChannels.usage, (_event, tagId) => tags.usage(id(tagId)))
+  ipcMain.handle(tagsChannels.sourceTags, (_event, sourceId) => tags.sourceTags(id(sourceId)))
+  ipcMain.handle(tagsChannels.setSourceTags, (_event, sourceId, tagIds) => tags.setSourceTags(id(sourceId), ids(tagIds)))
+  ipcMain.handle(tagsChannels.notebookTags, (_event, notebookId) => tags.notebookTags(id(notebookId)))
+  ipcMain.handle(tagsChannels.setNotebookTags, (_event, notebookId, tagIds) => tags.setNotebookTags(id(notebookId), ids(tagIds)))
 }
 
 export function registerLineUpHandlers(ipcMain: IpcMainLike, lineUp: LineUp): void {
