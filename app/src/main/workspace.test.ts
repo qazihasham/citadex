@@ -320,3 +320,40 @@ test('Notes can be permanently deleted or purged after 30 days and cascade with 
   workspace.deleteForever(notebook.id)
   expect(workspace.getNote(child.id)).toBeNull()
 })
+
+test('saving an answer copies its citations into a Note that survives Chat deletion and database reopen', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `item-${++nextId}`, () => currentTime)
+  const notebook = workspace.create('Research')
+  const chat = workspace.createChat(notebook.id)
+  database.run('INSERT INTO chat_messages (id, chat_id, role, text, created) VALUES (?, ?, ?, ?, ?)', 'question-1', chat.id, 'user', 'What is the finding?', currentTime.toISOString())
+  database.run('INSERT INTO chat_messages (id, chat_id, role, text, created) VALUES (?, ?, ?, ?, ?)', 'answer-1', chat.id, 'assistant', 'ignored answer text', currentTime.toISOString())
+  database.run('INSERT INTO answer_units (id, message_id, sort_order, kind, text) VALUES (?, ?, ?, ?, ?)', 'unit-1', 'answer-1', 0, 'factual', 'First fact.')
+  database.run('INSERT INTO answer_units (id, message_id, sort_order, kind, text) VALUES (?, ?, ?, ?, ?)', 'unit-2', 'answer-1', 1, 'connective', 'Together,')
+  database.run('INSERT INTO answer_units (id, message_id, sort_order, kind, text) VALUES (?, ?, ?, ?, ?)', 'unit-3', 'answer-1', 2, 'factual', 'second fact.')
+  database.run('INSERT INTO answer_citations (unit_id, sort_order, source_id, source_title, location_type, location_number, passage_text, quote) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'unit-1', 0, 'source-a', 'Source A', 'page', 4, 'Passage A', 'quote A')
+  database.run('INSERT INTO answer_citations (unit_id, sort_order, source_id, source_title, location_type, location_number, passage_text, quote) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'unit-3', 0, 'source-b', 'Source B', 'slide', 2, 'Passage B', 'quote B')
+
+  const note = workspace.saveAnswerToNewNote('answer-1')
+  expect(note).toMatchObject({ title: 'What is the finding?', customTitle: true })
+  expect(note.markdown).toBe(`## What is the finding?\n\nFirst fact. [[cite:item-3]]\n\nTogether,\n\nsecond fact. [[cite:item-4]]`)
+  const existing = workspace.createNote(notebook.id)
+  workspace.saveNote(existing.id, 'Earlier writing')
+  const appended = workspace.appendAnswerToNote('answer-1', existing.id)
+  expect(appended.markdown).toBe(`Earlier writing\n\n## What is the finding?\n\nFirst fact. [[cite:item-7]]\n\nTogether,\n\nsecond fact. [[cite:item-8]]`)
+
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  workspace = createWorkspace(database, () => `item-${++nextId}`, () => currentTime)
+  const citations = [...`${note.markdown}\n${appended.markdown}`.matchAll(/\[\[cite:(item-\d+)\]\]/g)].map(match => match[1])
+  expect(citations.map(id => workspace.noteCitation(id))).toEqual([
+    { sourceId: 'source-a', sourceTitle: 'Source A', location: { type: 'page', number: 4 }, passage: { page: 4, text: 'Passage A' }, quote: 'quote A' },
+    { sourceId: 'source-b', sourceTitle: 'Source B', location: { type: 'slide', number: 2 }, passage: { page: 2, text: 'Passage B' }, quote: 'quote B' },
+    { sourceId: 'source-a', sourceTitle: 'Source A', location: { type: 'page', number: 4 }, passage: { page: 4, text: 'Passage A' }, quote: 'quote A' },
+    { sourceId: 'source-b', sourceTitle: 'Source B', location: { type: 'slide', number: 2 }, passage: { page: 2, text: 'Passage B' }, quote: 'quote B' },
+  ])
+  workspace.deleteChat(chat.id)
+  workspace.emptyTrash()
+  expect(workspace.noteCitation(citations[0])).toEqual({ sourceId: 'source-a', sourceTitle: 'Source A', location: { type: 'page', number: 4 }, passage: { page: 4, text: 'Passage A' }, quote: 'quote A' })
+  expect(workspace.noteCitation(citations[1])).toEqual({ sourceId: 'source-b', sourceTitle: 'Source B', location: { type: 'slide', number: 2 }, passage: { page: 2, text: 'Passage B' }, quote: 'quote B' })
+})

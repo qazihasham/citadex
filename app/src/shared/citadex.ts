@@ -105,6 +105,14 @@ export interface Note {
   updated: string
 }
 
+export interface NoteCitation {
+  sourceId: string
+  sourceTitle: string
+  location: { type: 'page' | 'slide' | 'sheet' | 'document'; number: number }
+  passage: { page: number; text: string }
+  quote: string
+}
+
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
@@ -184,6 +192,9 @@ export interface Workspace {
   getNote(id: string): Note | null
   saveNote(id: string, markdown: string): Note
   renameNote(id: string, title: string): Note
+  saveAnswerToNewNote(messageId: string): Note
+  appendAnswerToNote(messageId: string, noteId: string): Note
+  noteCitation(id: string): NoteCitation | null
   deleteNote(id: string): void
   chatSourceSelection(chatId: string): string[]
   setChatSourceSelection(chatId: string, sourceIds: string[]): void
@@ -253,6 +264,9 @@ export interface Citadex {
     getNote(id: string): Promise<Note | null>
     saveNote(id: string, markdown: string): Promise<Note>
     renameNote(id: string, title: string): Promise<Note>
+    saveAnswerToNewNote(messageId: string): Promise<Note>
+    appendAnswerToNote(messageId: string, noteId: string): Promise<Note>
+    noteCitation(id: string): Promise<NoteCitation | null>
     deleteNote(id: string): Promise<void>
     chatSourceSelection(chatId: string): Promise<string[]>
     setChatSourceSelection(chatId: string, sourceIds: string[]): Promise<void>
@@ -346,6 +360,7 @@ export const workspaceChannels = {
   setFirstQuestion: 'workspace:set-first-question', deleteChat: 'workspace:delete-chat',
   listNotes: 'workspace:list-notes', createNote: 'workspace:create-note', getNote: 'workspace:get-note',
   saveNote: 'workspace:save-note', renameNote: 'workspace:rename-note', deleteNote: 'workspace:delete-note',
+  saveAnswerToNewNote: 'workspace:save-answer-to-new-note', appendAnswerToNote: 'workspace:append-answer-to-note', noteCitation: 'workspace:note-citation',
   chatSourceSelection: 'workspace:chat-source-selection', setChatSourceSelection: 'workspace:set-chat-source-selection',
   studioSourceSelection: 'workspace:studio-source-selection', setStudioSourceSelection: 'workspace:set-studio-source-selection',
   selectNewSourceInAllChats: 'workspace:select-new-source-in-all-chats',

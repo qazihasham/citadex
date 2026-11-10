@@ -264,6 +264,16 @@ const migrations = [
     studio_excluded INTEGER NOT NULL,
     PRIMARY KEY (source_id, notebook_id)
   );`,
+  `CREATE TABLE note_citations (
+    id TEXT PRIMARY KEY NOT NULL,
+    note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL,
+    source_title TEXT NOT NULL,
+    location_type TEXT NOT NULL,
+    location_number INTEGER NOT NULL,
+    passage_text TEXT NOT NULL,
+    quote TEXT NOT NULL
+  );`,
 ]
 
 export interface AppDatabase {

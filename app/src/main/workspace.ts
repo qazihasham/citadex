@@ -2,7 +2,7 @@ import type { AppDatabase } from './database'
 import { rmSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { createSettings } from './settings'
-import type { Chat, Note, Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
+import type { Chat, Note, NoteCitation, Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
 
 const projectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
 
@@ -79,6 +79,32 @@ export function createWorkspace(
     if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Notebook not found')
     database.run('UPDATE notebooks SET last_activity = ? WHERE id = ?', now().toISOString(), id)
     return get(id)
+  }
+  function answerMarkdown(messageId: string): { notebookId: string; title: string; markdown: string; citations: { id: string; sourceId: string; sourceTitle: string; locationType: string; locationNumber: number; passageText: string; quote: string }[] } {
+    const answer = database.get(`SELECT m.chat_id, c.notebook_id, m.rowid AS message_order
+      FROM chat_messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ? AND m.role = 'assistant'`, messageId)
+    if (!answer) throw new Error('Answer not found')
+    const question = database.get(`SELECT text FROM chat_messages WHERE chat_id = ? AND role = 'user' AND rowid < ? ORDER BY rowid DESC LIMIT 1`, answer.chat_id as string, answer.message_order as number)
+    if (!question) throw new Error('Question not found')
+    const citations: { id: string; sourceId: string; sourceTitle: string; locationType: string; locationNumber: number; passageText: string; quote: string }[] = []
+    const paragraphs = database.all('SELECT id, kind, text FROM answer_units WHERE message_id = ? ORDER BY sort_order', messageId).map(unit => {
+      let paragraph = unit.text as string
+      if (unit.kind === 'factual') {
+        const unitCitations = database.all('SELECT source_id, source_title, location_type, location_number, passage_text, quote FROM answer_citations WHERE unit_id = ? ORDER BY sort_order', unit.id as string)
+        for (const citation of unitCitations) {
+          const id = createId()
+          citations.push({ id, sourceId: citation.source_id as string, sourceTitle: citation.source_title as string, locationType: citation.location_type as string, locationNumber: citation.location_number as number, passageText: citation.passage_text as string, quote: citation.quote as string })
+          paragraph += ` [[cite:${id}]]`
+        }
+      }
+      return paragraph
+    })
+    return { notebookId: answer.notebook_id as string, title: question.text as string, markdown: `## ${question.text as string}\n\n${paragraphs.join('\n\n')}`, citations }
+  }
+  function insertNoteCitations(noteId: string, citations: ReturnType<typeof answerMarkdown>['citations']): void {
+    for (const citation of citations) database.run(`INSERT INTO note_citations
+      (id, note_id, source_id, source_title, location_type, location_number, passage_text, quote)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, citation.id, noteId, citation.sourceId, citation.sourceTitle, citation.locationType, citation.locationNumber, citation.passageText, citation.quote)
   }
 
   return {
@@ -352,6 +378,38 @@ export function createWorkspace(
       database.run('UPDATE notes SET title = ?, updated = ? WHERE id = ?', normalized || null, timestamp, id)
       recordActivity(row.notebook_id as string)
       return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', id)!)
+    },
+    saveAnswerToNewNote(messageId: string): Note {
+      const answer = answerMarkdown(messageId)
+      if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', answer.notebookId)) throw new Error('Notebook not found')
+      const noteId = createId()
+      const timestamp = now().toISOString()
+      database.transaction(() => {
+        database.run('INSERT INTO notes (id, notebook_id, title, markdown, created, updated) VALUES (?, ?, ?, ?, ?, ?)', noteId, answer.notebookId, answer.title.trim() || null, answer.markdown, timestamp, timestamp)
+        insertNoteCitations(noteId, answer.citations)
+        recordActivity(answer.notebookId)
+      })
+      return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', noteId)!)
+    },
+    appendAnswerToNote(messageId: string, noteId: string): Note {
+      const answer = answerMarkdown(messageId)
+      const note = database.get('SELECT notebook_id, markdown FROM notes WHERE id = ? AND deleted_at IS NULL', noteId)
+      if (!note) throw new Error('Note not found')
+      if (note.notebook_id !== answer.notebookId) throw new Error('Answer and Note must belong to the same Notebook')
+      const timestamp = now().toISOString()
+      database.transaction(() => {
+        database.run('UPDATE notes SET markdown = ?, updated = ? WHERE id = ?', `${note.markdown as string}\n\n${answer.markdown}`, timestamp, noteId)
+        insertNoteCitations(noteId, answer.citations)
+        recordActivity(answer.notebookId)
+      })
+      return mapNote(database.get('SELECT id, notebook_id, title, markdown, created, updated FROM notes WHERE id = ?', noteId)!)
+    },
+    noteCitation(id: string): NoteCitation | null {
+      const row = database.get('SELECT source_id, source_title, location_type, location_number, passage_text, quote FROM note_citations WHERE id = ?', id)
+      if (!row) return null
+      return { sourceId: row.source_id as string, sourceTitle: row.source_title as string,
+        location: { type: row.location_type as NoteCitation['location']['type'], number: row.location_number as number },
+        passage: { page: row.location_number as number, text: row.passage_text as string }, quote: row.quote as string }
     },
     deleteNote(id: string): void {
       if (!database.get('SELECT notebook_id FROM notes WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Note not found')
