@@ -3,12 +3,21 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
-import type { Chat, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
+import type { Chat, Note, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
+import type { NoteEditorProps } from './components/NoteEditor'
 
-afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
+// Notebook tests cover bridge wiring; NoteEditor tests cover TipTap and debounce.
+vi.mock('./components/NoteEditor', () => ({
+  NoteEditor: ({ markdown, title, autoFocus, onSave, onTitleChange }: NoteEditorProps) => <>
+    <input aria-label="Note title" value={title} onChange={event => onTitleChange(event.currentTarget.value)} />
+    <textarea aria-label="Note text" defaultValue={markdown} autoFocus={autoFocus} onInput={event => { void onSave(event.currentTarget.value) }} />
+  </>,
+}))
+
+afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
 
 const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
@@ -34,6 +43,9 @@ let progressListener: ((event: { chatId: string; type: string; count?: number; m
 let askChat: ReturnType<typeof vi.fn>
 let notebookJobs: Job[]
 let jobListener: ((job: Job) => void) | undefined
+let notebookNotes: Note[]
+
+const note = (overrides: Partial<Note> = {}): Note => ({ id: 'note-1', notebookId: notebook.id, title: 'Untitled note', customTitle: false, markdown: '', created: '2026-03-18T12:00:00.000Z', updated: '2026-03-18T12:00:00.000Z', ...overrides })
 
 function setViewport(width: number) {
   act(() => {
@@ -77,6 +89,7 @@ beforeEach(() => {
   progressListener = undefined
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   notebookJobs = []
+  notebookNotes = []
   jobListener = undefined
   const defaultLineUp = { hostCount: 2 as const, effectiveHostCount: 2 as const, hosts: [
     { slot: 1 as const, voiceId: 'theo', roleId: 'lead' },
@@ -107,6 +120,13 @@ beforeEach(() => {
   }, chat: {
     ask: askChat, messages: vi.fn(async () => []), onProgress: (listener: typeof progressListener) => { progressListener = listener; return () => { progressListener = undefined } },
   }, workspace: {
+    listNotes: vi.fn(async () => notebookNotes),
+    createNote: vi.fn(async () => { const created = note(); notebookNotes = [created, ...notebookNotes]; return created }),
+    getNote: vi.fn(async (id: string) => notebookNotes.find(item => item.id === id) ?? null),
+    saveNote: vi.fn(async (id: string, markdown: string) => { const saved = { ...notebookNotes.find(item => item.id === id)!, markdown }; notebookNotes = notebookNotes.map(item => item.id === id ? saved : item); return saved }),
+    renameNote: vi.fn(async (id: string, title: string) => { const renamed = { ...notebookNotes.find(item => item.id === id)!, title }; notebookNotes = notebookNotes.map(item => item.id === id ? renamed : item); return renamed }),
+    deleteNote: vi.fn(async (id: string) => { notebookNotes = notebookNotes.filter(item => item.id !== id) }),
+    restoreTrashItem: vi.fn(async () => { notebookNotes = [note()]; return notebook }),
     listChats: vi.fn(async () => [firstChat]), createChat: vi.fn(async () => chat('chat-2', 'New chat')),
     chatSourceSelection: vi.fn(async () => selectedSources), setChatSourceSelection: vi.fn(async (_id: string, ids: string[]) => { selectedSources = ids }), setFirstQuestion: vi.fn(async (_id: string, question: string) => chat('chat-1', question)),
     studioSourceSelection: vi.fn(async () => studioSourceSelection), setStudioSourceSelection: vi.fn(async (_id: string, ids: string[]) => { studioSourceSelection = ids }),
@@ -123,6 +143,81 @@ function outputJob(overrides: Partial<Job> = {}): Job {
   return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
+
+test('Add note creates a Note, opens it with its content and focuses the editor', async () => {
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Add note' }))
+  const editor = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Note text' })
+  expect(window.citadex.workspace.createNote).toHaveBeenCalledExactlyOnceWith(notebook.id)
+  expect(window.citadex.workspace.getNote).toHaveBeenCalledWith('note-1')
+  expect(editor.value).toBe('')
+  await waitFor(() => expect(document.activeElement).toBe(editor))
+})
+
+test('wires NoteEditor saves and title changes, and reopens with cached Markdown', async () => {
+  notebookNotes = [note({ title: 'Research note', markdown: '# Findings\n\nA draft' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Research note' }))
+  const editor = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note text' })
+  expect(editor.value).toBe('# Findings\n\nA draft')
+  expect(document.activeElement).toBe(editor)
+  // JSDOM's zero-sized resize handles intercept user.type's synthetic click.
+  // The editor is already focused; exercise typing and title navigation by keyboard.
+  await user.keyboard('{Control>}{End}{/Control}!')
+  expect(window.citadex.workspace.saveNote).toHaveBeenCalledExactlyOnceWith('note-1', '# Findings\n\nA draft!')
+  await user.tab({ shift: true })
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note title' }))
+  await user.keyboard('{End}!')
+  expect(window.citadex.workspace.renameNote).toHaveBeenCalledExactlyOnceWith('note-1', 'Research note!')
+  await user.click(screen.getByRole('button', { name: 'Close note' }))
+  expect(screen.queryByRole('textbox', { name: 'Note text' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Open Research note!' }))
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note text' }).value).toBe('# Findings\n\nA draft!')
+  expect(window.citadex.workspace.getNote).toHaveBeenCalledTimes(1)
+  expect(window.citadex.workspace.saveNote).toHaveBeenCalledTimes(1)
+})
+
+test('at 1280px a Note sits beside the Chat in equal columns, Chat first, and can be closed by keyboard', async () => {
+  setViewport(1280)
+  notebookNotes = [note({ title: 'Research note', markdown: 'A draft' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Research note' }))
+  const chatRegion = screen.getByRole('region', { name: 'Chat' })
+  const noteRegion = screen.getByRole('region', { name: 'Note' })
+  const columns = chatRegion.parentElement!
+  expect(Array.from(columns.children)).toEqual([chatRegion, noteRegion])
+  expect(columns.classList.contains('grid')).toBe(true)
+  expect(columns.classList.contains('grid-cols-2')).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Back to the Chat' })).toBeNull()
+  await user.tab({ shift: true })
+  await user.tab({ shift: true })
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close note' }))
+  await user.keyboard('{Enter}')
+  expect(screen.queryByRole('region', { name: 'Note' })).toBeNull()
+  expect(screen.getByRole('region', { name: 'Chat' })).toBe(chatRegion)
+})
+
+test('at 900px a Note replaces the Chat and Back returns to the Chat by keyboard', async () => {
+  setViewport(900)
+  notebookNotes = [note({ title: 'Research note', markdown: 'A draft' })]
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Expand Studio' }))
+  await user.click(await screen.findByRole('button', { name: 'Open Research note' }))
+  expect(screen.getByRole('region', { name: 'Note' })).toBeDefined()
+  expect(screen.queryByRole('region', { name: 'Chat' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Close note' })).toBeNull()
+  const back = screen.getByRole('button', { name: 'Back to the Chat' })
+  await user.tab({ shift: true })
+  await user.tab({ shift: true })
+  expect(document.activeElement).toBe(back)
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('region', { name: 'Chat' })).toBeDefined()
+  expect(screen.queryByRole('region', { name: 'Note' })).toBeNull()
+})
 
 test.each([false, true])('SourceRow Tags menu creates tags, retains existing tags and restores focus (Notebook-only: %s)', async notebookOnly => {
   const user = userEvent.setup()

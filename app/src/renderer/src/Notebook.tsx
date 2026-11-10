@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { Chat, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
+import type { Chat, Note, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
 import type { Job } from '../../shared/jobs'
 import { DeepDiveSheet } from './DeepDiveSheet'
 import { useSourceTagPicker } from './useSourceTagPicker'
-import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -37,6 +37,9 @@ function unavailableSource(source?: Source): ViewerSource {
 function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, source: openAt }: NotebookScreenProps) {
   const [notebook, setNotebook] = useState(initialNotebook)
   const [chats, setChats] = useState<Chat[]>([])
+  const [openedNote, setOpenedNote] = useState<Note>()
+  const [notes, setNotes] = useState<Note[]>([])
+  const lastNote = useRef<Note>(undefined)
   const [chat, setChat] = useState<Chat>()
   const [messages, setMessages] = useState<StoredChatMessage[]>([])
   const [pendingAnswer, setPendingAnswer] = useState<{ question: string; state: 'waiting' | 'steps' | 'failed'; steps: ChatStep[]; waitingFor?: string; error?: string }>()
@@ -97,6 +100,42 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     try { await window.citadex.jobs[action](id) }
     catch { showToast({ message: action === 'cancel' ? 'Could not cancel this job. Try again.' : 'Could not retry this job. Try again.', tone: 'danger' }) }
   }
+
+  async function createNote() {
+    try {
+      const created = await window.citadex.workspace.createNote(notebook.id)
+      setNotes(items => [created, ...items])
+      await openNote(created.id)
+    } catch { showToast({ message: 'Could not create this Note. Try again.', tone: 'danger' }) }
+  }
+
+  async function openNote(id: string) {
+    try {
+      const loaded = lastNote.current?.id === id ? lastNote.current : await window.citadex.workspace.getNote(id)
+      if (!loaded) throw new Error('Note not found')
+      lastNote.current = loaded
+      setOpenedSource(undefined)
+      setOpenedNote(loaded)
+    } catch { showToast({ message: 'Could not open this Note. Try again.', tone: 'danger' }) }
+  }
+
+  function updateNote(updated: Note) {
+    if (lastNote.current?.id === updated.id) lastNote.current = updated
+    setNotes(items => items.map(item => item.id === updated.id ? updated : item))
+    setOpenedNote(current => current?.id === updated.id ? updated : current)
+  }
+
+  async function saveNote(note: Note, markdown: string) {
+    updateNote({ ...note, markdown })
+    updateNote(await window.citadex.workspace.saveNote(note.id, markdown))
+  }
+
+  useEffect(() => {
+    let active = true
+    void window.citadex.workspace.listNotes(notebook.id).then(items => { if (active) setNotes(items) })
+      .catch(() => { if (active) showToast({ message: 'Could not load Notes. Reopen this Notebook to try again.', tone: 'danger' }) })
+    return () => { active = false }
+  }, [notebook.id, showToast])
 
   function chooseStudioCollapsed(collapsed: boolean) {
     setStudioChoice(collapsed)
@@ -424,12 +463,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const studioPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection label="Studio tools"><StudioGrid><StudioTile label="Deep Dive Audio" description="A conversation between Hosts about your Sources." icon="play" color="cobalt" disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /></StudioGrid></PanelSection>
-        <PanelSection title="Artifacts">{jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
+        <PanelSection title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
+          {notes.length > 0 && <div className="-ml-3 flex flex-col">{notes.map(note => <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} />)}</div>}
+          {jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
             : job.state === 'waiting' ? { state: 'waiting', step: job.step } : { state: job.state }}
           onCancel={() => void changeJob(job.id, 'cancel')} onRetry={() => void changeJob(job.id, 'retry')} />)}</div>
-          : <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
+          : (!notes.length || jobsError) && <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
       </Panel></div>
   )
 
@@ -448,7 +489,15 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </div>
     </header>
     <main className="flex min-h-0 flex-1 flex-col p-4 min-panel-stack:overflow-hidden min-panel-stack:p-6" aria-label={notebook.title}>
-      <ResizableSplit orientation="horizontal" storageKey="notebook-panel-widths" left={sourcesPanel} right={studioPanel} rightCollapsed={studioCollapsed}>{conversation}</ResizableSplit>
+      <ResizableSplit orientation="horizontal" storageKey="notebook-panel-widths" left={sourcesPanel} right={studioPanel} rightCollapsed={studioCollapsed}>
+        <div className={`grid h-full min-h-0 min-w-0 gap-4 ${openedNote && panelLayout === 'expanded' ? 'grid-cols-2' : ''}`}>
+          {(!openedNote || panelLayout === 'expanded') && conversation}
+          {openedNote && <section aria-label="Note" className="h-full min-h-0 min-w-0 overflow-y-auto rounded-2xl border border-line bg-bg">
+            <div className={`flex p-4 ${panelLayout === 'expanded' ? 'justify-end' : 'justify-start'}`}><IconButton icon={panelLayout === 'expanded' ? 'close' : 'arrow-left'} label={panelLayout === 'expanded' ? 'Close note' : 'Back to the Chat'} onClick={() => setOpenedNote(undefined)} /></div>
+            <NoteEditor key={openedNote.id} autoFocus markdown={openedNote.markdown} title={openedNote.title} onTitleChange={title => { void window.citadex.workspace.renameNote(openedNote.id, title).then(updateNote) }} onSave={markdown => saveNote(openedNote, markdown)} renderCitation={() => null} />
+          </section>}
+        </div>
+      </ResizableSplit>
     </main>
     <TagPicker {...sourceTags.picker} />
     {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>

@@ -16,9 +16,10 @@ export type NoteEditorProps = {
   onTitleChange: (title: string) => void
   onSave: (markdown: string) => void | Promise<void>
   renderCitation: (id: string) => ReactNode
+  autoFocus?: boolean
 }
 
-export function NoteEditor({ markdown, title, onTitleChange, onSave, renderCitation }: NoteEditorProps) {
+export function NoteEditor({ markdown, title, onTitleChange, onSave, renderCitation, autoFocus = false }: NoteEditorProps) {
   const [status, setStatus] = useState('')
   const [linkOpen, setLinkOpen] = useState(false)
   const [url, setUrl] = useState('')
@@ -74,6 +75,7 @@ export function NoteEditor({ markdown, title, onTitleChange, onSave, renderCitat
     content: markdown,
     contentType: 'markdown',
     immediatelyRender: true,
+    autofocus: autoFocus,
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': 'Note text', 'aria-multiline': 'true', class: 'note-text outline-none' },
       handleKeyDown: (view, event) => {
