@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import type { Notebook } from '../../shared/citadex'
 import { Home } from './Home'
+import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
@@ -15,9 +16,11 @@ const notebook = (id: string, title: string): Notebook => ({
   lastOpened: null,
   lastActivity: '2026-03-18T12:00:00.000Z',
   sourceCount: 0,
+  tags: [],
 })
 
 beforeEach(() => {
+  localStorage.clear()
   const allNotebooks = [notebook('first', 'Recent research'), notebook('second', 'Older research')]
   vi.stubGlobal('citadex', {
     workspace: {
@@ -26,7 +29,63 @@ beforeEach(() => {
       listProjects: vi.fn(async () => []),
     },
     settings: { get: vi.fn(async () => 'grid'), set: vi.fn(async () => {}) },
+    tags: { list: vi.fn(async () => []), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}), create: vi.fn() },
   })
+})
+
+test('filters only all Notebooks by one Notebook tag and clears with All', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.workspace.list).mockResolvedValue([
+    { ...notebook('first', 'Recent research'), tags: ['Research'] },
+    { ...notebook('second', 'Industry notes'), tags: ['Industry'] },
+  ])
+  vi.mocked(window.citadex.tags.list).mockResolvedValue([
+    { id: 'industry', name: 'Industry', usageCount: 1 },
+    { id: 'personal', name: 'Personal', usageCount: 0 },
+    { id: 'research', name: 'Research', usageCount: 1 },
+  ])
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
+  const all = within(screen.getByRole('region', { name: 'Notebooks' }))
+  await all.findByRole('link', { name: 'Open Industry notes' })
+  expect(all.getByText('Industry', { selector: 'span[title]' })).toBeDefined()
+  const industry = all.getByRole('button', { name: 'Industry' })
+  industry.focus()
+  await user.keyboard('{Enter}')
+  expect(industry.getAttribute('aria-pressed')).toBe('true')
+  expect(all.queryByRole('link', { name: 'Open Recent research' })).toBeNull()
+  expect(within(screen.getByRole('region', { name: 'Recent Notebooks' })).getByRole('link', { name: 'Open Recent research' })).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Projects' })).toBeDefined()
+  await user.click(all.getByRole('button', { name: 'Personal' }))
+  expect(all.getByText('No Notebooks match.')).toBeDefined()
+  await user.click(all.getByRole('button', { name: 'All' }))
+  expect(all.getAllByRole('link')).toHaveLength(2)
+  expect(window.citadex.tags.notebookTags).not.toHaveBeenCalled()
+  expect(window.citadex.tags.list).toHaveBeenCalledWith('notebook')
+})
+
+test.each(['grid', 'list'])('applies and creates Notebook tags from the %s menu and returns focus', async mode => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.settings.get).mockResolvedValue(mode)
+  vi.mocked(window.citadex.tags.list).mockResolvedValue([{ id: 'research', name: 'Research', usageCount: 0 }])
+  vi.mocked(window.citadex.tags.create).mockResolvedValue({ id: 'industry', name: 'Industry' })
+  render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
+  const all = within(screen.getByRole('region', { name: 'Notebooks' }))
+  const trigger = await all.findByRole('button', { name: 'Options for Recent research' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  const input = await screen.findByRole('combobox', { name: 'Find or create a tag' })
+  expect(document.activeElement).toBe(input)
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(window.citadex.tags.setNotebookTags).toHaveBeenCalledWith('first', ['research']))
+  await user.type(input, 'Industry{Enter}')
+  await waitFor(() => expect(window.citadex.tags.setNotebookTags).toHaveBeenLastCalledWith('first', ['research', 'industry']))
+  expect(window.citadex.tags.create).toHaveBeenCalledWith('notebook', 'Industry')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(all.getByText('Industry', { selector: 'span[title]' })).toBeDefined()
+  expect(within(screen.getByRole('region', { name: 'Recent Notebooks' })).getByText('Industry', { selector: 'span[title]' })).toBeDefined()
+  expect(all.getByRole('button', { name: 'Industry' })).toBeDefined()
 })
 
 test('shows Recent Notebooks between Projects and all Notebooks', async () => {
@@ -48,6 +107,7 @@ test('shows singular and plural source counts on Notebook cards', async () => {
   vi.stubGlobal('citadex', {
     workspace: { list: vi.fn(async () => [notebook('zero', 'No sources'), one, three]), recentNotebooks: vi.fn(async () => []), listProjects: vi.fn(async () => []) },
     settings: { get: vi.fn(async () => 'grid'), set: vi.fn(async () => {}) },
+    tags: { list: vi.fn(async () => []) },
   })
   render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 
@@ -60,6 +120,7 @@ test('hides Recent Notebooks when there are no Notebooks', async () => {
   vi.stubGlobal('citadex', {
     workspace: { list: vi.fn(async () => []), recentNotebooks: vi.fn(async () => []), listProjects: vi.fn(async () => []) },
     settings: { get: vi.fn(async () => 'grid'), set: vi.fn(async () => {}) },
+    tags: { list: vi.fn(async () => []) },
   })
   render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 

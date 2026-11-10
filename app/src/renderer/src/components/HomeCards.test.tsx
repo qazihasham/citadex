@@ -9,6 +9,14 @@ import { ProjectCard } from './ProjectCard'
 
 afterEach(cleanup)
 
+test('shows Notebook tags below its meta and omits them when untagged', () => {
+  const { rerender } = render(<NotebookCard title="Research notes" meta="Never opened · 0 sources" href="/notebooks/research" tags={['Research', 'Industry']} />)
+  expect(screen.getByText('Research')).toBeDefined()
+  expect(screen.getByText('Industry')).toBeDefined()
+  rerender(<NotebookCard title="Research notes" meta="Never opened · 0 sources" href="/notebooks/research" />)
+  expect(screen.queryByText('Industry')).toBeNull()
+})
+
 test('opens a Notebook from its named card link and keeps options separately clickable', () => {
   const onMenu = vi.fn()
   const { container } = render(<NotebookCard title="Cognitive science" meta="Mar 18, 2026 · 1 source" color="project-pine" href="/notebooks/cognitive-science" onMenu={onMenu} />)

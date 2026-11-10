@@ -26,14 +26,14 @@ beforeEach(() => {
     library: { import: vi.fn(async () => []), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), listLibrary: vi.fn(async () => []), rename: vi.fn(), searchLibrary: vi.fn(async () => []), addToNotebook: vi.fn(), copyToNotebooks: vi.fn(), moveToNotebook: vi.fn(), addToLibraryAndCopy: vi.fn(), addToLibraryAndMove: vi.fn(), sourceUsage: vi.fn(async () => ({ notebooks: [] })), deleteFromLibrary: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), details: vi.fn(), setDetails: vi.fn(), viewerSource: vi.fn(async () => ({ kind: 'missing' as const, title: 'Source', fileName: 'source.pdf', message: "Can't find source.pdf" })), onStateChange: vi.fn(() => () => {}) },
     workspace: {
       create: vi.fn(async (input: { title: string }) => {
-        const notebook = { id: 'notebook-1', title: input.title, projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
+        const notebook = { id: 'notebook-1', title: input.title, projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
         notebooks.unshift(notebook)
         return notebook
       }),
       list: vi.fn(async () => [...notebooks]),
       recentNotebooks: vi.fn(async () => [...notebooks]),
       rename: vi.fn(async (id: string, input: { title: string }) => {
-        const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Draft', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
+        const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Draft', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
         const notebook = { ...current, title: input.title, lastActivity: '2026-03-18T12:00:00.000Z' }
         const index = notebooks.findIndex((item) => item.id === id)
         if (index < 0) notebooks.push(notebook)
@@ -41,7 +41,7 @@ beforeEach(() => {
         return notebook
       }),
       open: vi.fn(async (id: string) => {
-        const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
+        const current = notebooks.find((item) => item.id === id) ?? { id, title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
         const notebook = { ...current, lastOpened: '2026-03-18T12:00:00.000Z' }
         const index = notebooks.findIndex((item) => item.id === id)
         if (index < 0) notebooks.push(notebook)
@@ -162,7 +162,7 @@ test('first launch opens Setup, then Home, and Settings can open Setup again', a
 test('Home remembers the list choice and renames a Notebook from its card menu', async () => {
   const user = userEvent.setup()
   vi.mocked(window.citadex.workspace.list).mockResolvedValueOnce([
-    { id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 },
+    { id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] },
   ])
   render(<App />)
 
@@ -195,8 +195,8 @@ test('Notebook list rows show their Project colour or the ungrouped colour', asy
   const timestamp = '2026-03-18T12:00:00.000Z'
   vi.mocked(window.citadex.workspace.listProjects).mockResolvedValueOnce([{ id: 'project-1', name: 'Research', color: 'project-ocean', created: timestamp }])
   vi.mocked(window.citadex.workspace.list).mockResolvedValueOnce([
-    { id: 'notebook-1', title: 'Research notes', projectId: 'project-1', created: timestamp, lastOpened: null, lastActivity: timestamp, sourceCount: 0 },
-    { id: 'notebook-2', title: 'Other notes', projectId: null, created: timestamp, lastOpened: null, lastActivity: timestamp, sourceCount: 0 },
+    { id: 'notebook-1', title: 'Research notes', projectId: 'project-1', created: timestamp, lastOpened: null, lastActivity: timestamp, sourceCount: 0, tags: [] },
+    { id: 'notebook-2', title: 'Other notes', projectId: null, created: timestamp, lastOpened: null, lastActivity: timestamp, sourceCount: 0, tags: [] },
   ])
   vi.mocked(window.citadex.settings.get).mockResolvedValueOnce('list')
   render(<App />)

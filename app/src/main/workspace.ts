@@ -15,6 +15,7 @@ function mapNotebook(row: Record<string, unknown>): Notebook {
     lastOpened: row.last_opened as string | null,
     lastActivity: row.last_activity as string,
     sourceCount: row.source_count as number,
+    tags: JSON.parse(row.tags as string) as string[],
   }
 }
 
@@ -71,7 +72,7 @@ export function createWorkspace(
     return { id: row.id as string, name: row.name as string, color: row.color as ProjectColor, created: row.created as string }
   }
   function get(id: string): Notebook {
-    const row = database.get('SELECT id, title, project_id, created, last_opened, last_activity, (SELECT COUNT(*) FROM notebook_sources WHERE notebook_id = notebooks.id) AS source_count FROM notebooks WHERE id = ?', id)
+    const row = database.get('SELECT id, title, project_id, created, last_opened, last_activity, (SELECT COUNT(*) FROM notebook_sources WHERE notebook_id = notebooks.id) AS source_count, (SELECT json_group_array(tags.name ORDER BY lower(tags.name), tags.name) FROM tags JOIN notebook_tags ON notebook_tags.tag_id = tags.id WHERE notebook_tags.notebook_id = notebooks.id) AS tags FROM notebooks WHERE id = ?', id)
     if (!row) throw new Error('Notebook not found')
     return mapNotebook(row)
   }
@@ -117,11 +118,11 @@ export function createWorkspace(
       return get(id)
     },
     list(): Notebook[] {
-      return database.all('SELECT id, title, project_id, created, last_opened, last_activity, (SELECT COUNT(*) FROM notebook_sources WHERE notebook_id = notebooks.id) AS source_count FROM notebooks WHERE deleted_at IS NULL ORDER BY created DESC, id')
+      return database.all('SELECT id, title, project_id, created, last_opened, last_activity, (SELECT COUNT(*) FROM notebook_sources WHERE notebook_id = notebooks.id) AS source_count, (SELECT json_group_array(tags.name ORDER BY lower(tags.name), tags.name) FROM tags JOIN notebook_tags ON notebook_tags.tag_id = tags.id WHERE notebook_tags.notebook_id = notebooks.id) AS tags FROM notebooks WHERE deleted_at IS NULL ORDER BY created DESC, id')
         .map(mapNotebook)
     },
     recentNotebooks(): Notebook[] {
-      return database.all('SELECT id, title, project_id, created, last_opened, last_activity, (SELECT COUNT(*) FROM notebook_sources WHERE notebook_id = notebooks.id) AS source_count FROM notebooks WHERE deleted_at IS NULL ORDER BY last_activity DESC, id LIMIT 6')
+      return database.all('SELECT id, title, project_id, created, last_opened, last_activity, (SELECT COUNT(*) FROM notebook_sources WHERE notebook_id = notebooks.id) AS source_count, (SELECT json_group_array(tags.name ORDER BY lower(tags.name), tags.name) FROM tags JOIN notebook_tags ON notebook_tags.tag_id = tags.id WHERE notebook_tags.notebook_id = notebooks.id) AS tags FROM notebooks WHERE deleted_at IS NULL ORDER BY last_activity DESC, id LIMIT 6')
         .map(mapNotebook)
     },
     recordActivity,

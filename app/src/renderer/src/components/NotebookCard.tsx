@@ -2,11 +2,12 @@ import type { ReactNode } from 'react'
 import type { AppIconColor } from './AppIcon'
 import { AppIcon } from './AppIcon'
 import { IconButton } from './IconButton'
+import { Tag } from './Tag'
 import type { IconName } from './Icon'
 
-type NotebookCardProps = { title: string; meta: string; icon?: IconName; color?: AppIconColor; href: string; onMenu?: () => void; menu?: ReactNode; onOpen?: () => void }
+type NotebookCardProps = { title: string; meta: string; tags?: string[]; icon?: IconName; color?: AppIconColor; href: string; onMenu?: () => void; menu?: ReactNode; onOpen?: () => void }
 
-export function NotebookCard({ title, meta, icon = 'notebook', color = 'project-none', href, onMenu, menu, onOpen }: NotebookCardProps) {
+export function NotebookCard({ title, meta, tags = [], icon = 'notebook', color = 'project-none', href, onMenu, menu, onOpen }: NotebookCardProps) {
   return <article className="card-press relative flex min-h-44 flex-col justify-between gap-6 rounded-2xl border border-line bg-surface-1 p-5 transition duration-press ease-citadex motion-reduce:transform-none motion-reduce:transition-none">
     <a className="absolute inset-0 z-0 rounded-2xl focus-visible:focus-ring" href={href} aria-label={`Open ${title}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen() } }} />
     <div className="pointer-events-none relative z-1 flex items-center justify-between">
@@ -16,6 +17,7 @@ export function NotebookCard({ title, meta, icon = 'notebook', color = 'project-
     <div className="relative z-1 pointer-events-none min-w-0">
       <h3 className="m-0 mb-1 line-clamp-2 text-card-title font-medium text-ink">{title}</h3>
       <p className="m-0 text-label text-ink-subtle">{meta}</p>
+      {tags.length > 0 && <div className="mt-3 flex min-w-0 flex-wrap gap-2">{tags.map(tag => <Tag key={tag}>{tag}</Tag>)}</div>}
     </div>
   </article>
 }

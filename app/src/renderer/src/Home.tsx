@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNotebookTagPicker } from './useNotebookTagPicker'
 import { useSourceTagPicker } from './useSourceTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
-import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag, ViewerSource } from '../../shared/citadex'
-import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, TagPicker, TextField, ToastProvider } from './components'
+import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
+import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider } from './components'
 
 type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
 type ViewMode = 'grid' | 'list'
@@ -24,6 +25,8 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
   const [recentNotebooks, setRecentNotebooks] = useState<Notebook[]>([])
   const [projects, setProjects] = useState<Project[]>([])
+  const [notebookTag, setNotebookTag] = useState<string>()
+  const [notebookFilterTags, setNotebookFilterTags] = useState<StoredTag[]>([])
   const [activeProject, setActiveProject] = useState<string>()
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [loaded, setLoaded] = useState(false)
@@ -45,12 +48,17 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   const [librarySort, setLibrarySort] = useState<LibraryListOptions['sort']>('added')
   const [inNoNotebook, setInNoNotebook] = useState(false)
   const [tagId, setTagId] = useState<string>()
-  const [filterTags, setFilterTags] = useState<Tag[]>([])
+  const [filterTags, setFilterTags] = useState<StoredTag[]>([])
   const [libraryQuery, setLibraryQuery] = useState('')
   const [debouncedLibraryQuery, setDebouncedLibraryQuery] = useState('')
   const [openedLibrarySource, setOpenedLibrarySource] = useState<ViewerSource>()
   const [libraryRevision, setLibraryRevision] = useState(0)
   const notebookTransfer = useNotebookTransfer(setLibraryError, () => setLibraryRevision(value => value + 1))
+  const notebookTags = useNotebookTagPicker(setLoadError, (id, tags, catalog) => {
+    setNotebooks(items => items.map(item => item.id === id ? { ...item, tags } : item))
+    setRecentNotebooks(items => items.map(item => item.id === id ? { ...item, tags } : item))
+    setNotebookFilterTags([...catalog].sort((a, b) => a.name.localeCompare(b.name)))
+  })
   const sourceTags = useSourceTagPicker(setLibraryError, () => setLibraryRevision(value => value + 1))
   const bibliographic = useBibliographicDetails(setLibraryError, () => setLibraryRevision(value => value + 1))
   const libraryDeletion = useLibraryDeletion(setLibraryError, id => {
@@ -113,7 +121,14 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     return () => { active = false }
   }, [])
 
-  const visibleNotebooks = activeProject ? notebooks.filter(item => item.projectId === activeProject) : notebooks
+  useEffect(() => {
+    let active = true
+    void window.citadex.tags.list('notebook').then(tags => { if (active) setNotebookFilterTags(tags) })
+      .catch(() => { if (active) setLoadError('Could not load Notebook tags. Try again.') })
+    return () => { active = false }
+  }, [])
+
+  const visibleNotebooks = notebooks.filter(item => (!activeProject || item.projectId === activeProject) && (!notebookTag || item.tags.includes(notebookTag)))
   const selectedProject = projects.find(item => item.id === activeProject)
   function updateRecent(notebook: Notebook) {
     setRecentNotebooks(items => [notebook, ...items.filter(item => item.id !== notebook.id)]
@@ -214,9 +229,11 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     try { localStorage.setItem('home.tab', value) } catch { /* Storage may be unavailable. */ }
   }
 
-  function actions(notebook: Notebook) {
-    return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
+  function actions(notebook: Notebook, slot = 'all') {
+    const triggerKey = `${slot}:${notebook.id}`
+    return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(triggerKey, node); else notebookTags.triggers.current.delete(triggerKey) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
       { label: 'Rename', onSelect: () => startRename(notebook) },
+      { label: 'Tags\u2026', onSelect: () => void notebookTags.open(notebook.id, triggerKey) },
       { label: 'Move to project…', onSelect: () => setMovingNotebook(notebook) },
       { type: 'separator' },
       { label: 'Delete', danger: true, onSelect: () => setDeleteNotebookTarget(notebook) },
@@ -297,7 +314,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
       </section>}
       {!activeProject && loaded && recentNotebooks.length > 0 && <section className="mb-10 flex flex-col gap-6" aria-labelledby="recent-notebooks-title">
         <h2 id="recent-notebooks-title" className="cx-text-page-title m-0">Recent Notebooks</h2>
-        <CardGrid>{recentNotebooks.map(notebook => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook)} />)}</CardGrid>
+        <CardGrid>{recentNotebooks.map(notebook => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} tags={notebook.tags} color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook, 'recent')} />)}</CardGrid>
       </section>}
       <section className="flex flex-col gap-6" aria-labelledby="notebooks-title">
         <div className="flex items-center gap-4 max-compact:flex-col max-compact:items-stretch">
@@ -309,21 +326,26 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
             <Button variant="primary" onClick={startCreate}>New notebook</Button>
           </div>}
         </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Chip selected={!notebookTag} onClick={() => setNotebookTag(undefined)}>All</Chip>
+          {notebookFilterTags.map(tag => <Chip key={tag.id} selected={notebookTag === tag.name} onClick={() => setNotebookTag(tag.name)}>{tag.name}</Chip>)}
+        </div>
         {loadError && <p role="alert" className="m-0 text-meta text-danger">{loadError}</p>}
         {!loaded && !loadError && <p className="m-0 text-meta text-ink-muted">Loading Notebooks</p>}
-        {loaded && visibleNotebooks.length === 0 && <EmptyState icon="notebook" title="No notebooks yet" action={<Button variant="primary" onClick={startCreate}>New notebook</Button>}>
+        {loaded && visibleNotebooks.length === 0 && <EmptyState icon="notebook" title={notebookTag ? 'No Notebooks match.' : 'No notebooks yet'} action={<Button variant="primary" onClick={startCreate}>New notebook</Button>}>
           Create a Notebook to keep your Sources and research together.
         </EmptyState>}
         {loaded && visibleNotebooks.length > 0 && viewMode === 'grid' && <CardGrid>
-          {visibleNotebooks.map((notebook) => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook)} />)}
+          {visibleNotebooks.map((notebook) => <NotebookCard key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} tags={notebook.tags} color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} menu={actions(notebook)} />)}
         </CardGrid>}
         {loaded && visibleNotebooks.length > 0 && viewMode === 'list' && <List>
-          {visibleNotebooks.map((notebook) => <ListRow key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} leading={<AppIcon icon="notebook" color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} size="md" />} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} trailing={actions(notebook)} />)}
+          {visibleNotebooks.map((notebook) => <ListRow key={notebook.id} title={notebook.title} meta={notebookMeta(notebook)} leading={<AppIcon icon="notebook" color={projects.find(item => item.id === notebook.projectId)?.color ?? 'project-none'} size="md" />} href={`/notebooks/${encodeURIComponent(notebook.id)}`} onOpen={() => void openNotebook(notebook.id)} trailing={<><div className="flex min-w-0 max-w-(--popover-w) items-center gap-2 list-narrow:hidden">{notebook.tags.slice(0, 2).map(tag => <Tag key={tag}>{tag}</Tag>)}{notebook.tags.length > 2 && <Tag>{`+${notebook.tags.length - 2}`}</Tag>}</div>{actions(notebook)}</>} />)}
         </List>}
       </section>
       </>}
     </main>
     <TagPicker {...sourceTags.picker} />
+    <TagPicker {...notebookTags.picker} />
     {libraryDeletion.dialog}
     {notebookTransfer.dialog}
     {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>

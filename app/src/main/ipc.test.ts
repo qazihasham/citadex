@@ -160,7 +160,7 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(listeners.has('library:state-changed')).toBe(false)
     expect(Object.keys(bridge!.workspace).sort()).toEqual(['appendAnswerToNote', 'changeProjectColor', 'chatSourceSelection', 'create', 'createChat', 'createNote', 'createProject', 'deleteChat', 'deleteForever', 'deleteNote', 'deleteNotebook', 'deleteProject', 'emptyTrash', 'getNote', 'list', 'listChats', 'listNotes', 'listProjects', 'moveToProject', 'noteCitation', 'open', 'recentNotebooks', 'rename', 'renameChat', 'renameNote', 'renameProject', 'restoreTrashItem', 'saveAnswerToNewNote', 'saveNote', 'selectNewSourceInAllChats', 'setChatSourceSelection', 'setFirstQuestion', 'setStudioSourceSelection', 'studioSourceSelection', 'trash'])
     const notebook = await bridge!.workspace.create({ title: '  Cognitive science  ' })
-    expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 })
+    expect(notebook).toEqual({ id: 'notebook-1', title: 'Cognitive science', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] })
     expect(await bridge!.workspace.list()).toEqual([notebook])
     expect(await bridge!.workspace.recentNotebooks()).toEqual([notebook])
     expect(await bridge!.workspace.rename(notebook.id, { title: 'Learning research' })).toMatchObject({ title: 'Learning research' })

@@ -48,7 +48,7 @@ function showHome() {
 
 test('Library Copy to Notebook searches, disables existing membership and copies the keyboard selection with a Toast', async () => {
   const user = userEvent.setup()
-  const notebooks = ['Existing', 'Methods', 'Fieldwork'].map(title => ({ id: title, title, projectId: null, sourceCount: 0, created: source.created, lastOpened: null, lastActivity: source.created }))
+  const notebooks = ['Existing', 'Methods', 'Fieldwork'].map(title => ({ id: title, title, projectId: null, sourceCount: 0, tags: [], created: source.created, lastOpened: null, lastActivity: source.created }))
   vi.mocked(window.citadex.workspace.list).mockResolvedValue(notebooks)
   Object.assign(window.citadex.library, {
     sourceUsage: vi.fn(async () => ({ notebooks: [{ id: 'Existing', title: 'Existing' }] })),

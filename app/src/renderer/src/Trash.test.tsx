@@ -8,7 +8,7 @@ import { Trash } from './Trash'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-test.each([null, { id: 'n1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 1 }])('Trash labels a Source and restores it with result %j', async result => {
+test.each([null, { id: 'n1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 1, tags: [] }])('Trash labels a Source and restores it with result %j', async result => {
   const user = userEvent.setup()
   const restoreTrashItem = vi.fn(async () => result)
   vi.stubGlobal('citadex', { workspace: {
@@ -49,7 +49,7 @@ test('lists deleted Notebooks, restores an item, and confirms permanent deletion
   const items = [item]
   const workspace = {
     trash: vi.fn(async () => [...items]),
-    restoreTrashItem: vi.fn(async (id: string) => { items.splice(items.findIndex(value => value.id === id), 1); return { id, title: 'Research notes', projectId: null, created: item.deletedAt, lastOpened: null, lastActivity: item.deletedAt, sourceCount: 0 } }),
+    restoreTrashItem: vi.fn(async (id: string) => { items.splice(items.findIndex(value => value.id === id), 1); return { id, title: 'Research notes', projectId: null, created: item.deletedAt, lastOpened: null, lastActivity: item.deletedAt, sourceCount: 0, tags: [] } }),
     deleteForever: vi.fn(async (id: string) => { items.splice(items.findIndex(value => value.id === id), 1) }),
     emptyTrash: vi.fn(async () => { items.length = 0 }),
   }

@@ -4,10 +4,11 @@ import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../share
 import type { Job } from '../../shared/jobs'
 import { DeepDiveSheet } from './DeepDiveSheet'
 import { useSourceTagPicker } from './useSourceTagPicker'
+import { useNotebookTagPicker } from './useNotebookTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
-import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -58,6 +59,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [noteTitle, setNoteTitle] = useState('')
   const [error, setError] = useState<string>()
   const sourceTags = useSourceTagPicker(setError)
+  const notebookTags = useNotebookTagPicker(setError, (_id, tags) => setNotebook(item => ({ ...item, tags })))
   const bibliographic = useBibliographicDetails(setError)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -600,11 +602,15 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     <header className="app-bar shrink-0">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <IconButton icon="arrow-left" label="Back to Home" onClick={onBack} />
-        <h1 className="notebook-title cx-text-page-title m-0 min-w-0 flex-1 truncate">{notebook.title}</h1>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <h1 className="notebook-title cx-text-page-title m-0 min-w-0 truncate">{notebook.title}</h1>
+          {notebook.tags.map(tag => <Tag key={tag}>{tag}</Tag>)}
+        </div>
       </div>
       <div className="app-bar-end">
-        <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" items={[
+        <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(notebook.id, node); else notebookTags.triggers.current.delete(notebook.id) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
           { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },
+          { label: 'Tags…', onSelect: () => void notebookTags.open(notebook.id) },
           { type: 'separator' },
           { label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
         ]} />
@@ -622,6 +628,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </ResizableSplit>
     </main>
     <TagPicker {...sourceTags.picker} />
+    <TagPicker {...notebookTags.picker} />
     {libraryDeletion.dialog}
     {notebookTransfer.dialog}
     {orphanedSource && <Dialog open title="This Source isn't in any Notebook now" onClose={savingOrphan ? undefined : () => setOrphanedSource(undefined)} footer={<>

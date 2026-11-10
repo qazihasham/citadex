@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { openDatabase, type AppDatabase } from './database'
 import { createLibrary } from './library'
 import { createWorkspace } from './workspace'
+import { createTags } from './tags'
 
 let directory: string
 let database: AppDatabase
@@ -34,8 +35,27 @@ test('creates and lists a Notebook with empty Project and activity timestamps', 
     lastOpened: null,
     lastActivity: '2026-03-18T12:00:00.000Z',
     sourceCount: 0,
+    tags: [],
   })
   expect(workspace.list()).toEqual([notebook])
+})
+
+test('lists Notebook tag names A–Z, including Recent Notebooks and untagged Notebooks', () => {
+  let nextId = 0
+  workspace = createWorkspace(database, () => `notebook-${++nextId}`, () => currentTime)
+  const tagged = workspace.create('Research notes')
+  workspace.create('Untagged notes')
+  const tags = createTags(database)
+  const research = tags.create('notebook', 'Research')
+  const industry = tags.create('notebook', 'industry')
+  tags.create('source', 'Unrelated')
+  tags.setNotebookTags(tagged.id, [research.id, industry.id])
+
+  expect(workspace.list().map(item => ({ id: item.id, tags: item.tags }))).toEqual([
+    { id: 'notebook-1', tags: ['industry', 'Research'] },
+    { id: 'notebook-2', tags: [] },
+  ])
+  expect(workspace.recentNotebooks().map(item => item.tags)).toEqual([['industry', 'Research'], []])
 })
 
 test('returns each Notebook source count from the Workspace', () => {

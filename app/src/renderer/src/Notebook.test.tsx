@@ -24,7 +24,33 @@ vi.mock('./components/NoteEditor', () => ({
 
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
 
-const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0 }
+const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
+
+test('edits Notebook tags from the page header with keyboard focus returning to its menu', async () => {
+  const user = userEvent.setup()
+  window.citadex.tags.notebookTags = vi.fn(async () => [{ id: 'personal', name: 'Personal' }])
+  window.citadex.tags.setNotebookTags = vi.fn(async () => {})
+  vi.mocked(window.citadex.tags.list).mockResolvedValue([
+    { id: 'personal', name: 'Personal', usageCount: 1 }, { id: 'research', name: 'Research', usageCount: 0 },
+  ])
+  render(<NotebookScreen notebook={{ ...notebook, tags: ['Personal'] }} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByText('Personal')).toBeDefined()
+  const trigger = header.getByRole('button', { name: 'Options for Research' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  const input = await screen.findByRole('combobox', { name: 'Find or create a tag' })
+  expect(document.activeElement).toBe(input)
+  expect(screen.getByRole('option', { name: 'Personal' }).getAttribute('aria-selected')).toBe('true')
+  await user.keyboard('{Enter}{ArrowDown}{Enter}')
+  await waitFor(() => expect(window.citadex.tags.setNotebookTags).toHaveBeenLastCalledWith(notebook.id, ['research']))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(header.queryByText('Personal')).toBeNull()
+  expect(header.getByText('Research', { selector: 'span[title]' })).toBeDefined()
+  expect(window.citadex.tags.notebookTags).toHaveBeenCalledWith(notebook.id)
+})
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
 let stackMedia: EventTarget & { matches: boolean; media: string }
 let expandedMedia: EventTarget & { matches: boolean; media: string }

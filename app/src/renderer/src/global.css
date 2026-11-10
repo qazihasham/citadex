@@ -171,6 +171,7 @@ textarea,
   &[data-selectable='true'] { grid-template-columns: var(--space-5) var(--space-5) minmax(0, 1fr) auto; }
 }
 
+@custom-variant list-narrow (@container list (width < theme(--breakpoint-composer-narrow)));
 @custom-variant library-narrow (@container library-row (width < theme(--breakpoint-composer-narrow)));
 @custom-variant bibliographic-wide (@container bibliographic (width >= theme(--breakpoint-compact)));
 

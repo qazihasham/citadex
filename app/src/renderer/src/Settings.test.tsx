@@ -92,11 +92,62 @@ test.each([null, 'false'])('the Library setting reads %s and switches immediatel
   expect(document.activeElement).toBe(toggle)
 })
 
+test('Settings manages Notebook tags below Source tags with rename and confirmed delete', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.tags.list).mockImplementation(async kind => kind === 'notebook'
+    ? [{ id: 'research', name: 'Research', usageCount: 1 }]
+    : [{ id: 'hci', name: 'HCI', usageCount: 2 }])
+  vi.mocked(window.citadex.tags.rename).mockResolvedValue({ id: 'research', name: 'Industry' })
+  vi.mocked(window.citadex.tags.usage).mockResolvedValue(3)
+  render(<Settings onBack={() => {}} />)
+  const tagsRegion = screen.getByRole('region', { name: 'Tags' })
+  const notebookTags = within(await screen.findByRole('region', { name: 'Notebook tags' }))
+  expect(within(tagsRegion).getAllByRole('heading', { level: 3 }).map(item => item.textContent)).toEqual(['Source tags', 'Notebook tags'])
+  expect(await notebookTags.findByText('Used by 1 Notebook')).toBeDefined()
+  const trigger = notebookTags.getByRole('button', { name: 'Options for Research' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  const input = screen.getByRole('textbox', { name: 'Tag name' })
+  expect(document.activeElement).toBe(input)
+  await user.clear(input)
+  await user.type(input, 'Industry')
+  await user.click(screen.getByRole('button', { name: 'Save tag' }))
+  expect(await notebookTags.findByText('Industry')).toBeDefined()
+  expect(window.citadex.tags.rename).toHaveBeenCalledWith('research', 'Industry')
+  await user.click(notebookTags.getByRole('button', { name: 'Options for Industry' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  const dialog = within(await screen.findByRole('alertdialog', { name: 'Delete tag' }))
+  expect(dialog.getByText('Delete the tag “Industry”? It\'s on 3 Notebooks. The Notebooks stay; only the tag goes.')).toBeDefined()
+  expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Cancel' }))
+  await user.click(dialog.getByRole('button', { name: 'Delete tag' }))
+  expect(await notebookTags.findByText('No Notebook tags yet.')).toBeDefined()
+  expect(window.citadex.tags.delete).toHaveBeenCalledWith('research')
+  expect(within(screen.getByRole('region', { name: 'Source tags' })).getByText('HCI')).toBeDefined()
+})
+
+test('retrying a Notebook tag usage check clears its earlier error', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.tags.list).mockImplementation(async kind => kind === 'notebook'
+    ? [{ id: 'research', name: 'Research', usageCount: 1 }] : [])
+  vi.mocked(window.citadex.tags.usage).mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValue(1)
+  render(<Settings onBack={() => {}} />)
+  const tags = within(screen.getByRole('region', { name: 'Notebook tags' }))
+  await user.click(await tags.findByRole('button', { name: 'Options for Research' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  expect(await tags.findByRole('alert')).toHaveProperty('textContent', 'Could not check which Notebooks use the tag. Try again.')
+  await user.click(tags.getByRole('button', { name: 'Options for Research' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  await screen.findByRole('alertdialog', { name: 'Delete tag' })
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(tags.queryByRole('alert')).toBeNull()
+})
+
 test('Settings lists Source tags and renames one with inline validation for a name clash', async () => {
   const user = userEvent.setup()
-  vi.mocked(window.citadex.tags.list).mockResolvedValue([
+  vi.mocked(window.citadex.tags.list).mockImplementation(async kind => kind === 'source' ? [
     { id: 'hci', name: 'HCI', usageCount: 3 }, { id: 'ai', name: 'AI', usageCount: 1 },
-  ])
+  ] : [])
   vi.mocked(window.citadex.tags.rename).mockRejectedValueOnce(new Error('A tag with that name already exists'))
     .mockResolvedValueOnce({ id: 'hci', name: 'Interaction' })
   render(<Settings onBack={() => {}} />)
@@ -131,7 +182,7 @@ test('Settings lists Source tags and renames one with inline validation for a na
 
 test('deleting a Source tag confirms current usage, supports Cancel and leaves an empty Source tags list', async () => {
   const user = userEvent.setup()
-  vi.mocked(window.citadex.tags.list).mockResolvedValue([{ id: 'hci', name: 'HCI', usageCount: 2 }])
+  vi.mocked(window.citadex.tags.list).mockImplementation(async kind => kind === 'source' ? [{ id: 'hci', name: 'HCI', usageCount: 2 }] : [])
   vi.mocked(window.citadex.tags.usage).mockResolvedValue(3)
   render(<Settings onBack={() => {}} />)
   const tags = within(await screen.findByRole('region', { name: 'Tags' }))
