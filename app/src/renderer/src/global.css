@@ -86,6 +86,10 @@ textarea,
   scrollbar-gutter: stable;
 }
 
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
 @utility overflow-auto { scrollbar-gutter: stable; }
 @utility overflow-x-auto { scrollbar-gutter: stable; }
 @utility overflow-y-auto { scrollbar-gutter: stable; }

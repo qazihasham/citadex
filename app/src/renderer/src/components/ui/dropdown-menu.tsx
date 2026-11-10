@@ -7,7 +7,7 @@ type DropdownMenuContentProps = React.ComponentProps<typeof DropdownMenuPrimitiv
 }
 
 function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root {...props} />
+  return <DropdownMenuPrimitive.Root modal={false} {...props} />
 }
 
 function DropdownMenuTrigger(props: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {

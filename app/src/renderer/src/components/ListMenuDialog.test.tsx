@@ -49,6 +49,7 @@ test('Menu navigates enabled items, skips disabled items, and restores trigger f
   const trigger = screen.getByRole('button', { name: 'Role actions' })
   await user.click(trigger)
   const edit = screen.getByRole('menuitem', { name: 'Edit' })
+  expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
   expect(screen.getByRole('menu').className).toContain('menu-surface')
   expect(edit.className).toContain('menu-row')
   expect(edit.className).not.toMatch(/\b(?:min-h-11|text-label|p-2|min-w-60)\b/)
