@@ -28,7 +28,7 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
   const chosenVoice = voices.find(voice => voice.id === voiceId)
   const previewing = previewingId === voiceId
 
-  return <div className="@container/host flex flex-col gap-3 p-3" role="group" aria-labelledby={`host-${index}-label`}>
+  return <div className="@container/host flex flex-col gap-3 p-4" role="group" aria-labelledby={`host-${index}-label`}>
     <div className="flex items-center justify-between">
       <p className="m-0 row-title text-ink" id={`host-${index}-label`}>{hostName}</p>
       {actions && <Menu label={`More actions for ${hostName}`} trigger={<IconButton icon="more" label={`More actions for ${hostName}`} className="-my-2" />} align="end" items={actions} />}
