@@ -2,7 +2,60 @@ import { readFile, readdir } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compile } from '@tailwindcss/node'
+import ts from 'typescript'
 import { expect, test } from 'vitest'
+
+test('Dialog callers use the named sizes without width overrides', async () => {
+  const root = fileURLToPath(new URL('../renderer/src', import.meta.url))
+  const violations: string[] = []
+  let dialogs = 0
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.tsx') || entry.name.includes('.test.')) continue
+    const path = join(entry.parentPath, entry.name)
+    const file = ts.createSourceFile(path, await readFile(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    function visit(node: ts.Node) {
+      if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(file) === 'Dialog') {
+        dialogs++
+        if (node.attributes.properties.some(property => ts.isJsxAttribute(property) && property.name.getText(file) === 'width')) {
+          violations.push(relative(root, path))
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+  }
+  expect(dialogs).toBeGreaterThan(0)
+  expect(violations).toEqual([])
+})
+
+test('shared Dialog styles compile from the width, inset, gap, radius and title tokens', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const compiler = await compile(await readFile(path, 'utf8'), { base: dirname(path), onDependency: () => {} })
+  const css = compiler.build(['max-w-dialog-sm', 'max-w-dialog-md', 'max-w-dialog-lg', 'compact:dialog-inset', 'gap-dialog-gap', 'pb-dialog-inset', 'dialog-surface', 'text-dialog-title', 'size-control-sm', 'max-compact:max-w-none', 'max-compact:rounded-b-none'])
+  for (const [utility, property, value] of [
+    ['max-w-dialog-sm', 'max-width', 'var(--dialog-w-sm)'],
+    ['max-w-dialog-md', 'max-width', 'var(--dialog-w-md)'],
+    ['max-w-dialog-lg', 'max-width', 'var(--dialog-w-lg)'],
+    ['gap-dialog-gap', 'gap', 'var(--dialog-gap)'],
+    ['pb-dialog-inset', 'padding-bottom', 'var(--dialog-inset)'],
+    ['dialog-surface', 'border-radius', 'var(--dialog-radius)'],
+    ['text-dialog-title', 'font-size', 'var(--type-dialog-title-size)'],
+    ['text-dialog-title', 'line-height', 'var(--tw-leading, var(--type-dialog-title-leading))'],
+    ['text-dialog-title', 'font-weight', 'var(--tw-font-weight, var(--type-dialog-title-weight))'],
+    ['text-dialog-title', 'letter-spacing', 'var(--tw-tracking, var(--type-dialog-title-tracking))'],
+    ['size-control-sm', 'width', 'var(--control-sm)'],
+    ['size-control-sm', 'height', 'var(--control-sm)'],
+  ]) {
+    const rule = css.match(new RegExp(`\\.${utility} \\{([^}]+)\\}`))?.[1]
+    expect(rule, utility).toContain(`${property}: ${value};`)
+  }
+  const compactInset = css.match(/@media \(width >= 600px\)\s*\{\s*\.compact\\:dialog-inset\s*\{([^}]+)\}/)?.[1]
+  expect(compactInset).toContain('padding-inline: var(--dialog-inset);')
+  const compactWidth = css.match(/@media \(width < 600px\)\s*\{\s*\.max-compact\\:max-w-none\s*\{([^}]+)\}/)?.[1]
+  expect(compactWidth).toContain('max-width: none;')
+  expect(css).toContain('border-bottom-right-radius: 0;')
+  expect(css).toContain('border-bottom-left-radius: 0;')
+})
 
 test('renderer CSP allows local and citadex-media images while denying other defaults', async () => {
   const source = await readFile(new URL('../renderer/index.html', import.meta.url), 'utf8')

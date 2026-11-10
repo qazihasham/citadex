@@ -55,7 +55,7 @@ Sizes are in `rem`, so the whole interface grows with the reader's text-size set
 ## Space, shape and depth
 
 - Every spacing value comes from a 4px grid: `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 20 · `space-6` 24 · `space-7` 32 · `space-8` 40 · `space-9` 48 · `space-10` 64. Never use a value between steps.
-- Use three insets. 16px (`space-4`) for panels, compact sheets and phone gutters; 20px (`space-5`) for cards; 24px (`space-6`) for desktop gutters; Dialogs and Studio sheets use `dialog-inset` (20px; 16px when narrower than 560px). A header, body and footer inside one surface share the same inset so their edges line up.
+- Use three insets. 16px (`space-4`) for panels, compact sheets and phone gutters; 20px (`space-5`) for cards; 24px (`space-6`) for desktop gutters; Dialogs and Studio sheets use `dialog-inset` (20px; 16px below `bp-compact`). A header, body and footer inside one surface share the same inset so their edges line up.
 - Gaps: 8px between a label and its control and between items in a row of chips or buttons; 12px between cards; 16px between groups in a panel; `dialog-gap` (16px) between stacked fields in a Dialog or sheet; 40px between page sections. Rows inside one group (sources, outputs, checkboxes) sit flush and get their rhythm from their own height.
 - A title gets at least as much space below it as the inset beside it, so it reads as the heading of what follows rather than squeezed against it.
 - Pull icon-only buttons 8px into the corner they sit in (negative margin) so the glyph, not the invisible 40px hit area, lines up with the content edge. Rows that hover (checkbox rows, source rows) extend 12px past the content edge for the same reason.

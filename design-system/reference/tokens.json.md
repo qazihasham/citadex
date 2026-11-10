@@ -754,7 +754,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
       { "name": "dialog-w-sm", "value": "26rem", "usage": "Width of a confirmation, rename or create Dialog (one field or a sentence)." },
       { "name": "dialog-w-md", "value": "36rem", "usage": "Width of a form Dialog or Studio sheet (the default)." },
       { "name": "dialog-w-lg", "value": "var(--measure)", "usage": "Width of a Dialog that shows a list or long content (Search your Library, Bibliographic details, Possible duplicate)." },
-      { "name": "dialog-inset", "value": "var(--space-5)", "usage": "Inset of a Dialog's header, body and footer; space-4 when narrower than 560px." },
+      { "name": "dialog-inset", "value": "var(--space-5)", "usage": "Inset of a Dialog's header, body and footer; space-4 below bp-compact." },
       { "name": "dialog-gap", "value": "var(--space-4)", "usage": "Gap between stacked fields or groups in a Dialog body." },
       { "name": "dialog-radius", "value": "var(--radius-2xl)", "usage": "Corner radius of a Dialog." },
       { "name": "field-h", "value": "var(--control-md)", "usage": "Height of every field (TextField, Select and VoicePicker triggers, search boxes); touch-target under pointer: coarse." },

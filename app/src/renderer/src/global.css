@@ -109,6 +109,16 @@ html body[data-scroll-locked] {
   box-shadow: var(--shadow-pop);
 }
 
+@utility dialog-surface {
+  border-radius: var(--dialog-radius);
+  background-color: var(--surface-sheet);
+  color: var(--ink);
+}
+
+@utility dialog-inset {
+  padding-inline: var(--dialog-inset);
+}
+
 @utility field-control {
   min-height: var(--field-h);
   padding-inline: var(--field-x);
@@ -718,6 +728,10 @@ html body[data-scroll-locked] {
   --text-sheet-title--line-height: var(--type-sheet-title-leading);
   --text-sheet-title--font-weight: var(--type-sheet-title-weight);
   --text-sheet-title--letter-spacing: var(--type-sheet-title-tracking);
+  --text-dialog-title: var(--type-dialog-title-size);
+  --text-dialog-title--line-height: var(--type-dialog-title-leading);
+  --text-dialog-title--font-weight: var(--type-dialog-title-weight);
+  --text-dialog-title--letter-spacing: var(--type-dialog-title-tracking);
   --text-project-title: var(--type-project-title-size);
   --text-project-title--line-height: var(--type-project-title-leading);
   --text-project-title--font-weight: var(--type-project-title-weight);
@@ -779,6 +793,9 @@ html body[data-scroll-locked] {
   --breakpoint-compact: 600px;
   --breakpoint-medium: 1024px;
   --container-measure: var(--measure);
+  --container-dialog-sm: var(--dialog-w-sm);
+  --container-dialog-md: var(--dialog-w-md);
+  --container-dialog-lg: var(--dialog-w-lg);
   --container-content-max: var(--content-max);
   --container-panel: var(--panel-w);
   --container-menu: var(--menu-w);
@@ -792,6 +809,9 @@ html body[data-scroll-locked] {
   --font-mono: var(--font-mono);
   --spacing-control-xl: var(--control-xl);
   --spacing-control-xs: var(--control-xs);
+  --spacing-control-sm: var(--control-sm);
+  --spacing-dialog-inset: var(--dialog-inset);
+  --spacing-dialog-gap: var(--dialog-gap);
   --spacing-menu-inset: var(--menu-inset);
   --spacing-menu-row: var(--menu-row);
   --spacing-menu-row-x: var(--menu-row-x);

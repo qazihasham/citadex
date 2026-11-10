@@ -449,7 +449,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     {libraryDeletion.dialog}
     {duplicateCompare.dialog}
     {notebookTransfer.dialog}
-    {bibtexImportReport && <Dialog open title="BibTeX import" onClose={() => setBibtexImportReport(undefined)} footer={<Button variant="primary" onClick={() => { setBibtexImportReport(undefined); setLibraryRevision(value => value + 1) }}>Done</Button>}>
+    {bibtexImportReport && <Dialog size="sm" open title="BibTeX import" onClose={() => setBibtexImportReport(undefined)} footer={<Button variant="primary" onClick={() => { setBibtexImportReport(undefined); setLibraryRevision(value => value + 1) }}>Done</Button>}>
       <div className="flex flex-col gap-4">
         <p className="m-0 text-body">{bibtexImportReport.matched} matched · {bibtexImportReport.imported} imported · {bibtexImportReport.skipped.length} skipped</p>
         {bibtexImportReport.skipped.length > 0 && <List>
@@ -457,36 +457,36 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         </List>}
       </div>
     </Dialog>}
-    {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
+    {bibliographic.fields && <Dialog size="lg" open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
       <Button variant="ghost" disabled={bibliographic.saving} onClick={bibliographic.close}>Cancel</Button>
       <Button variant="primary" loading={bibliographic.saving} onClick={() => void bibliographic.save()}>Save details</Button>
     </>}>
       <DetailsFields {...bibliographic.fields} />
       {bibliographic.error && <p role="alert" className="m-0 text-meta text-danger">{bibliographic.error}</p>}
     </Dialog>}
-    {sourceToRename && <Dialog open title="Rename Source" onClose={savingSourceTitle ? undefined : () => setSourceToRename(undefined)} footer={<>
+    {sourceToRename && <Dialog size="sm" open title="Rename Source" onClose={savingSourceTitle ? undefined : () => setSourceToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={savingSourceTitle} onClick={() => setSourceToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={savingSourceTitle} onClick={() => void saveSourceTitle()}>Save source title</Button>
     </>}>
       <TextField data-autofocus label="Source title" disabled={savingSourceTitle} error={sourceTitleError} value={sourceTitle} onChange={event => setSourceTitle(event.currentTarget.value)} />
       {sourceSaveError && <p role="alert" className="m-0 text-meta text-danger">{sourceSaveError}</p>}
     </Dialog>}
-    {editing && <Dialog open title={editing === 'new' ? 'New notebook' : 'Rename notebook'} onClose={saving ? undefined : () => setEditing(null)} footer={<>
+    {editing && <Dialog size="sm" open title={editing === 'new' ? 'New notebook' : 'Rename notebook'} onClose={saving ? undefined : () => setEditing(null)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNotebook()}>{editing === 'new' ? 'Create notebook' : 'Save notebook'}</Button>
     </>}>
       <TextField label="Title" disabled={saving} error={titleError} value={title} onChange={(event) => setTitle(event.currentTarget.value)} />
       {saveError && <p role="alert" className="m-0 text-meta text-danger">{saveError}</p>}
     </Dialog>}
-    {projectEditor && <Dialog open title={projectEditor === 'new' ? 'New project' : 'Edit project'} onClose={() => setProjectEditor(null)} footer={<><Button variant="ghost" onClick={() => setProjectEditor(null)}>Cancel</Button><Button variant="primary" onClick={() => void saveProject()}>{projectEditor === 'new' ? 'Create project' : 'Save project'}</Button></>}>
+    {projectEditor && <Dialog size="sm" open title={projectEditor === 'new' ? 'New project' : 'Edit project'} onClose={() => setProjectEditor(null)} footer={<><Button variant="ghost" onClick={() => setProjectEditor(null)}>Cancel</Button><Button variant="primary" onClick={() => void saveProject()}>{projectEditor === 'new' ? 'Create project' : 'Save project'}</Button></>}>
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1"><TextField label="Name" value={projectName} onChange={event => setProjectName(event.currentTarget.value)} /></div>
         <div className="flex h-13 shrink-0 items-center"><ColorPicker label="Project colour" value={projectColor} onChange={setProjectColor} /></div>
       </div>
     </Dialog>}
-    {deleteTarget && <Dialog open title={`Delete ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteProject('ungroup')}>Keep Notebooks</Button><Button variant="danger" onClick={() => void deleteProject('delete-notebooks')}>Delete Notebooks</Button></>}><p className="m-0 text-body">Delete this Project and either move its Notebooks to no Project or send them to Trash.</p></Dialog>}
-    {movingNotebook && <Dialog open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
-    {deleteNotebookTarget && <Dialog open title="Move Notebook to Trash" onClose={() => setDeleteNotebookTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteNotebookTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(deleteNotebookTarget.id).then(() => { setNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setRecentNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setDeleteNotebookTarget(null) }) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
+    {deleteTarget && <Dialog size="sm" open title={`Delete ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteProject('ungroup')}>Keep Notebooks</Button><Button variant="danger" onClick={() => void deleteProject('delete-notebooks')}>Delete Notebooks</Button></>}><p className="m-0 text-body">Delete this Project and either move its Notebooks to no Project or send them to Trash.</p></Dialog>}
+    {movingNotebook && <Dialog size="sm" open title="Move to project" onClose={() => setMovingNotebook(null)} footer={<Button variant="ghost" onClick={() => setMovingNotebook(null)}>Cancel</Button>}><div className="flex flex-col gap-2"><Button onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, null).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>No project</Button>{projects.map(project => <Button key={project.id} onClick={() => { void window.citadex.workspace.moveToProject(movingNotebook.id, project.id).then(updated => { setNotebooks(items => items.map(item => item.id === updated.id ? updated : item)); updateRecent(updated); setMovingNotebook(null) }) }}>{project.name}</Button>)}</div></Dialog>}
+    {deleteNotebookTarget && <Dialog size="sm" open title="Move Notebook to Trash" onClose={() => setDeleteNotebookTarget(null)} footer={<><Button variant="ghost" onClick={() => setDeleteNotebookTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(deleteNotebookTarget.id).then(() => { setNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setRecentNotebooks(items => items.filter(item => item.id !== deleteNotebookTarget.id)); setDeleteNotebookTarget(null) }) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </>
 }
 

@@ -97,7 +97,7 @@ export function Setup({ onComplete, onBack }: { onComplete: () => void; onBack?:
     <footer className="flex justify-end border-t border-line pt-4">
       <Button variant="primary" disabled={!done || !paths || finishing} loading={finishing} onClick={() => setConfirming(true)}>Continue</Button>
     </footer>
-    {confirming && <Dialog open alert title="Finish Setup?" onClose={finishing ? undefined : () => setConfirming(false)} footer={<>
+    {confirming && <Dialog size="sm" open alert title="Finish Setup?" onClose={finishing ? undefined : () => setConfirming(false)} footer={<>
       <Button variant="ghost" disabled={finishing} onClick={() => setConfirming(false)}>Review checks</Button>
       <Button variant="primary" loading={finishing} onClick={() => void finish()}>{failures ? 'Continue with warnings' : 'Finish Setup'}</Button>
     </>}>

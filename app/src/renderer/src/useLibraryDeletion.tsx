@@ -59,7 +59,7 @@ export function useLibraryDeletion(onError: (message: string) => void, onDeleted
       afterMenuClose.current()
       afterMenuClose.current = undefined
     },
-    dialog: target && <Dialog open title={target.sourceIds ? `Delete ${target.sourceIds.length} ${target.sourceIds.length === 1 ? 'Source' : 'Sources'} from your Library?` : `Delete “${target.source.title}” from your Library?`} onClose={saving ? undefined : close} footer={<>
+    dialog: target && <Dialog size="sm" open title={target.sourceIds ? `Delete ${target.sourceIds.length} ${target.sourceIds.length === 1 ? 'Source' : 'Sources'} from your Library?` : `Delete “${target.source.title}” from your Library?`} onClose={saving ? undefined : close} footer={<>
       <Button data-autofocus variant="ghost" disabled={saving} onClick={close}>Cancel</Button>
       <Button variant="danger" loading={saving} onClick={() => void confirm()}>Delete from Library</Button>
     </>}>

@@ -311,13 +311,13 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       <Switch label="Enrich new Sources automatically" description="Finds equations, tables and figures in new PDFs. Runs only when Citadex is idle." checked={autoEnrichment} disabled={!enrichmentLoaded} onChange={checked => void changeAutoEnrichment(checked)} />
       {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
     </section>
-    {tagToRename && <Dialog open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
+    {tagToRename && <Dialog size="sm" open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={savingTag} onClick={() => setTagToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={savingTag} onClick={() => void renameTag()}>Save tag</Button>
     </>}>
       <TextField data-autofocus label="Tag name" disabled={savingTag} error={tagNameError} value={tagName} onChange={event => setTagName(event.currentTarget.value)} />
     </Dialog>}
-    {tagToDelete && <Dialog open alert title="Delete tag" onClose={savingTag ? undefined : () => setTagToDelete(undefined)} footer={<>
+    {tagToDelete && <Dialog size="sm" open alert title="Delete tag" onClose={savingTag ? undefined : () => setTagToDelete(undefined)} footer={<>
       <Button data-autofocus variant="ghost" disabled={savingTag} onClick={() => setTagToDelete(undefined)}>Cancel</Button>
       <Button variant="danger" loading={savingTag} onClick={() => void deleteTag()}>Delete tag</Button>
     </>}>
@@ -332,7 +332,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       <TextField label="Instructions" disabled={saving} multiline recommendedLength={300} value={instructions} onChange={(event) => setInstructions(event.currentTarget.value)} />
       {saveError && <p className="cx-text-meta" role="alert">{saveError}</p>}
     </Dialog>}
-    {deleting && <Dialog open alert title={`Delete ${deleting.role.name}?`} onClose={() => setDeleting(null)} footer={<>
+    {deleting && <Dialog size="sm" open alert title={`Delete ${deleting.role.name}?`} onClose={() => setDeleting(null)} footer={<>
       <Button variant="ghost" onClick={() => setDeleting(null)}>Cancel</Button>
       <Button variant="danger" onClick={() => void deleteRole()}>Delete role</Button>
     </>}>
@@ -343,7 +343,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       {actionError && <p className="cx-text-meta" role="alert">{actionError}</p>}
       <p className="cx-text-body">{deleting.role.predefined ? 'You can bring it back with Restore all defaults.' : "This can't be undone."}</p>
     </Dialog>}
-    {restoringAll && <Dialog open alert title="Restore all defaults?" onClose={() => setRestoringAll(false)} footer={<>
+    {restoringAll && <Dialog size="sm" open alert title="Restore all defaults?" onClose={() => setRestoringAll(false)} footer={<>
       <Button variant="ghost" onClick={() => setRestoringAll(false)}>Cancel</Button>
       <Button variant="primary" onClick={() => void restoreAllDefaults()}>Restore defaults</Button>
     </>}>

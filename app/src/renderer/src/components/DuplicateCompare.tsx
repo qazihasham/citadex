@@ -31,7 +31,7 @@ export function DuplicateCompare({ open, older, newer, onClose, onKeepBoth, onRe
     { label: 'Added', older: date.format(older.added), newer: date.format(newer.added) },
   ]
 
-  return <Dialog open={open} title="Possible duplicate" onClose={onClose} footer={<>
+  return <Dialog size="lg" open={open} title="Possible duplicate" onClose={onClose} footer={<>
     <Button variant="ghost" data-autofocus onClick={onClose}>Cancel</Button>
     <Button variant="tonal" onClick={onKeepBoth}>Keep both</Button>
     <Button variant="danger" onClick={onReplace}>Replace</Button>

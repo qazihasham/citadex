@@ -17,12 +17,12 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 function DialogContent({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return <DialogPortal>
     <DialogOverlay />
-    <DialogPrimitive.Content className={cn('fixed inset-x-4 top-1/2 z-dialog mx-auto flex max-h-dvh w-auto max-w-measure -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-line bg-surface-sheet text-ink shadow-sheet outline-none dialog-content-motion max-compact:inset-x-0 max-compact:bottom-0 max-compact:top-auto max-compact:translate-y-0 max-compact:rounded-b-none', className)} {...props} />
+    <DialogPrimitive.Content className={cn('fixed inset-x-4 top-1/2 z-dialog mx-auto flex max-h-dvh w-auto max-w-dialog-md -translate-y-1/2 flex-col overflow-hidden border border-line shadow-sheet outline-none dialog-surface dialog-content-motion max-compact:inset-x-0 max-compact:bottom-0 max-compact:top-auto max-compact:max-w-none max-compact:translate-y-0 max-compact:rounded-b-none', className)} {...props} />
   </DialogPortal>
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn('text-sheet-title font-semibold ', className)} {...props} />
+  return <DialogPrimitive.Title className={cn('text-dialog-title', className)} {...props} />
 }
 
 function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {

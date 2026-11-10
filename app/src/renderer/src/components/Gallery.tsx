@@ -232,7 +232,7 @@ function GalleryContent() {
       <SetupCheck title="Audio engine" status="passed" detail="Ready" />
       <SetupCheck title="Speech recognition" status="failed" detail="Engine not found" fix="Choose the folder that contains the audio engine." action={{ label: 'Choose folder', onClick: () => {} }} />
     </List></section>
-    <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
+    <Dialog size="sm" open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>
 }
 
@@ -289,7 +289,7 @@ function BibliographicGallery() {
         {(['differences', 'matching values', 'empty values'] as const).map(example => <Button key={example} onClick={() => setComparison(example)}>Compare {example}</Button>)}
       </div>
     </section>
-    <Dialog open={detailsExample !== null} title="Bibliographic details" onClose={() => setDetailsExample(null)} footer={<>
+    <Dialog size="lg" open={detailsExample !== null} title="Bibliographic details" onClose={() => setDetailsExample(null)} footer={<>
       <Button variant="ghost" onClick={() => setDetailsExample(null)}>Cancel</Button>
       <Button variant="primary" onClick={() => { setDetailsExample(null); showToast({ message: 'Saved Bibliographic details' }) }}>Save details</Button>
     </>}>

@@ -689,7 +689,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     {libraryDeletion.dialog}
     {duplicateCompare.dialog}
     {notebookTransfer.dialog}
-    {orphanedSource && <Dialog open title="This Source isn't in any Notebook now" onClose={savingOrphan ? undefined : () => setOrphanedSource(undefined)} footer={<>
+    {orphanedSource && <Dialog size="sm" open title="This Source isn't in any Notebook now" onClose={savingOrphan ? undefined : () => setOrphanedSource(undefined)} footer={<>
       <Button variant="ghost" disabled={savingOrphan} onClick={() => void resolveOrphan(true)}>Move to Trash</Button>
       <Button data-autofocus variant="primary" loading={savingOrphan} onClick={() => void resolveOrphan(false)}>Keep in Library</Button>
     </>}>
@@ -697,45 +697,45 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <Checkbox checked={dontAskAgain} disabled={savingOrphan} onChange={setDontAskAgain}>Don't ask again</Checkbox>
       {orphanError && <p role="alert" className="m-0 text-meta text-danger">{orphanError}</p>}
     </Dialog>}
-    {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
+    {bibliographic.fields && <Dialog size="lg" open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
       <Button variant="ghost" disabled={bibliographic.saving} onClick={bibliographic.close}>Cancel</Button>
       <Button variant="primary" loading={bibliographic.saving} onClick={() => void bibliographic.save()}>Save details</Button>
     </>}>
       <DetailsFields {...bibliographic.fields} />
       {bibliographic.error && <p role="alert" className="m-0 text-meta text-danger">{bibliographic.error}</p>}
     </Dialog>}
-    {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>
+    {addingSources && <Dialog size="lg" open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>
       <Dropzone accept=".pdf,.docx,.pptx,.xlsx" hint="PDF, DOCX, PPTX or XLSX" onFiles={files => { void importPaths(files.map(file => window.citadex.library.getPathForFile(file))) }} />
       <div className="flex flex-wrap gap-2"><Button variant="tonal" onClick={() => void browseFiles()}>Browse files</Button><Button variant="tonal" onClick={() => void browseFolder()}>Browse folder</Button></div>
       <Checkbox checked={keepNotebookOnly} onChange={setKeepNotebookOnly}>Keep in this Notebook only (don't add to the Library)</Checkbox>
       {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
     </Dialog>}
     {deepDiveOpen && <DeepDiveSheet notebookId={notebook.id} sources={sources} onClose={() => setDeepDiveOpen(false)} onRetrySource={id => void retrySource(id)} />}
-    {searchingLibrary && <Dialog open title="Search your Library" onClose={() => setSearchingLibrary(false)} width="var(--measure)">
+    {searchingLibrary && <Dialog size="lg" open title="Search your Library" onClose={() => setSearchingLibrary(false)}>
       <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />
       {libraryResults.length ? <List aria-label="Library Sources">{libraryResults.map(item => <ListRow key={item.id} title={item.title} trailing={<Button size="sm" onClick={() => void addLibrarySource(item)}>Add</Button>} />)}</List> : <p className="m-0 text-meta text-ink-muted">{libraryQuery.trim() ? 'No matching Sources.' : 'Search by Source title.'}</p>}
     </Dialog>}
-    {sourceToLocate && changedLocatePath && <Dialog open alert title="This file has changed" onClose={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }} footer={<><Button variant="ghost" onClick={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }}>Cancel</Button><Button variant="primary" onClick={() => void rereadLocatedFile()}>Re-read</Button></>}><p className="m-0 text-body">The selected file is different. Re-read it to update this Notebook-only Source.</p></Dialog>}
-    {sourceToRename && <Dialog open title="Rename Source" onClose={() => setSourceToRename(undefined)} footer={<>
+    {sourceToLocate && changedLocatePath && <Dialog size="sm" open alert title="This file has changed" onClose={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }} footer={<><Button variant="ghost" onClick={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }}>Cancel</Button><Button variant="primary" onClick={() => void rereadLocatedFile()}>Re-read</Button></>}><p className="m-0 text-body">The selected file is different. Re-read it to update this Notebook-only Source.</p></Dialog>}
+    {sourceToRename && <Dialog size="sm" open title="Rename Source" onClose={() => setSourceToRename(undefined)} footer={<>
       <Button variant="ghost" onClick={() => setSourceToRename(undefined)}>Cancel</Button>
       <Button variant="primary" onClick={() => void saveSourceTitle()}>Save source title</Button>
     </>}><TextField label="Source title" value={sourceTitle} onChange={event => setSourceTitle(event.currentTarget.value)} /></Dialog>}
-    {renaming && <Dialog open title="Rename Notebook" onClose={saving ? undefined : () => setRenaming(false)} footer={<>
+    {renaming && <Dialog size="sm" open title="Rename Notebook" onClose={saving ? undefined : () => setRenaming(false)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setRenaming(false)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNotebookTitle()}>Save notebook</Button>
     </>}>
       <TextField label="Title" disabled={saving} error={error} value={title} onChange={(event) => setTitle(event.currentTarget.value)} />
     </Dialog>}
-    {chatToRename && <Dialog open title="Rename Chat" onClose={saving ? undefined : () => setChatToRename(undefined)} footer={<>
+    {chatToRename && <Dialog size="sm" open title="Rename Chat" onClose={saving ? undefined : () => setChatToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setChatToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveChatTitle()}>Save chat</Button>
     </>}><TextField label="Title" disabled={saving} error={error} value={chatTitle} onChange={event => setChatTitle(event.currentTarget.value)} /></Dialog>}
-    {noteToRename && <Dialog open title="Rename note" onClose={saving ? undefined : () => setNoteToRename(undefined)} footer={<>
+    {noteToRename && <Dialog size="sm" open title="Rename note" onClose={saving ? undefined : () => setNoteToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setNoteToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNoteTitle()}>Save</Button>
     </>}><TextField label="Note title" disabled={saving} error={error} value={noteTitle} onChange={event => setNoteTitle(event.currentTarget.value)} /></Dialog>}
-    {chatToDelete && <Dialog open title="Move Chat to Trash" onClose={() => setChatToDelete(undefined)} footer={<><Button variant="ghost" onClick={() => setChatToDelete(undefined)}>Cancel</Button><Button variant="danger" onClick={() => void deleteChat(chatToDelete)}>Move to Trash</Button></>}><p className="m-0 text-body">This Chat will stay in Trash for 30 days.</p></Dialog>}
-    {confirmDelete && <Dialog open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
+    {chatToDelete && <Dialog size="sm" open title="Move Chat to Trash" onClose={() => setChatToDelete(undefined)} footer={<><Button variant="ghost" onClick={() => setChatToDelete(undefined)}>Cancel</Button><Button variant="danger" onClick={() => void deleteChat(chatToDelete)}>Move to Trash</Button></>}><p className="m-0 text-body">This Chat will stay in Trash for 30 days.</p></Dialog>}
+    {confirmDelete && <Dialog size="sm" open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </div>
 }
 

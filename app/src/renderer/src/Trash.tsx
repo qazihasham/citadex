@@ -63,8 +63,8 @@ function TrashView({ onBack }: { onBack: () => void }) {
         <Menu label={`Options for ${item.title}`} triggerIcon="more" align="end" items={[{ label: 'Delete forever', danger: true, onSelect: () => setTarget(item) }]} />
       </>} />)}</List>}
     </main>
-    {target && <Dialog open alert title={`Delete ${target.kind} forever`} onClose={() => setTarget(null)} footer={<><Button variant="ghost" onClick={() => setTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteForever()}>Delete forever</Button></>}><p className="m-0 text-body">This {target.kind} will be permanently deleted.</p></Dialog>}
-    {emptying && <Dialog open alert title="Empty Trash" onClose={() => setEmptying(false)} footer={<><Button variant="ghost" onClick={() => setEmptying(false)}>Cancel</Button><Button variant="danger" onClick={() => void emptyTrash()}>Empty Trash</Button></>}><p className="m-0 text-body">All items in Trash will be permanently deleted.</p></Dialog>}
+    {target && <Dialog size="sm" open alert title={`Delete ${target.kind} forever`} onClose={() => setTarget(null)} footer={<><Button variant="ghost" onClick={() => setTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteForever()}>Delete forever</Button></>}><p className="m-0 text-body">This {target.kind} will be permanently deleted.</p></Dialog>}
+    {emptying && <Dialog size="sm" open alert title="Empty Trash" onClose={() => setEmptying(false)} footer={<><Button variant="ghost" onClick={() => setEmptying(false)}>Cancel</Button><Button variant="danger" onClick={() => void emptyTrash()}>Empty Trash</Button></>}><p className="m-0 text-body">All items in Trash will be permanently deleted.</p></Dialog>}
   </>
 }
 

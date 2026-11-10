@@ -103,7 +103,7 @@ export function useNotebookTransfer(onError: (message: string) => void, onSaved?
       afterMenuClose.current()
       afterMenuClose.current = undefined
     },
-    dialog: target && <Dialog open title={addFirst ? 'Add to your Library first?' : target.action === 'copy' ? 'Copy to Notebook' : 'Move to Notebook'} onClose={saving ? undefined : close} footer={<>
+    dialog: target && <Dialog size={addFirst ? 'sm' : 'md'} open title={addFirst ? 'Add to your Library first?' : target.action === 'copy' ? 'Copy to Notebook' : 'Move to Notebook'} onClose={saving ? undefined : close} footer={<>
       <Button ref={cancelButton} variant="ghost" disabled={saving} onClick={close}>Cancel</Button>
       {target.action === 'copy' && <Button variant="primary" disabled={!selected.length} loading={saving} onClick={() => void copy(addFirst)}>{addFirst ? 'Add and copy' : 'Copy'}</Button>}
       {addFirst && target.action === 'move' && moveDestination && <Button variant="primary" loading={saving} onClick={() => void move(moveDestination, true)}>Add and move</Button>}

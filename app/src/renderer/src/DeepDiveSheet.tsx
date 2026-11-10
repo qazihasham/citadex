@@ -70,7 +70,7 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
 
   return <Dialog open title="Deep Dive Audio" icon="play" color="cobalt" onClose={close} footer={<>
     {!readySourceIds.length && <span id={reasonId} className="text-meta text-ink-muted">Tick at least one Source</span>}
-    <Button variant="primary" size="lg" className="max-compact:w-full" disabled={!readySourceIds.length || !lineUp} aria-describedby={!readySourceIds.length ? reasonId : undefined} onClick={() => void generate()}>Generate now</Button>
+    <Button variant="primary" size="md" className="max-compact:w-full" disabled={!readySourceIds.length || !lineUp} aria-describedby={!readySourceIds.length ? reasonId : undefined} onClick={() => void generate()}>Generate now</Button>
   </>}>
     <div className="flex min-w-0 flex-col gap-2">
       <p className="m-0 field-label">Length (minutes)</p>
