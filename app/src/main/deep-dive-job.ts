@@ -201,12 +201,15 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveJobInput
         const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
-        const target = Math.round(input.minutes * 150 * 1.1)
+        const target = Math.round(input.minutes * 150 * 1.4)
         const sectionCount = Math.ceil(target / 350)
         const sections: DraftTurn[][] = []
         const writeSection = async (index: number, words: number, retried = false): Promise<DraftTurn[]> => {
           ctx.signal.throwIfAborted()
-          const assigned = claims.slice(Math.floor(index * claims.length / sectionCount), Math.floor((index + 1) * claims.length / sectionCount))
+          const used = new Set(sections.flatMap(section => section.flatMap(turn => turn.units.flatMap(unit => unit.claimIds))))
+          const assigned = index < sectionCount
+            ? claims.slice(Math.floor(index * claims.length / sectionCount), Math.floor((index + 1) * claims.length / sectionCount))
+            : claims.filter(claim => !used.has(claim.id))
           const request: LlamaChatRequest = {
             messages: [{ role: 'user', content: [
               'Factual Units state only what their claims say and list those claim ids.',
@@ -214,9 +217,8 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
               ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
               "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",
               `Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least ${Math.round(words / 45)} turns; no Host may take two turns in a row.`,
-              index === 0 ? 'The first turn must start with a connective Unit beginning "Welcome to Citadex". Keep the welcome free of factual claims.' : '',
-              index === sectionCount - 1 ? 'The last section closes warmly.' : '',
-              `Write section ${index + 1} of ${sectionCount}, targeting ${words} spoken words. Return turns for the Line-up as Units.`,
+              'Do not write a welcome or sign-off; these are added after checking the script.',
+              `Write section ${index + 1} of ${Math.max(sectionCount, index + 1)}, targeting ${words} spoken words. Return turns for the Line-up as Units.`,
               `Claims:\n${JSON.stringify(assigned.map(({ id, claim }) => ({ id, claim })))}`,
               `Previous turns (continuity only, not evidence):\n${JSON.stringify(sections[index - 1]?.slice(-3) ?? [])}`,
             ].filter(Boolean).join('\n\n') }],
@@ -256,10 +258,9 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         if (words < target * 0.85 || words > target * 1.15) {
           sections[sectionCount - 1] = await writeSection(sectionCount - 1, Math.max(1, target - spokenWords(sections.slice(0, -1).flat())))
         }
-        const firstTurn = sections[0][0]
-        const opening = firstTurn?.units[0]
-        if (firstTurn && (opening?.kind !== 'connective' || !opening.text.startsWith('Welcome to Citadex'))) {
-          firstTurn.units.unshift({ kind: 'connective', text: 'Welcome to Citadex.', claimIds: [] })
+        const minimum = input.minutes * 150 * 1.3
+        for (let extra = 0; extra < 2 && spokenWords(sections.flat()) < minimum; extra++) {
+          sections.push(await writeSection(sections.length, Math.min(350, target - spokenWords(sections.flat()))))
         }
         return { json: { turns: sections.flat().map(turn => ({
           slot: turn.slot, voiceName: input.lineUp.hosts.find(host => host.slot === turn.slot)!.voiceName,
@@ -311,9 +312,21 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           throw new Error('Every line was cut by the checks. Try more Sources or a shorter length.')
         }
         const units = new Map(grounded.units.map(unit => [unit.id, unit]))
-        return { json: { turns: turns.map(turn => ({ ...turn,
-          units: turn.units.flatMap(unit => units.has(unit.id) ? [units.get(unit.id)!] : []),
-        })).filter(turn => turn.units.length), report: grounded.report } }
+        const checkedTurns: typeof turns = []
+        for (const turn of turns) {
+          const kept = turn.units.flatMap(unit => units.has(unit.id) ? [units.get(unit.id)!] : [])
+          if (!kept.length) continue
+          const previous = checkedTurns.at(-1)
+          if (previous?.slot === turn.slot) previous.units.push(...kept)
+          else checkedTurns.push({ ...turn, units: kept })
+        }
+        const host = input.lineUp.hosts.find(host => host.slot === 1)!
+        if (checkedTurns[0].slot !== 1) checkedTurns.unshift({ slot: 1, voiceName: host.voiceName, units: [] })
+        const welcome = { id: randomUUID(), kind: 'connective' as const, text: 'Welcome to Citadex.', citations: [], fixed: true }
+        const signOff = { id: randomUUID(), kind: 'connective' as const, text: 'Thanks for listening.', citations: [], fixed: true }
+        checkedTurns[0].units.unshift(welcome)
+        checkedTurns.at(-1)!.units.push(signOff)
+        return { json: { turns: checkedTurns, report: grounded.report } }
       },
     }],
   }
