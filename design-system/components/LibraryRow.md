@@ -5,6 +5,7 @@ One Library Source in the Library view: what it is, who wrote it, how it's label
 - Provide `title`, `icon` (as SourceRow: `doc`, `slides`, `spreadsheet`), `authors` (already shortened by the caller: "Ng, Patel et al."), `year`, `tags: string[]`, `notebookCount`, `added` (a date), `checked` and `onCheckedChange`, `actions` (a ⋯ Menu: Open, Rename, Bibliographic details, Tags, Copy to Notebook…, Delete from Library) and `onOpen`.
 - Optional `yourNote` marks a Source made from a Note: the `note` Icon right after the title, with the Tooltip and accessible label "Your note".
 - Optional `badge`: "Possible duplicate" (`warning`) or "Enriching" (`neutral`). There is at most one, and it starts the meta line.
+- Optional `onCompareDuplicate`: when `badge="Possible duplicate"`, wrap the Badge in a button labelled "Compare possible duplicate". Enter, Space or a click invokes this callback without opening or ticking the Source. The button uses the existing `rounded-pill` and `focus-visible:focus-ring` token classes; it follows the title in the Tab order.
 - **Line 1:** the title (truncates), then the Your-note mark.
 - **Line 2 (meta):** the Badge, then the parts that are known, joined with " · ": authors, year, "Used in 3 Notebooks" ("In no Notebook" when 0, "Used in 1 Notebook"), and "Added Mar 18, 2026".
 - **Tags:** as Tag components in the row's end slot, before the ⋯. At most two show, then "+3" as a Tag. Rows narrower than 480px hide the tags, as the Tag spec says.

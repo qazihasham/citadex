@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import { Home } from './Home'
-import type { BibliographicDetails, LibrarySource, SourceStateChange } from '../../shared/citadex'
+import type { BibliographicDetails, DuplicatePair, LibrarySource, SourceStateChange } from '../../shared/citadex'
 
 const source: LibrarySource = {
   id: 'source-1', sha256: 'hash', originalFilename: 'research.docx', storedPath: 'library/research.docx',
@@ -45,6 +45,95 @@ afterEach(() => {
 function showHome() {
   return render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 }
+
+const duplicatePair: DuplicatePair = {
+  newer: { id: source.id, title: source.title, added: source.created, notebooks: ['Research'], details: {
+    fields: { type: 'article', authors: [{ given: 'Ada', family: 'Ng' }], year: '2026', venue: 'Methods journal', volume: '', issue: '', pages: '1–12', doi: '10.1234/methods', url: '', citationKey: 'ng2026' }, origins: {}, aiPages: {},
+  } },
+  older: { id: 'older', title: 'Research methods preprint', added: '2025-03-18T12:00:00.000Z', notebooks: ['Research', 'Fieldwork'], details: {
+    fields: { type: 'preprint', authors: [{ given: 'Ada', family: 'Ng' }], year: '2025', venue: '', volume: '', issue: '', pages: '', doi: '10.1234/methods', url: '', citationKey: 'ng2025' }, origins: {}, aiPages: {},
+  } },
+}
+
+test('Library Possible duplicate Badge opens the comparison with the keyboard and Keep both clears it', async () => {
+  const user = userEvent.setup()
+  let possibleDuplicate = true
+  vi.mocked(window.citadex.library.listLibrary).mockImplementation(async () => [{ ...source, possibleDuplicate }])
+  Object.assign(window.citadex, { duplicates: {
+    forSource: vi.fn(async () => duplicatePair),
+    keepBoth: vi.fn(async () => { possibleDuplicate = false }), replace: vi.fn(),
+  } })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const row = within(await screen.findByRole('row'))
+  const badge = row.getByRole('button', { name: 'Compare possible duplicate' })
+  expect(badge.textContent).toBe('Possible duplicate')
+  expect(badge.closest('p')).not.toBeNull()
+  badge.focus()
+  await user.keyboard('{Enter}')
+  const dialog = within(await screen.findByRole('dialog', { name: 'Possible duplicate' }))
+  expect(window.citadex.duplicates.forSource).toHaveBeenCalledWith(source.id)
+  expect(dialog.getByText(duplicatePair.older.title)).toBeDefined()
+  expect(dialog.getByText(source.title)).toBeDefined()
+  expect(dialog.getByText('Methods journal')).toBeDefined()
+  await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Cancel' })))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(badge))
+  await user.keyboard(' ')
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep both' }))
+  expect(window.citadex.duplicates.keepBoth).toHaveBeenCalledExactlyOnceWith(source.id, 'older')
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Compare possible duplicate' })).toBeNull()
+  })
+  expect(screen.getByRole('button', { name: source.title })).toBeDefined()
+  expect(window.citadex.library.viewerSource).not.toHaveBeenCalled()
+})
+
+test('Library Replace re-lists Sources and its Toast Undo restores the older Source from Trash', async () => {
+  const user = userEvent.setup()
+  const older = { ...source, id: 'older', title: duplicatePair.older.title, created: duplicatePair.older.added }
+  let items = [{ ...source, possibleDuplicate: true }, older]
+  vi.mocked(window.citadex.library.listLibrary).mockImplementation(async () => items)
+  Object.assign(window.citadex, { duplicates: {
+    forSource: vi.fn(async () => duplicatePair), keepBoth: vi.fn(),
+    replace: vi.fn(async () => { items = [{ ...source, notebookCount: 3 }] }),
+  } })
+  Object.assign(window.citadex.workspace, { restoreTrashItem: vi.fn(async () => { items = [source, older]; return null }) })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await user.click(await screen.findByRole('button', { name: 'Compare possible duplicate' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace' }))
+  expect(window.citadex.duplicates.replace).toHaveBeenCalledExactlyOnceWith(source.id, older.id)
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: older.title })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Compare possible duplicate' })).toBeNull()
+  })
+  expect(screen.getByText(/Used in 3 Notebooks/)).toBeDefined()
+  expect(await screen.findByText('Replaced. The older copy is in Trash.')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(window.citadex.workspace.restoreTrashItem).toHaveBeenCalledExactlyOnceWith(older.id)
+  expect(await screen.findByRole('button', { name: older.title })).toBeDefined()
+})
+
+test('Library comparison menu opens with the keyboard and Cancel restores focus to the menu trigger', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([{ ...source, possibleDuplicate: true }])
+  Object.assign(window.citadex, { duplicates: { forSource: vi.fn(async () => duplicatePair) } })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const trigger = await screen.findByRole('button', { name: `Options for ${source.title}` })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  const action = screen.getByRole('menuitem', { name: 'Compare possible duplicate…' })
+  action.focus()
+  await user.keyboard('{Enter}')
+  const cancel = within(await screen.findByRole('dialog', { name: 'Possible duplicate' })).getByRole('button', { name: 'Cancel' })
+  await waitFor(() => expect(document.activeElement).toBe(cancel))
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+})
 
 test('Library Copy to Notebook searches, disables existing membership and copies the keyboard selection with a Toast', async () => {
   const user = userEvent.setup()

@@ -22,9 +22,10 @@ export type LibraryRowProps = {
   onActionsCloseAutoFocus?: (event: Event) => void
   yourNote?: boolean
   badge?: 'Possible duplicate' | 'Enriching'
+  onCompareDuplicate?: () => void
 }
 
-export function LibraryRow({ title, icon, authors, year, tags, notebookCount, added, onOpen, checked = false, onCheckedChange, actions, actionsTriggerRef, onActionsCloseAutoFocus, yourNote = false, badge }: LibraryRowProps) {
+export function LibraryRow({ title, icon, authors, year, tags, notebookCount, added, onOpen, checked = false, onCheckedChange, actions, actionsTriggerRef, onActionsCloseAutoFocus, yourNote = false, badge, onCompareDuplicate }: LibraryRowProps) {
   const usage = notebookCount === 0 ? 'In no Notebook' : `Used in ${notebookCount} ${notebookCount === 1 ? 'Notebook' : 'Notebooks'}`
   const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(added)
   const meta = [authors, year, usage, `Added ${date}`].filter(part => part != null && part !== '').join(' · ')
@@ -36,7 +37,9 @@ export function LibraryRow({ title, icon, authors, year, tags, notebookCount, ad
         <button type="button" className="block min-w-0 max-w-full truncate rounded-sm text-left text-label text-ink focus-visible:focus-ring" title={title}>{title}</button>
         {yourNote && <Tooltip label="Your note"><span className="shrink-0"><Icon name="note" size={16} label="Your note" className="text-ink-muted" /></span></Tooltip>}
       </div>
-      <p className="m-0 truncate text-meta text-ink-muted">{badge && <><Badge tone={badge === 'Possible duplicate' ? 'warning' : 'neutral'}>{badge}</Badge>{' · '}</>}{meta}</p>
+      <p className="m-0 truncate text-meta text-ink-muted">{badge && <>{badge === 'Possible duplicate' && onCompareDuplicate
+        ? <button type="button" aria-label="Compare possible duplicate" className="rounded-pill focus-visible:focus-ring" onClick={event => { event.stopPropagation(); onCompareDuplicate() }}><Badge tone="warning">{badge}</Badge></button>
+        : <Badge tone={badge === 'Possible duplicate' ? 'warning' : 'neutral'}>{badge}</Badge>}{' · '}</>}{meta}</p>
     </div>
     <div role="gridcell" className="flex min-w-0 items-center gap-2">
       <div className="flex min-w-0 max-w-(--popover-w) items-center gap-2 library-narrow:hidden">

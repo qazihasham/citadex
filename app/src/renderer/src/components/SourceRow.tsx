@@ -23,12 +23,14 @@ type SourceRowProps = {
   notebookOnly?: boolean
   path?: string
   changedOnDisk?: boolean
+  possibleDuplicate?: boolean
+  onCompareDuplicate?: () => void
   missingOnDisk?: boolean
   onOpen?: () => void
   actions?: ReactNode
 }
 
-export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, possibleDuplicate = false, onCompareDuplicate, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
@@ -37,7 +39,11 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
   const missing = notebookOnly && missingOnDisk
   const meta = missing ? 'File not found' : status === 'failed' ? error ?? 'The Source could not be read.' : status === 'queued' ? 'Queued' : status === 'reading' ? (progress ? `Reading · ${progress.current} of ${progress.total} ${pages}` : 'Reading') : status === 'indexing' ? 'Indexing' : disabledReason ?? (status === 'ready' && enriching ? `Enriching · ${enriching.step} ${enriching.done} of ${enriching.total}` : undefined)
   const isEnriching = status === 'ready' && Boolean(enriching) && !missing
-  const badge = missing ? null : failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : null
+  const badge = missing ? null : failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : !notebookOnly && possibleDuplicate
+    ? onCompareDuplicate
+      ? <button type="button" aria-label="Compare possible duplicate" className="rounded-pill focus-visible:focus-ring" onClick={onCompareDuplicate}><Badge tone="warning">Possible duplicate</Badge></button>
+      : <Badge tone="warning">Possible duplicate</Badge>
+    : null
   const notebookOnlyLabel = `Notebook-only · read from ${path ?? ''}, not in your Library`
   const fileIcon: IconName = status === 'reading' || status === 'indexing' ? 'loader' : icon
   return <div role="group" aria-label={name} aria-busy={busy ? 'true' : undefined} className={`source-row-grid grid min-h-11 items-center gap-3 rounded-md px-3 py-2 ${meta || badge ? 'min-h-14' : ''} fine-hover:bg-hover`}>

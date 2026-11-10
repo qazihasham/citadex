@@ -11,9 +11,10 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
 - `disabledReason`: when the tickbox can't be used, why ("Available when indexing finishes"). The tickbox stays visible, disabled, and the reason shows in a Tooltip and as the row's meta line.
 - `notebookOnly` (with `path`): marks a Notebook-only Source with the `notebook-only` Icon right after its name. Its Tooltip reads "Notebook-only · read from {path}, not in your Library", and the same words are its accessible label, so the mark never relies on the icon alone.
 - `changedOnDisk`: a warning Badge "Changed on disk" when a Notebook-only Source's file no longer matches what was indexed.
+- `possibleDuplicate`: a warning Badge "Possible duplicate" on the meta line of a Library Source. With `onCompareDuplicate`, wrap the Badge in a button labelled "Compare possible duplicate"; activating it opens DuplicateCompare without opening or ticking the Source. Use the existing `rounded-pill` and `focus-visible:focus-ring` token classes on the button.
 - `actions` (optional): a ⋯ Menu for the row (in the Notebook: Rename, Remove from Notebook). Its trigger is the `more` IconButton, labelled "Options for {name}".
 - `missingOnDisk`: a Notebook-only Source whose file isn't at its path. No Badge; the meta line reads "File not found", and the ⋯ Menu offers "Locate file…".
-- At most one Badge per row: `failed` shows "Failed", otherwise "Changed on disk". The Badge starts the meta line under the name (never in the end slot), so the name keeps the row's width. The Notebook-only mark is an icon, not a Badge, so it shows alongside either.
+- At most one Badge per row: `failed` shows "Failed", otherwise "Changed on disk" for a changed Notebook-only Source, otherwise "Possible duplicate" when set on a Library Source. Missing files keep their "File not found" meta without a Badge. The Badge starts the meta line under the name (never in the end slot), so the name keeps the row's width. The Notebook-only mark is an icon, not a Badge, so it shows alongside either.
 
 ## Reference
 
@@ -29,5 +30,5 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
   - Disabled tickbox: `surface-3` box, no press; the whole row stays readable.
   - Focus: the tickbox's (and Retry's) solid 2px `accent` ring.
 - **Motion:** status changes swap instantly (no animation on frequent state changes); the tickbox keeps its 220ms check draw. Spinner obeys reduced motion.
-- **Keyboard and ARIA:** Tab reaches the ⋯ Menu, then Retry, then the tickbox. Space toggles. The row is `aria-busy="true"` while `queued`, `reading` or `indexing`. Badges are plain text, not controls.
+- **Keyboard and ARIA:** Tab reaches the Possible duplicate button when present, then the ⋯ Menu, then Retry, then the tickbox. Enter or Space on the Possible duplicate button calls `onCompareDuplicate`; Space on the tickbox toggles it. The row is `aria-busy="true"` while `queued`, `reading` or `indexing`. Other Badges are plain text.
 - **Enriching:** the meta text uses the row's usual meta style (`caption`, `ink-subtle`) and is the Tooltip trigger (`tabIndex=0`). The Spinner (size 16, label "Enriching") goes in the end slot after the Menu and before the tickbox. A `failed` status wins over `enriching`.

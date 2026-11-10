@@ -66,6 +66,7 @@ function GalleryContent() {
   const [search, setSearch] = useState('')
   const [addedFiles, setAddedFiles] = useState<File[]>([])
   const [librarySelection, setLibrarySelection] = useState(['Library learning study'])
+  const [rowComparison, setRowComparison] = useState(false)
   const [showReadingTag, setShowReadingTag] = useState(true)
   const [tagFilter, setTagFilter] = useState('All')
   const [sourceTags, setSourceTags] = useState(['AI', 'HCI', 'Reading list'])
@@ -77,6 +78,7 @@ function GalleryContent() {
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
     <BibliographicGallery />
+    <DuplicateCompare open={rowComparison} older={galleryOlder} newer={galleryNewer} onClose={() => setRowComparison(false)} onKeepBoth={() => { setRowComparison(false); showToast({ message: 'Kept both Sources' }) }} onReplace={() => { setRowComparison(false); showToast({ message: 'Replaced. The older copy is in Trash.' }) }} />
     <NoteGallery />
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-library-row">
       <h2 id="gallery-library-row" className="m-0 text-panel-title font-semibold">LibraryRow</h2>
@@ -87,7 +89,7 @@ function GalleryContent() {
           { title: 'Learning study preprint', icon: 'doc' as const, authors: 'Ng, Patel et al.', year: 2023, tags: [], notebookCount: 1, badge: 'Possible duplicate' as const },
           { title: 'Learning study results', icon: 'spreadsheet' as const, tags: ['Research'], notebookCount: 2, badge: 'Enriching' as const },
           { title: 'Your research reflections', icon: 'doc' as const, tags: ['Reading list'], notebookCount: 0, yourNote: true },
-        ].map(example => <LibraryRow key={example.title} {...example} added={new Date(2026, 2, 18)} checked={librarySelection.includes(example.title)} onCheckedChange={example.yourNote ? undefined : checked => setLibrarySelection(previous => checked ? [...previous, example.title] : previous.filter(title => title !== example.title))} onOpen={() => showToast({ message: `Opened ${example.title}` })} actions={[
+        ].map(example => <LibraryRow key={example.title} {...example} added={new Date(2026, 2, 18)} onCompareDuplicate={() => setRowComparison(true)} checked={librarySelection.includes(example.title)} onCheckedChange={example.yourNote ? undefined : checked => setLibrarySelection(previous => checked ? [...previous, example.title] : previous.filter(title => title !== example.title))} onOpen={() => showToast({ message: `Opened ${example.title}` })} actions={[
           { label: 'Open', onSelect: () => showToast({ message: `Opened ${example.title}` }) },
           { label: 'Rename', onSelect: () => showToast({ message: 'Rename selected' }) },
           { label: 'Bibliographic details', onSelect: () => showToast({ message: 'Bibliographic details selected' }) },
@@ -134,6 +136,7 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-progress"><h2 className="m-0 text-panel-title font-semibold" id="gallery-progress">Progress</h2><Progress value={42} max={100} label="Source indexing" /><Progress label="Preparing sources" showValue={false} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-row"><h2 className="m-0 text-panel-title font-semibold" id="gallery-source-row">SourceRow</h2><div className="flex w-full max-w-panel flex-col">
       <SourceRow name="Cognitive science.pdf" icon="doc" />
+      <SourceRow name="Learning study published.pdf" icon="doc" possibleDuplicate onCompareDuplicate={() => setRowComparison(true)} />
       <SourceRow name="Enriching source.pdf" icon="doc" enriching={{ step: 'figures', done: 3, total: 12 }} />
       <SourceRow name="Queued chapter.pdf" icon="doc" status="queued" />
       <SourceRow name="Presentation.pptx" icon="slides" status="reading" progress={{ current: 4, total: 18 }} />

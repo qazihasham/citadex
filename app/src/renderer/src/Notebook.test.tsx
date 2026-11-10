@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
-import type { BibliographicDetails, Chat, Note, Notebook, NotebookSource, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
+import type { BibliographicDetails, Chat, DuplicatePair, Note, Notebook, NotebookSource, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
@@ -25,6 +25,122 @@ vi.mock('./components/NoteEditor', () => ({
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
 
 const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
+
+function possibleDuplicatePair(): DuplicatePair {
+  const details: BibliographicDetails = { fields: { type: 'article', authors: [{ given: 'Ada', family: 'Ng' }], year: '2026', venue: 'Methods journal', volume: '', issue: '', pages: '', doi: '10.1234/methods', url: '', citationKey: 'ng2026' }, origins: {}, aiPages: {} }
+  return {
+    newer: { id: 'source-1', title: 'Methods', added: notebook.created, notebooks: ['Research'], details },
+    older: { id: 'older', title: 'Methods preprint', added: '2025-03-18T12:00:00.000Z', notebooks: ['Research', 'Fieldwork'], details },
+  }
+}
+
+test('Notebook Source Possible duplicate Badge opens the comparison and Keep both clears the Badge', async () => {
+  const user = userEvent.setup()
+  const newer: NotebookSource = { ...source(), possibleDuplicate: true }
+  notebookSources = [newer]
+  Object.assign(window.citadex, { duplicates: {
+    forSource: vi.fn(async () => possibleDuplicatePair()),
+    keepBoth: vi.fn(async () => { notebookSources = [{ ...newer, possibleDuplicate: false }] }), replace: vi.fn(),
+  } })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = within(await screen.findByRole('group', { name: 'Methods' }))
+  const badge = row.getByRole('button', { name: 'Compare possible duplicate' })
+  expect(badge.textContent).toBe('Possible duplicate')
+  expect(badge.closest('p')).not.toBeNull()
+  badge.focus()
+  await user.keyboard('{Enter}')
+  let dialog = within(await screen.findByRole('dialog', { name: 'Possible duplicate' }))
+  expect(window.citadex.duplicates.forSource).toHaveBeenCalledWith(newer.id)
+  expect(dialog.getByText('Methods preprint')).toBeDefined()
+  expect(dialog.getByText('The new Source takes over 2 Notebooks. The older one goes to Trash.')).toBeDefined()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(badge))
+  await user.keyboard(' ')
+  dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: 'Keep both' }))
+  expect(window.citadex.duplicates.keepBoth).toHaveBeenCalledExactlyOnceWith(newer.id, 'older')
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Compare possible duplicate' })).toBeNull()
+  })
+  expect(row.getByRole('checkbox', { name: 'Include Methods' }).hasAttribute('disabled')).toBe(false)
+  expect(viewerSource).not.toHaveBeenCalled()
+})
+
+test('Notebook Replace refreshes Sources and selection, closes the older viewer, and Undo restores it from Trash', async () => {
+  const user = userEvent.setup()
+  const newer: NotebookSource = { ...source(), possibleDuplicate: true }
+  const older = source({ id: 'older', title: 'Methods preprint' })
+  notebookSources = [newer, older]
+  selectedSources = ['older']
+  Object.assign(window.citadex, { duplicates: {
+    forSource: vi.fn(async () => possibleDuplicatePair()), keepBoth: vi.fn(),
+    replace: vi.fn(async () => { notebookSources = [{ ...newer, possibleDuplicate: false }]; selectedSources = [newer.id] }),
+  } })
+  vi.mocked(window.citadex.workspace.restoreTrashItem).mockImplementation(async () => {
+    notebookSources = [newer, older]; selectedSources = [newer.id, older.id]; return null
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: older.title }))
+  expect(await screen.findByRole('region', { name: 'Source viewer' })).toBeDefined()
+  const trigger = screen.getByRole('button', { name: 'Options for Methods' })
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Compare possible duplicate…' }))
+  await screen.findByRole('dialog', { name: 'Possible duplicate' })
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Compare possible duplicate…' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace' }))
+  expect(window.citadex.duplicates.replace).toHaveBeenCalledExactlyOnceWith(newer.id, older.id)
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('group', { name: older.title })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Source viewer' })).toBeNull()
+  })
+  expect(screen.getByRole('checkbox', { name: 'Include Methods', checked: true })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Compare possible duplicate' })).toBeNull()
+  expect(await screen.findByText('Replaced. The older copy is in Trash.')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(window.citadex.workspace.restoreTrashItem).toHaveBeenCalledExactlyOnceWith(older.id)
+  expect(await screen.findByRole('checkbox', { name: 'Include Methods preprint', checked: true })).toBeDefined()
+})
+
+test('Notebook shows a Possible duplicate discovered when an imported Source becomes ready', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ state: 'reading' })]
+  Object.assign(window.citadex, { duplicates: { forSource: vi.fn(async () => possibleDuplicatePair()) } })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('group', { name: 'Methods' })
+  expect(screen.queryByRole('button', { name: 'Compare possible duplicate' })).toBeNull()
+  const ready: NotebookSource = { ...source(), possibleDuplicate: true }
+  notebookSources = [ready]
+  act(() => stateListener?.({ ...source(), notebookIds: [notebook.id] }))
+  await user.click(await screen.findByRole('button', { name: 'Compare possible duplicate' }))
+  expect(await screen.findByRole('dialog', { name: 'Possible duplicate' })).toBeDefined()
+})
+
+test('Notebook refreshes Possible duplicate Badges after saving a matching DOI in Bibliographic details', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  const details = possibleDuplicatePair().newer.details
+  Object.assign(window.citadex.library, {
+    details: vi.fn(async () => ({ ...details, fields: { ...details.fields, doi: '' } })),
+    setDetails: vi.fn(async () => {
+      const newer: NotebookSource = { ...source(), possibleDuplicate: true }
+      notebookSources = [newer]
+      return details
+    }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  await user.type(dialog.getByRole('textbox', { name: 'DOI' }), '10.1234/methods')
+  await user.click(dialog.getByRole('button', { name: 'Save details' }))
+  expect(window.citadex.library.setDetails).toHaveBeenCalledExactlyOnceWith('source-1', { doi: '10.1234/methods' })
+  expect(await screen.findByRole('button', { name: 'Compare possible duplicate' })).toBeDefined()
+})
 
 test('edits Notebook tags from the page header with keyboard focus returning to its menu', async () => {
   const user = userEvent.setup()
@@ -65,7 +181,7 @@ test('Notebook menu exports BibTeX and confirms the exported file', async () => 
 const chat = (id: string, title: string): Chat => ({ id, notebookId: notebook.id, title, created: '2026-03-18T12:00:00.000Z', lastActivity: '2026-03-18T12:00:00.000Z' })
 let stackMedia: EventTarget & { matches: boolean; media: string }
 let expandedMedia: EventTarget & { matches: boolean; media: string }
-let notebookSources: Source[]
+let notebookSources: (Source & { possibleDuplicate?: boolean })[]
 let selectedSources: string[]
 let studioSourceSelection: string[]
 let stateListener: ((source: SourceStateChange) => void) | undefined

@@ -5,6 +5,7 @@ import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useLibraryBulkTags } from './useLibraryBulkTags'
+import { useDuplicateCompare } from './useDuplicateCompare'
 import { SelectionBar } from './components'
 import type { LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
 import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider, useToast } from './components'
@@ -67,6 +68,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   })
   const sourceTags = useSourceTagPicker(setLibraryError, () => setLibraryRevision(value => value + 1))
   const bibliographic = useBibliographicDetails(setLibraryError, () => setLibraryRevision(value => value + 1))
+  const duplicateCompare = useDuplicateCompare(setLibraryError, () => setLibraryRevision(value => value + 1))
   const libraryDeletion = useLibraryDeletion(setLibraryError, id => {
     setLibrarySources(items => items.filter(item => item.id !== id))
     setLibraryRevision(value => value + 1)
@@ -370,9 +372,10 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
           ? <EmptyState title="No Sources match." action={<Button onClick={clearLibraryFilters}>Clear search</Button>}>{null}</EmptyState>
           : <EmptyState icon="book" title="Your Library is empty" action={null}>Sources you add to a Notebook appear here.</EmptyState>)}
         {librarySources.length > 0 && <div ref={libraryGrid} role="grid" aria-label="Library Sources" tabIndex={-1} className="focus-visible:focus-ring">
-          {librarySources.map(item => <LibraryRow key={item.id} checked={checkedSources.includes(item.id)} onCheckedChange={(checked, shiftKey) => checkSource(item.id, checked, shiftKey)} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event) }} actions={[
+          {librarySources.map(item => <LibraryRow key={item.id} checked={checkedSources.includes(item.id)} onCheckedChange={(checked, shiftKey) => checkSource(item.id, checked, shiftKey)} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} badge={item.possibleDuplicate ? 'Possible duplicate' : undefined} onCompareDuplicate={() => void duplicateCompare.open(item.id)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} actions={[
             { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
             { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
+            ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
             { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
             { label: 'Copy to Notebook…', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
@@ -421,6 +424,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     <TagPicker {...bulkTags.picker} />
     <TagPicker {...notebookTags.picker} />
     {libraryDeletion.dialog}
+    {duplicateCompare.dialog}
     {notebookTransfer.dialog}
     {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
       <Button variant="ghost" disabled={bibliographic.saving} onClick={bibliographic.close}>Cancel</Button>

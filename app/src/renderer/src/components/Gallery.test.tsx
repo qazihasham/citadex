@@ -7,6 +7,18 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('LibraryRow and SourceRow gallery Badges open the Possible duplicate comparison', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  for (const component of ['LibraryRow', 'SourceRow']) {
+    const example = within(screen.getByRole('region', { name: component }))
+    await user.click(example.getByRole('button', { name: 'Compare possible duplicate' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Possible duplicate' }))
+    expect(dialog.getByRole('table', { name: 'Comparison of the two Sources' })).toBeDefined()
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  }
+})
+
 test('the finished Chat answer demonstrates its Save to note action', async () => {
   const user = userEvent.setup()
   render(<Gallery />)

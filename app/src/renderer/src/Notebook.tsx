@@ -8,6 +8,7 @@ import { useNotebookTagPicker } from './useNotebookTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
+import { useDuplicateCompare } from './useDuplicateCompare'
 import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
@@ -60,10 +61,13 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [error, setError] = useState<string>()
   const sourceTags = useSourceTagPicker(setError)
   const notebookTags = useNotebookTagPicker(setError, (_id, tags) => setNotebook(item => ({ ...item, tags })))
-  const bibliographic = useBibliographicDetails(setError)
+  const bibliographic = useBibliographicDetails(setError, async () => {
+    try { setSources(await window.citadex.library.listNotebookSources(notebook.id)) }
+    catch { setError('Could not refresh Sources. Reopen this Notebook to try again.') }
+  })
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [sources, setSources] = useState<Source[]>([])
+  const [sources, setSources] = useState<(Source & { possibleDuplicate?: boolean })[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [jobsError, setJobsError] = useState(false)
   const [deepDiveOpen, setDeepDiveOpen] = useState(false)
@@ -87,6 +91,11 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [savingOrphan, setSavingOrphan] = useState(false)
   const [orphanError, setOrphanError] = useState<string>()
   const { showToast } = useToast()
+  const duplicateCompare = useDuplicateCompare(setError, async replacedSourceId => {
+    if (replacedSourceId) setOpenedSource(current => current?.sourceId === replacedSourceId ? undefined : current)
+    try { setSources(await window.citadex.library.listNotebookSources(notebook.id)) }
+    catch { setError('Could not refresh Sources. Reopen this Notebook to try again.') }
+  })
   const notebookTransfer = useNotebookTransfer(setError, async (action, sourceId) => {
     if (action === 'move') {
       setSelectedSources(items => items.filter(id => id !== sourceId))
@@ -261,6 +270,11 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       setSources(items => items.some(item => item.id === updated.id)
         ? items.map(item => item.id === updated.id ? updated : item)
         : [...items, updated])
+      if (updated.state === 'ready') {
+        void window.citadex.library.listNotebookSources(notebook.id).then(listed => {
+          if (active) setSources(items => items.map(item => ({ ...item, possibleDuplicate: listed.find(row => row.id === item.id)?.possibleDuplicate })))
+        }).catch(() => { if (active) setError('Could not refresh Possible duplicates. Reopen this Notebook to try again.') })
+      }
     })
     void window.citadex.library.listNotebookSources(notebook.id).then(items => {
       if (active) setSources(current => [...new Map([...items, ...current].map(item => [item.id, item])).values()])
@@ -567,8 +581,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   )
   const sourcesPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event) }} items={[
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
+            ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
             { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
             { label: 'Copy to Notebook…', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
@@ -642,6 +657,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     <TagPicker {...sourceTags.picker} />
     <TagPicker {...notebookTags.picker} />
     {libraryDeletion.dialog}
+    {duplicateCompare.dialog}
     {notebookTransfer.dialog}
     {orphanedSource && <Dialog open title="This Source isn't in any Notebook now" onClose={savingOrphan ? undefined : () => setOrphanedSource(undefined)} footer={<>
       <Button variant="ghost" disabled={savingOrphan} onClick={() => void resolveOrphan(true)}>Move to Trash</Button>
