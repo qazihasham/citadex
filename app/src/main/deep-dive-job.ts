@@ -51,28 +51,49 @@ function spokenWords(turns: DraftTurn[]): number {
 
 function parseTurns(value: unknown, hosts: DeepDiveJobInput['lineUp']['hosts']): DraftTurn[] {
   if (!value || typeof value !== 'object' || !('turns' in value) || !Array.isArray(value.turns)) {
-    throw new Error('Deep Dive script returned invalid turns')
+    throw new Error('Deep Dive script returned invalid turns: turns must be an array')
   }
-  for (const turn of value.turns) {
-    if (!turn || !Number.isInteger(turn.slot) || !hosts.some(host => host.slot === turn.slot) || !Array.isArray(turn.units)) {
-      throw new Error('Deep Dive script returned invalid turns')
+  if (value.turns.length === 0) throw new Error('Deep Dive script returned invalid turns: turns must contain at least one turn')
+  for (const [turnIndex, turn] of value.turns.entries()) {
+    if (!turn || typeof turn !== 'object') {
+      throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} must be an object`)
     }
-    for (const unit of turn.units) {
-      if (!unit || !['factual', 'connective'].includes(unit.kind) || typeof unit.text !== 'string' || !Array.isArray(unit.claimIds)
-        || unit.claimIds.some((id: unknown) => typeof id !== 'string')) {
-        throw new Error('Deep Dive script returned invalid turns')
+    if (!Number.isInteger(turn.slot)) {
+      throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} slot must be an integer`)
+    }
+    if (!hosts.some(host => host.slot === turn.slot)) {
+      throw new Error(`Deep Dive script returned invalid turns: slot ${String(turn.slot)} is not in the Line-up`)
+    }
+    if (!Array.isArray(turn.units)) {
+      throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} Units must be an array`)
+    }
+    if (turn.units.length === 0) {
+      throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} must contain at least one Unit`)
+    }
+    for (const [unitIndex, unit] of turn.units.entries()) {
+      if (!unit || typeof unit !== 'object') {
+        throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} Unit ${unitIndex + 1} must be an object`)
+      }
+      if (!['factual', 'connective'].includes(unit.kind)) {
+        throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} Unit ${unitIndex + 1} has an invalid kind`)
+      }
+      if (typeof unit.text !== 'string') {
+        throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} Unit ${unitIndex + 1} text must be a string`)
+      }
+      if (!Array.isArray(unit.claimIds) || unit.claimIds.some((id: unknown) => typeof id !== 'string')) {
+        throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} Unit ${unitIndex + 1} claim ids must be strings`)
       }
     }
   }
   return value.turns as DraftTurn[]
 }
 
-const scriptSchema = {
-  type: 'object', additionalProperties: false, required: ['turns'], properties: {
-    turns: { type: 'array', items: {
+function scriptSchema(hosts: DeepDiveJobInput['lineUp']['hosts']) {
+  return { type: 'object', additionalProperties: false, required: ['turns'], properties: {
+    turns: { type: 'array', minItems: 1, items: {
       type: 'object', additionalProperties: false, required: ['slot', 'units'], properties: {
-        slot: { type: 'integer' },
-        units: { type: 'array', items: {
+        slot: { type: 'integer', enum: hosts.map(host => host.slot) },
+        units: { type: 'array', minItems: 1, maxItems: 3, items: {
           type: 'object', additionalProperties: false, required: ['kind', 'text', 'claimIds'], properties: {
             kind: { type: 'string', enum: ['factual', 'connective'] }, text: { type: 'string' },
             claimIds: { type: 'array', items: { type: 'string' } },
@@ -80,7 +101,7 @@ const scriptSchema = {
         } },
       },
     } },
-  },
+  } }
 }
 
 const ledgerSchema = {
@@ -132,7 +153,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         for (const [batchIndex, { sourceId, sourceTitle, passages }] of batches.entries()) {
           ctx.signal.throwIfAborted()
           const request: LlamaChatRequest = {
-            messages: [{ role: 'user', content: `List the most important specific findings, methods and numbers as short self-contained claims, using only these passages. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}` }],
+            messages: [{ role: 'user', content: `List the most important specific findings, methods, data and results only as short self-contained claims, using only these passages; never publication dates, authors, affiliations, correspondence, funding, licences or journal details. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}` }],
             temperature: 0, max_tokens: 2048,
             response_format: { type: 'json_schema', json_schema: { name: 'claim_ledger', strict: true, schema: ledgerSchema } },
           }
@@ -180,10 +201,10 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveJobInput
         const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
-        const target = input.minutes * 150
-        const sectionCount = Math.ceil(target / 600)
+        const target = Math.round(input.minutes * 150 * 1.1)
+        const sectionCount = Math.ceil(target / 350)
         const sections: DraftTurn[][] = []
-        const writeSection = async (index: number, words: number): Promise<DraftTurn[]> => {
+        const writeSection = async (index: number, words: number, retried = false): Promise<DraftTurn[]> => {
           ctx.signal.throwIfAborted()
           const assigned = claims.slice(Math.floor(index * claims.length / sectionCount), Math.floor((index + 1) * claims.length / sectionCount))
           const request: LlamaChatRequest = {
@@ -192,25 +213,40 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
               'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
               ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
               "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",
-              index === 0 ? 'The first section opens with a short welcome: Welcome to Citadex…' : '',
+              `Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least ${Math.round(words / 45)} turns; no Host may take two turns in a row.`,
+              index === 0 ? 'The first turn must start with a connective Unit beginning "Welcome to Citadex". Keep the welcome free of factual claims.' : '',
               index === sectionCount - 1 ? 'The last section closes warmly.' : '',
               `Write section ${index + 1} of ${sectionCount}, targeting ${words} spoken words. Return turns for the Line-up as Units.`,
               `Claims:\n${JSON.stringify(assigned.map(({ id, claim }) => ({ id, claim })))}`,
               `Previous turns (continuity only, not evidence):\n${JSON.stringify(sections[index - 1]?.slice(-3) ?? [])}`,
             ].filter(Boolean).join('\n\n') }],
-            temperature: 0.7, max_tokens: 2048,
-            response_format: { type: 'json_schema', json_schema: { name: 'deep_dive_script', strict: true, schema: scriptSchema } },
+            temperature: 0.7, max_tokens: 3072,
+            response_format: { type: 'json_schema', json_schema: { name: 'deep_dive_script', strict: true, schema: scriptSchema(input.lineUp.hosts) } },
           }
-          const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
+          let turns: DraftTurn[]
+          try {
+            const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
+              ctx.signal.throwIfAborted()
+              const promptTokens = await engine.countChatTokens(request)
+              ctx.signal.throwIfAborted()
+              const availableTokens = 8192 - promptTokens
+              if (availableTokens < 2048) throw new Error('Deep Dive script section exceeds the 8192-token context')
+              request.max_tokens = Math.min(request.max_tokens!, availableTokens)
+              return engine.chat(request)
+            } })
             ctx.signal.throwIfAborted()
-            const promptTokens = await engine.countChatTokens(request)
-            ctx.signal.throwIfAborted()
-            if (promptTokens + request.max_tokens! > 8192) throw new Error('Deep Dive script section exceeds the 8192-token context')
-            return engine.chat(request)
-          } })
-          ctx.signal.throwIfAborted()
-          if (response.finishReason === 'length') throw new Error('Deep Dive script response was truncated')
-          return parseTurns(response.json, input.lineUp.hosts)
+            if (response.finishReason === 'length') throw new Error('Deep Dive script response was truncated')
+            turns = parseTurns(response.json, input.lineUp.hosts)
+          } catch (error) {
+            if (ctx.signal.aborted) throw error
+            if (!retried && (error instanceof Error && (error.message.startsWith('Deep Dive script returned invalid turns:')
+              || error.message === 'Deep Dive script response was truncated'))) return writeSection(index, words, true)
+            throw error
+          }
+          const previousSlot = sections[index - 1]?.at(-1)?.slot
+          const repeatedHost = turns.some((turn, turnIndex) => turn.slot === (turnIndex ? turns[turnIndex - 1].slot : previousSlot))
+          if (!retried && (turns.length < Math.round(words / 45) || repeatedHost)) return writeSection(index, words, true)
+          return turns
         }
         for (let index = 0; index < sectionCount; index++) {
           sections.push(await writeSection(index, Math.round(target / sectionCount)))
@@ -219,6 +255,11 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         const words = spokenWords(sections.flat())
         if (words < target * 0.85 || words > target * 1.15) {
           sections[sectionCount - 1] = await writeSection(sectionCount - 1, Math.max(1, target - spokenWords(sections.slice(0, -1).flat())))
+        }
+        const firstTurn = sections[0][0]
+        const opening = firstTurn?.units[0]
+        if (firstTurn && (opening?.kind !== 'connective' || !opening.text.startsWith('Welcome to Citadex'))) {
+          firstTurn.units.unshift({ kind: 'connective', text: 'Welcome to Citadex.', claimIds: [] })
         }
         return { json: { turns: sections.flat().map(turn => ({
           slot: turn.slot, voiceName: input.lineUp.hosts.find(host => host.slot === turn.slot)!.voiceName,
@@ -258,7 +299,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             },
           }
           return groundUnits(turns.flatMap(turn => turn.units), createGroundingLlm(withinStage, groundingEngine, 'claims'), {
-            repair: true, knownNames: input.lineUp.hosts.map(host => host.voiceName),
+            repair: true, knownNames: ['Citadex', ...input.lineUp.hosts.map(host => host.voiceName)],
             onProgress: fraction => {
               ctx.reportProgress(fraction, 'Checking the script')
               ctx.signal.throwIfAborted()

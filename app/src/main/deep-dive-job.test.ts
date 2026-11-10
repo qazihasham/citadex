@@ -50,6 +50,10 @@ function addPassage(database: AppDatabase, sourceId: string, id: string, text: s
 
 function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
   const setupResult = setup()
+  vi.mocked(setupResult.engine.chat).mockImplementation(async request => {
+    const targetWords = Number(request.messages[0].content.match(/targeting (\d+) spoken words/)?.[1])
+    return reply(conversation(targetWords))
+  })
   const input = { minutes, sourceIds: ['selected'], lineUp: { hosts: [
     { slot: 1 as const, voiceId: 'v1', voiceName: 'Ada', roleId: 'r1', roleName: 'Lead', roleInstructions: 'Explain clearly.' },
     { slot: 3 as const, voiceId: 'v3', voiceName: 'Sam', roleId: 'r3', roleName: 'Skeptic', roleInstructions: 'Ask careful questions.' },
@@ -66,8 +70,15 @@ function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
   return { ...setupResult, input, claims }
 }
 
-function section(words: number, text = 'word') {
+function section(words: number, text = 'word'): { turns: { slot: number; units: { kind: Unit['kind']; text: string; claimIds: string[] }[] }[] } {
   return { turns: [{ slot: 1, units: [{ kind: 'connective', text: Array.from({ length: words }, () => text).join(' '), claimIds: [] }] }] }
+}
+
+function conversation(words: number, text = 'word', turnCount = Math.max(10, Math.ceil(Math.round(words / 45) / 2) * 2), firstSlot = 1) {
+  return { turns: Array.from({ length: turnCount }, (_, index) => ({
+    ...section(Math.floor(words / turnCount) + (index < words % turnCount ? 1 : 0), text).turns[0],
+    slot: index % 2 === 0 ? firstSlot : firstSlot === 1 ? 3 : 1,
+  })) }
 }
 
 interface ScriptTurn { slot: number; voiceName: string; units: Unit[] }
@@ -219,22 +230,94 @@ test.each(['token counting', 'verification', 'repair', 'progress'])('aborting du
   expect(engine.chat).toHaveBeenCalledTimes(phase === 'token counting' ? 0 : phase === 'repair' ? 2 : 1)
 })
 
+test.each(['too few turns', 'repeated Host'])('retries a section with %s once and accepts a second failure', async problem => {
+  const { type, ctx, engine } = scriptSetup()
+  const invalid = conversation(275, 'initial', problem === 'too few turns' ? 5 : 10)
+  if (problem === 'repeated Host') invalid.turns[1].slot = invalid.turns[0].slot
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply(structuredClone(invalid)))
+    .mockResolvedValueOnce(reply(structuredClone(invalid)))
+    .mockResolvedValueOnce(reply(conversation(275, 'last')))
+
+  const result = await type.stages[1].run(ctx)
+
+  expect(engine.chat).toHaveBeenCalledTimes(problem === 'too few turns' ? 5 : 4)
+  expect(vi.mocked(engine.chat).mock.calls.map(([request]) => request.messages[0].content.match(/Write section \d of \d/)?.[0])).toEqual([
+    'Write section 1 of 3', 'Write section 1 of 3', 'Write section 2 of 3',
+    ...(problem === 'too few turns' ? ['Write section 2 of 3'] : []), 'Write section 3 of 3',
+  ])
+  expect(result).toMatchObject({ json: { turns: [...invalid.turns, ...conversation(275, 'last').turns, ...conversation(275).turns].map(turn => ({ slot: turn.slot })) } })
+})
+
+test.each(['too few turns', 'repeated Host', 'repeated Host across sections'])(
+  'keeps a corrected nine-turn section after retrying %s', async problem => {
+    const { type, ctx, engine } = scriptSetup()
+    const first = conversation(275, 'first')
+    const invalid = conversation(275, 'invalid', problem === 'too few turns' ? 5 : 10)
+    if (problem === 'repeated Host') invalid.turns[1].slot = invalid.turns[0].slot
+    const corrected = conversation(275, 'corrected', 9)
+    let expected
+    if (problem === 'repeated Host across sections') {
+      invalid.turns.forEach(turn => { turn.slot = turn.slot === 1 ? 3 : 1 })
+      vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(invalid)).mockResolvedValueOnce(reply(corrected))
+      expected = [...first.turns, ...corrected.turns, ...conversation(275).turns]
+    } else {
+      const last = conversation(275, 'last', 10, 3)
+      vi.mocked(engine.chat).mockResolvedValueOnce(reply(invalid)).mockResolvedValueOnce(reply(corrected)).mockResolvedValueOnce(reply(last))
+      expected = [...corrected.turns, ...last.turns, ...conversation(275).turns]
+    }
+
+    const result = await type.stages[1].run(ctx)
+
+    expect(engine.chat).toHaveBeenCalledTimes(5)
+    expect(result).toMatchObject({ json: { turns: expected.map(turn => ({ slot: turn.slot })) } })
+  },
+)
+
+test.each([
+  { name: 'missing welcome', opening: [{ kind: 'connective' as const, text: 'Let us begin.', claimIds: [] }], insert: true },
+  { name: 'factual welcome', opening: [{ kind: 'factual' as const, text: 'Welcome to Citadex.', claimIds: ['c1'] }], insert: true },
+  { name: 'welcome after a fact', opening: [
+    { kind: 'factual' as const, text: 'A finding.', claimIds: ['c1'] },
+    { kind: 'connective' as const, text: 'Welcome to Citadex.', claimIds: [] },
+  ], insert: true },
+  { name: 'valid welcome', opening: [{ kind: 'connective' as const, text: 'Welcome to Citadex, let us begin.', claimIds: [] }], insert: false },
+])('starts with a connective welcome ($name)', async ({ opening, insert }) => {
+  const { type, ctx, engine } = scriptSetup()
+  const first = conversation(275, 'first')
+  first.turns[0].units = opening.map(unit => ({ ...unit }))
+  const last = conversation(275, 'last')
+  vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(last))
+
+  const result = await type.stages[1].run(ctx)
+  const { turns } = ('json' in result ? result.json : null) as { turns: ScriptTurn[] }
+
+  expect(engine.chat).toHaveBeenCalledTimes(3)
+  expect(turns[0]).toMatchObject({ slot: 1, voiceName: 'Ada', units: [
+    ...(insert ? [{ id: expect.any(String), kind: 'connective', text: 'Welcome to Citadex.', citations: [] }] : []),
+    ...opening.map(unit => ({ kind: unit.kind, text: unit.text })),
+  ] })
+  expect(turns[0].units[0].text).toMatch(/^Welcome to Citadex/)
+  expect(turns[0].units[0].kind).toBe('connective')
+  expect(turns[0].units[0].citations).toEqual([])
+  expect(turns[10].units.map(unit => unit.text)).toEqual(last.turns[0].units.map(unit => unit.text))
+})
+
 test('script Units cite ledger claims, drop unknown ids and keep only the last three turns for continuity', async () => {
   const { type, ctx, engine } = scriptSetup()
-  const first = { turns: [
-    { slot: 3, units: [
-      { kind: 'factual', text: section(93, 'finding').turns[0].units[0].text, claimIds: ['c1', 'missing', 'c2'] },
-      { kind: 'connective', text: 'Interesting, Ada.', claimIds: [] },
-    ] },
-    section(95, 'second').turns[0], section(95, 'third').turns[0], section(90, 'fourth').turns[0],
-  ] }
-  vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(section(375, 'last')))
+  const first = conversation(275, 'finding', 10, 3)
+  first.turns[0].units[0].kind = 'factual'
+  first.turns[0].units[0].claimIds = ['c1', 'missing', 'c2']
+  first.turns[0].units.push({ kind: 'connective', text: 'Interesting, Ada.', claimIds: [] })
+  const finding = first.turns[0].units[0].text
+  vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(conversation(275, 'last', 10, 3)))
 
   const result = await type.stages[1].run(ctx)
   const { turns } = ('json' in result ? result.json : null) as { turns: { slot: number; voiceName: string; units: Unit[] }[] }
 
   expect(turns[0]).toEqual({ slot: 3, voiceName: 'Sam', units: [
-    { id: expect.any(String), kind: 'factual', text: first.turns[0].units[0].text, citations: [
+    { id: expect.any(String), kind: 'connective', text: 'Welcome to Citadex.', citations: [] },
+    { id: expect.any(String), kind: 'factual', text: finding, citations: [
       { sourceId: 'selected', passage: { page: 1, text: 'Finding 1 is supported.' }, quote: 'Finding 1' },
       { sourceId: 'selected', passage: { page: 2, text: 'Finding 2 is supported.' }, quote: 'Finding 2' },
     ] },
@@ -247,36 +330,41 @@ test('script Units cite ledger claims, drop unknown ids and keep only the last t
   const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => request.messages[0].content)
   const assigned = prompts.map(prompt => JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[])
   expect(assigned.map(claims => claims.map(claim => claim.id))).toEqual([
-    ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'], ['c8', 'c9', 'c10', 'c11', 'c12', 'c13', 'c14', 'c15'],
+    ['c1', 'c2', 'c3', 'c4', 'c5'], ['c6', 'c7', 'c8', 'c9', 'c10'], ['c11', 'c12', 'c13', 'c14', 'c15'], ['c11', 'c12', 'c13', 'c14', 'c15'],
   ])
   expect(JSON.parse(prompts[0].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual([])
-  expect(JSON.parse(prompts[1].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(first.turns.slice(1))
+  expect(JSON.parse(prompts[1].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(first.turns.slice(-3))
 })
 
 test.each([
-  [375, 263, 0, 375], [375, 487, 0, 375],
-  [375, 262, 1, 375], [375, 488, 1, 375], [1000, 100, 1, 1],
-])('checks spoken length (%i + %i words), retries the last section %i times and then accepts', async (firstWords, lastWords, retries, adjusted) => {
+  [275, 275, 273, 0, 273], [275, 275, 398, 0, 398],
+  [275, 275, 150, 1, 275], [275, 275, 399, 1, 275],
+])('checks spoken length (%i + %i + %i words), retries the last section %i times and then accepts', async (firstWords, secondWords, lastWords, retries, adjusted) => {
   const { type, ctx, engine } = scriptSetup()
-  const first = section(firstWords, 'first')
+  const first = conversation(firstWords, 'first')
+  const firstText = first.turns[0].units[0].text
+  const second = conversation(secondWords, 'second')
+  const last = conversation(lastWords, 'last')
+  const replacement = conversation(adjusted, 'replacement')
   vi.mocked(engine.chat)
     .mockResolvedValueOnce(reply(first))
-    .mockResolvedValueOnce(reply(section(lastWords, 'last')))
-    .mockResolvedValueOnce(reply(section(1, 'replacement')))
+    .mockResolvedValueOnce(reply(second))
+    .mockResolvedValueOnce(reply(last))
+    .mockResolvedValueOnce(reply(replacement))
 
   const result = await type.stages[1].run(ctx)
 
-  expect(engine.chat).toHaveBeenCalledTimes(2 + retries)
+  expect(engine.chat).toHaveBeenCalledTimes(3 + retries)
   const { turns } = ('json' in result ? result.json : null) as { turns: { units: Unit[] }[] }
-  expect(turns).toHaveLength(2)
-  expect(turns[0].units[0].text).toBe(first.turns[0].units[0].text)
+  expect(turns).toHaveLength(first.turns.length + second.turns.length + (retries ? replacement : last).turns.length)
+  expect(turns[0].units[1].text).toBe(firstText)
   if (retries) {
-    expect(turns[1].units[0].text).toBe('replacement')
-    const prompt = vi.mocked(engine.chat).mock.calls[2][0].messages[0].content
+    expect(turns[first.turns.length + second.turns.length].units[0].text).toContain('replacement')
+    const prompt = vi.mocked(engine.chat).mock.calls[3][0].messages[0].content
     expect(prompt).toContain(`targeting ${adjusted} spoken words`)
-    expect(prompt).toContain('section 2 of 2')
+    expect(prompt).toContain('section 3 of 3')
     expect(prompt).toContain('closes warmly')
-    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(first.turns)
+    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(second.turns.slice(-3))
   }
 })
 
@@ -293,15 +381,49 @@ test.each([
   const { type, ctx, engine } = scriptSetup()
   vi.mocked(engine.chat).mockResolvedValue(reply(json))
 
-  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script returned invalid turns')
-  expect(engine.chat).toHaveBeenCalledTimes(1)
+  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script returned invalid turns:')
+  expect(engine.chat).toHaveBeenCalledTimes(2)
+})
+
+test.each([
+  [{ turns: [{ slot: 3, units: [] }] }, 'turn 1 must contain at least one Unit'],
+  [{ turns: [{ slot: 2, units: [{ kind: 'connective', text: 'Hello.', claimIds: [] }] }] }, 'slot 2 is not in the Line-up'],
+  [{ turns: [{ slot: 1, units: [{ kind: 'other', text: 'Hello.', claimIds: [] }] }] }, 'turn 1 Unit 1 has an invalid kind'],
+])('reports the failed script rule: %s', async (json, message) => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat).mockResolvedValue(reply(json))
+
+  await expect(type.stages[1].run(ctx)).rejects.toThrow(`Deep Dive script returned invalid turns: ${message}`)
+  expect(engine.chat).toHaveBeenCalledTimes(2)
+})
+
+test('retries malformed script JSON once with the same request and accepts a valid response', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ turns: [{ slot: 2, units: [{ kind: 'connective', text: 'Bad slot.', claimIds: [] }] }] }))
+    .mockResolvedValueOnce(reply(conversation(275)))
+
+  await type.stages[1].run(ctx)
+
+  expect(engine.chat).toHaveBeenCalledTimes(4)
+  expect(vi.mocked(engine.chat).mock.calls[1][0]).toEqual(vi.mocked(engine.chat).mock.calls[0][0])
+})
+
+test('fails after the one malformed script retry', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  const invalid = { turns: [{ slot: 2, units: [{ kind: 'connective', text: 'Bad slot.', claimIds: [] }] }] }
+  vi.mocked(engine.chat).mockResolvedValue(reply(invalid))
+
+  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script returned invalid turns: slot 2 is not in the Line-up')
+  expect(engine.chat).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(engine.chat).mock.calls[1][0]).toEqual(vi.mocked(engine.chat).mock.calls[0][0])
 })
 
 test.each([1, 2, 3])('guards the 8192-token context on script call %i, including the length retry', async blockedCall => {
   const { type, ctx, engine } = scriptSetup()
-  vi.mocked(engine.chat).mockResolvedValue(reply(section(1)))
+  vi.mocked(engine.chat).mockResolvedValue(reply(conversation(1)))
   let calls = 0
-  vi.mocked(engine.countChatTokens).mockImplementation(async () => ++calls === blockedCall ? 6145 : 6144)
+  vi.mocked(engine.countChatTokens).mockImplementation(async () => ++calls === blockedCall ? 6145 : 5120)
 
   await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script section exceeds the 8192-token context')
   expect(engine.countChatTokens).toHaveBeenCalledTimes(blockedCall)
@@ -311,13 +433,35 @@ test.each([1, 2, 3])('guards the 8192-token context on script call %i, including
   }
 })
 
-test.each([1, 2, 3])('rejects a truncated script response on call %i, including the length retry', async truncatedCall => {
+test('reduces script output tokens to fit the remaining context, down to no less than 2048', async () => {
   const { type, ctx, engine } = scriptSetup()
-  let calls = 0
-  vi.mocked(engine.chat).mockImplementation(async () => ({ ...reply(section(1)), finishReason: ++calls === truncatedCall ? 'length' : 'stop' }))
+  vi.mocked(engine.chat).mockResolvedValue(reply(conversation(275)))
+  vi.mocked(engine.countChatTokens).mockResolvedValue(5692)
+
+  await type.stages[1].run(ctx)
+
+  expect(engine.countChatTokens).toHaveBeenCalled()
+  expect(vi.mocked(engine.chat).mock.calls[0][0].max_tokens).toBe(2500)
+})
+
+test('retries a truncated script response once with the same request', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce({ ...reply(conversation(1)), finishReason: 'length' })
+    .mockResolvedValueOnce(reply(conversation(275)))
+
+  await type.stages[1].run(ctx)
+  expect(engine.chat).toHaveBeenCalledTimes(4)
+  expect(vi.mocked(engine.chat).mock.calls[1][0]).toEqual(vi.mocked(engine.chat).mock.calls[0][0])
+})
+
+test('fails after the one truncated script retry', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat).mockResolvedValue({ ...reply(conversation(413)), finishReason: 'length' })
 
   await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script response was truncated')
-  expect(engine.chat).toHaveBeenCalledTimes(truncatedCall)
+  expect(engine.chat).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(engine.chat).mock.calls[1][0]).toEqual(vi.mocked(engine.chat).mock.calls[0][0])
 })
 
 test.each(['token counting', 'last response'])('aborting during %s stops script generation', async phase => {
@@ -328,18 +472,16 @@ test.each(['token counting', 'last response'])('aborting during %s stops script 
   let calls = 0
   vi.mocked(engine.chat).mockImplementation(async () => {
     if (++calls === 2) controller.abort()
-    return reply(section(375))
+    return reply(conversation(413))
   })
 
   await expect(type.stages[1].run(ctx)).rejects.toThrow(/abort/i)
   expect(engine.chat).toHaveBeenCalledTimes(phase === 'token counting' ? 0 : 2)
 })
 
-test.each([[5, 2, 375], [10, 3, 500], [30, 8, 563]] as const)(
+test.each([[5, 3, 275], [10, 5, 330], [30, 15, 330]] as const)(
   'writes %i minutes in %i sections with grounding rules before every Host Role', async (minutes, calls, words) => {
     const { type, ctx, engine, input } = scriptSetup(minutes)
-    vi.mocked(engine.chat).mockResolvedValue(reply(section(words)))
-
     await type.stages[1].run(ctx)
 
     expect(engine.chat).toHaveBeenCalledTimes(calls)
@@ -353,11 +495,16 @@ test.each([[5, 2, 375], [10, 3, 500], [30, 8, 563]] as const)(
         expect(prompt.indexOf('Connective Units')).toBeLessThan(prompt.indexOf(host.roleInstructions))
       }
       expect(prompt).toContain('Voice name')
+      expect(prompt).toContain(`targeting ${words} spoken words`)
+      expect(prompt).toContain(`at least ${Math.round(words / 45)} turns`)
+      expect(prompt).toContain('short turns of one to three sentences that alternate between Hosts')
+      expect(prompt).toContain('the other Host reacting or asking before the next fact')
       expect(prompt).toContain('natural, lively conversation with short reactions and questions')
-      expect(request).toMatchObject({ temperature: 0.7, max_tokens: 2048,
+      expect(request).toMatchObject({ temperature: 0.7, max_tokens: 3072,
         response_format: { type: 'json_schema', json_schema: { strict: true, schema: {
-          required: ['turns'], properties: { turns: { items: { required: ['slot', 'units'], properties: {
-            units: { items: { required: ['kind', 'text', 'claimIds'] } },
+          required: ['turns'], properties: { turns: { minItems: 1, items: { required: ['slot', 'units'], properties: {
+            slot: { type: 'integer', enum: [1, 3] },
+            units: { type: 'array', minItems: 1, maxItems: 3, items: { required: ['kind', 'text', 'claimIds'] } },
           } } } },
         } } },
       })
@@ -386,6 +533,18 @@ test('the ledger returns self-contained claims with Source details and the origi
     passageText: 'Results: The inter-\nvention helped 15%.', quote: 'The inter-\nvention helped 15%', claim: 'The intervention helped 15%.',
   }] } })
   expect(ctx.reportProgress).toHaveBeenLastCalledWith(1, 'Reading your Sources')
+})
+
+test('the ledger prompt requests content claims and excludes front matter', async () => {
+  const { database, type, ctx, engine } = setup()
+  addSource(database, 'selected')
+  addPassage(database, 'selected', 'passage', 'The rate was 15%.')
+
+  await type.stages[0].run(ctx)
+
+  const prompt = vi.mocked(engine.chat).mock.calls[0][0].messages[0].content
+  expect(prompt).toContain('findings, methods, data and results only')
+  expect(prompt).toContain('never publication dates, authors, affiliations, correspondence, funding, licences or journal details')
 })
 
 test('batches whole passages within 14,000 characters in Source and document order', async () => {
@@ -525,13 +684,12 @@ test('retrying after the script is saved resumes at grounding and finishes with 
   const notebook = createWorkspace(database).create('Research')
   addSource(database, 'selected')
   addPassage(database, 'selected', 'passage', 'The rate was 15%.')
-  const script = { turns: [{ slot: 1, units: [
-    { kind: 'factual', text: 'The rate was 15%.', claimIds: ['c1'] },
-    { kind: 'connective', text: section(370).turns[0].units[0].text, claimIds: [] },
-  ] }] }
+  const script = conversation(275)
+  for (const turn of script.turns) turn.units.unshift({ kind: 'factual', text: 'The rate was 15%.', claimIds: ['c1'] })
   vi.mocked(engine.chat)
     .mockResolvedValueOnce(reply({ claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] }))
-    .mockResolvedValueOnce(reply(script)).mockResolvedValueOnce(reply(script))
+    .mockResolvedValueOnce(reply(structuredClone(script))).mockResolvedValueOnce(reply(structuredClone(script)))
+    .mockResolvedValueOnce(reply(structuredClone(script)))
     .mockRejectedValueOnce(new Error('Verifier unavailable'))
   const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [type] })
   cleanups.push(() => jobs.stop())
@@ -546,10 +704,13 @@ test('retrying after the script is saved resumes at grounding and finishes with 
   expect(JSON.parse(saved)).toMatchObject({ claims: [{ id: 'c1', sourceId: 'selected', claim: 'The rate was 15%.' }] })
   const scriptPath = failed.stages[1].outputPath!
   const savedScript = readFileSync(scriptPath, 'utf8')
-  expect(JSON.parse(savedScript)).toMatchObject({ turns: [
-    { slot: 1, voiceName: 'Ada', units: [factualUnit(expect.any(String)), { kind: 'connective', citations: [] }] },
-    { slot: 1, voiceName: 'Ada', units: [factualUnit(expect.any(String)), { kind: 'connective', citations: [] }] },
-  ] })
+  expect(JSON.parse(savedScript)).toMatchObject({ turns: [...script.turns, ...script.turns, ...script.turns].map((turn, index) => ({
+    slot: turn.slot, voiceName: turn.slot === 1 ? 'Ada' : 'Sam',
+    units: [
+      ...(index === 0 ? [{ kind: 'connective', text: 'Welcome to Citadex.', citations: [] }] : []),
+      factualUnit(expect.any(String)), { kind: 'connective', citations: [] },
+    ],
+  })) })
 
   vi.mocked(engine.chat).mockImplementation(async request => reply({
     claims: request.messages[0].content.includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }],
@@ -568,12 +729,12 @@ test('retrying after the script is saved resumes at grounding and finishes with 
   const original = JSON.parse(savedScript) as { turns: ScriptTurn[] }
   const grounded = JSON.parse(readFileSync(done.stages[2].outputPath!, 'utf8')) as { turns: ScriptTurn[]; report: VerificationReport }
   expect(grounded.turns).toEqual([original.turns[0]])
-  expect(grounded.report.units.map(unit => unit.outcome)).toEqual(['shipped', 'shipped', 'cut', 'cut'])
-  expect(grounded.report.cuts).toEqual(original.turns[1].units.map(unit => unit.id))
+  expect(grounded.report.units.map(unit => unit.outcome)).toEqual(['shipped', 'shipped', 'shipped', ...Array.from({ length: 58 }, () => 'cut')])
+  expect(grounded.report.cuts).toEqual(original.turns.slice(1).flatMap(turn => turn.units.map(unit => unit.id)))
   expect(grounded.report.passedAfterRepair).toEqual([])
-  expect(engine.chat).toHaveBeenCalledTimes(6)
+  expect(engine.chat).toHaveBeenCalledTimes(8)
   expect(vi.mocked(engine.chat).mock.calls.map(([request]) => request.response_format?.json_schema.name)).toEqual([
-    'claim_ledger', 'deep_dive_script', 'deep_dive_script', 'grounding_verdict', 'grounding_verdict', 'grounding_verdict',
+    'claim_ledger', 'deep_dive_script', 'deep_dive_script', 'deep_dive_script', 'grounding_verdict', 'grounding_verdict', 'grounding_verdict', 'grounding_verdict',
   ])
 })
 
