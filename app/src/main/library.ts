@@ -9,9 +9,12 @@ import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatResponse, LlamaServer } from './llama-server'
 import { createWorkspace } from './workspace'
 import { createBibliography, pdfMetadataReader } from './bibliography'
-import type { BibliographicDetails, BibliographicFieldsPartial, PdfMetadataReader } from './bibliography'
-import { createDuplicates } from './duplicates'
+import type { BibliographicDetails, BibliographicFieldsPartial, BibliographicType, PdfMetadataReader } from './bibliography'
+import { createDuplicates, normalizedTitle } from './duplicates'
+import { initSync, parse } from '@retorquere/bibtex-parser'
 import { trashLibrarySource } from './source-trash'
+
+initSync({ module: readFileSync(new URL(import.meta.resolve('@retorquere/bibtex-parser/bibtex_parser_bg.wasm'))) })
 
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
@@ -58,11 +61,13 @@ export interface Library {
   details(sourceId: string): BibliographicDetails
   setDetails(sourceId: string, partial: BibliographicFieldsPartial): BibliographicDetails
   exportBibtex(sourceIds: string[]): string
+  importBibtex(filePath: string): Promise<BibtexImportReport>
   fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails>
   sourceMediaPath(sourceId: string): string | null
   backfill(): Promise<void>
   backfillBibliographicDetails(): Promise<void>
 }
+export interface BibtexImportReport { matched: number; imported: number; skipped: { key: string; title: string; reason: string }[] }
 export type SourceViewerData =
   | { kind: 'pdf'; title: string; fileName: string; url: string }
   | { kind: 'text'; title: string; fileName: string; blocks: { location: string; text: string }[] }
@@ -379,7 +384,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
             const source = mapSource(duplicate)
             const trashed = database.get("SELECT id FROM trash_items WHERE id = ? AND kind = 'Source'", source.id)
             if (trashed) createWorkspace(database).restoreTrashItem(source.id)
-            link(notebookId, source.id)
+            if (notebookId) link(notebookId, source.id)
             emitStateChange(source)
             outcomes.push({ outcome: 'duplicate', source, message: 'Already in your Library · added to this Notebook' })
             continue
@@ -395,7 +400,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
           const source: Source = { yourNote: false, id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, aiTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
           database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, notebook_only, file_size, modified_time) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created, notebookOnly ? 1 : 0, stats.size, stats.mtimeMs)
           bibliography.details(source.id, source.type === 'pdf' ? '' : 'other')
-          link(notebookId, source.id)
+          if (notebookId) link(notebookId, source.id)
           emitStateChange(source)
           pending.push(source)
           outcomes.push({ outcome: 'added', source })
@@ -619,6 +624,87 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     details,
     setDetails,
     exportBibtex: sourceIds => bibliography.exportBibtex(sourceIds),
+    async importBibtex(filePath) {
+      const { entries, errors } = parse(readFileSync(filePath, 'utf8'), { caseProtection: 'strict' })
+      if (errors.length) throw new Error(`Could not parse BibTeX: ${errors[0].error}`)
+      const report: BibtexImportReport = { matched: 0, imported: 0, skipped: [] }
+      const librarySources = () => database.all(`SELECT id, title, ai_title, parser_title, property_title, user_title, type
+        FROM sources WHERE notebook_only = 0 AND NOT EXISTS (SELECT 1 FROM trash_items WHERE id = sources.id AND kind = 'Source')`)
+      const fieldText = (value: unknown): string => typeof value === 'string' ? value : ''
+      const titleFor = (fields: Record<string, unknown>) => fieldText(fields.title)
+      const partialFor = (entry: (typeof entries)[number], sourceId: string): BibliographicFieldsPartial => {
+        const fields = entry.fields as Record<string, unknown>
+        const authorValues = Array.isArray(fields.author) ? fields.author : []
+        const authors = authorValues.map(value => {
+          if (!value || typeof value !== 'object') return { given: '', family: '' }
+          const author = value as { firstName?: string; lastName?: string; name?: string }
+          return { given: author.firstName ?? '', family: author.lastName ?? author.name ?? '' }
+        }).filter(author => author.given || author.family)
+        const typeMap: Record<string, BibliographicType> = { article: 'article', inproceedings: 'conference paper', conference: 'conference paper', book: 'book', incollection: 'chapter', inbook: 'chapter', phdthesis: 'thesis', mastersthesis: 'thesis', thesis: 'thesis', techreport: 'report', report: 'report', misc: 'other', online: 'other' }
+        const partial: BibliographicFieldsPartial = {
+          type: typeMap[entry.type.toLowerCase()] ?? 'other', authors,
+          year: fieldText(fields.year), venue: fieldText(fields.journal) || fieldText(fields.booktitle) || fieldText(fields.publisher) || fieldText(fields.institution),
+          volume: fieldText(fields.volume), issue: fieldText(fields.number) || fieldText(fields.issue), pages: fieldText(fields.pages), doi: fieldText(fields.doi), url: fieldText(fields.url),
+        }
+        const existing = bibliography.details(sourceId)
+        if (!existing.fields.citationKey && entry.key && !database.all('SELECT data FROM source_details WHERE source_id <> ?', sourceId)
+          .some(row => ((JSON.parse(row.data as string) as BibliographicDetails).fields.citationKey ?? '').toLocaleLowerCase() === entry.key.toLocaleLowerCase())) partial.citationKey = entry.key
+        return partial
+      }
+      for (const entry of entries) {
+        const fields = entry.fields as Record<string, unknown>
+        const title = titleFor(fields)
+        const doi = fieldText(fields.doi).toLocaleLowerCase()
+        const candidates = librarySources()
+        const doiMatch = doi ? candidates.find(row => bibliography.details(row.id as string).fields.doi.toLocaleLowerCase() === doi) : undefined
+        const year = fieldText(fields.year)
+        const normalized = normalizedTitle(title)
+        const titleMatch = doiMatch ? undefined : candidates.find(row => {
+          const sourceTitle = (row.user_title as string | null)?.trim() || (row.ai_title as string | null)?.trim()
+            || (row.parser_title as string | null)?.trim() || (row.property_title as string | null)?.trim() || row.title as string
+          const details = bibliography.details(row.id as string)
+          return normalized && normalizedTitle(sourceTitle) === normalized && year && details.fields.year === year
+        })
+        const matched = doiMatch ?? titleMatch
+        if (matched) {
+          const sourceId = matched.id as string
+          const before = bibliography.details(sourceId)
+          bibliography.fill(sourceId, partialFor(entry, sourceId), 'bibtex', matched.type === 'pdf' ? '' : 'other')
+          if (JSON.stringify(before) !== JSON.stringify(bibliography.details(sourceId))) duplicates.check(sourceId)
+          report.matched++
+          continue
+        }
+        const fileField = fieldText(fields.file)
+        const pdfPath = fileField.split(';').map(value => {
+          const escapedDrive = value.match(/[A-Za-z](?:\\:|:)[\\/][^;]*?\.pdf/i)?.[0]
+          if (escapedDrive) return escapedDrive.replace(/\\:/g, ':').replace(/\\\\/g, '\\')
+          const pdf = value.match(/(?:^|:)([^:;]*\.pdf)(?::[^:;]*)?$/i)?.[1]
+          return pdf?.trim()
+        }).find(Boolean)
+        if (!pdfPath) {
+          report.skipped.push({ key: entry.key, title, reason: 'No file and no matching Source' })
+          continue
+        }
+        if (!existsSync(pdfPath)) {
+          report.skipped.push({ key: entry.key, title, reason: `File not found: ${pdfPath}` })
+          continue
+        }
+        const { outcomes, reading } = intake('', [pdfPath])
+        await reading
+        const outcome = outcomes[0]
+        if (!outcome?.source) {
+          report.skipped.push({ key: entry.key, title, reason: outcome?.reason ?? `File not found: ${pdfPath}` })
+          continue
+        }
+        const sourceId = outcome.source.id
+        outcome.source = get(sourceId)
+        const before = bibliography.details(sourceId)
+        bibliography.fill(sourceId, partialFor(entry, sourceId), 'bibtex', outcome.source.type === 'pdf' ? '' : 'other')
+        if (JSON.stringify(before) !== JSON.stringify(bibliography.details(sourceId))) duplicates.check(sourceId)
+        report.imported++
+      }
+      return report
+    },
     fillFromPdfMetadata,
     sourceMediaPath(sourceId) {
       const source = get(sourceId)

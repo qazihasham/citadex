@@ -3,7 +3,7 @@ import { createBibliography } from './bibliography'
 import type { DuplicatePair, DuplicateSource } from '../shared/citadex'
 import { trashLibrarySource } from './source-trash'
 
-function normalizedTitle(title: string): string {
+export function normalizedTitle(title: string): string {
   return title.replace(/-\s*\r?\n\s*/g, '').normalize('NFKD').replace(/\p{M}/gu, '')
     .toLowerCase().replace(/\p{P}/gu, '').replace(/\s+/g, ' ').trim()
 }

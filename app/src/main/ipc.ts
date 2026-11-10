@@ -113,6 +113,12 @@ export function registerChatHandlers(ipcMain: IpcMainLike, chat: ChatPipeline): 
 }
 
 export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, dialogs: LibraryFileDialogs, directories: DirectoryReader): void {
+  ipcMain.handle(libraryChannels.importBibtex, async (_event, ...args) => {
+    if (args.length) throw new TypeError('BibTeX import does not accept arguments')
+    const result = await dialogs.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'BibTeX', extensions: ['bib'] }] })
+    if (result.canceled || !result.filePaths[0]) return null
+    return library.importBibtex(result.filePaths[0])
+  })
   ipcMain.handle(libraryChannels.exportBibtex, async (_event, selection) => {
     if (!selection || typeof selection !== 'object' || Array.isArray(selection)) throw new TypeError('BibTeX export selection is invalid')
     const input = selection as Record<string, unknown>

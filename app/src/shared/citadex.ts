@@ -151,6 +151,7 @@ export interface Duplicates {
   keepBoth(newerId: string, olderId: string): void
   replace(newerId: string, olderId: string): void
 }
+export interface BibtexImportReport { matched: number; imported: number; skipped: { key: string; title: string; reason: string }[] }
 export type TagKind = 'source' | 'notebook'
 export interface Tag { id: string; name: string }
 export interface TagWithUsage extends Tag { usageCount: number }
@@ -256,6 +257,7 @@ export interface Citadex {
     details(sourceId: string): Promise<BibliographicDetails>
     setDetails(sourceId: string, partial: BibliographicDetailsInput): Promise<BibliographicDetails>
     exportBibtex(selection: { sourceIds: string[] } | { notebookId: string } | { all: true }): Promise<{ path: string; count: number } | null>
+    importBibtex(): Promise<BibtexImportReport | null>
     onStateChange(listener: (source: SourceStateChange) => void): () => void
   }
   workspace: {
@@ -377,6 +379,7 @@ export const libraryChannels = {
   details: 'library:details',
   setDetails: 'library:set-details',
   exportBibtex: 'library:export-bibtex',
+  importBibtex: 'library:import-bibtex',
   stateChanged: 'library:state-changed',
 } as const
 

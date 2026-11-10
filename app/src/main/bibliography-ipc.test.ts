@@ -50,3 +50,23 @@ test('BibTeX export selects a Notebook or Library and returns null when cancelle
   expect(await handlers.get(libraryChannels.exportBibtex)!({}, { all: true })).toBeNull()
   expect(library.exportBibtex).not.toHaveBeenCalled()
 })
+
+test('BibTeX import opens a filtered file dialog and returns the import report or null on cancel', async () => {
+  const path = 'C:/papers/refs.bib'
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const report = { matched: 1, imported: 2, skipped: [] }
+  const library = {
+    importBibtex: vi.fn(async (filePath: string) => { expect(filePath).toBe(path); return report }),
+  } as unknown as Library
+  const dialogs = {
+    showOpenDialog: vi.fn(async () => ({ canceled: false, filePaths: [path] })),
+    showSaveDialog: async () => ({ canceled: true }),
+  }
+  registerLibraryHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, library, dialogs, { readdirSync: () => [] })
+
+  expect(await handlers.get(libraryChannels.importBibtex)!({})).toEqual(report)
+  expect(dialogs.showOpenDialog).toHaveBeenCalledWith({ properties: ['openFile'], filters: [{ name: 'BibTeX', extensions: ['bib'] }] })
+  expect(library.importBibtex).toHaveBeenCalledWith(path)
+  dialogs.showOpenDialog = vi.fn(async () => ({ canceled: true, filePaths: [] }))
+  expect(await handlers.get(libraryChannels.importBibtex)!({})).toBeNull()
+})

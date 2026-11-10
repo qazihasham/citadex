@@ -64,6 +64,7 @@ const citadex: Citadex = {
     details: (sourceId) => ipcRenderer.invoke(libraryChannels.details, sourceId),
     setDetails: (sourceId, partial) => ipcRenderer.invoke(libraryChannels.setDetails, sourceId, partial),
     exportBibtex: (selection) => ipcRenderer.invoke(libraryChannels.exportBibtex, selection),
+    importBibtex: () => ipcRenderer.invoke(libraryChannels.importBibtex),
     onStateChange: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, source: Parameters<typeof listener>[0]) => listener(source)
       ipcRenderer.on(libraryChannels.stateChanged, handler)
