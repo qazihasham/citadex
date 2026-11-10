@@ -70,6 +70,21 @@ test('keyboard resizing changes the top share and restores the saved size after 
   expect(screen.getByRole('separator', { name: 'Resize Sources and Chats' }).getAttribute('aria-valuenow')).toBe('60')
 })
 
+test('Sources and Chats follows small pointer moves and saves its split once after release', async () => {
+  const user = userEvent.setup()
+  render(<ResizableSplit storageKey="drag-split" top={<div>Source list</div>} bottom={<div>Chat list</div>} />)
+  const separator = screen.getByRole('separator', { name: 'Resize Sources and Chats' })
+  const writes = vi.spyOn(Storage.prototype, 'setItem')
+  await user.pointer({ keys: '[MouseLeft>]', target: separator, coords: { clientX: 180, clientY: 336 } })
+  await user.pointer({ target: separator, coords: { clientX: 180, clientY: 342 } })
+  expect(separator.getAttribute('aria-valuenow')).toBe('56')
+  await user.pointer({ target: separator, coords: { clientX: 180, clientY: 360 } })
+  expect(separator.getAttribute('aria-valuenow')).toBe('59')
+  expect(writes).not.toHaveBeenCalled()
+  await user.pointer({ keys: '[/MouseLeft]', target: separator, coords: { clientX: 180, clientY: 360 } })
+  expect(writes.mock.calls).toEqual([['drag-split', JSON.stringify({ top: 59, bottom: 41 })]])
+})
+
 test('fills a height-constrained Panel and resizes and restores its split', async () => {
   const user = userEvent.setup()
   render(<div className="h-96"><Panel title="Sources"><ResizableSplit storageKey="panel-height-split" top={<div>Source list</div>} bottom={<div>Chat list</div>} /></Panel></div>)
