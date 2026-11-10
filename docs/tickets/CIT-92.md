@@ -1,7 +1,7 @@
 ---
 id: CIT-92
 title: "M1.5 · Enrichment in the parse sidecar: equations, table rows, figures"
-status: Backlog
+status: Todo
 labels: [Feature, pipeline]
 milestone: M1.5
 parent: CIT-86
@@ -13,26 +13,61 @@ created: 2026-11-08T23:33:10Z
 started: null
 completed: null
 canceled: null
-updated: 2026-11-08T23:33:10Z
+updated: 2026-11-10T07:28:13Z
 ---
 
 # M1.5 · Enrichment in the parse sidecar: equations, table rows, figures
 
-## What to build
+## Goal
 
-An `enrich` operation in the app's Docling sidecar, separate from the fast read that makes a Source Ready. For one PDF it returns:
+Add a separate `enrich` operation to the Docling sidecar. For one PDF it returns equations as LaTeX, tables as row passages, and figure images with captions, reporting progress as it goes. The fast read that makes a Source Ready stays unchanged.
 
-* **equations as LaTeX**, each with its page;
-* **tables cut into row passages**, each row with its header repeated, page and location;
-* **figure records**: a full-resolution PNG (2× page scale), page, bounding box and caption when Docling links one.
+## Facts
 
-The spike parser (CIT-24, `spikes/parse/`) is the prior art. It reports progress ("figures 3 of 12") as it goes, and can be cancelled between steps.
+* **The sidecar:** the Python project in `spikes/parse/` (package `citadex_parse`, CLI `parse` in `cli.py`, logic in `parser.py`).
+  * The app runs it as `uv run --project <spikes/parse> parse <in> <out> --artifacts-path C:/Citadex/docling-models` (`app/src/main/docling.ts`, `buildDoclingCommand`, line 50; wired in `main/index.ts` line 97).
+  * Today it runs with `stdio: 'ignore'`.
+* **Prior art (CIT-24):** `parse_directory(..., formulas=True, figures=True)` in `parser.py` (lines 69–145) already does the work:
+  * equations via `do_formula_enrichment`;
+  * figure PNGs at `images_scale=2.0`, named `figure-NNN-page-P.png`, with captions;
+  * tables as structured cells (`TableItem.data`).
+
+  Reuse it; don't rewrite it.
+* **Models (offline):** `C:/Citadex/docling-models` already holds `docling-project--CodeFormulaV2` and the layout and tableformer models. Never download at run time (`HF_HUB_OFFLINE=1`, as `buildDoclingCommand` sets).
+* **New CLI subcommand:** `uv run parse enrich <pdf> <out-dir> --artifacts-path <models>`. It writes `<out-dir>/enrichment.json`:
+
+      { "equations": [{ "page": 5, "latex": "...", "text": "<the passage text around it>" }],
+        "tableRows": [{ "page": 7, "table": 2, "row": 3, "header": ["Model", "Accuracy"], "cells": ["CNN", "98%"], "text": "Model: CNN; Accuracy: 98%" }],
+        "figures": [{ "page": 4, "bbox": [l, t, r, b], "caption": "Figure 1. ...", "image": "figure-001-page-4.png" }] }
+
+  It also writes the PNGs into `<out-dir>`.
+* **Progress:** one JSON line per step on stdout, e.g. `{"step":"equations"}`, `{"step":"tables"}`, `{"step":"figures","done":3,"total":12}`, and finally `{"step":"done"}`.
+* **Cancel:** the main process kills the process. The Python side must leave no partial `enrichment.json`: write it to a temp name, then rename.
+* **Main-process contract** (`app/src/main/docling.ts`): `enrichPdf(pdfPath, outDir, { onProgress, signal })` resolves to the parsed `enrichment.json`.
+  * It spawns the subcommand with stdout piped, parses the progress lines, and kills the child on `signal` abort.
+  * Use a small injectable spawn so the contract test can fake the process.
+  * Remember that tree-kill (`taskkill /T`) times out in the sandbox. Kill the direct child only, and mark any real-process test as one the reviewer runs.
+* **Fixture:** `spikes/parse/tests/fixtures/fbioe-13-1659002-page-5.pdf` (CC BY, Frontiers) has Equation 1 and Figure 1. Add a page with a table from the same paper if needed, keeping it CC BY and small.
 
 ## Acceptance criteria
 
-- [ ] Python tests on the committed CC BY fixture pages (the Frontiers page with Equation 1 and Figure 1) check: the LaTeX, a table row with its header, a figure record with page, box and caption, and the progress messages.
-- [ ] The sidecar's contract test (main process to sidecar) covers `enrich`, progress and cancel.
-- [ ] Offline: no model download at run time; models come from the Setup-checked folder.
+- [ ] Python tests (`uv run pytest` in `spikes/parse`) on the fixture page check:
+  * Equation 1's LaTeX (non-empty, contains a recognisable symbol from it)
+  * a figure record with page, bbox and caption
+  * a table row with its header (if the fixture has a table)
+  * the progress lines in order
+  * no `enrichment.json` left after a simulated cancel
+- [ ] Main-process contract tests (fake spawn) cover `enrichPdf`: parsing progress, resolving the JSON, and aborting.
+- [ ] `npm run check` passes (from `app/`).
+- [ ] (Reviewer) A real run on the Frontiers golden PDF: its counts and time go in `docs/benchmarks/M1.md`.
+
+## Out of scope
+
+The job, re-indexing and UI (CIT-98). Figure descriptions (CIT-104).
+
+## Notes for the implementer
+
+Run Python with `uv run` from `spikes/parse`; don't install packages globally. If a Python dependency is missing offline, stop and report it.
 
 ## Comments
 
