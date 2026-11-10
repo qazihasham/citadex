@@ -7,6 +7,7 @@ import type { LibraryListOptions, LibrarySource, SourceStateChange } from '../sh
 import type { Retriever } from './retrieval'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatResponse, LlamaServer } from './llama-server'
+import { createWorkspace } from './workspace'
 import { createBibliography, pdfMetadataReader } from './bibliography'
 import type { BibliographicDetails, BibliographicFieldsPartial, PdfMetadataReader } from './bibliography'
 
@@ -31,7 +32,9 @@ export interface Library {
   rename(sourceId: string, title: string): Source
   searchLibrary(notebookId: string, query: string): Source[]
   addToNotebook(notebookId: string, sourceId: string): Source
-  removeFromNotebook(notebookId: string, sourceId: string): void
+  deleteFromLibrary(sourceId: string): void
+  sourceUsage(sourceId: string): { notebooks: { id: string; title: string }[] }
+  removeFromNotebook(notebookId: string, sourceId: string): { orphaned: boolean }
   retry(sourceId: string): Promise<Source>
   reread(sourceId: string): Promise<Source>
   locate(sourceId: string, filePath: string, allowChanged?: boolean): Source
@@ -261,6 +264,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     await suggestTitles(readySources)
   }
   function link(notebookId: string, sourceId: string): void {
+    if (database.get("SELECT id FROM trash_items WHERE id = ? AND kind = 'Source'", sourceId)) throw new Error('Source is in Trash; restore it before adding it to a Notebook')
     if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)
       && (database.get('SELECT 1 FROM notebook_sources WHERE source_id = ? AND notebook_id <> ?', sourceId, notebookId)
         || database.get('SELECT id FROM trash_items WHERE id = ?', sourceId))) {
@@ -286,6 +290,8 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
           const duplicate = database.get(`${select} WHERE sha256 = ? AND notebook_only = 0`, sha256)
           if (duplicate) {
             const source = mapSource(duplicate)
+            const trashed = database.get("SELECT id FROM trash_items WHERE id = ? AND kind = 'Source'", source.id)
+            if (trashed) createWorkspace(database).restoreTrashItem(source.id)
             link(notebookId, source.id)
             emitStateChange(source)
             outcomes.push({ outcome: 'duplicate', source, message: 'Already in your Library · added to this Notebook' })
@@ -333,7 +339,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     },
     listLibrary(listOptions) {
       const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
-      const filters = ['sources.notebook_only = 0']
+      const filters = ['sources.notebook_only = 0', "NOT EXISTS (SELECT 1 FROM trash_items WHERE id = sources.id AND kind = 'Source')"]
       const parameters: (string | number | null)[] = []
       const term = listOptions.query?.trim().replace(/[\\%_]/g, character => `\\${character}`) ?? ''
       if (term) {
@@ -375,7 +381,8 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const term = query.trim().replace(/[\\%_]/g, character => `\\${character}`)
       if (!term) return []
       const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
-      return database.all(`${select} WHERE sources.notebook_only = 0 AND NOT EXISTS (
+      return database.all(`${select} WHERE sources.notebook_only = 0
+        AND NOT EXISTS (SELECT 1 FROM trash_items WHERE id = sources.id AND kind = 'Source') AND NOT EXISTS (
         SELECT 1 FROM notebook_sources linked WHERE linked.notebook_id = ? AND linked.source_id = sources.id
       ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM source_details sd WHERE sd.source_id = sources.id AND lower(sd.data) LIKE lower(?) ESCAPE '\\'))
@@ -385,14 +392,42 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       link(notebookId, sourceId)
       return get(sourceId)
     },
-    removeFromNotebook(notebookId, sourceId) {
+    sourceUsage(sourceId) {
+      get(sourceId)
+      return { notebooks: database.all(`SELECT n.id, n.title FROM notebooks n JOIN notebook_sources ns ON ns.notebook_id = n.id
+        WHERE ns.source_id = ? AND n.deleted_at IS NULL ORDER BY lower(n.title), n.id`, sourceId)
+        .map(row => ({ id: row.id as string, title: row.title as string })) }
+    },
+    deleteFromLibrary(sourceId) {
+      const source = get(sourceId)
+      if (source.notebookOnly) throw new Error('Delete from Library is only available for Library Sources')
+      if (database.get('SELECT id FROM trash_items WHERE id = ?', sourceId)) throw new Error('Source is already in Trash')
       database.transaction(() => {
+        for (const row of database.all('SELECT notebook_id FROM notebook_sources WHERE source_id = ? ORDER BY notebook_id', sourceId)) {
+          const notebookId = row.notebook_id as string
+          const chatIds = database.all(`SELECT cs.chat_id FROM chat_sources cs JOIN chats c ON c.id = cs.chat_id
+            WHERE cs.source_id = ? AND c.notebook_id = ? ORDER BY cs.chat_id`, sourceId, notebookId).map(chat => chat.chat_id as string)
+          const excluded = database.get('SELECT 1 FROM studio_source_exclusions WHERE source_id = ? AND notebook_id = ?', sourceId, notebookId)
+          database.run('INSERT INTO trashed_source_links (source_id, notebook_id, chat_ids, studio_excluded) VALUES (?, ?, ?, ?)', sourceId, notebookId, JSON.stringify(chatIds), excluded ? 1 : 0)
+        }
+        database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
+        database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
+        database.run('DELETE FROM studio_source_exclusions WHERE source_id = ?', sourceId)
+        database.run("INSERT INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) VALUES (?, 'Source', ?, ?, NULL)", sourceId, source.title, now().toISOString())
+      })
+    },
+    removeFromNotebook(notebookId, sourceId) {
+      const source = get(sourceId)
+      return database.transaction(() => {
         database.run('DELETE FROM chat_sources WHERE source_id = ? AND chat_id IN (SELECT id FROM chats WHERE notebook_id = ?)', sourceId, notebookId)
         database.run('DELETE FROM studio_source_exclusions WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
         database.run('DELETE FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)
         if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', sourceId)) {
           database.run('INSERT OR REPLACE INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) SELECT id, \'Source\', title, ?, ? FROM sources WHERE id = ?', now().toISOString(), notebookId, sourceId)
         }
+        const linked = database.get(`SELECT 1 FROM notebook_sources ns JOIN notebooks n ON n.id = ns.notebook_id
+          WHERE ns.source_id = ? AND n.deleted_at IS NULL`, sourceId)
+        return { orphaned: !source.notebookOnly && !linked }
       })
     },
     async retry(sourceId) {

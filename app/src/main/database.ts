@@ -257,6 +257,13 @@ const migrations = [
     SELECT id, json_object('fields', json_object('type', CASE WHEN type = 'pdf' THEN '' ELSE 'other' END,
       'authors', json_array(), 'year', '', 'venue', '', 'volume', '', 'issue', '', 'pages', '', 'doi', '', 'url', '', 'citationKey', ''),
       'origins', json_object(), 'aiPages', json_object()) FROM sources;`,
+  `CREATE TABLE trashed_source_links (
+    source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    chat_ids TEXT NOT NULL,
+    studio_excluded INTEGER NOT NULL,
+    PRIMARY KEY (source_id, notebook_id)
+  );`,
 ]
 
 export interface AppDatabase {

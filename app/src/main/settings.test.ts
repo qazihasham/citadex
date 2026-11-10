@@ -36,3 +36,9 @@ test('setting an existing key overwrites its value', () => {
 
   expect(settings.get('example')).toBe('after')
 })
+
+test('asking about orphaned Library Sources defaults to true and can be turned off persistently', () => {
+  expect(settings.get('library.askAboutOrphans')).toBe('true')
+  settings.set('library.askAboutOrphans', 'false')
+  expect(createSettings(database).get('library.askAboutOrphans')).toBe('false')
+})

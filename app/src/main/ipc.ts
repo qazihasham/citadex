@@ -128,6 +128,14 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
     if (typeof notebookId !== 'string' || !notebookId.trim() || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Notebook and Source ids must be strings')
     return library.removeFromNotebook(notebookId, sourceId)
   })
+  ipcMain.handle(libraryChannels.sourceUsage, (_event, sourceId) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Source id must be a non-empty string')
+    return library.sourceUsage(sourceId)
+  })
+  ipcMain.handle(libraryChannels.deleteFromLibrary, (_event, sourceId) => {
+    if (typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Source id must be a non-empty string')
+    return library.deleteFromLibrary(sourceId)
+  })
   ipcMain.handle(libraryChannels.retry, (_event, sourceId) => {
     if (typeof sourceId !== 'string') throw new TypeError('Source id must be a string')
     return library.retry(sourceId)

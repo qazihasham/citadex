@@ -83,7 +83,7 @@ beforeEach(() => {
   searchLibrary = vi.fn(async () => [] as Source[])
   addToNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = [...selectedSources, sourceId]; return source({ id: sourceId, title: 'Added Source' }) })
   renameSource = vi.fn(async (sourceId: string, title: string) => source({ id: sourceId, userTitle: title || null, title: title || 'Methods' }))
-  removeFromNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = selectedSources.filter(id => id !== sourceId) })
+  removeFromNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = selectedSources.filter(id => id !== sourceId); return { orphaned: false } })
   rereadSource = vi.fn(async (id: string) => notebookSources.find(item => item.id === id)!)
   locateSource = vi.fn(async (id: string) => notebookSources.find(item => item.id === id)!)
   addSourceToLibrary = vi.fn(async (id: string) => source({ id, notebookOnly: false }))
@@ -116,7 +116,7 @@ beforeEach(() => {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
     viewerSource,
-    searchLibrary, addToNotebook, rename: renameSource, removeFromNotebook, reread: rereadSource, locate: locateSource, addToLibrary: addSourceToLibrary,
+    searchLibrary, addToNotebook, rename: renameSource, sourceUsage: vi.fn(async () => ({ notebooks: [] })), deleteFromLibrary: vi.fn(), removeFromNotebook, reread: rereadSource, locate: locateSource, addToLibrary: addSourceToLibrary,
     listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
     onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
   }, chat: {

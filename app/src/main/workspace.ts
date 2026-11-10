@@ -1,4 +1,7 @@
 import type { AppDatabase } from './database'
+import { rmSync } from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
+import { createSettings } from './settings'
 import type { Chat, Note, Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
 
 const projectColors: ProjectColor[] = ['project-ruby', 'project-copper', 'project-bronze', 'project-moss', 'project-pine', 'project-ocean', 'project-violet', 'project-plum', 'project-wine', 'project-cocoa']
@@ -42,15 +45,25 @@ export function createWorkspace(
   createId: () => string = () => globalThis.crypto.randomUUID(),
   now: () => Date = () => new Date(),
 ): Workspace {
-  function deleteNotebookOnlySource(id: string): void {
-    if (!database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 1', id)) return
+  function deleteSource(id: string): void {
+    const source = database.get('SELECT notebook_only, stored_path FROM sources WHERE id = ?', id)
+    if (!source) return
+    if (source.notebook_only === 0) {
+      const storageRoot = resolve(createSettings(database).get('storage.root') ?? 'D:/Citadex')
+      const storedPath = resolve(source.stored_path as string)
+      const pathWithinRoot = relative(storageRoot, storedPath)
+      if (!pathWithinRoot || pathWithinRoot === '..' || pathWithinRoot.startsWith('..\\') || pathWithinRoot.startsWith('../') || isAbsolute(pathWithinRoot)) {
+        throw new Error('Library copy is outside the storage root')
+      }
+      rmSync(storedPath, { force: true })
+    }
     database.run('DELETE FROM passage_vectors WHERE source_id = ?', id)
     database.run('DELETE FROM sources WHERE id = ?', id)
   }
   function cleanOrphanNotebookOnlySources(): void {
     const ids = database.all(`SELECT id FROM sources WHERE notebook_only = 1 AND NOT EXISTS
       (SELECT 1 FROM notebook_sources WHERE source_id = sources.id)`).map(row => row.id as string)
-    for (const id of ids) deleteNotebookOnlySource(id)
+    for (const id of ids) deleteSource(id)
   }
   function getProject(id: string): Project {
     const row = database.get('SELECT id, name, color, created FROM projects WHERE id = ?', id)
@@ -156,7 +169,7 @@ export function createWorkspace(
         return { id: row.id as string, kind: row.kind as string, title, deletedAt, expiresAt: new Date(new Date(deletedAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(), parentNotebookId: row.parent_notebook_id as string | null }
       })
     },
-    restoreTrashItem(id: string): Notebook {
+    restoreTrashItem(id: string): Notebook | null {
       if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', id)) {
         database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', id)
         return get(id)
@@ -178,6 +191,24 @@ export function createWorkspace(
       const child = database.get('SELECT parent_notebook_id FROM trash_items WHERE id = ?', id)
       if (!child) throw new Error('Trash item not found')
       const parentNotebookId = child.parent_notebook_id as string | null
+      if (database.get('SELECT id FROM sources WHERE id = ? AND notebook_only = 0', id)) {
+        return database.transaction(() => {
+          const links = database.all(`SELECT l.* FROM trashed_source_links l JOIN notebooks n ON n.id = l.notebook_id
+            WHERE l.source_id = ? AND n.deleted_at IS NULL ORDER BY l.notebook_id`, id)
+          for (const link of links) {
+            const notebookId = link.notebook_id as string
+            database.run('INSERT OR IGNORE INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebookId, id)
+            for (const chatId of JSON.parse(link.chat_ids as string) as string[]) {
+              database.run(`INSERT OR IGNORE INTO chat_sources (chat_id, source_id)
+                SELECT id, ? FROM chats WHERE id = ? AND notebook_id = ?`, id, chatId, notebookId)
+            }
+            if (link.studio_excluded === 1) database.run('INSERT OR IGNORE INTO studio_source_exclusions (notebook_id, source_id) VALUES (?, ?)', notebookId, id)
+          }
+          database.run('DELETE FROM trashed_source_links WHERE source_id = ?', id)
+          database.run('DELETE FROM trash_items WHERE id = ?', id)
+          return links.length ? get(links[0].notebook_id as string) : null
+        })
+      }
       if (!parentNotebookId) throw new Error('Trash item has no parent Notebook')
       if (parentNotebookId && database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', parentNotebookId)) {
         database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', parentNotebookId)
@@ -208,8 +239,10 @@ export function createWorkspace(
       }
       const trashedSource = database.get("SELECT id FROM trash_items WHERE id = ? AND kind = 'Source'", id)
       if (!database.get('SELECT id FROM trash_items WHERE id = ?', id)) throw new Error('Trash item not found')
-      database.run('DELETE FROM trash_items WHERE id = ?', id)
-      if (trashedSource) deleteNotebookOnlySource(id)
+      database.transaction(() => {
+        if (trashedSource) deleteSource(id)
+        database.run('DELETE FROM trash_items WHERE id = ?', id)
+      })
     },
     emptyTrash(): void {
       database.transaction(() => {
@@ -218,7 +251,7 @@ export function createWorkspace(
         database.run('DELETE FROM notes WHERE deleted_at IS NOT NULL')
         const trashedSources = database.all("SELECT id FROM trash_items WHERE kind = 'Source'").map(row => row.id as string)
         database.run('DELETE FROM trash_items')
-        for (const sourceId of trashedSources) deleteNotebookOnlySource(sourceId)
+        for (const sourceId of trashedSources) deleteSource(sourceId)
         cleanOrphanNotebookOnlySources()
       })
     },
@@ -236,7 +269,7 @@ export function createWorkspace(
         database.run('DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)
         const trashedSources = database.all("SELECT id FROM trash_items WHERE kind = 'Source' AND deleted_at <= ?", cutoff).map(row => row.id as string)
         database.run('DELETE FROM trash_items WHERE deleted_at <= ?', cutoff)
-        for (const sourceId of trashedSources) deleteNotebookOnlySource(sourceId)
+        for (const sourceId of trashedSources) deleteSource(sourceId)
         cleanOrphanNotebookOnlySources()
       })
       return count

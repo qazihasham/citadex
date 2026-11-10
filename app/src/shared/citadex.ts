@@ -169,7 +169,7 @@ export interface Workspace {
   deleteProject(id: string, choice: ProjectDeleteChoice): void
   deleteNotebook(id: string): void
   trash(): TrashItem[]
-  restoreTrashItem(id: string): Notebook
+  restoreTrashItem(id: string): Notebook | null
   deleteForever(id: string): void
   emptyTrash(): void
   purgeExpired(): number
@@ -209,7 +209,9 @@ export interface Citadex {
     rename(sourceId: string, title: string): Promise<Source>
     searchLibrary(notebookId: string, query: string): Promise<Source[]>
     addToNotebook(notebookId: string, sourceId: string): Promise<Source>
-    removeFromNotebook(notebookId: string, sourceId: string): Promise<void>
+    sourceUsage(sourceId: string): Promise<{ notebooks: { id: string; title: string }[] }>
+    deleteFromLibrary(sourceId: string): Promise<void>
+    removeFromNotebook(notebookId: string, sourceId: string): Promise<{ orphaned: boolean }>
     retry(sourceId: string): Promise<Source>
     reread(sourceId: string): Promise<Source>
     locate(sourceId: string, filePath: string, allowChanged?: boolean): Promise<Source>
@@ -233,7 +235,7 @@ export interface Citadex {
     deleteProject(id: string, choice: ProjectDeleteChoice): Promise<void>
     deleteNotebook(id: string): Promise<void>
     trash(): Promise<TrashItem[]>
-    restoreTrashItem(id: string): Promise<Notebook>
+    restoreTrashItem(id: string): Promise<Notebook | null>
     deleteForever(id: string): Promise<void>
     emptyTrash(): Promise<void>
     listChats(notebookId: string): Promise<Chat[]>
@@ -309,6 +311,8 @@ export const libraryChannels = {
   searchLibrary: 'library:search-library',
   addToNotebook: 'library:add-to-notebook',
   removeFromNotebook: 'library:remove-from-notebook',
+  sourceUsage: 'library:source-usage',
+  deleteFromLibrary: 'library:delete-from-library',
   retry: 'library:retry',
   reread: 'library:reread',
   locate: 'library:locate',
