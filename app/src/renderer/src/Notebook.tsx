@@ -411,6 +411,13 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     setSources(items => items.map(item => item.id === updated.id ? updated : item))
   }
 
+  async function enrichSource(source: Source) {
+    try {
+      await window.citadex.library.enrichNow(source.id)
+      showToast({ message: `Enriching ${source.title} in the background` })
+    } catch { showToast({ message: `Could not enrich ${source.title}. Try again.`, tone: 'danger' }) }
+  }
+
   async function rereadSource(source: Source) {
     try {
       const updated = await window.citadex.library.reread(source.id)
@@ -603,7 +610,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   )
   const sourcesPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} yourNote={item.yourNote} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} enriching={item.enrichment?.state === 'running' ? { step: item.enrichment.step, done: item.enrichment.done, total: item.enrichment.total } : undefined} enrichmentQueued={item.enrichment?.state === 'queued'} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} yourNote={item.yourNote} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
+            ...(item.type === 'pdf' && (!item.enrichment || item.enrichment.state === 'failed') ? [{ label: item.enrichment?.state === 'failed' ? 'Enrich again' : 'Enrich now', onSelect: () => void enrichSource(item) }] : []),
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
             ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
@@ -757,3 +765,4 @@ function toRemovedUnits(message: StoredChatMessage) {
     reason: message.report?.units.find(check => check.original.id === unit.id)?.attempts.at(-1)?.checks.find(check => check.check === 'semantic')?.reason ?? 'No supporting passage was found.',
   }))
 }
+

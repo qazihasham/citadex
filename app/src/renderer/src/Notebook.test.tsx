@@ -1650,3 +1650,56 @@ test('Undo restores a deleted Note to Artifacts', async () => {
   expect(window.citadex.workspace.restoreTrashItem).toHaveBeenCalledExactlyOnceWith('note-1')
   expect(await screen.findByRole('button', { name: 'Open Research note' })).toBeDefined()
 })
+
+test('Notebook Sources show enrichment progress and update it from a pushed Source event', async () => {
+  const publish = (updated: SourceStateChange) => stateListener?.(updated)
+  notebookSources = [source({ title: 'A paper', enrichment: { state: 'running', step: 'figures', done: 3, total: 12 } })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = within(await screen.findByRole('group', { name: 'A paper' }))
+  expect(row.getByText(/Enriching.*figures 3 of 12/)).toBeDefined()
+  expect(row.getByRole('img', { name: 'Enriching' })).toBeDefined()
+  act(() => publish?.({ ...source({ title: 'A paper', enrichment: { state: 'running', step: 'tables', done: null, total: null } }), notebookIds: [notebook.id] }))
+  expect(await row.findByText(/Enriching.*tables/)).toBeDefined()
+})
+
+
+
+test('Notebook Sources show Enriching with a Spinner before the enrichment step is known', async () => {
+  notebookSources = [source({ title: 'Starting paper', enrichment: { state: 'running', step: null, done: null, total: null } })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = within(await screen.findByRole('group', { name: 'Starting paper' }))
+  expect(row.getByText('Enriching')).toBeDefined()
+  expect(row.getByRole('img', { name: 'Enriching' })).toBeDefined()
+})
+
+test('Notebook Sources say Waiting to enrich for queued enrichment without a Spinner', async () => {
+  notebookSources = [source({ title: 'Queued paper', enrichment: { state: 'queued', step: null, done: null, total: null } })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = within(await screen.findByRole('group', { name: 'Queued paper' }))
+  expect(row.getByText('Waiting to enrich')).toBeDefined()
+  expect(row.queryByRole('img', { name: 'Enriching' })).toBeNull()
+  expect((row.getByRole('checkbox', { name: 'Include Queued paper' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('Notebook Source menus enrich eligible PDFs and retry failed enrichment', async () => {
+  const user = userEvent.setup()
+  notebookSources = [
+    source({ id: 'plain-pdf', title: 'Plain PDF', enrichment: null }),
+    source({ id: 'failed-pdf', title: 'Failed PDF', enrichment: { state: 'failed', step: null, done: null, total: null } }),
+    source({ id: 'note', title: 'My note', type: 'note', enrichment: null }),
+  ]
+  Object.assign(window.citadex.library, { enrichNow: vi.fn(async () => {}) })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const plainMenu = within(await screen.findByRole('group', { name: 'Plain PDF' })).getByRole('button', { name: 'Options for Plain PDF' })
+  await user.click(plainMenu)
+  await user.click(await screen.findByRole('menuitem', { name: 'Enrich now' }))
+  expect(window.citadex.library.enrichNow).toHaveBeenCalledWith('plain-pdf')
+  expect(await screen.findByText('Enriching Plain PDF in the background')).toBeDefined()
+  const failedMenu = within(screen.getByRole('group', { name: 'Failed PDF' })).getByRole('button', { name: 'Options for Failed PDF' })
+  await user.click(failedMenu)
+  await user.click(await screen.findByRole('menuitem', { name: 'Enrich again' }))
+  expect(window.citadex.library.enrichNow).toHaveBeenCalledWith('failed-pdf')
+  const noteMenu = within(screen.getByRole('group', { name: 'My note' })).getByRole('button', { name: 'Options for My note' })
+  await user.click(noteMenu)
+  expect(screen.queryByRole('menuitem', { name: /Enrich (now|again)/ })).toBeNull()
+})

@@ -341,6 +341,13 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     catch { setLibraryError('Could not open the Source. Try again.') }
   }
 
+  async function enrichSource(item: LibrarySource) {
+    try {
+      await window.citadex.library.enrichNow(item.id)
+      showToast({ message: `Enriching ${item.title} in the background` })
+    } catch { showToast({ message: `Could not enrich ${item.title}. Try again.`, tone: 'danger' }) }
+  }
+
   async function saveSourceTitle() {
     if (!sourceToRename) return
     if (!sourceTitle.trim()) { setSourceTitleError('Enter a Source title'); return }
@@ -387,8 +394,9 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
           ? <EmptyState title="No Sources match." action={<Button onClick={clearLibraryFilters}>Clear search</Button>}>{null}</EmptyState>
           : <EmptyState icon="book" title="Your Library is empty" action={null}>Sources you add to a Notebook appear here.</EmptyState>)}
         {librarySources.length > 0 && <div ref={libraryGrid} role="grid" aria-label="Library Sources" tabIndex={-1} className="focus-visible:focus-ring">
-          {librarySources.map(item => <LibraryRow key={item.id} yourNote={item.yourNote} checked={checkedSources.includes(item.id)} onCheckedChange={(checked, shiftKey) => checkSource(item.id, checked, shiftKey)} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} badge={item.possibleDuplicate ? 'Possible duplicate' : undefined} onCompareDuplicate={() => void duplicateCompare.open(item.id)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} actions={[
+          {librarySources.map(item => <LibraryRow key={item.id} yourNote={item.yourNote} checked={checkedSources.includes(item.id)} onCheckedChange={(checked, shiftKey) => checkSource(item.id, checked, shiftKey)} title={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} authors={item.authorsShort} year={item.year} tags={item.tags} notebookCount={item.notebookCount} added={new Date(item.created)} badge={item.possibleDuplicate ? 'Possible duplicate' : item.enrichment?.state === 'queued' || item.enrichment?.state === 'running' ? 'Enriching' : undefined} onCompareDuplicate={() => void duplicateCompare.open(item.id)} onOpen={() => void openLibrarySource(item.id)} actionsTriggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onActionsCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} actions={[
             { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
+            ...(item.type === 'pdf' && (!item.enrichment || item.enrichment.state === 'failed') ? [{ label: item.enrichment?.state === 'failed' ? 'Enrich again' : 'Enrich now', onSelect: () => void enrichSource(item) }] : []),
             { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
             ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },

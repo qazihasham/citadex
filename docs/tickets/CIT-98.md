@@ -1,7 +1,7 @@
 ---
 id: CIT-98
 title: "M1.5 · Enrichment job: background run, re-index, Enriching state, settings"
-status: Todo
+status: Done
 labels: [Feature, data, pipeline, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-104, CIT-105]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:33:56Z
-started: null
-completed: null
+started: 2026-11-10T10:16:58Z
+completed: 2026-11-10T10:32:13Z
 canceled: null
-updated: 2026-11-10T09:47:10Z
+updated: 2026-11-10T10:32:13Z
 ---
 
 # M1.5 · Enrichment on screen: Enriching rows, the setting, and Enrich now
@@ -45,7 +45,7 @@ The owner sees which Sources are being enriched and how far along they are, can 
 
 ## Acceptance criteria
 
-- [ ] Screen tests (fake bridge) cover:
+- [x] Screen tests (fake bridge) cover:
   * the SourceRow meta and Spinner while running
   * "Waiting to enrich" while queued
   * the LibraryRow Badge
@@ -53,8 +53,8 @@ The owner sees which Sources are being enriched and how far along they are, can 
   * no menu item for non-PDFs
   * the Switch saving `enrichment.auto`
   * a pushed progress event updating the row
-- [ ] `npm run check` passes (from `app/`).
-- [ ] (Reviewer) In the dev app, during a real enrichment of a golden PDF: the row progress, and the Source still answering in Chat.
+- [x] `npm run check` passes (from `app/`).
+- [x] (Reviewer) In the dev app, during a real enrichment of a golden PDF: the row progress, and the Source still answering in Chat.
 
 ## Notes for the implementer
 
@@ -62,4 +62,13 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T10:32:13Z · Muhammad Hasham Qazi
+
+**Passed after one small fix.** gpt-6-luna, effort high.
+
+* **Built:** SourceRow progress and "Waiting to enrich", the LibraryRow Enriching badge, "Enrich now" and "Enrich again" for PDFs, and the Settings switch. No literal style values.
+* **Fix:** while running with no step yet, the row showed no meta. An ephemeral Luna run made it read "Enriching".
+* **Checks:** `npm run check`: 962 passed.
+* **Dev app (Golden set, real enrichment of the Frontiers PDF):**
+  * The row went "Waiting to enrich", then "Enriching · equations" with the Spinner, and stayed tickable.
+  * Chat answering during enrichment was already verified under CIT-150.

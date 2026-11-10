@@ -637,3 +637,36 @@ test('Rename focuses the Source title, validates it, saves it and refreshes the 
   expect(await screen.findByRole('button', { name: 'Updated research' })).toBeDefined()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+test('Library marks queued and running enrichment and lets you enrich a PDF now or again', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([
+    { ...source, id: 'queued', title: 'Queued PDF', type: 'pdf', enrichment: { state: 'queued', step: null, done: null, total: null } },
+    { ...source, id: 'running', title: 'Running PDF', type: 'pdf', enrichment: { state: 'running', step: 'figures', done: 3, total: 12 } },
+    { ...source, id: 'plain', title: 'Plain PDF', type: 'pdf', enrichment: null },
+    { ...source, id: 'failed', title: 'Failed PDF', type: 'pdf', enrichment: { state: 'failed', step: null, done: null, total: null } },
+    { ...source, id: 'note', title: 'My note', type: 'note', enrichment: null },
+  ])
+  Object.assign(window.citadex.library, { enrichNow: vi.fn(async () => {}) })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const grid = within(await screen.findByRole('grid', { name: 'Library Sources' }))
+  expect(within(grid.getByRole('row', { name: /Queued PDF/ })).getByText('Enriching')).toBeDefined()
+  expect(within(grid.getByRole('row', { name: /Running PDF/ })).getByText('Enriching')).toBeDefined()
+  const plainMenu = within(grid.getByRole('row', { name: /Plain PDF/ })).getByRole('button', { name: 'Options for Plain PDF' })
+  await user.click(plainMenu)
+  await user.click(await screen.findByRole('menuitem', { name: 'Enrich now' }))
+  expect(window.citadex.library.enrichNow).toHaveBeenCalledExactlyOnceWith('plain')
+  expect(await screen.findByText('Enriching Plain PDF in the background')).toBeDefined()
+  const failedMenu = within(grid.getByRole('row', { name: /Failed PDF/ })).getByRole('button', { name: 'Options for Failed PDF' })
+  await user.click(failedMenu)
+  await user.click(await screen.findByRole('menuitem', { name: 'Enrich again' }))
+  expect(window.citadex.library.enrichNow).toHaveBeenNthCalledWith(2, 'failed')
+  for (const title of ['Queued PDF', 'Running PDF', 'My note']) {
+    await user.click(within(grid.getByRole('row', { name: new RegExp(title) })).getByRole('button', { name: `Options for ${title}` }))
+    expect(screen.queryByRole('menuitem', { name: /Enrich (now|again)/ })).toBeNull()
+  }
+})
+
+
+

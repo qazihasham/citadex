@@ -16,7 +16,8 @@ type SourceRowProps = {
   onChange?: (checked: boolean) => void
   status?: SourceStatus
   progress?: { current: number; total: number }
-  enriching?: { step: string; done: number; total: number }
+  enriching?: { step: string | null; done: number | null; total: number | null }
+  enrichmentQueued?: boolean
   error?: string
   onRetry?: () => void
   disabledReason?: string
@@ -31,14 +32,19 @@ type SourceRowProps = {
   actions?: ReactNode
 }
 
-export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, error, onRetry, disabledReason, notebookOnly = false, yourNote = false, path, changedOnDisk = false, possibleDuplicate = false, onCompareDuplicate, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, enrichmentQueued = false, error, onRetry, disabledReason, notebookOnly = false, yourNote = false, path, changedOnDisk = false, possibleDuplicate = false, onCompareDuplicate, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
   const reason = failed ? 'Import failed' : disabledReason ?? (status === 'queued' ? 'Queued' : status === 'reading' ? 'Reading in progress' : status === 'indexing' ? 'Indexing in progress' : undefined)
   const pages = icon === 'slides' ? 'slides' : icon === 'spreadsheet' ? 'sheets' : 'pages'
   const missing = notebookOnly && missingOnDisk
-  const meta = missing ? 'File not found' : status === 'failed' ? error ?? 'The Source could not be read.' : status === 'queued' ? 'Queued' : status === 'reading' ? (progress ? `Reading · ${progress.current} of ${progress.total} ${pages}` : 'Reading') : status === 'indexing' ? 'Indexing' : disabledReason ?? (status === 'ready' && enriching ? `Enriching · ${enriching.step} ${enriching.done} of ${enriching.total}` : undefined)
+  const enrichmentProgress = enriching
+    ? enriching.step
+      ? enriching.done != null && enriching.total != null ? `Enriching · ${enriching.step} ${enriching.done} of ${enriching.total}` : `Enriching · ${enriching.step}`
+      : 'Enriching'
+    : undefined
+  const meta = missing ? 'File not found' : status === 'failed' ? error ?? 'The Source could not be read.' : status === 'queued' ? 'Queued' : status === 'reading' ? (progress ? `Reading · ${progress.current} of ${progress.total} ${pages}` : 'Reading') : status === 'indexing' ? 'Indexing' : disabledReason ?? (status === 'ready' && enriching ? enrichmentProgress : status === 'ready' && enrichmentQueued ? 'Waiting to enrich' : undefined)
   const isEnriching = status === 'ready' && Boolean(enriching) && !missing
   const badge = missing ? null : failed ? <Badge tone="danger">Failed</Badge> : notebookOnly && changedOnDisk ? <Badge tone="warning">Changed on disk</Badge> : !notebookOnly && possibleDuplicate
     ? onCompareDuplicate

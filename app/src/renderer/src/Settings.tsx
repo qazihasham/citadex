@@ -47,11 +47,16 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
   const [libraryLoaded, setLibraryLoaded] = useState(false)
   const [librarySaving, setLibrarySaving] = useState(false)
   const [libraryError, setLibraryError] = useState<string>()
+  const [autoEnrichment, setAutoEnrichment] = useState(true)
+  const [enrichmentLoaded, setEnrichmentLoaded] = useState(false)
 
   useEffect(() => {
     let active = true
     void window.citadex.settings.get('library.askAboutOrphans').then(value => {
       if (active) { setAskAboutOrphans(value !== 'false'); setLibraryLoaded(true) }
+    }).catch(() => { if (active) setLibraryError('Could not load Library settings. Go Back and open Settings to try again.') })
+    void window.citadex.settings.get('enrichment.auto').then(value => {
+      if (active) { setAutoEnrichment(value !== '0'); setEnrichmentLoaded(true) }
     }).catch(() => { if (active) setLibraryError('Could not load Library settings. Go Back and open Settings to try again.') })
     void window.citadex.tags.list('notebook').then(tags => {
       if (active) { setNotebookTags(tags); setNotebookTagsLoaded(true) }
@@ -79,6 +84,17 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     try {
       await window.citadex.settings.set('library.askAboutOrphans', String(checked))
       setAskAboutOrphans(checked)
+    } catch { setLibraryError('Could not save Library settings. Try again.') }
+    finally { setLibrarySaving(false) }
+  }
+
+  async function changeAutoEnrichment(checked: boolean) {
+    if (librarySaving) return
+    setLibrarySaving(true)
+    setLibraryError(undefined)
+    try {
+      await window.citadex.settings.set('enrichment.auto', checked ? '1' : '0')
+      setAutoEnrichment(checked)
     } catch { setLibraryError('Could not save Library settings. Try again.') }
     finally { setLibrarySaving(false) }
   }
@@ -292,6 +308,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="library-settings-title">
       <h2 className="cx-text-sheet-title m-0" id="library-settings-title">Library</h2>
       <Switch label="Ask about Sources left in no Notebook" checked={askAboutOrphans} disabled={!libraryLoaded} onChange={checked => void changeAskAboutOrphans(checked)} />
+      <Switch label="Enrich new Sources automatically" description="Finds equations, tables and figures in new PDFs. Runs only when Citadex is idle." checked={autoEnrichment} disabled={!enrichmentLoaded} onChange={checked => void changeAutoEnrichment(checked)} />
       {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
     </section>
     {tagToRename && <Dialog open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
