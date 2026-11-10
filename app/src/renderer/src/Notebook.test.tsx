@@ -10,11 +10,16 @@ import type { DeepDiveInput } from '../../shared/deep-dive'
 import type { NoteEditorProps } from './components/NoteEditor'
 
 // Notebook tests cover bridge wiring; NoteEditor tests cover TipTap and debounce.
+let noteEditorProps: NoteEditorProps | undefined
 vi.mock('./components/NoteEditor', () => ({
-  NoteEditor: ({ markdown, title, autoFocus, onSave, onTitleChange }: NoteEditorProps) => <>
-    <input aria-label="Note title" value={title} onChange={event => onTitleChange(event.currentTarget.value)} />
-    <textarea aria-label="Note text" defaultValue={markdown} autoFocus={autoFocus} onInput={event => { void onSave(event.currentTarget.value) }} />
-  </>,
+  NoteEditor: (props: NoteEditorProps) => {
+    noteEditorProps = props
+    const { markdown, title, autoFocus, onSave, onTitleChange } = props
+    return <>
+      <input aria-label="Note title" value={title} onChange={event => onTitleChange(event.currentTarget.value)} />
+      <textarea aria-label="Note text" defaultValue={markdown} autoFocus={autoFocus} onInput={event => { void onSave(event.currentTarget.value) }} />
+    </>
+  },
 }))
 
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
@@ -48,6 +53,131 @@ let trashedNote: Note | undefined
 
 const note = (overrides: Partial<Note> = {}): Note => ({ id: 'note-1', notebookId: notebook.id, title: 'Untitled note', customTitle: false, markdown: '', created: '2026-03-18T12:00:00.000Z', updated: '2026-03-18T12:00:00.000Z', ...overrides })
 
+test('Save to note creates a new Note, refreshes Artifacts and opens it from the Toast', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.chat.messages).mockResolvedValueOnce([{
+    id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'A checked answer.', created: notebook.created,
+    units: [{ id: 'unit-1', kind: 'connective', text: 'A checked answer.', citations: [] }], cutUnits: [], report: null,
+  }])
+  const saved = note({ title: 'A checked answer', markdown: 'A checked answer.' })
+  Object.assign(window.citadex.workspace, {
+    saveAnswerToNewNote: vi.fn(async () => { notebookNotes = [saved]; return saved }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Save to note' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  const item = await screen.findByRole('menuitem', { name: 'New note' })
+  await waitFor(() => expect(document.activeElement).toBe(item))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  await user.keyboard('{Enter}')
+  await user.keyboard('{Enter}')
+  expect(window.citadex.workspace.saveAnswerToNewNote).toHaveBeenCalledExactlyOnceWith('answer-1')
+  expect(await screen.findByText('Saved to A checked answer')).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'Open A checked answer' })).toBeDefined()
+  expect(window.citadex.workspace.listNotes).toHaveBeenCalledTimes(2)
+  await user.click(screen.getByRole('button', { name: 'Open' }))
+  expect(await screen.findByRole('textbox', { name: 'Note text' })).toHaveProperty('value', saved.markdown)
+  expect(screen.getByRole('textbox', { name: 'Note title' })).toHaveProperty('value', saved.title)
+})
+
+test('Save to note offers the eight newest Notes and appends to an existing open Note', async () => {
+  const user = userEvent.setup()
+  notebookNotes = Array.from({ length: 10 }, (_, index) => note({
+    id: `note-${index}`, title: `Findings ${index}`, markdown: 'Earlier writing.',
+    updated: `2026-03-${String(10 + index).padStart(2, '0')}T12:00:00.000Z`,
+  }))
+  const appendAnswerToNote = vi.fn(async (_messageId: string, id: string) => {
+    const saved = { ...notebookNotes.find(item => item.id === id)!, markdown: 'Earlier writing.\n\nA checked answer. [[cite:appended-1]]' }
+    notebookNotes = notebookNotes.map(item => item.id === id ? saved : item)
+    return saved
+  })
+  const noteCitation = vi.fn(async () => ({
+    sourceId: 'source-1', sourceTitle: 'Methods', location: { type: 'page', number: 2 },
+    passage: { page: 2, text: 'A cited passage from the Source.' }, quote: 'A cited passage',
+  }))
+  Object.assign(window.citadex.workspace, { appendAnswerToNote, noteCitation })
+  vi.mocked(window.citadex.chat.messages).mockResolvedValueOnce([{
+    id: 'answer-2', chatId: 'chat-1', role: 'assistant', text: 'A checked answer.', created: notebook.created,
+    units: [{ id: 'unit-1', kind: 'connective', text: 'A checked answer.', citations: [] }], cutUnits: [], report: null,
+  }])
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Findings 9' }))
+  expect(await screen.findByRole('textbox', { name: 'Note text' })).toHaveProperty('value', 'Earlier writing.')
+  screen.getByRole('button', { name: 'Save to note' }).focus()
+  await user.keyboard('{Enter}')
+  const menu = within(await screen.findByRole('menu', { name: 'Save to note' }))
+  expect(menu.getByText('Add to a note')).toBeDefined()
+  expect(menu.getByRole('separator')).toBeDefined()
+  expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
+    'New note', 'Findings 9', 'Findings 8', 'Findings 7', 'Findings 6', 'Findings 5', 'Findings 4', 'Findings 3', 'Findings 2',
+  ])
+  await user.click(menu.getByRole('menuitem', { name: 'Findings 9' }))
+  expect(appendAnswerToNote).toHaveBeenCalledExactlyOnceWith('answer-2', 'note-9')
+  expect(await screen.findByText('Saved to Findings 9')).toBeDefined()
+  expect(window.citadex.workspace.listNotes).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('textbox', { name: 'Note text' })).toHaveProperty('value', 'Earlier writing.\n\nA checked answer. [[cite:appended-1]]')
+  expect(noteCitation).toHaveBeenCalledExactlyOnceWith('appended-1')
+  const chip = render(<>{noteEditorProps!.renderCitation('appended-1')}</>)
+  expect(within(chip.container).getByRole('button', { name: 'Citation 1: Methods, p. 2' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Close note' }))
+  await user.click(screen.getByRole('button', { name: 'Open' }))
+  expect(await screen.findByRole('textbox', { name: 'Note text' })).toHaveProperty('value', 'Earlier writing.\n\nA checked answer. [[cite:appended-1]]')
+})
+
+test('renderCitation shows the fetched quote and opens its Source with the quote highlighted', async () => {
+  notebookNotes = [note({ title: 'Saved findings', markdown: 'A finding. [[cite:saved-1]] Again. [[cite:saved-1]]' })]
+  const noteCitation = vi.fn(async () => ({
+    sourceId: 'source-1', sourceTitle: 'Methods', location: { type: 'page', number: 3 },
+    passage: { page: 3, text: 'A cited passage from the Source.' }, quote: 'A cited passage',
+  }))
+  Object.assign(window.citadex.workspace, { noteCitation })
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Saved findings' }))
+  await screen.findByRole('textbox', { name: 'Note text' })
+  // Exercise the public callback directly; the screen never mounts TipTap.
+  const chips = render(<>{noteEditorProps!.renderCitation('saved-1')}{noteEditorProps!.renderCitation('saved-1')}</>)
+  const buttons = await within(chips.container).findAllByRole('button', { name: 'Citation 1: Methods, p. 3' })
+  expect(buttons).toHaveLength(2)
+  expect(noteCitation).toHaveBeenCalledExactlyOnceWith('saved-1')
+  await user.hover(buttons[0])
+  expect(await screen.findByText('A cited passage')).toBeDefined()
+  await user.click(buttons[0])
+  expect(viewerSource).toHaveBeenCalledExactlyOnceWith('source-1')
+  expect(await screen.findByRole('region', { name: 'Source viewer' })).toBeDefined()
+  expect(screen.getByLabelText('Cited passage').textContent).toBe('A cited passage')
+
+  await user.click(screen.getByRole('button', { name: 'Back to chat' }))
+  viewerResult = { kind: 'pdf', title: 'Methods', url: '' }
+  buttons[1].focus()
+  await user.keyboard('{Enter}')
+  expect(await screen.findByText('Page 3 of …')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Close note' }))
+  await user.click(screen.getByRole('button', { name: 'Open Saved findings' }))
+  await screen.findByRole('textbox', { name: 'Note text' })
+  expect(noteCitation).toHaveBeenCalledTimes(1)
+})
+
+test('renderCitation uses plain text for an unavailable Source and caches the null result', async () => {
+  notebookNotes = [note({ title: 'Saved findings', markdown: 'A finding. [[cite:unavailable-1]]' })]
+  const noteCitation = vi.fn(async () => null)
+  Object.assign(window.citadex.workspace, { noteCitation })
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Saved findings' }))
+  await screen.findByRole('textbox', { name: 'Note text' })
+  const marker = render(<>{noteEditorProps!.renderCitation('unavailable-1')}</>)
+  expect(marker.container.textContent).toBe('[source unavailable]')
+  expect(within(marker.container).queryByRole('button')).toBeNull()
+  expect(noteCitation).toHaveBeenCalledExactlyOnceWith('unavailable-1')
+  await user.click(screen.getByRole('button', { name: 'Close note' }))
+  await user.click(screen.getByRole('button', { name: 'Open Saved findings' }))
+  await screen.findByRole('textbox', { name: 'Note text' })
+  expect(noteCitation).toHaveBeenCalledTimes(1)
+})
+
 function setViewport(width: number) {
   act(() => {
     stackMedia.matches = width < 900
@@ -58,6 +188,7 @@ function setViewport(width: number) {
 }
 
 beforeEach(() => {
+  noteEditorProps = undefined
   for (const [token, value] of Object.entries({ '--panel-min': '280px', '--panel-w': '360px', '--panel-max': '440px', '--panel-rail': '56px', '--space-4': '16px' })) document.documentElement.style.setProperty(token, value)
   document.documentElement.style.setProperty('--breakpoint-panel-stack', '900px')
   document.documentElement.style.setProperty('--breakpoint-panel-expanded', '1280px')

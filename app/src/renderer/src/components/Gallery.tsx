@@ -167,7 +167,12 @@ function GalleryContent() {
       <ChatMessage role="question" text="What helps people remember what they learn?" />
       <ChatMessage role="answer" state="waiting" />
       <ChatMessage role="answer" state="steps" steps={[{ label: 'Finding passages', status: 'done' }, { label: 'Writing', status: 'running' }, { label: 'Checking 12 claims', status: 'pending' }]} />
-      <ChatMessage role="answer" state="done" units={galleryUnits} onOpen={() => {}} />
+      <ChatMessage role="answer" state="done" units={galleryUnits} onOpen={() => {}} actions={<Menu label="Save to note" trigger={<Button variant="ghost" size="sm" icon="note">Save to note</Button>} items={[
+        { label: 'New note', onSelect: () => showToast({ message: 'Saved to Research findings' }) },
+        { type: 'separator' },
+        { type: 'header', label: 'Add to a note' },
+        { label: 'Research findings', onSelect: () => showToast({ message: 'Saved to Research findings' }) },
+      ]} />} />
       <ChatMessage role="answer" state="done" units={[{ text: 'Spaced practice improves long-term recall.' }]} removed={galleryRemoved} />
       <ChatMessage role="answer" state="done" units={[{ text: 'Spaced practice improves long-term recall.' }]} removed={galleryRemoved} defaultRemovedOpen />
     </section>

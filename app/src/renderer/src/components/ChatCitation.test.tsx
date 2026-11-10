@@ -3,12 +3,28 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ChatMessage } from './ChatMessage'
+import { Button } from './Button'
 import { CitationChip } from './CitationChip'
 import { TooltipProvider } from './ui/tooltip'
 
 const citation = { id: 'source-1-p5', n: 1, quote: 'Learning improved after spaced practice.', sourceTitle: 'Learning and memory', page: 'p. 5' }
 
 afterEach(cleanup)
+
+test('answer actions are available by keyboard only when the answer is done', async () => {
+  const user = userEvent.setup()
+  const onSave = vi.fn()
+  const actions = <Button variant="ghost" size="sm" icon="note" onClick={onSave}>Save to note</Button>
+  const { rerender } = render(<ChatMessage role="answer" state="steps" actions={actions} />)
+  expect(screen.queryByRole('button', { name: 'Save to note' })).toBeNull()
+  rerender(<ChatMessage role="answer" state="done" units={[{ text: 'A checked answer.' }]} actions={actions} />)
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save to note' }))
+  await user.keyboard('{Enter}')
+  expect(onSave).toHaveBeenCalledOnce()
+  rerender(<ChatMessage role="answer" state="failed" actions={actions} />)
+  expect(screen.queryByRole('button', { name: 'Save to note' })).toBeNull()
+})
 
 test('answer steps stay in order and mark the running step', () => {
   render(<ChatMessage role="answer" state="steps" steps={[

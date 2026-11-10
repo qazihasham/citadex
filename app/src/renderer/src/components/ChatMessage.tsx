@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from './Button'
 import { CitationChip, type Citation } from './CitationChip'
 import { Icon } from './Icon'
@@ -21,6 +21,7 @@ type AnswerProps = {
   error?: string
   onRetry?: () => void
   onOpen?: (citation: Citation) => void
+  actions?: ReactNode
 }
 
 type ChatMessageProps = QuestionProps | AnswerProps
@@ -68,6 +69,7 @@ export function ChatMessage(props: ChatMessageProps) {
           </ul>
         </CollapsibleContent>
       </Collapsible>}
+      {props.actions && <div className="flex flex-wrap items-center gap-2 pt-3">{props.actions}</div>}
     </>}
     {props.state === 'failed' && <div className="flex flex-col items-start gap-3 text-body text-ink">
       <p className="m-0">{props.error ?? 'The answer could not be prepared.'}</p>

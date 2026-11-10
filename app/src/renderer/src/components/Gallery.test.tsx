@@ -7,6 +7,20 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('the finished Chat answer demonstrates its Save to note action', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  const answers = within(screen.getByRole('region', { name: 'ChatMessage and CitationChip' }))
+  const save = answers.getByRole('button', { name: 'Save to note' })
+  save.focus()
+  await user.keyboard('{Enter}')
+  const menu = within(await screen.findByRole('menu', { name: 'Save to note' }))
+  expect(menu.getByText('Add to a note')).toBeDefined()
+  expect(menu.getByRole('menuitem', { name: 'Research findings' })).toBeDefined()
+  await user.click(menu.getByRole('menuitem', { name: 'New note' }))
+  expect(await screen.findByText('Saved to Research findings')).toBeDefined()
+})
+
 test('the NoteEditor and Equation gallery shows empty writing, a saved answer with live chips, and maths', async () => {
   render(<Gallery />)
   const notes = screen.getByRole('region', { name: 'NoteEditor' })

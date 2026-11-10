@@ -3,21 +3,21 @@ import { Button } from './Button'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
-import type { Ref } from 'react'
+import type { ReactElement, Ref } from 'react'
 
 export type MenuItem =
   | { type: 'header'; label: string }
   | { type: 'separator' }
   | { label: string; icon?: IconName; onSelect?: () => void; checked?: boolean; shortcut?: string; danger?: boolean; disabled?: boolean }
-type MenuProps = { label: string; items: MenuItem[]; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
+type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
 
-export function Menu({ label, items, triggerIcon, triggerLabel, align = 'start', open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
+export function Menu({ label, items, trigger: customTrigger, triggerIcon, triggerLabel, align = 'start', open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
   const menuOpen = open ?? internalOpen
   const changeOpen = (nextOpen: boolean) => { setInternalOpen(nextOpen); onOpenChange?.(nextOpen) }
-  const trigger = triggerIcon
+  const trigger = customTrigger ?? (triggerIcon
     ? <IconButton icon={triggerIcon} label={triggerLabel || label} aria-haspopup="menu" onClick={() => changeOpen(true)} />
-    : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>
+    : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>)
 
   return <DropdownMenu open={menuOpen} onOpenChange={changeOpen}>
     <DropdownMenuTrigger asChild ref={triggerRef}>{trigger}</DropdownMenuTrigger>

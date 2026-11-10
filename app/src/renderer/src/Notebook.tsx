@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { Chat, Note, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
+import type { Chat, Note, NoteCitation, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
 import type { Job } from '../../shared/jobs'
 import { DeepDiveSheet } from './DeepDiveSheet'
@@ -7,7 +7,7 @@ import { useSourceTagPicker } from './useSourceTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
-import { Button, ChatMessage, Checkbox, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -41,6 +41,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [notebook, setNotebook] = useState(initialNotebook)
   const [chats, setChats] = useState<Chat[]>([])
   const [openedNote, setOpenedNote] = useState<Note>()
+  const [noteEditorVersion, setNoteEditorVersion] = useState(0)
+  const [citationCache] = useState(() => new Map<string, Promise<NoteCitation | null>>())
+  const [openedNoteCitations, setOpenedNoteCitations] = useState<{ id: string; data: NoteCitation | null }[]>([])
   const [notes, setNotes] = useState<Note[]>([])
   const lastNote = useRef<Note>(undefined)
   const [chat, setChat] = useState<Chat>()
@@ -132,10 +135,36 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     } catch { showToast({ message: 'Could not create this Note. Try again.', tone: 'danger' }) }
   }
 
+  async function saveAnswer(messageId: string, noteId?: string) {
+    try {
+      const saved = noteId
+        ? await window.citadex.workspace.appendAnswerToNote(messageId, noteId)
+        : await window.citadex.workspace.saveAnswerToNewNote(messageId)
+      updateNote(saved)
+      if (openedNote?.id === saved.id) {
+        await openNote(saved.id)
+        setNoteEditorVersion(version => version + 1)
+      }
+      showToast({ message: `Saved to ${saved.title}`, action: 'Open', onAction: () => { void openNote(saved.id) } })
+      setNotes(await window.citadex.workspace.listNotes(notebook.id))
+    } catch { showToast({ message: 'Could not save this answer to a Note. Try again.', tone: 'danger' }) }
+  }
+
   async function openNote(id: string) {
     try {
       const loaded = lastNote.current?.id === id ? lastNote.current : await window.citadex.workspace.getNote(id)
       if (!loaded) throw new Error('Note not found')
+      const ids = [...new Set(Array.from(loaded.markdown.matchAll(/\[\[cite:([^\]\r\n]+)\]\]/g), match => match[1]))]
+      // Resolve before mounting so TipTap's citation callback has the data at first paint.
+      const citations = await Promise.all(ids.map(async citationId => {
+        let pending = citationCache.get(citationId)
+        if (!pending) {
+          pending = window.citadex.workspace.noteCitation(citationId)
+          citationCache.set(citationId, pending)
+        }
+        return { id: citationId, data: await pending }
+      }))
+      setOpenedNoteCitations(citations)
       lastNote.current = loaded
       setOpenedSource(undefined)
       setOpenedNote(loaded)
@@ -290,6 +319,16 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       setOpenedSource({ data: unavailableSource(), unavailable: true, sourceId, page, quote })
     }
   }, [])
+
+  function renderNoteCitation(id: string) {
+    const index = openedNoteCitations.findIndex(citation => citation.id === id)
+    const data = openedNoteCitations[index]?.data
+    if (!data) return '[source unavailable]'
+    const page = data.location.type === 'page' ? `p. ${data.location.number}`
+      : data.location.type === 'slide' ? `Slide ${data.location.number}`
+        : data.location.type === 'sheet' ? `Sheet ${data.location.number}` : `Document ${data.location.number}`
+    return <CitationChip citation={{ id, n: index + 1, sourceTitle: data.sourceTitle, quote: data.quote, page }} onOpen={() => { void openSource(data.sourceId, data.location.number, data.quote) }} />
+  }
 
   const openAtSourceId = openAt?.sourceId
   const openAtPage = openAt?.page
@@ -504,7 +543,12 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
           <div className={`mx-auto flex min-h-full w-full max-w-measure flex-col gap-4 ${messages.length || pendingAnswer ? '' : 'justify-center'}`}>
             {messages.map(message => message.role === 'user'
               ? <ChatMessage key={message.id} role="question" text={message.text} />
-              : <ChatMessage key={message.id} role="answer" state="done" units={toChatUnits(message)} removed={toRemovedUnits(message)} onOpen={citation => { const stored = citation as Citation & { sourceId: string; pageNumber: number }; void openSource(stored.sourceId, stored.pageNumber, stored.quote) }} />)}
+              : <ChatMessage key={message.id} role="answer" state="done" units={toChatUnits(message)} removed={toRemovedUnits(message)} onOpen={citation => { const stored = citation as Citation & { sourceId: string; pageNumber: number }; void openSource(stored.sourceId, stored.pageNumber, stored.quote) }} actions={<Menu label="Save to note" trigger={<Button variant="ghost" size="sm" icon="note">Save to note</Button>} items={[
+                { label: 'New note', onSelect: () => { void saveAnswer(message.id) } },
+                { type: 'separator' },
+                { type: 'header', label: 'Add to a note' },
+                ...[...notes].sort((a, b) => b.updated.localeCompare(a.updated) || b.created.localeCompare(a.created)).slice(0, 8).map(note => ({ label: note.title, onSelect: () => { void saveAnswer(message.id, note.id) } })),
+              ]} />} />)}
             {pendingAnswer ? <>
               <ChatMessage role="question" text={pendingAnswer.question} />
               <ChatMessage role="answer" state={pendingAnswer.state} steps={pendingAnswer.steps} waitingFor={pendingAnswer.waitingFor} error={pendingAnswer.error} onRetry={() => void sendQuestion(pendingAnswer.question)} />
@@ -572,7 +616,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
           {(!openedNote || panelLayout === 'expanded') && conversation}
           {openedNote && <section aria-label="Note" className="h-full min-h-0 min-w-0 overflow-y-auto rounded-2xl border border-line bg-bg">
             <div className={`flex p-4 ${panelLayout === 'expanded' ? 'justify-end' : 'justify-start'}`}><IconButton icon={panelLayout === 'expanded' ? 'close' : 'arrow-left'} label={panelLayout === 'expanded' ? 'Close note' : 'Back to the Chat'} onClick={() => setOpenedNote(undefined)} /></div>
-            <NoteEditor key={openedNote.id} autoFocus markdown={openedNote.markdown} title={openedNote.title} onTitleChange={title => { void window.citadex.workspace.renameNote(openedNote.id, title).then(updateNote) }} onSave={markdown => saveNote(openedNote, markdown)} renderCitation={() => null} />
+            <NoteEditor key={`${openedNote.id}-${noteEditorVersion}`} autoFocus markdown={openedNote.markdown} title={openedNote.title} onTitleChange={title => { void window.citadex.workspace.renameNote(openedNote.id, title).then(updateNote) }} onSave={markdown => saveNote(openedNote, markdown)} renderCitation={renderNoteCitation} />
           </section>}
         </div>
       </ResizableSplit>
