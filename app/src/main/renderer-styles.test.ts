@@ -37,6 +37,15 @@ test('the renderer defines every added design token with its reference value', a
   for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
 })
 
+test('floating lists layer above dialogs and toasts layer above both', async () => {
+  const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
+  const layer = (name: string) => Number(source.match(new RegExp(`--z-${name}:\\s*(\\d+);`))?.[1])
+
+  expect(layer('menu')).toBeGreaterThan(layer('dialog'))
+  expect(layer('toast')).toBeGreaterThan(layer('dialog'))
+  expect(layer('toast')).toBeGreaterThan(layer('menu'))
+})
+
 test('Tailwind exposes only token-backed defaults, containers and matching breakpoints', async () => {
   const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
   const source = await readFile(path, 'utf8')

@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ColorPicker } from './ColorPicker'
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
 afterEach(cleanup)
 
@@ -31,6 +32,18 @@ test('choosing a hue reports its token and returns focus to the trigger', async 
 
   expect(onChange).toHaveBeenCalledWith('project-ruby')
   expect(document.activeElement).toBe(trigger)
+})
+
+test('chooses a Project hue from inside an open Dialog', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  render(<Dialog open><DialogContent><DialogTitle>New project</DialogTitle><ColorPicker value="project-ocean" label="Project colour" onChange={onChange} /></DialogContent></Dialog>)
+
+  await user.click(screen.getByRole('button', { name: 'Project colour: Ocean. Change' }))
+  await user.click(screen.getByRole('radio', { name: 'Ruby' }))
+
+  expect(onChange).toHaveBeenCalledWith('project-ruby')
+  expect(screen.getByRole('dialog')).toBeTruthy()
 })
 
 test('Escape closes without changing the hue and restores trigger focus', async () => {

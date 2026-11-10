@@ -436,9 +436,9 @@ textarea,
   --type-badge-tracking: 0.02em;
 
   --z-sticky: 20;
-  --z-menu: 30;
-  --z-toast: 40;
-  --z-dialog: 50;
+  --z-dialog: 30;
+  --z-menu: 40;
+  --z-toast: 50;
 
   /* Platform system fonts; no network or font assets. */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
