@@ -18,6 +18,10 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Clone a Voice from a recording.** The user imports a short clip and gets a new Voice from it. Added 2026-11-08.
 - **More themes.** Named themes beyond the dark default (a light theme and others), chosen in Settings. The token layer is ready for it (ADR 0006). Added 2026-11-09.
 - **Export a whole Notebook** as one archive that another Citadex user can import. For the open-source release. Added 2026-11-08.
+- **Scripts to Podcasts in bulk.** Upload one or more ready-written scripts, choose the podcast settings once, and the app queues them and renders them one after another with those settings. Added 2026-11-11.
+- **MCP server.** Citadex exposes an MCP server, so MCP clients such as the Claude and ChatGPT desktop apps can make one podcast or a batch of them through the app (starting with Scripts to Podcasts). Added 2026-11-11.
+- **Bulk export Sources.** In a Notebook, select several Sources and export them as one zip file to a destination folder set in Settings. Added 2026-11-11.
+- **OpenRouter support.** Use OpenRouter as an LLM provider. It is a cloud service, so it clashes with the fully-offline rule and needs an owner decision first (opt-in only, off by default). Added 2026-11-11.
 
 ## Phase 2 (carried over from the planning kit)
 
