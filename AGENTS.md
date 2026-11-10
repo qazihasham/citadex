@@ -11,6 +11,12 @@ Claude Code plans and reviews this project. You implement one ticket at a time.
 - Tickets come as an attached file, from `docs/tickets/<ID>.md`. Never create, edit or comment on ticket files; Claude Code is the only one who writes them.
 - Use the terms in `docs/GLOSSARY.md` exactly, in code names and UI text.
 - If you hit the same error twice, stop and report what you tried instead of guessing further.
+  - This rule is for a build, test or tool that keeps failing. A guessed file path that doesn't exist doesn't count: list the folder and carry on.
+- Test seams are confirmed in advance, so don't stop to ask about them:
+  - modules: test through their public API, with real temporary SQLite databases and fake LLMs or engines;
+  - components and screens: test through the rendered DOM and public props or callbacks with Testing Library and user-event, with a fake `window.citadex` bridge;
+  - screen tests: stub heavy editors such as NoteEditor/TipTap.
+- `rg` isn't installed in the sandbox. Search with `findstr` or `Select-String`.
 
 ## Electron security (always)
 - Keep `contextIsolation: true` and `nodeIntegration: false` in every BrowserWindow.
