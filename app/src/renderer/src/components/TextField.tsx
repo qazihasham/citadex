@@ -46,13 +46,13 @@ export function TextField({ label, hint, error, multiline = false, kbd, onAccept
     onKeyDown?.(event as KeyboardEvent<HTMLInputElement>)
   }
 
-  const controlClasses = ['w-full min-h-13 rounded-md border border-line-strong bg-bg-well px-4 text-body text-ink shadow-none outline-none transition-colors placeholder:text-ink-subtle focus-visible:border-accent focus-visible:focus-ring aria-invalid:border-danger motion-reduce:transition-none', className].filter(Boolean).join(' ')
+  const controlClasses = ['field-control w-full border border-line-strong bg-bg-well text-ink shadow-none outline-none transition-colors placeholder:text-ink-subtle focus-visible:border-accent focus-visible:focus-ring aria-invalid:border-danger motion-reduce:transition-none', className].filter(Boolean).join(' ')
   const control = multiline
     ? <Textarea {...(props as unknown as TextareaHTMLAttributes<HTMLTextAreaElement>)} id={id} className={`${controlClasses} min-h-30 resize-y py-3 `} placeholder={placeholder} value={value} defaultValue={value === undefined ? defaultValue : undefined} aria-invalid={error ? true : undefined} aria-describedby={describedBy} onChange={handleChange} onKeyDown={handleKeyDown} />
     : <Input {...props} id={id} className={controlClasses} placeholder={placeholder} value={value} defaultValue={value === undefined ? defaultValue : undefined} aria-invalid={error ? true : undefined} aria-describedby={describedBy} onChange={handleChange} onKeyDown={handleKeyDown} />
 
-  return <div className="flex min-w-0 flex-col gap-2">
-    <label className="text-body font-medium text-ink" htmlFor={id}>{label}</label>
+  return <div className="flex min-w-0 flex-col gap-field-label-gap">
+    <label className="field-label text-ink" htmlFor={id}>{label}</label>
     {kbd ? <div className="relative">{control}<kbd className="pointer-events-none absolute right-3 top-3 text-caption text-ink-muted">{kbd}</kbd></div> : control}
     {(hint || recommendedLength !== undefined) && <div className="flex items-baseline gap-2">
       {hint && <p className="m-0 text-meta text-ink-subtle" id={hintId}>{hint}</p>}

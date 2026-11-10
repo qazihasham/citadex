@@ -109,6 +109,25 @@ html body[data-scroll-locked] {
   box-shadow: var(--shadow-pop);
 }
 
+@utility field-control {
+  min-height: var(--field-h);
+  padding-inline: var(--field-x);
+  border-radius: var(--field-radius);
+  font-family: var(--font-sans);
+  font-size: var(--type-field-size);
+  font-weight: var(--type-field-weight);
+  line-height: var(--type-field-leading);
+  letter-spacing: var(--type-field-tracking);
+}
+
+@utility field-label {
+  font-family: var(--font-sans);
+  font-size: var(--type-field-label-size);
+  font-weight: var(--type-field-label-weight);
+  line-height: var(--type-field-label-leading);
+  letter-spacing: var(--type-field-label-tracking);
+}
+
 @utility menu-row {
   min-height: var(--menu-row);
   gap: var(--menu-row-gap);
@@ -420,6 +439,18 @@ html body[data-scroll-locked] {
   --menu-radius: var(--radius-md);
   --menu-row-radius: var(--radius-sm);
   --popover-w: 20rem;
+  /* Dialogs and fields */
+  --dialog-w-sm: 26rem;
+  --dialog-w-md: 36rem;
+  --dialog-w-lg: var(--measure);
+  --dialog-inset: var(--space-5);
+  --dialog-gap: var(--space-4);
+  --dialog-radius: var(--radius-2xl);
+  --field-h: var(--control-md);
+  --field-x: var(--space-3);
+  --field-radius: var(--radius-md);
+  --field-label-gap: var(--space-2);
+  --float-edge: var(--space-3);
   --figure-preview-max-h: 16rem;
   --host-container: 30rem;
   --source-viewer-wide: 40rem;
@@ -507,6 +538,18 @@ html body[data-scroll-locked] {
   --type-menu-leading: 1.35;
   --type-menu-weight: 400;
   --type-menu-tracking: 0;
+  --type-field-size: 0.875rem;
+  --type-field-leading: 1.35;
+  --type-field-weight: 400;
+  --type-field-tracking: 0;
+  --type-field-label-size: 0.8125rem;
+  --type-field-label-leading: 1.35;
+  --type-field-label-weight: 500;
+  --type-field-label-tracking: 0;
+  --type-dialog-title-size: 1.0625rem;
+  --type-dialog-title-leading: 1.3;
+  --type-dialog-title-weight: 600;
+  --type-dialog-title-tracking: -0.008em;
   --type-caption-size: 0.75rem;
   --type-caption-leading: 1.35;
   --type-caption-weight: 500;
@@ -531,7 +574,7 @@ html body[data-scroll-locked] {
 }
 
 @media (pointer: coarse) {
-  :root, [data-theme='dark'] { --menu-row: var(--touch-target); }
+  :root, [data-theme='dark'] { --menu-row: var(--touch-target); --field-h: var(--touch-target); }
 }
 
 /* shadcn names are aliases; Citadex tokens above remain the source values. */
@@ -707,6 +750,14 @@ html body[data-scroll-locked] {
   --text-menu--line-height: var(--type-menu-leading);
   --text-menu--font-weight: var(--type-menu-weight);
   --text-menu--letter-spacing: var(--type-menu-tracking);
+  --text-field: var(--type-field-size);
+  --text-field--line-height: var(--type-field-leading);
+  --text-field--font-weight: var(--type-field-weight);
+  --text-field--letter-spacing: var(--type-field-tracking);
+  --text-field-label: var(--type-field-label-size);
+  --text-field-label--line-height: var(--type-field-label-leading);
+  --text-field-label--font-weight: var(--type-field-label-weight);
+  --text-field-label--letter-spacing: var(--type-field-label-tracking);
   --text-caption: var(--type-caption-size);
   --text-caption--line-height: var(--type-caption-leading);
   --text-caption--font-weight: var(--type-caption-weight);
@@ -746,6 +797,8 @@ html body[data-scroll-locked] {
   --spacing-menu-row-x: var(--menu-row-x);
   --spacing-menu-row-gap: var(--menu-row-gap);
   --spacing-menu-icon: var(--menu-icon);
+  --spacing-field-label-gap: var(--field-label-gap);
+  --radius-field: var(--field-radius);
   --radius-menu: var(--menu-radius);
   --radius-menu-row: var(--menu-row-radius);
   --container-host: var(--host-container);

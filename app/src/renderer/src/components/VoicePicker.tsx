@@ -39,8 +39,8 @@ export function VoicePicker({ label, voices, value, onChange, previewingId, onTo
     changeOpen(false)
   }
 
-  return <div className="flex min-w-0 flex-col gap-2">
-    <label id={`${id}-label`} htmlFor={id} className="text-body font-medium text-ink">{label}</label>
+  return <div className="flex min-w-0 flex-col gap-field-label-gap">
+    <label id={`${id}-label`} htmlFor={id} className="field-label text-ink">{label}</label>
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <button ref={triggerRef} id={id} type="button" aria-labelledby={`${id}-label`} aria-haspopup="listbox" aria-expanded={open} onKeyDown={event => {
@@ -48,7 +48,7 @@ export function VoicePicker({ label, voices, value, onChange, previewingId, onTo
             event.preventDefault()
             changeOpen(true)
           }
-        }} className="flex min-h-13 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-bg-well px-4 text-left text-body text-ink shadow-none outline-none transition-colors focus-visible:border-accent focus-visible:focus-ring aria-expanded:border-accent">
+        }} className="field-control flex w-full min-w-0 max-w-full items-center justify-between gap-2 border border-line-strong bg-bg-well text-left text-ink shadow-none outline-none transition-colors focus-visible:border-accent focus-visible:focus-ring aria-expanded:border-accent">
           <span className="min-w-0 flex-1 truncate">{voices.find(voice => voice.id === value)?.name}</span>
           <Icon name="chevron-down" size={16} className="text-ink-muted" />
         </button>

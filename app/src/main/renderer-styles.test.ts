@@ -49,6 +49,18 @@ test('the renderer defines every shared floating-list token with its reference v
   for (const token of ['--menu-surface', '--menu-line', '--menu-highlight']) expect(declarations.has(token), token).toBe(true)
 })
 
+test('the renderer defines every shared field and dialog token with its reference value', async () => {
+  const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
+  const reference = await readFile(new URL('../../../design-system/reference/tokens.css.md', import.meta.url), 'utf8')
+  const root = source.match(/:root,\s*\[data-theme='dark'\]\s*\{([^}]+)\}/)?.[1] ?? ''
+  const referenceRoot = reference.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
+  const declarations = new Map([...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2]]))
+  const tokens = [...referenceRoot.matchAll(/(--(?:field-[\w-]+|type-field-[\w-]+|dialog-w-(?:sm|md|lg)|dialog-(?:inset|gap|radius)|type-dialog-title-[\w-]+|float-edge)):\s*([^;]+);/g)]
+  expect(tokens).toHaveLength(23)
+  for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
+  expect(source).toMatch(/@media\s*\(pointer:\s*coarse\)[\s\S]*?--field-h:\s*var\(--touch-target\)/)
+})
+
 test('floating lists layer above dialogs and toasts layer above both', async () => {
   const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
   const layer = (name: string) => Number(source.match(new RegExp(`--z-${name}:\\s*(\\d+);`))?.[1])

@@ -8,7 +8,7 @@ function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
 }
 
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
-  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn('flex w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-transparent px-4 text-body text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50', className)} {...props}>
+  return <SelectPrimitive.Trigger data-slot="select-trigger" className={cn('field-control flex w-full min-w-0 items-center justify-between gap-2 border bg-transparent text-left outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50', className)} {...props}>
     {children}
     <SelectPrimitive.Icon asChild><Icon name="chevron-down" size={16} className="shrink-0 text-ink-muted" /></SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>

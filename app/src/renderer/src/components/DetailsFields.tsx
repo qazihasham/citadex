@@ -81,7 +81,7 @@ export function DetailsFields({ value, origins = {}, aiPage = {}, citationKeyErr
       {originLine('type')}
     </div>
     <div className="flex min-w-0 flex-col gap-2">
-      <span id={`${id}-authors`} className="text-body font-medium text-ink">Authors</span>
+      <span id={`${id}-authors`} className="field-label text-ink">Authors</span>
       <ol aria-labelledby={`${id}-authors`} aria-describedby={originId('authors')} className="m-0 flex list-none flex-col gap-2 p-0">
         {value.authors.map((author, index) => <li key={authorKeys[index] ?? `external-${index}`} className="flex min-w-0 items-end gap-2" onKeyDownCapture={event => {
           if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return

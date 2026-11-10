@@ -73,11 +73,11 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
     <Button variant="primary" size="lg" className="max-compact:w-full" disabled={!readySourceIds.length || !lineUp} aria-describedby={!readySourceIds.length ? reasonId : undefined} onClick={() => void generate()}>Generate now</Button>
   </>}>
     <div className="flex min-w-0 flex-col gap-2">
-      <p className="m-0 text-body font-medium">Length (minutes)</p>
+      <p className="m-0 field-label">Length (minutes)</p>
       <SegmentedControl label="Length (minutes)" options={DEEP_DIVE_MINUTES.map(value => ({ value: String(value), label: String(value) }))} value={String(minutes)} onChange={value => { const selected = DEEP_DIVE_MINUTES.find(minutes => String(minutes) === value); if (selected !== undefined) setMinutes(selected) }} />
     </div>
     <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-      <legend className="mb-2 text-body font-medium">Line-up</legend>
+      <legend className="mb-2 field-label">Line-up</legend>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
       {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
       {lineUp && defaultLineUp && <>
@@ -100,7 +100,7 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
       </>}
     </fieldset>
     <fieldset className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-2 text-body font-medium">Sources</legend>
+      <legend className="mb-2 field-label">Sources</legend>
       <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => onRetrySource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} />)}</div>
     </fieldset>
   </Dialog>

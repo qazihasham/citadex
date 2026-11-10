@@ -14,6 +14,9 @@ test('renders a labelled input with a hint and supports uncontrolled typing', as
   expect(input).toHaveProperty('value', 'Ask thoughtful questions')
   expect(input.getAttribute('aria-describedby')).toBeTruthy()
   expect(screen.getByText('Describe how the Host should behave.')).toBeDefined()
+  expect(input.className).toContain('field-control')
+  expect(screen.getByText('Role instructions').className).toContain('field-label')
+  expect(input.className).not.toMatch(/(?:^|\s)(?:min-h-13|text-body|px-4)(?:\s|$)/)
 })
 
 test('shows an error with an icon and marks the field invalid', () => {

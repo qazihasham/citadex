@@ -25,7 +25,11 @@ function setup() {
 
 test('choosing a used Voice calls onChange and closes the list', async () => {
   const { user, onChange, onClose } = setup()
-  await user.click(screen.getByRole('button', { name: 'Voice' }))
+  const trigger = screen.getByRole('button', { name: 'Voice' })
+  expect(trigger.className).toContain('field-control')
+  expect(screen.getByText('Voice').className).toContain('field-label')
+  expect(trigger.className).not.toMatch(/(?:^|\s)(?:min-h-13|text-body|px-4)(?:\s|$)/)
+  await user.click(trigger)
   const used = screen.getByRole('option', { name: /Jess.*used by Host 3/ })
   expect(used.getAttribute('aria-disabled')).toBeNull()
   await user.click(used)
