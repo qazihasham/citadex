@@ -99,6 +99,7 @@ void app.whenReady().then(async () => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },
   })
+  void library.backfillBibliographicDetails().catch(() => {})
   // file: pages have an opaque origin, serialized as "null" in CORS.
   const rendererOrigin = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
     ? new URL(process.env.ELECTRON_RENDERER_URL).origin

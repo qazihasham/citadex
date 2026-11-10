@@ -106,3 +106,16 @@ test('an empty non-PDF Source has no origin lines and the Type Select exposes ev
   expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Type' }))
   expect(screen.getByText('Edited by you')).toBeDefined()
 })
+
+test('an unset type shows Not set and remains unset when another detail is saved', async () => {
+  const unset: BibDetails = { ...details, type: '' as BibDetails['type'] }
+  const { user, onChange } = setup({ value: unset })
+  const type = screen.getByRole('combobox', { name: 'Type' })
+  expect(type.textContent).toBe('Not set')
+
+  const year = screen.getByRole('textbox', { name: 'Year' })
+  await user.clear(year)
+  await user.type(year, '2025')
+
+  expect(onChange).toHaveBeenLastCalledWith({ ...unset, year: '2025', type: '' })
+})

@@ -131,6 +131,43 @@ test('PDF metadata absent from the first two pages is discarded while printed DO
   } finally { db.close() }
 })
 
+test('bibliographic PDF backfill runs once for Ready PDFs without origins and continues after a failure', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const metadataReads: string[] = []
+    for (const [id, type, state, contents] of [
+      ['a-failing-pdf', 'pdf', 'ready', 'old pdf'],
+      ['edited-pdf', 'pdf', 'ready', 'edited pdf'],
+      ['not-ready-pdf', 'pdf', 'queued', 'queued pdf'],
+      ['old-docx', 'docx', 'ready', 'old docx'],
+      ['z-later-pdf', 'pdf', 'ready', 'later pdf'],
+    ]) {
+      const path = join(root, `${id}.pdf`)
+      writeFileSync(path, contents)
+      db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, id, `${id}.pdf`, path, type, 'Printed title', state, '2026-01-01')
+    }
+    db.run('INSERT INTO source_details (source_id, data) VALUES (?, ?)', 'edited-pdf', JSON.stringify({ fields: { type: '', authors: [], year: '2022', venue: '', volume: '', issue: '', pages: '', doi: '', url: '', citationKey: '' }, origins: { year: 'user' }, aiPages: {} }))
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} },
+      pdfMetadataReader: async data => {
+        const contents = new TextDecoder().decode(data)
+        metadataReads.push(contents)
+        if (contents === 'old pdf') throw new Error('Unreadable PDF')
+        return { info: {}, metadata: {}, pageTexts: ['Printed title Jane Ng 2024 doi:10.1234/example'] }
+      },
+    })
+
+    await library.backfillBibliographicDetails()
+    await library.backfillBibliographicDetails()
+
+    expect(metadataReads).toEqual(['old pdf', 'later pdf'])
+    expect(library.details('z-later-pdf')).toMatchObject({ fields: { authors: [], doi: '10.1234/example' }, origins: { doi: 'pdf' } })
+    expect(db.get('SELECT value FROM settings WHERE key = ?', 'bibliography.backfilledAt')).toMatchObject({ value: expect.any(String) })
+  } finally { db.close() }
+})
+
 test('Notebook listing hashes only after size or mtime changes and accepts unchanged content', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))

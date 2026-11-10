@@ -42,6 +42,7 @@ export interface Library {
   fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails>
   sourceMediaPath(sourceId: string): string | null
   backfill(): Promise<void>
+  backfillBibliographicDetails(): Promise<void>
 }
 export type SourceViewerData =
   | { kind: 'pdf'; title: string; fileName: string; url: string }
@@ -467,6 +468,18 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
           changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))
         }
       }
+    },
+    async backfillBibliographicDetails() {
+      if (database.get('SELECT value FROM settings WHERE key = ?', 'bibliography.backfilledAt')) return
+      const sources = database.all("SELECT id FROM sources WHERE state = 'ready' AND type = 'pdf' ORDER BY created, id")
+      for (const row of sources) {
+        try {
+          const sourceId = row.id as string
+          if (Object.keys(details(sourceId).origins).length > 0) continue
+          await fillFromPdfMetadata(sourceId)
+        } catch { /* One unreadable PDF must not stop the remaining Sources. */ }
+      }
+      database.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING', 'bibliography.backfilledAt', new Date().toISOString())
     },
   }
 }

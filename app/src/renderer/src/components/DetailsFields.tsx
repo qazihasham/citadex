@@ -12,7 +12,7 @@ const sourceTypes = [
 ] as const
 
 export type BibDetails = {
-  type: typeof sourceTypes[number]['value']
+  type: typeof sourceTypes[number]['value'] | ''
   authors: { given: string; family: string }[]
   year: string
   venue: string
@@ -76,7 +76,7 @@ export function DetailsFields({ value, origins = {}, aiPage = {}, onChange }: De
 
   return <div className="min-w-0 @container/bibliographic"><div className="flex min-w-0 flex-col gap-6">
     <div className="flex min-w-0 flex-col gap-1">
-      <Select label="Type" value={value.type} options={[...sourceTypes]} onChange={event => change('type', event.target.value as BibDetails['type'])} aria-describedby={originId('type')} />
+      <Select label="Type" value={value.type} placeholder="Not set" options={[...sourceTypes]} onChange={event => change('type', event.target.value as BibDetails['type'])} aria-describedby={originId('type')} />
       {originLine('type')}
     </div>
     <div className="flex min-w-0 flex-col gap-2">

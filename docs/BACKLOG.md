@@ -40,3 +40,4 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - Re-check Fish Audio Drama 3 if its licence becomes permissive and a ≤ 10 GB quant appears.
 - Search figures by image similarity, if EmbeddingGemma 2 wins the embedding bake-off.
 - Short sound stings between podcast segments (MOSS-SoundEffect v2, Apache-2.0).
+- **Author name splitting from PDF metadata** (seen 2026-11-10, CIT-136): one golden-set PDF ("Multimodal Sensing-Enabled…") shows authors as "Liangyue Yu and Ahmad": a given name stayed in the family field when the `Author` metadata string was split. Look at the split rules when the AI details step (CIT-102) lands.
