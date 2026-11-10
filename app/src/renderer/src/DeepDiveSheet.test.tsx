@@ -64,10 +64,13 @@ function openSheet(sources: Source[] = [], onClose = () => {}) {
 test('opens with the Default Line-up after Length, including its saved Voices and Roles', async () => {
   openSheet()
   const lineUp = within(await screen.findByRole('group', { name: 'Line-up' }))
+  expect(lineUp.queryByText('Hosts')).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Deep Dive Audio' }).classList.contains('max-w-dialog-md')).toBe(true)
   expect(screen.getByRole('button', { name: 'Generate now' }).getAttribute('data-size')).toBe('md')
   expect(lineUp.getAllByRole('group', { name: /^Host \d$/ })).toHaveLength(2)
-  expect(within(lineUp.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe('true')
+  const hostCount = lineUp.getByRole('group', { name: 'Hosts' })
+  expect(hostCount.getAttribute('aria-label')).toBe('Hosts')
+  expect(within(hostCount).getByRole('button', { name: '2' }).getAttribute('aria-pressed')).toBe('true')
   const first = within(lineUp.getByRole('group', { name: 'Host 1' }))
   expect(first.getByRole('button', { name: 'Voice' }).textContent).toContain('Maya')
   expect(first.getByRole('combobox', { name: 'Role' }).textContent).toContain('Skeptic')
@@ -173,6 +176,15 @@ test('Generate now sends the edited Line-up with the chosen Length and Sources',
   expect(onClose).toHaveBeenCalledOnce()
   expect(window.citadex.lineUp.setHost).not.toHaveBeenCalled()
   expect(window.citadex.lineUp.setHostCount).not.toHaveBeenCalled()
+})
+
+test('clicking a Source title in the Deep Dive sheet selects it', async () => {
+  const user = userEvent.setup()
+  const source: Source = { id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, missingOnDisk: false, created: '2026-03-18T12:00:00.000Z' }
+  openSheet([source])
+  await screen.findByRole('group', { name: 'Host 1' })
+  await user.click(screen.getByText('Methods'))
+  expect(window.citadex.workspace.setStudioSourceSelection).toHaveBeenCalledWith('notebook-1', ['source-1'])
 })
 
 test('one player previews Voices beside Hosts and in the picker, and closing the picker stops its preview', async () => {

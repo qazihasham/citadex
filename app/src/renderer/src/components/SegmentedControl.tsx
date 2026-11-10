@@ -8,12 +8,13 @@ type SegmentOption = Option & { badge?: string; disabled?: boolean; disabledReas
 type SegmentedControlProps = {
   options: SegmentOption[]
   label: string
+  labelHidden?: boolean
   value?: string
   defaultValue?: string
   onChange?: (value: string) => void
 }
 
-export function SegmentedControl({ options, label, value, defaultValue, onChange }: SegmentedControlProps) {
+export function SegmentedControl({ options, label, labelHidden = false, value, defaultValue, onChange }: SegmentedControlProps) {
   const initial = defaultValue ?? options.find(option => !option.disabled)?.value ?? ''
   const [uncontrolledValue, setUncontrolledValue] = useState(initial)
   const [openTooltip, setOpenTooltip] = useState<string>()
@@ -26,7 +27,9 @@ export function SegmentedControl({ options, label, value, defaultValue, onChange
     onChange?.(nextValue)
   }
 
-  return <ToggleGroup type="single" role="group" value={selectedValue} onValueChange={next => { if (next) select(next) }} aria-label={label} className="inline-flex w-fit max-w-full self-start overflow-hidden rounded-pill border border-line-strong">
+  return <div className="flex min-w-0 flex-col gap-2">
+    {!labelHidden && <p className="m-0 field-label">{label}</p>}
+    <ToggleGroup type="single" role="group" value={selectedValue} onValueChange={next => { if (next) select(next) }} aria-label={label} className="inline-flex w-fit max-w-full self-start overflow-hidden rounded-pill border border-line-strong">
     {options.map((option, index) => {
       const disabled = option.disabled === true
       const reasonId = `${generatedId}-${index}-reason`
@@ -39,5 +42,6 @@ export function SegmentedControl({ options, label, value, defaultValue, onChange
         {disabled && option.disabledReason && <span className="sr-only" id={reasonId}>{option.disabledReason}</span>}
       </span>
     })}
-  </ToggleGroup>
+    </ToggleGroup>
+  </div>
 }

@@ -239,8 +239,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
       {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
       {defaultLineUp && <>
-        <div className="flex flex-col items-start gap-2">
-          <span className="cx-text-body">Hosts</span>
+        <div className="flex flex-col items-start">
           <SegmentedControl label="Hosts" value={String(defaultLineUp.effectiveHostCount)} onChange={(value) => {
             if (visibleHosts.some((host) => host.slot > Number(value) && preview.playing?.startsWith(`host-${host.slot}:`))) preview.stop()
             void saveLineUp(() => window.citadex.lineUp.setHostCount(Number(value) as HostCount))

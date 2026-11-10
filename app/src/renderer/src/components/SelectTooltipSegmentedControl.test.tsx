@@ -61,10 +61,22 @@ test('Tooltip waits for the first hover and renders in a portal', async () => {
   expect(screen.getByRole('tooltip').closest('[data-radix-popper-content-wrapper]')).not.toBeNull()
 })
 
+test('SegmentedControl shows its label by default and can hide it while keeping its accessible name', () => {
+  const options = [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }]
+  const { rerender } = render(<SegmentedControl label="Notebook view" options={options} />)
+  expect(screen.getByText('Notebook view')).toBeDefined()
+  expect(screen.getByRole('group', { name: 'Notebook view' })).toBeDefined()
+
+  rerender(<SegmentedControl label="Notebook view" labelHidden options={options} />)
+  expect(screen.queryByText('Notebook view')).toBeNull()
+  expect(screen.getByRole('group', { name: 'Notebook view' })).toBeDefined()
+})
+
 test('SegmentedControl selects by click and arrow keys', async () => {
   const onChange = vi.fn()
   const user = userEvent.setup()
   render(<SegmentedControl label="Host count" options={[{ value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4' }]} value="2" onChange={onChange} />)
+  expect(screen.getByText('Host count').className).toContain('field-label')
   const two = screen.getByRole('button', { name: '2' })
   const three = screen.getByRole('button', { name: '3' })
   await user.click(three)

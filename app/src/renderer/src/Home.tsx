@@ -419,7 +419,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <div className="flex items-center gap-4 max-compact:flex-col max-compact:items-stretch">
           {selectedProject ? <h2 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h2> : <h1 id="notebooks-title" className="cx-text-page-title m-0 min-w-0 flex-1">Notebooks</h1>}
           {visibleNotebooks.length > 0 && <div className="flex items-center gap-2 max-compact:w-full max-compact:justify-between">
-            <SegmentedControl label="Notebook view" value={viewMode} onChange={changeView} options={[
+            <SegmentedControl label="Notebook view" labelHidden value={viewMode} onChange={changeView} options={[
               { value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' },
             ]} />
             <Button variant="primary" onClick={startCreate}>New notebook</Button>

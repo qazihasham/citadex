@@ -2,6 +2,7 @@
 
 Picks one of two to four mutually exclusive values that sit side by side: length, difficulty, orientation.
 
+- Its `label` shows above the segments in `field-label`, like every field label. Pass `labelHidden` when a nearby heading already names it (the Home view toggle, Hosts under the Deep Dive "Line-up" legend); the group keeps the label as its accessible name.
 - Provide `options` (`{value, label, badge?}`), `label` for screen readers, and `value`/`onChange` or `defaultValue`.
 - The selected segment fills with `surface-3` and shows a check, so the choice reads without colour.
 - Mark the default in its label ("Medium (Default)") only when people need to know it.

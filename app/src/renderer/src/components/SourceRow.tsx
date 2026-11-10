@@ -53,7 +53,9 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
     : null
   const notebookOnlyLabel = `Notebook-only · read from ${path ?? ''}, not in your Library`
   const fileIcon: IconName = status === 'reading' || status === 'indexing' ? 'loader' : icon
-  return <div role="group" aria-label={name} aria-busy={busy ? 'true' : undefined} className={`source-row-grid grid min-h-11 items-center gap-3 rounded-md px-3 py-2 ${meta || badge ? 'min-h-14' : ''} fine-hover:bg-hover`}>
+  const isPickList = Boolean(onChange) && !onOpen
+  const selected = checked ?? defaultChecked
+  return <div role="group" aria-label={name} aria-busy={busy ? 'true' : undefined} onClick={event => { if (isPickList && !isDisabled && !(event.target as HTMLElement).closest('button')) onChange?.(!selected) }} className={`source-row-grid grid min-h-11 items-center gap-3 rounded-md px-3 py-2 ${meta || badge ? 'min-h-14' : ''} fine-hover:bg-hover ${isPickList && !isDisabled ? 'cursor-pointer' : ''}`}>
     {status === 'reading' || status === 'indexing' ? <span className="grid size-5 place-items-center"><Spinner size={16} label={status === 'reading' ? 'Reading source' : 'Indexing source'} /></span> : <Icon name={fileIcon} size={20} className={failed || status === 'queued' ? 'text-ink-subtle' : 'text-ink-muted'} />}
     <div className="flex min-w-0 flex-col justify-center">
       <div className="flex min-w-0 items-center gap-1">
