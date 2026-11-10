@@ -33,6 +33,7 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
   let stopped = false
   let worker: Promise<void> | undefined
   let active: { id: string; controller: AbortController } | undefined
+  const busyListeners = new Set<() => void>()
   database.run("UPDATE jobs SET state = 'queued' WHERE state IN ('running', 'waiting')")
 
   function get(id: string): Job {
@@ -49,7 +50,10 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
       stageIndex: index < 0 ? stages.length : index + 1, stageCount: stages.length, progress: current.progress }
   }
 
-  function changed(id: string) { options.onStateChange?.(get(id)) }
+  function changed(id: string) {
+    if (database.get("SELECT 1 FROM jobs WHERE state IN ('queued', 'running', 'waiting') LIMIT 1")) for (const listener of busyListeners) listener()
+    options.onStateChange?.(get(id))
+  }
 
   function jobDirectory(id: string) {
     const root = resolve(options.storageRoot, 'Jobs')
@@ -152,6 +156,8 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
   schedule()
 
   return {
+    isIdle(): boolean { return !active && !database.get("SELECT 1 FROM jobs WHERE state IN ('queued', 'running', 'waiting') LIMIT 1") },
+    onBusy(listener: () => void): () => void { busyListeners.add(listener); return () => { busyListeners.delete(listener) } },
     enqueue(input: { notebookId: string; type: string; title: string; input: unknown }): Job {
       const type = types.get(input.type)
       if (!type?.stages.length) throw new Error('Unknown job type')

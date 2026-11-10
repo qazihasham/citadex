@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { openDatabase } from './database'
 import { expect, test, vi } from 'vitest'
 
 test.each([true, false])('startup registers services and serves media for the renderer origin (packaged: %s)', async (isPackaged) => {
@@ -67,6 +68,13 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(handlers.has('workspace:list')).toBe(true)
     expect(handlers.has('chat:ask')).toBe(true)
     expect(handlers.has('chat:messages')).toBe(true)
+    expect(handlers.has('library:enrich-now')).toBe(true)
+    expect(handlers.has('library:figures')).toBe(true)
+    const fixtureDatabase = openDatabase(join(userData, 'citadex.db'))
+    fixtureDatabase.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('enrich', 'enrich', 'study.pdf', 'study.pdf', 'pdf', 'Study', 'ready', 'now')")
+    fixtureDatabase.close()
+    handlers.get('library:enrich-now')!({}, 'enrich')
+    expect(send).toHaveBeenCalledWith('library:state-changed', expect.objectContaining({ id: 'enrich', state: 'ready', notebookIds: [], enrichment: { state: 'queued', step: null, done: null, total: null } }))
     expect(handlers.has('jobs:list')).toBe(true)
     expect(handlers.has('jobs:cancel')).toBe(true)
     expect(handlers.has('jobs:retry')).toBe(true)

@@ -117,7 +117,15 @@ export interface NoteCitation {
 
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
+export interface SourceEnrichment {
+  state: 'queued' | 'running' | 'done' | 'failed'
+  step: string | null
+  done: number | null
+  total: number | null
+}
+export interface SourceFigure { id: string; sourceId: string; sortOrder: number; page: number; bbox: number[]; caption: string; imagePath: string }
 export interface Source {
+  enrichment?: SourceEnrichment | null
   yourNote?: boolean
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'; progress?: { current: number; total: number }
   notebookOnly?: boolean; fileSize?: number; modifiedTime?: number; changedOnDisk?: boolean
@@ -230,6 +238,8 @@ export interface Citadex {
     onProgress(listener: (event: ChatProgress) => void): () => void
   }
   library: {
+    enrichNow(sourceId: string): Promise<void>
+    figures(sourceId: string): Promise<SourceFigure[]>
     import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
     browseFiles(): Promise<string[]>
     browseFolder(): Promise<string[]>
@@ -353,6 +363,8 @@ export const duplicatesChannels = {
 export const setupChannels = { paths: 'setup:paths', check: 'setup:check', complete: 'setup:complete' } as const
 
 export const libraryChannels = {
+  enrichNow: 'library:enrich-now',
+  figures: 'library:figures',
   import: 'library:import',
   browseFiles: 'library:browse-files',
   browseFolder: 'library:browse-folder',

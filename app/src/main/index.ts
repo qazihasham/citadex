@@ -7,8 +7,9 @@ import { registerChatHandlers, registerDuplicatesHandlers, registerJobsHandlers,
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
-import { createDoclingParser } from './docling'
-import { createLibrary, type Library } from './library'
+import { createDoclingParser, enrichPdf } from './docling'
+import { createLibrary, mapSource, type Library } from './library'
+import { createEnrichment } from './enrichment'
 import { createDuplicates } from './duplicates'
 import { createRetriever } from './retrieval'
 import { EngineScheduler } from './engine-scheduler'
@@ -76,7 +77,7 @@ void app.whenReady().then(async () => {
   app.on('before-quit', event => {
     if (jobsStopped) return
     event.preventDefault()
-    void jobs.stop().then(() => { jobsStopped = true; app.quit() })
+    void enrichment.stop().then(() => jobs.stop()).then(() => { jobsStopped = true; app.quit() })
   })
   registerSettingsHandlers(ipcMain, settings)
   registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
@@ -91,7 +92,21 @@ void app.whenReady().then(async () => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(chatChannels.progress, event)
     },
   }))
+  const enrichment = createEnrichment({
+    database, storageRoot: settings.get('storage.root') ?? 'D:/Citadex', jobs, scheduler, retriever,
+    enrichPdf: (pdfPath, outDir, options) => enrichPdf(pdfPath, outDir, { ...options, projectDirectory: join(app.getAppPath(), '../spikes/parse'), artifactsPath: 'C:/Citadex/docling-models' }),
+    onStateChange: sourceId => {
+      const row = database.get('SELECT * FROM sources WHERE id = ?', sourceId)
+      const progress = enrichment.state(sourceId)
+      if (!row || !progress) return
+      const { state, step, done, total } = progress
+      const notebookIds = database.all('SELECT notebook_id FROM notebook_sources WHERE source_id = ? ORDER BY notebook_id', sourceId).map(row => String(row.notebook_id))
+      const source = { ...mapSource(row), notebookIds, enrichment: { state, step, done, total } }
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
+    },
+  })
   const library: Library = createLibrary(database, {
+    enrichment,
     storageRoot: settings.get('storage.root') ?? 'D:/Citadex',
     workspace,
     parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),
@@ -101,6 +116,7 @@ void app.whenReady().then(async () => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(libraryChannels.stateChanged, source)
     },
   })
+  enrichment.start()
   void library.backfillBibliographicDetails().catch(() => {})
   // file: pages have an opaque origin, serialized as "null" in CORS.
   const rendererOrigin = !app.isPackaged && process.env.ELECTRON_RENDERER_URL

@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileS
 import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
-import type { LibraryListOptions, LibrarySource, Note, SourceStateChange } from '../shared/citadex'
+import type { LibraryListOptions, LibrarySource, Note, SourceStateChange, SourceEnrichment, SourceFigure } from '../shared/citadex'
 import type { Retriever } from './retrieval'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatResponse, LlamaServer } from './llama-server'
@@ -13,11 +13,13 @@ import type { BibliographicDetails, BibliographicFieldsPartial, BibliographicTyp
 import { createDuplicates, normalizedTitle } from './duplicates'
 import { initSync, parse } from '@retorquere/bibtex-parser'
 import { trashLibrarySource } from './source-trash'
+import type { Enrichment } from './enrichment'
 
 initSync({ module: readFileSync(new URL(import.meta.resolve('@retorquere/bibtex-parser/bibtex_parser_bg.wasm'))) })
 
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
+  enrichment?: SourceEnrichment | null
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'
   yourNote: boolean
   notebookOnly: boolean; fileSize: number; modifiedTime: number; changedOnDisk: boolean; missingOnDisk: boolean
@@ -35,6 +37,8 @@ export class NotebookOnlySourceError extends Error {
   constructor() { super('Notebook-only Sources must be added to the Library first'); this.name = 'NotebookOnlySourceError' }
 }
 export interface Library {
+  enrichNow(sourceId: string): void
+  figures(sourceId: string): SourceFigure[]
   snapshotNote(note: Note): Promise<Source>
   import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   intake(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
@@ -73,6 +77,7 @@ export type SourceViewerData =
   | { kind: 'text'; title: string; fileName: string; blocks: { location: string; text: string }[] }
   | { kind: 'missing'; title: string; fileName: string; message: string }
 export interface LibraryOptions {
+  enrichment?: Enrichment
   storageRoot: string
   workspace: { recordActivity(notebookId: string): unknown; selectNewSourceInAllChats(notebookId: string, sourceId: string): void }
   parser: LibraryParser
@@ -95,7 +100,7 @@ export function mapSource(row: Record<string, unknown>): Source {
   const storedPath = row.stored_path as string
   const notebookOnly = row.notebook_only === 1
   const changedOnDisk = false
-  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], yourNote: row.note_id != null, notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
+  return { enrichment: null, id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], yourNote: row.note_id != null, notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
 }
 
 export function createLibrary(database: AppDatabase, options: LibraryOptions): Library {
@@ -109,7 +114,11 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   function get(id: string): Source {
     const row = database.get(`${select} WHERE id = ?`, id)
     if (!row) throw new Error('Source not found')
-    return { ...mapSource(row), ...diskStates.get(id) }
+    return { ...mapSource(row), ...diskStates.get(id), enrichment: enrichmentState(id) }
+  }
+  function enrichmentState(sourceId: string): SourceEnrichment | null {
+    const row = database.get('SELECT state, step, done, total FROM source_enrichment WHERE source_id = ?', sourceId)
+    return row ? { state: row.state as SourceEnrichment['state'], step: row.step as string | null, done: row.done as number | null, total: row.total as number | null } : null
   }
   function checkDisk(source: Source): Source {
     if (!source.notebookOnly) return source
@@ -131,7 +140,10 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   }
   function changeState(id: string, state: SourceState, error: string | null = null): Source {
     database.run('UPDATE sources SET state = ?, error = ? WHERE id = ?', state, error, id)
-    if (state === 'ready') duplicates.check(id)
+    if (state === 'ready') {
+      duplicates.check(id)
+      if (get(id).type === 'pdf' && database.get("SELECT value FROM settings WHERE key = 'enrichment.auto'")?.value === '1') options.enrichment?.enqueue(id)
+    }
     const source = get(id)
     emitStateChange(source)
     return source
@@ -411,6 +423,18 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return { outcomes, reading: read(pending) }
   }
   return {
+    enrichNow(sourceId) {
+      get(sourceId)
+      if (!options.enrichment) throw new Error('Enrichment is unavailable')
+      options.enrichment.enrichNow(sourceId)
+    },
+    figures(sourceId) {
+      get(sourceId)
+      return database.all('SELECT * FROM source_figures WHERE source_id = ? ORDER BY sort_order', sourceId).map(row => ({
+        id: String(row.id), sourceId, sortOrder: Number(row.sort_order), page: Number(row.page), bbox: JSON.parse(String(row.bbox)) as number[],
+        caption: String(row.caption), imagePath: String(row.image_path),
+      }))
+    },
     async snapshotNote(note) {
       const existing = database.get('SELECT id FROM sources WHERE note_id = ?', note.id)
       const id = existing?.id as string | undefined ?? createId()
@@ -485,7 +509,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     },
     listNotebookSources(notebookId) {
       return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource).map(checkDisk)
-        .map(source => ({ ...source, possibleDuplicate: duplicates.forSource(source.id) !== null }))
+        .map(source => ({ ...source, enrichment: enrichmentState(source.id), possibleDuplicate: duplicates.forSource(source.id) !== null }))
     },
     listLibrary(listOptions) {
       const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
@@ -516,7 +540,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         const authorFamilies = sourceDetails.fields.authors.map(author => author.family)
         const authorsShort = authorFamilies.length === 1 ? authorFamilies[0] : authorFamilies.length === 2 ? `${authorFamilies[0]} and ${authorFamilies[1]}` : authorFamilies.length > 2 ? `${authorFamilies[0]}, ${authorFamilies[1]} et al.` : ''
         return {
-        ...mapSource(row), possibleDuplicate: duplicates.forSource(row.id as string) !== null, title: row.display_title as string, notebookCount: Number(row.notebook_count), authorsShort, year: sourceDetails.fields.year,
+        ...mapSource(row), enrichment: enrichmentState(String(row.id)), possibleDuplicate: duplicates.forSource(row.id as string) !== null, title: row.display_title as string, notebookCount: Number(row.notebook_count), authorsShort, year: sourceDetails.fields.year,
         tags: database.all('SELECT tags.name FROM tags JOIN source_tags ON source_tags.tag_id = tags.id WHERE source_tags.source_id = ? ORDER BY lower(tags.name), tags.name', row.id as string).map(tag => tag.name as string),
       }})
     },

@@ -19,6 +19,9 @@ export interface ModelWork<E extends Engine, T> {
 }
 
 export class EngineScheduler {
+  isIdle(): boolean { return this.tails.size === 0 }
+  private busyListeners = new Set<() => void>()
+  onBusy(listener: () => void): () => void { this.busyListeners.add(listener); return () => { this.busyListeners.delete(listener) } }
   private resident: Engine | undefined
   private tails = new Map<Engine | 'gpu', Promise<void>>()
   private cpuEngines = new Set<Engine>()
@@ -35,6 +38,7 @@ export class EngineScheduler {
       if (this.tails.get(lane) === tail) this.tails.delete(lane)
     })
     this.tails.set(lane, tail)
+    for (const listener of this.busyListeners) listener()
     return result
   }
 

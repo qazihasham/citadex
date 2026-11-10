@@ -309,6 +309,17 @@ const migrations = [
   CREATE UNIQUE INDEX sources_note_id_idx ON sources(note_id) WHERE note_id IS NOT NULL;
   ALTER TABLE answer_citations ADD COLUMN your_note INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE note_citations ADD COLUMN your_note INTEGER NOT NULL DEFAULT 0;`,
+  `CREATE TABLE source_enrichment (
+    source_id TEXT PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'done', 'failed')),
+    step TEXT, done INTEGER, total INTEGER, error TEXT, updated TEXT NOT NULL
+  );
+  CREATE TABLE source_figures (
+    id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    sort_order INTEGER, page INTEGER, bbox TEXT, caption TEXT NOT NULL DEFAULT '', image_path TEXT NOT NULL
+  );
+  ALTER TABLE passages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'equation', 'table-row'));
+  INSERT INTO settings (key, value) VALUES ('enrichment.auto', '1');`,
 ]
 
 export interface AppDatabase {

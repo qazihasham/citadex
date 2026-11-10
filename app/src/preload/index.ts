@@ -37,6 +37,8 @@ const citadex: Citadex = {
     },
   },
   library: {
+    enrichNow: sourceId => ipcRenderer.invoke(libraryChannels.enrichNow, sourceId),
+    figures: sourceId => ipcRenderer.invoke(libraryChannels.figures, sourceId),
     import: (notebookId, filePaths, options) => ipcRenderer.invoke(libraryChannels.import, notebookId, filePaths, options),
     browseFiles: () => ipcRenderer.invoke(libraryChannels.browseFiles),
     browseFolder: () => ipcRenderer.invoke(libraryChannels.browseFolder),

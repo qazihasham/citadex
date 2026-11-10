@@ -113,6 +113,10 @@ export function registerChatHandlers(ipcMain: IpcMainLike, chat: ChatPipeline): 
 }
 
 export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, dialogs: LibraryFileDialogs, directories: DirectoryReader): void {
+  for (const method of ['enrichNow', 'figures'] as const) ipcMain.handle(libraryChannels[method], (_event, ...args) => {
+    if (args.length !== 1 || typeof args[0] !== 'string' || !args[0].trim()) throw new TypeError('Source id must be a non-empty string')
+    return library[method](args[0])
+  })
   ipcMain.handle(libraryChannels.importBibtex, async (_event, ...args) => {
     if (args.length) throw new TypeError('BibTeX import does not accept arguments')
     const result = await dialogs.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'BibTeX', extensions: ['bib'] }] })
