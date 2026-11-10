@@ -7,6 +7,31 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('the Library component gallery demonstrates interactive states', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  const rows = screen.getByRole('region', { name: 'LibraryRow' })
+  expect(within(rows).getAllByRole('row')).toHaveLength(5)
+  expect(within(rows).getByText('Possible duplicate')).toBeDefined()
+  expect(within(rows).getByText('Enriching')).toBeDefined()
+  expect(within(rows).getByRole('img', { name: 'Your note' })).toBeDefined()
+  const checkbox = within(rows).getByRole('checkbox', { name: 'Select Library learning study', checked: true })
+  await user.click(checkbox)
+  expect(checkbox.getAttribute('aria-checked')).toBe('false')
+  const tags = screen.getByRole('region', { name: 'Tag' })
+  await user.click(within(tags).getByRole('button', { name: 'Remove tag Reading list' }))
+  expect(within(tags).queryByText('Reading list')).toBeNull()
+  const chips = screen.getByRole('region', { name: 'Chip' })
+  await user.click(within(chips).getByRole('button', { name: 'Research 8' }))
+  expect(within(chips).getByRole('button', { name: 'Research 8', pressed: true })).toBeDefined()
+  expect(within(chips).getByRole('button', { name: 'All 12', pressed: false })).toBeDefined()
+  const picker = screen.getByRole('region', { name: 'TagPicker' })
+  await user.click(within(picker).getByRole('button', { name: 'Choose Source tags' }))
+  await user.type(screen.getByRole('combobox', { name: 'Find or create a tag' }), 'Methods')
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('option', { name: 'Methods', selected: true })).toBeDefined()
+})
+
 test('the gallery confirmation Sheet still renders without a tool icon', async () => {
   const user = userEvent.setup()
   render(<Gallery />)

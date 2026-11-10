@@ -96,6 +96,17 @@ textarea,
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.chip-control {
+  @media (pointer: coarse) { min-height: var(--touch-target); }
+}
+
+@utility library-row-grid {
+  grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+  &[data-selectable='true'] { grid-template-columns: var(--space-5) var(--space-5) minmax(0, 1fr) auto; }
+}
+
+@custom-variant library-narrow (@container library-row (width < theme(--breakpoint-composer-narrow)));
+
 .composer-input {
   min-height: calc(var(--type-body-size) * var(--type-body-leading));
   max-height: calc(var(--type-body-size) * var(--type-body-leading) * 6);

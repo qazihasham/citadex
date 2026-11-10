@@ -32,7 +32,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport } from './index'
+import { Chip, LibraryRow, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport } from './index'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
 
 const galleryVoices = [
@@ -62,9 +62,52 @@ function GalleryContent() {
   const [projectHue, setProjectHue] = useState<ComponentProps<typeof ColorPicker>['value']>('project-ocean')
   const [search, setSearch] = useState('')
   const [addedFiles, setAddedFiles] = useState<File[]>([])
+  const [librarySelection, setLibrarySelection] = useState(['Library learning study'])
+  const [showReadingTag, setShowReadingTag] = useState(true)
+  const [tagFilter, setTagFilter] = useState('All')
+  const [sourceTags, setSourceTags] = useState(['AI', 'HCI', 'Reading list'])
+  const [selectedTags, setSelectedTags] = useState(['HCI'])
+  const [newTags, setNewTags] = useState<string[]>([])
+  const [selectedNewTags, setSelectedNewTags] = useState<string[]>([])
   const { showToast } = useToast()
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-library-row">
+      <h2 id="gallery-library-row" className="m-0 text-panel-title font-semibold">LibraryRow</h2>
+      <List role="grid" aria-label="Library Sources">
+        {[
+          { title: 'Library learning study', icon: 'doc' as const, authors: 'Ng, Patel et al.', year: 2024, tags: ['HCI', 'AI'], notebookCount: 3 },
+          { title: 'A very long Source title about learning, cognition and the design of research methods that truncates in a narrow Library row', icon: 'slides' as const, tags: ['Research methods', 'Reading list', 'HCI', 'AI', 'CG'], notebookCount: 0 },
+          { title: 'Learning study preprint', icon: 'doc' as const, authors: 'Ng, Patel et al.', year: 2023, tags: [], notebookCount: 1, badge: 'Possible duplicate' as const },
+          { title: 'Learning study results', icon: 'spreadsheet' as const, tags: ['Research'], notebookCount: 2, badge: 'Enriching' as const },
+          { title: 'Your research reflections', icon: 'doc' as const, tags: ['Reading list'], notebookCount: 0, yourNote: true },
+        ].map(example => <LibraryRow key={example.title} {...example} added={new Date(2026, 2, 18)} checked={librarySelection.includes(example.title)} onCheckedChange={example.yourNote ? undefined : checked => setLibrarySelection(previous => checked ? [...previous, example.title] : previous.filter(title => title !== example.title))} onOpen={() => showToast({ message: `Opened ${example.title}` })} actions={[
+          { label: 'Open', onSelect: () => showToast({ message: `Opened ${example.title}` }) },
+          { label: 'Rename', onSelect: () => showToast({ message: 'Rename selected' }) },
+          { label: 'Bibliographic details', onSelect: () => showToast({ message: 'Bibliographic details selected' }) },
+          { label: 'Tags', onSelect: () => showToast({ message: 'Tags selected' }) },
+          { label: 'Copy to Notebook…', onSelect: () => showToast({ message: 'Copy to Notebook selected' }) },
+          { label: 'Delete from Library', danger: true, onSelect: () => showToast({ message: 'Delete from Library selected' }) },
+        ]} />)}
+      </List>
+    </section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tag">
+      <h2 id="gallery-tag" className="m-0 text-panel-title font-semibold">Tag</h2>
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><Tag>Research</Tag>{showReadingTag && <Tag onRemove={() => setShowReadingTag(false)}>Reading list</Tag>}<Tag>A long Source tag name that truncates when there is no room</Tag></div>
+    </section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-chip">
+      <h2 id="gallery-chip" className="m-0 text-panel-title font-semibold">Chip</h2>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">{[{ label: 'All', count: 12 }, { label: 'Research', count: 8 }, { label: 'Reading list', count: 0 }].map(filter => <Chip key={filter.label} selected={tagFilter === filter.label} count={filter.count} onClick={() => setTagFilter(filter.label)}>{filter.label}</Chip>)}<Chip shape="add" icon="plus" onClick={() => showToast({ message: 'New tag selected' })}>New tag</Chip></div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><Chip shape="pill" icon="plus" selected={tagFilter === 'Summarise'} onClick={() => setTagFilter('Summarise')}>Summarise</Chip><Chip shape="outline" icon="upload">Upload files</Chip><Chip disabled>Unavailable filter</Chip><Chip>A long filter label that truncates when there is no room</Chip></div>
+    </section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tag-picker">
+      <h2 id="gallery-tag-picker" className="m-0 text-panel-title font-semibold">TagPicker</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <TagPicker tags={sourceTags} value={selectedTags} onChange={setSelectedTags} onCreate={name => setSourceTags(previous => [...previous, name])}><Button>Choose Source tags</Button></TagPicker>
+        <TagPicker tags={newTags} value={selectedNewTags} onChange={setSelectedNewTags} onCreate={name => setNewTags(previous => [...previous, name])}><Button>Add first tag</Button></TagPicker>
+        {selectedTags.map(tag => <Tag key={tag}>{tag}</Tag>)}
+      </div>
+    </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-appbar"><h2 className="m-0 text-panel-title font-semibold" id="gallery-appbar">AppBar</h2><AppBar tabs={<div className="flex min-w-max items-center gap-2"><Button variant="tonal" size="sm">Home</Button><Button variant="ghost" size="sm">Library</Button><Button variant="ghost" size="sm">Settings</Button></div>} search={<TextField label="Search your Library" placeholder="Search notebooks" />} end={<IconButton icon="settings" label="Settings" />} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tabs"><h2 className="m-0 text-panel-title font-semibold" id="gallery-tabs">Tabs</h2><Tabs label="Home sections" defaultValue="notebooks" items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library', icon: 'book' }, { value: 'collections', label: 'Collections' }]} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-appicon"><h2 className="m-0 text-panel-title font-semibold" id="gallery-appicon">AppIcon</h2><div className="flex flex-wrap items-end gap-3"><AppIcon size="sm" color="cobalt" /><AppIcon size="md" color="project-pine" /><AppIcon size="lg" color="project-ocean" /></div></section>

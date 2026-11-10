@@ -1,7 +1,7 @@
 ---
 id: CIT-87
 title: "DS · LibraryRow, TagPicker, Tag and Chip"
-status: Todo
+status: Done
 labels: [Feature, design-system, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-91, CIT-96]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:32:46Z
-started: null
-completed: null
+started: 2026-11-10T00:05:10Z
+completed: 2026-11-10T00:20:20Z
 canceled: null
-updated: 2026-11-09T23:51:06Z
+updated: 2026-11-10T00:20:20Z
 ---
 
 # DS · LibraryRow, TagPicker, Tag and Chip
@@ -40,9 +40,9 @@ updated: 2026-11-09T23:51:06Z
 
 ## Acceptance criteria
 
-- [ ] Each matches its spec and appears in the gallery with its states (ticked, long title, many tags, Badge, "Your note").
-- [ ] TagPicker keyboard: type to filter, arrows, Space ticks, Enter creates, Esc closes and returns focus.
-- [ ] Behaviour tests pass, and so does `npm run check`.
+- [x] Each matches its spec and appears in the gallery with its states (ticked, long title, many tags, Badge, "Your note").
+- [x] TagPicker keyboard: type to filter, arrows, Space ticks, Enter creates, Esc closes and returns focus.
+- [x] Behaviour tests pass, and so does `npm run check`.
 
 ## Notes for the implementer
 
@@ -50,4 +50,17 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T00:20:20Z · Muhammad Hasham Qazi
+
+**Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`. The first run stopped to ask about test seams, so it was resumed once with them confirmed. There were no fix rounds.
+
+- **Built:**
+  * LibraryRow: optional tickbox, Your-note mark, Badge, at most two Tags then "+N", hidden under 480px in a container query.
+  * TagPicker: Popover with a combobox and a multiselect listbox. Typing filters, Space and Enter tick, Enter creates, and a live region announces changes.
+  * Tag and Chip.
+  * The `note` Icon.
+  * Gallery entries for all of these.
+- **Nit, not sent back:** TagPicker reuses the `citation-preview-width` utility for its viewport cap.
+- **Checked:**
+  * Read the code. `npm run check` run by Claude: 73 files, 692 tests passed.
+  * Gallery screenshots at 1280 and 375px; no sideways scroll at 375.

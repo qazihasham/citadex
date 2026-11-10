@@ -34,6 +34,7 @@ test.each([
 test.each([
   ['notebook', 'lucide-notebook-text'],
   ['book', 'lucide-book-open'],
+  ['note', 'lucide-notebook-pen'],
 ] as const)('renders the specified glyph for %s', (name, glyphClass) => {
   const { container } = render(<Icon name={name} />)
   expect(container.querySelector('svg')?.classList.contains(glyphClass)).toBe(true)
