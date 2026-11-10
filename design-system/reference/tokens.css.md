@@ -203,7 +203,9 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --type-meta-size: 0.8125rem; --type-meta-leading: 1.45; --type-meta-weight: 400; --type-meta-tracking: 0;
   --type-menu-size: 0.875rem; --type-menu-leading: 1.35; --type-menu-weight: 400; --type-menu-tracking: 0;
   --type-field-size: 0.875rem; --type-field-leading: 1.35; --type-field-weight: 400; --type-field-tracking: 0;
-  --type-field-label-size: 0.8125rem; --type-field-label-leading: 1.35; --type-field-label-weight: 500; --type-field-label-tracking: 0;
+  --type-field-label-size: 0.875rem; --type-field-label-leading: 1.35; --type-field-label-weight: 500; --type-field-label-tracking: 0;
+  --type-group-label-size: 1rem; --type-group-label-leading: 1.3; --type-group-label-weight: 600; --type-group-label-tracking: -0.008em;
+  --type-row-title-size: 0.9375rem; --type-row-title-leading: 1.35; --type-row-title-weight: 600; --type-row-title-tracking: 0;
   --type-dialog-title-size: 1.0625rem; --type-dialog-title-leading: 1.3; --type-dialog-title-weight: 600; --type-dialog-title-tracking: -0.008em;
   --type-caption-size: 0.75rem; --type-caption-leading: 1.35; --type-caption-weight: 500; --type-caption-tracking: 0.005em;
   --type-overline-size: 0.75rem; --type-overline-leading: 1.3; --type-overline-weight: 600; --type-overline-tracking: 0.06em;

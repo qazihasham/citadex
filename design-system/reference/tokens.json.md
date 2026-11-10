@@ -437,12 +437,30 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
           },
           {
             "name": "field-label",
-            "fontSize": "0.8125rem",
+            "fontSize": "0.875rem",
             "lineHeight": 1.35,
             "fontWeight": 500,
             "letterSpacing": "0",
             "sample": "Voice",
             "usage": "The label above a field, a SegmentedControl or a group of choices."
+          },
+          {
+            "name": "group-label",
+            "fontSize": "1rem",
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": "-0.008em",
+            "sample": "Hosts",
+            "usage": "The label of a group that holds labelled fields, inside a page section (Settings). Inside sheets and dialogs, groups keep field-label."
+          },
+          {
+            "name": "row-title",
+            "fontSize": "0.9375rem",
+            "lineHeight": 1.35,
+            "fontWeight": 600,
+            "letterSpacing": "0",
+            "sample": "Host 1",
+            "usage": "The title of a row that holds labelled fields, such as HostRow's 'Host 1'. Sits between group-label and field-label."
           },
           {
             "name": "dialog-title",
