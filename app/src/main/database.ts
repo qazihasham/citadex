@@ -280,6 +280,35 @@ const migrations = [
     decision TEXT CHECK (decision IS NULL OR decision = 'keep-both'),
     PRIMARY KEY (newer_id, older_id)
   );`,
+  `CREATE TABLE sources_new (
+    id TEXT PRIMARY KEY NOT NULL,
+    sha256 TEXT NOT NULL,
+    original_filename TEXT NOT NULL,
+    stored_path TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('pdf', 'docx', 'pptx', 'xlsx', 'note')),
+    parser_title TEXT,
+    property_title TEXT,
+    title TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'reading', 'indexing', 'ready', 'failed')),
+    error TEXT,
+    created TEXT NOT NULL,
+    user_title TEXT,
+    notebook_only INTEGER NOT NULL DEFAULT 0 CHECK (notebook_only IN (0, 1)),
+    file_size INTEGER NOT NULL DEFAULT 0,
+    modified_time REAL NOT NULL DEFAULT 0,
+    ai_title TEXT,
+    note_id TEXT NULL REFERENCES notes(id) ON DELETE SET NULL
+  );
+  INSERT INTO sources_new (id, sha256, original_filename, stored_path, type, parser_title, property_title,
+    title, state, error, created, user_title, notebook_only, file_size, modified_time, ai_title)
+    SELECT id, sha256, original_filename, stored_path, type, parser_title, property_title,
+    title, state, error, created, user_title, notebook_only, file_size, modified_time, ai_title FROM sources;
+  DROP TABLE sources;
+  ALTER TABLE sources_new RENAME TO sources;
+  CREATE UNIQUE INDEX sources_library_sha256_idx ON sources(sha256) WHERE notebook_only = 0;
+  CREATE UNIQUE INDEX sources_note_id_idx ON sources(note_id) WHERE note_id IS NOT NULL;
+  ALTER TABLE answer_citations ADD COLUMN your_note INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE note_citations ADD COLUMN your_note INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 export interface AppDatabase {
@@ -299,7 +328,7 @@ export function openDatabase(path: string): AppDatabase {
     database.loadExtension(vectorExtensionPath)
     const version = database.prepare('PRAGMA user_version').get()!.user_version as number
     for (let index = version; index < migrations.length; index++) {
-      if (index === 10 || index === 13) database.exec('PRAGMA foreign_keys = OFF')
+      if (index === 10 || index === 13 || index === 23) database.exec('PRAGMA foreign_keys = OFF')
       database.exec('BEGIN')
       try {
         database.exec(migrations[index])
@@ -309,7 +338,7 @@ export function openDatabase(path: string): AppDatabase {
         database.exec('ROLLBACK')
         throw error
       } finally {
-        if (index === 10 || index === 13) database.exec('PRAGMA foreign_keys = ON')
+        if (index === 10 || index === 13 || index === 23) database.exec('PRAGMA foreign_keys = ON')
       }
     }
   } catch (error) {

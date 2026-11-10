@@ -107,6 +107,7 @@ export interface Note {
 }
 
 export interface NoteCitation {
+  yourNote?: boolean
   sourceId: string
   sourceTitle: string
   location: { type: 'page' | 'slide' | 'sheet' | 'document'; number: number }
@@ -117,7 +118,7 @@ export interface NoteCitation {
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
-  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'; progress?: { current: number; total: number }
+  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'; progress?: { current: number; total: number }
   notebookOnly?: boolean; fileSize?: number; modifiedTime?: number; changedOnDisk?: boolean
   missingOnDisk: boolean
   userTitle: string | null; aiTitle?: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
@@ -140,7 +141,7 @@ export interface BibliographicDetails {
   origins: Partial<Record<BibliographicField, BibliographicOrigin>>
   aiPages: Partial<Record<BibliographicField, 1 | 2>>
 }
-export type NotebookSource = Source & { possibleDuplicate: boolean }
+export type NotebookSource = Source & { possibleDuplicate: boolean; yourNote: boolean }
 export type LibrarySource = NotebookSource & { notebookCount: number; tags: string[]; authorsShort: string; year: string }
 export interface DuplicateSource { id: string; title: string; details: BibliographicDetails; notebooks: string[]; added: string }
 export interface DuplicatePair { newer: DuplicateSource; older: DuplicateSource }
@@ -175,6 +176,9 @@ export interface NotebookInput {
 }
 
 export interface Workspace {
+  turnNoteIntoSource(noteId: string): Promise<Source>
+  updateNoteSource(noteId: string): Promise<Source>
+  noteSource(noteId: string): Source | null
   create(title: string): Notebook
   list(): Notebook[]
   recentNotebooks(): Notebook[]
@@ -283,6 +287,9 @@ export interface Citadex {
     saveAnswerToNewNote(messageId: string): Promise<Note>
     appendAnswerToNote(messageId: string, noteId: string): Promise<Note>
     noteCitation(id: string): Promise<NoteCitation | null>
+    turnNoteIntoSource(noteId: string): Promise<Source>
+    updateNoteSource(noteId: string): Promise<Source>
+    noteSource(noteId: string): Promise<Source | null>
     deleteNote(id: string): Promise<void>
     chatSourceSelection(chatId: string): Promise<string[]>
     setChatSourceSelection(chatId: string, sourceIds: string[]): Promise<void>
@@ -387,6 +394,7 @@ export const workspaceChannels = {
   listNotes: 'workspace:list-notes', createNote: 'workspace:create-note', getNote: 'workspace:get-note',
   saveNote: 'workspace:save-note', renameNote: 'workspace:rename-note', deleteNote: 'workspace:delete-note',
   saveAnswerToNewNote: 'workspace:save-answer-to-new-note', appendAnswerToNote: 'workspace:append-answer-to-note', noteCitation: 'workspace:note-citation',
+  turnNoteIntoSource: 'workspace:turn-note-into-source', updateNoteSource: 'workspace:update-note-source', noteSource: 'workspace:note-source',
   chatSourceSelection: 'workspace:chat-source-selection', setChatSourceSelection: 'workspace:set-chat-source-selection',
   studioSourceSelection: 'workspace:studio-source-selection', setStudioSourceSelection: 'workspace:set-studio-source-selection',
   selectNewSourceInAllChats: 'workspace:select-new-source-in-all-chats',

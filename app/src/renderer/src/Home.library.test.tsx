@@ -8,7 +8,7 @@ import type { BibliographicDetails, DuplicatePair, LibrarySource, SourceStateCha
 
 const source: LibrarySource = {
   id: 'source-1', sha256: 'hash', originalFilename: 'research.docx', storedPath: 'library/research.docx',
-  type: 'docx', missingOnDisk: false, userTitle: null, parserTitle: null, propertyTitle: null, possibleDuplicate: false,
+  type: 'docx', missingOnDisk: false, userTitle: null, parserTitle: null, propertyTitle: null, possibleDuplicate: false, yourNote: false,
   title: 'Research methods', state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', notebookCount: 2, tags: [], authorsShort: '', year: '',
 }
 

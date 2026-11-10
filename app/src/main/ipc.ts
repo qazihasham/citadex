@@ -320,6 +320,12 @@ export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Works
   ipcMain.handle(workspaceChannels.saveAnswerToNewNote, (_event, messageId) => { if (typeof messageId !== 'string') throw new TypeError('Answer id must be a string'); return workspace.saveAnswerToNewNote(messageId) })
   ipcMain.handle(workspaceChannels.appendAnswerToNote, (_event, messageId, noteId) => { if (typeof messageId !== 'string' || typeof noteId !== 'string') throw new TypeError('Answer and Note ids must be strings'); return workspace.appendAnswerToNote(messageId, noteId) })
   ipcMain.handle(workspaceChannels.noteCitation, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Note citation id must be a string'); return workspace.noteCitation(id) })
+  for (const method of ['turnNoteIntoSource', 'updateNoteSource', 'noteSource'] as const) {
+    ipcMain.handle(workspaceChannels[method], (_event, noteId) => {
+      if (typeof noteId !== 'string' || !noteId.trim()) throw new TypeError('Note id must be a non-empty string')
+      return workspace[method](noteId)
+    })
+  }
   ipcMain.handle(workspaceChannels.deleteNote, (_event, id) => { if (typeof id !== 'string') throw new TypeError('Note id must be a string'); return workspace.deleteNote(id) })
   ipcMain.handle(workspaceChannels.chatSourceSelection, (_event, chatId) => { if (typeof chatId !== 'string') throw new TypeError('Chat id must be a string'); return workspace.chatSourceSelection(chatId) })
   ipcMain.handle(workspaceChannels.setChatSourceSelection, (_event, chatId, sourceIds) => { if (typeof chatId !== 'string' || !Array.isArray(sourceIds) || sourceIds.some(id => typeof id !== 'string')) throw new TypeError('Chat and Source ids must be strings'); return workspace.setChatSourceSelection(chatId, sourceIds) })

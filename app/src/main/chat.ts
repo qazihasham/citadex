@@ -57,6 +57,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
       units: database.all('SELECT * FROM answer_units WHERE message_id = ? ORDER BY sort_order', row.id as string).map(unit => ({
         id: unit.id as string, kind: unit.kind as ChatUnit['kind'], text: unit.text as string,
         citations: database.all('SELECT * FROM answer_citations WHERE unit_id = ? ORDER BY sort_order', unit.id as string).map(citation => ({
+          ...(citation.your_note === 1 ? { yourNote: true } : {}),
           sourceId: citation.source_id as string, sourceTitle: citation.source_title as string,
           location: { type: citation.location_type as ChatCitation['location']['type'], number: citation.location_number as number },
           passage: { page: citation.location_number as number, text: citation.passage_text as string }, quote: citation.quote as string,
@@ -102,7 +103,8 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
                   if (!passage) return []
                   const match = findQuote(passage.text, citation.quote)
                   if (!match) return []
-                  return [{ sourceId: passage.sourceId, sourceTitle: database.get('SELECT title FROM sources WHERE id = ?', passage.sourceId)?.title as string,
+                  const source = database.get('SELECT title, note_id FROM sources WHERE id = ?', passage.sourceId)
+                  return [{ sourceId: passage.sourceId, sourceTitle: source?.title as string, ...(source?.note_id != null ? { yourNote: true } : {}),
                     location: passage.location, passage: { page: passage.location.number, text: passage.text }, quote: passage.text.slice(match.start, match.end) }]
                 }),
               }))
@@ -127,8 +129,8 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
           units.forEach((unit, order) => {
             database.run('INSERT INTO answer_units (id, message_id, sort_order, kind, text) VALUES (?, ?, ?, ?, ?)', unit.id, answerId, order, unit.kind, unit.text)
             unit.citations.forEach((citation, order) => database.run(`INSERT INTO answer_citations
-              (unit_id, sort_order, source_id, source_title, location_type, location_number, passage_text, quote) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            unit.id, order, citation.sourceId, citation.sourceTitle, citation.location.type, citation.location.number, citation.passage.text, citation.quote))
+              (unit_id, sort_order, source_id, source_title, location_type, location_number, passage_text, quote, your_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            unit.id, order, citation.sourceId, citation.sourceTitle, citation.location.type, citation.location.number, citation.passage.text, citation.quote, citation.yourNote ? 1 : 0))
           })
           database.run('UPDATE chats SET last_activity = ? WHERE id = ?', created, chatId)
           options.workspace.recordActivity(notebookId)

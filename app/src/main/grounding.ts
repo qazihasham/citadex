@@ -1,6 +1,7 @@
 import { findQuote, normalizeQuote } from '../shared/quote-matching'
 
 export interface Citation {
+  yourNote?: boolean
   sourceId: string
   passage: { page: number; text: string }
   quote: string

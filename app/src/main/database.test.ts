@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 23 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 24 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -71,7 +71,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 23 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 24 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -87,6 +87,7 @@ test('migration 15 preserves existing Source passages, Notebook membership and C
   database.run("INSERT INTO chat_sources (chat_id, source_id) VALUES ('chat', 'source')")
   database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('passage', 'source', 'page', 1, 'Saved evidence')")
   // Replay migration 15 with populated Sources and their dependent rows.
+  database.run('ALTER TABLE answer_citations DROP COLUMN your_note')
   database.run('DROP TABLE duplicate_pairs')
   database.run('DROP TABLE job_stages')
   database.run('DROP TABLE jobs')

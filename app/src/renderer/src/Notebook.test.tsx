@@ -36,7 +36,7 @@ function possibleDuplicatePair(): DuplicatePair {
 
 test('Notebook Source Possible duplicate Badge opens the comparison and Keep both clears the Badge', async () => {
   const user = userEvent.setup()
-  const newer: NotebookSource = { ...source(), possibleDuplicate: true }
+  const newer: NotebookSource = { ...source(), possibleDuplicate: true, yourNote: false }
   notebookSources = [newer]
   Object.assign(window.citadex, { duplicates: {
     forSource: vi.fn(async () => possibleDuplicatePair()),
@@ -69,7 +69,7 @@ test('Notebook Source Possible duplicate Badge opens the comparison and Keep bot
 
 test('Notebook Replace refreshes Sources and selection, closes the older viewer, and Undo restores it from Trash', async () => {
   const user = userEvent.setup()
-  const newer: NotebookSource = { ...source(), possibleDuplicate: true }
+  const newer: NotebookSource = { ...source(), possibleDuplicate: true, yourNote: false }
   const older = source({ id: 'older', title: 'Methods preprint' })
   notebookSources = [newer, older]
   selectedSources = ['older']
@@ -113,7 +113,7 @@ test('Notebook shows a Possible duplicate discovered when an imported Source bec
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   await screen.findByRole('group', { name: 'Methods' })
   expect(screen.queryByRole('button', { name: 'Compare possible duplicate' })).toBeNull()
-  const ready: NotebookSource = { ...source(), possibleDuplicate: true }
+  const ready: NotebookSource = { ...source(), possibleDuplicate: true, yourNote: false }
   notebookSources = [ready]
   act(() => stateListener?.({ ...source(), notebookIds: [notebook.id] }))
   await user.click(await screen.findByRole('button', { name: 'Compare possible duplicate' }))
@@ -127,7 +127,7 @@ test('Notebook refreshes Possible duplicate Badges after saving a matching DOI i
   Object.assign(window.citadex.library, {
     details: vi.fn(async () => ({ ...details, fields: { ...details.fields, doi: '' } })),
     setDetails: vi.fn(async () => {
-      const newer: NotebookSource = { ...source(), possibleDuplicate: true }
+      const newer: NotebookSource = { ...source(), possibleDuplicate: true, yourNote: false }
       notebookSources = [newer]
       return details
     }),

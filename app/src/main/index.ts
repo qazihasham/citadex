@@ -8,7 +8,7 @@ import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
 import { createDoclingParser } from './docling'
-import { createLibrary } from './library'
+import { createLibrary, type Library } from './library'
 import { createDuplicates } from './duplicates'
 import { createRetriever } from './retrieval'
 import { EngineScheduler } from './engine-scheduler'
@@ -80,7 +80,7 @@ void app.whenReady().then(async () => {
   })
   registerSettingsHandlers(ipcMain, settings)
   registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
-  const workspace = createWorkspace(database)
+  const workspace = createWorkspace(database, undefined, undefined, () => library)
   registerTagsHandlers(ipcMain, createTags(database))
   registerDuplicatesHandlers(ipcMain, createDuplicates(database))
   workspace.purgeExpired()
@@ -91,7 +91,7 @@ void app.whenReady().then(async () => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(chatChannels.progress, event)
     },
   }))
-  const library = createLibrary(database, {
+  const library: Library = createLibrary(database, {
     storageRoot: settings.get('storage.root') ?? 'D:/Citadex',
     workspace,
     parser: createDoclingParser(join(app.getAppPath(), '../spikes/parse'), 'C:/Citadex/docling-models'),

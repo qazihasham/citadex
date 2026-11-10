@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DoclingResult, ParsedPassage } from './docling'
-import type { LibraryListOptions, LibrarySource, SourceStateChange } from '../shared/citadex'
+import type { LibraryListOptions, LibrarySource, Note, SourceStateChange } from '../shared/citadex'
 import type { Retriever } from './retrieval'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaChatResponse, LlamaServer } from './llama-server'
@@ -15,7 +15,8 @@ import { trashLibrarySource } from './source-trash'
 
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
-  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx'
+  id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'
+  yourNote: boolean
   notebookOnly: boolean; fileSize: number; modifiedTime: number; changedOnDisk: boolean; missingOnDisk: boolean
   userTitle: string | null
   aiTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
@@ -31,6 +32,7 @@ export class NotebookOnlySourceError extends Error {
   constructor() { super('Notebook-only Sources must be added to the Library first'); this.name = 'NotebookOnlySourceError' }
 }
 export interface Library {
+  snapshotNote(note: Note): Promise<Source>
   import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   intake(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   listNotebookSources(notebookId: string): (Source & { possibleDuplicate: boolean })[]
@@ -79,7 +81,7 @@ export interface LibraryOptions {
 
 const supported = new Set(['.pdf', '.docx', '.pptx', '.xlsx'])
 
-function mapSource(row: Record<string, unknown>): Source {
+export function mapSource(row: Record<string, unknown>): Source {
   const originalFilename = row.original_filename as string
   const parserTitle = row.parser_title as string | null
   const propertyTitle = row.property_title as string | null
@@ -88,7 +90,7 @@ function mapSource(row: Record<string, unknown>): Source {
   const storedPath = row.stored_path as string
   const notebookOnly = row.notebook_only === 1
   const changedOnDisk = false
-  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
+  return { id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], yourNote: row.note_id != null, notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
 }
 
 export function createLibrary(database: AppDatabase, options: LibraryOptions): Library {
@@ -98,7 +100,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   const bibliography = createBibliography(database)
   const duplicates = createDuplicates(database)
   const metadataReader = options.pdfMetadataReader ?? pdfMetadataReader
-  const select = 'SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time FROM sources'
+  const select = 'SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time, note_id FROM sources'
   function get(id: string): Source {
     const row = database.get(`${select} WHERE id = ?`, id)
     if (!row) throw new Error('Source not found')
@@ -390,7 +392,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
             mkdirSync(join(options.storageRoot, 'Library', id), { recursive: true })
             copyFileSync(filePath, storedPath)
           }
-          const source: Source = { id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, aiTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
+          const source: Source = { yourNote: false, id, sha256, originalFilename: filename, storedPath, type: extension.slice(1) as Source['type'], notebookOnly, fileSize: stats.size, modifiedTime: stats.mtimeMs, changedOnDisk: false, missingOnDisk: false, userTitle: null, aiTitle: null, parserTitle: null, propertyTitle: null, title: basename(filename, extension), state: 'queued', error: null, created: now().toISOString() }
           database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, parser_title, property_title, title, state, error, created, notebook_only, file_size, modified_time) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?)', source.id, source.sha256, source.originalFilename, source.storedPath, source.type, source.title, source.state, source.created, notebookOnly ? 1 : 0, stats.size, stats.mtimeMs)
           bibliography.details(source.id, source.type === 'pdf' ? '' : 'other')
           link(notebookId, source.id)
@@ -404,6 +406,63 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return { outcomes, reading: read(pending) }
   }
   return {
+    async snapshotNote(note) {
+      const existing = database.get('SELECT id FROM sources WHERE note_id = ?', note.id)
+      const id = existing?.id as string | undefined ?? createId()
+      const storedPath = existing ? get(id).storedPath : join(options.storageRoot, 'Library', id, 'note.md')
+      const references = new Map<string, { number: number; text: string }>()
+      const markdown = note.markdown.replace(/\[\[cite:([^\]]+)\]\]/g, (_marker, citationId: string) => {
+        let reference = references.get(citationId)
+        if (!reference) {
+          const citation = database.get('SELECT source_title, location_number, quote FROM note_citations WHERE id = ? AND note_id = ?', citationId, note.id)
+          if (!citation) throw new Error('Note citation not found')
+          reference = { number: references.size + 1, text: `${citation.source_title as string}, p. ${citation.location_number as number}: “${citation.quote as string}”` }
+          references.set(citationId, reference)
+        }
+        return `[${reference.number}]`
+      })
+      const text = references.size ? `${markdown.trimEnd()}\n\n## References\n\n${[...references.values()].map(reference => `[${reference.number}] ${reference.text}`).join('\n')}` : markdown
+      mkdirSync(join(options.storageRoot, 'Library', id), { recursive: true })
+      writeFileSync(storedPath, text, 'utf8')
+      const stats = statSync(storedPath)
+      const sha256 = createHash('sha256').update(text).digest('hex')
+      database.transaction(() => {
+        if (!existing) database.run(`INSERT INTO sources
+          (id, sha256, original_filename, stored_path, type, title, parser_title, state, created, note_id)
+          VALUES (?, ?, 'note.md', ?, 'note', ?, ?, 'indexing', ?, ?)`, id, sha256, storedPath, note.title, note.title, now().toISOString(), note.id)
+        database.run('UPDATE sources SET sha256 = ?, title = ?, parser_title = ?, file_size = ?, modified_time = ? WHERE id = ?', sha256, note.title, note.title, stats.size, stats.mtimeMs, id)
+        database.run('DELETE FROM passages WHERE source_id = ?', id)
+        let pending = ''
+        const flush = () => {
+          if (pending) insertPassage(id, { locationType: 'document', locationNumber: 1, text: pending })
+          pending = ''
+        }
+        for (const paragraph of text.split(/\r?\n\s*\r?\n/).map(value => value.trim()).filter(Boolean)) {
+          const words = paragraph.split(/\s+/)
+          if (words.length > 250) {
+            flush()
+            for (let offset = 0; offset < words.length; offset += 250) {
+              pending = words.slice(offset, offset + 250).join(' ')
+              if (offset + 250 < words.length) flush()
+            }
+          } else {
+            if (pending && pending.split(/\s+/).length + words.length > 250) flush()
+            pending = pending ? `${pending}\n\n${paragraph}` : paragraph
+          }
+        }
+        flush()
+      })
+      try {
+        changeState(id, 'indexing')
+        await options.retriever?.indexSource(id)
+        changeState(id, 'ready')
+      } catch (error) {
+        changeState(id, 'failed', error instanceof Error ? error.message : String(error))
+        throw error
+      }
+      if (!existing) link(note.notebookId, id)
+      return get(id)
+    },
     async intake(notebookId, filePaths, intakeOptions) {
       return intake(notebookId, filePaths, intakeOptions).outcomes
     },
