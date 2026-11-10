@@ -6,6 +6,7 @@ import { DeepDiveSheet } from './DeepDiveSheet'
 import { useSourceTagPicker } from './useSourceTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
+import { useNotebookTransfer } from './useNotebookTransfer'
 import { Button, ChatMessage, Checkbox, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
@@ -81,6 +82,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [savingOrphan, setSavingOrphan] = useState(false)
   const [orphanError, setOrphanError] = useState<string>()
   const { showToast } = useToast()
+  const notebookTransfer = useNotebookTransfer(setError, async (action, sourceId) => {
+    if (action === 'move') {
+      setSelectedSources(items => items.filter(id => id !== sourceId))
+      setOpenedSource(current => current?.sourceId === sourceId ? undefined : current)
+    }
+    try { setSources(await window.citadex.library.listNotebookSources(notebook.id)) }
+    catch { setError('Could not refresh Sources. Reopen this Notebook to try again.') }
+  })
   const libraryDeletion = useLibraryDeletion(setError, id => {
     setSources(items => items.filter(item => item.id !== id))
     setSelectedSources(items => items.filter(item => item !== id))
@@ -512,10 +521,12 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   )
   const sourcesPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event) }} items={[
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event) }} items={[
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
             { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
+            { label: 'Copy to Notebook…', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
+            { label: 'Move to Notebook…', onSelect: () => void notebookTransfer.openMove(item.id, notebook.id, sourceTags.triggers.current.get(item.id)) },
             ...(item.notebookOnly && item.missingOnDisk ? [{ label: 'Locate file…', onSelect: () => void locateSource(item) }] : []),
             ...(item.notebookOnly && item.changedOnDisk && !item.missingOnDisk ? [{ label: 'Re-read', onSelect: () => void rereadSource(item) }] : []),
             ...(item.notebookOnly ? [{ label: 'Add to Library', onSelect: () => void addSourceToLibrary(item) }] : []),
@@ -568,6 +579,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     </main>
     <TagPicker {...sourceTags.picker} />
     {libraryDeletion.dialog}
+    {notebookTransfer.dialog}
     {orphanedSource && <Dialog open title="This Source isn't in any Notebook now" onClose={savingOrphan ? undefined : () => setOrphanedSource(undefined)} footer={<>
       <Button variant="ghost" disabled={savingOrphan} onClick={() => void resolveOrphan(true)}>Move to Trash</Button>
       <Button data-autofocus variant="primary" loading={savingOrphan} onClick={() => void resolveOrphan(false)}>Keep in Library</Button>

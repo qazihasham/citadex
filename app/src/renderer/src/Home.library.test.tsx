@@ -46,6 +46,47 @@ function showHome() {
   return render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 }
 
+test('Library Copy to Notebook searches, disables existing membership and copies the keyboard selection with a Toast', async () => {
+  const user = userEvent.setup()
+  const notebooks = ['Existing', 'Methods', 'Fieldwork'].map(title => ({ id: title, title, projectId: null, sourceCount: 0, created: source.created, lastOpened: null, lastActivity: source.created }))
+  vi.mocked(window.citadex.workspace.list).mockResolvedValue(notebooks)
+  Object.assign(window.citadex.library, {
+    sourceUsage: vi.fn(async () => ({ notebooks: [{ id: 'Existing', title: 'Existing' }] })),
+    copyToNotebooks: vi.fn(async () => ({ ok: true, sourceId: source.id, added: ['Methods', 'Fieldwork'] })),
+  })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const trigger = await screen.findByRole('button', { name: `Options for ${source.title}` })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  expect(screen.queryByRole('menuitem', { name: 'Move to Notebook…' })).toBeNull()
+  await user.click(screen.getByRole('menuitem', { name: 'Copy to Notebook…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Copy to Notebook' }))
+  const search = dialog.getByRole('searchbox', { name: 'Find a Notebook' })
+  await waitFor(() => expect(document.activeElement).toBe(search))
+  const existing = dialog.getByRole('checkbox', { name: 'Existing' })
+  expect(existing.getAttribute('aria-checked')).toBe('true')
+  expect(existing.hasAttribute('disabled')).toBe(true)
+  expect(dialog.getByText('Already in this Notebook').id).toBe(existing.getAttribute('aria-describedby'))
+  expect(dialog.getByRole('button', { name: 'Copy' }).hasAttribute('disabled')).toBe(true)
+  await user.type(search, 'no match')
+  expect(dialog.queryByRole('checkbox')).toBeNull()
+  await user.click(dialog.getAllByRole('button', { name: 'Clear search' })[1])
+  await user.type(search, 'mEtHoDs')
+  expect(dialog.queryByRole('checkbox', { name: 'Fieldwork' })).toBeNull()
+  await user.tab()
+  await user.tab()
+  expect(document.activeElement).toBe(dialog.getByRole('checkbox', { name: 'Methods' }))
+  await user.keyboard(' ')
+  await user.clear(search)
+  await user.click(dialog.getByRole('checkbox', { name: 'Fieldwork' }))
+  await user.click(dialog.getByRole('button', { name: 'Copy' }))
+  expect(window.citadex.library.copyToNotebooks).toHaveBeenCalledExactlyOnceWith(source.id, ['Methods', 'Fieldwork'])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByText('Copied to 2 Notebooks')).toBeDefined()
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+})
+
 test('Delete from Library confirms usage, lists at most five Notebooks, and cancels with keyboard focus restored', async () => {
   const user = userEvent.setup()
   Object.assign(window.citadex.library, {
@@ -366,7 +407,7 @@ test('Open shows the Source viewer and Back returns to the Library with keyboard
   expect(document.activeElement).toBe(screen.getByRole('grid', { name: 'Library Sources' }))
 
   await user.click(screen.getByRole('button', { name: `Options for ${source.title}` }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Bibliographic details…', 'Tags…', 'Delete from Library'])
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Bibliographic details…', 'Tags…', 'Copy to Notebook…', 'Delete from Library'])
   await user.click(screen.getByRole('menuitem', { name: 'Open' }))
   expect(await screen.findByText('A passage from the Source.')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Library' }))

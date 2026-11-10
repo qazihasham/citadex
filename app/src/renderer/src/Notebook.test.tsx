@@ -146,6 +146,156 @@ function outputJob(overrides: Partial<Job> = {}): Job {
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
 
+test('Notebook Copy to Notebook searches, skips existing membership, cancels and confirms with a Toast', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  Object.assign(window.citadex.workspace, { list: vi.fn(async () => [notebook, { ...notebook, id: 'fieldwork', title: 'Fieldwork' }, { ...notebook, id: 'analysis', title: 'Analysis' }]) })
+  Object.assign(window.citadex.library, {
+    sourceUsage: vi.fn(async () => ({ notebooks: [{ id: notebook.id, title: notebook.title }] })),
+    copyToNotebooks: vi.fn(async () => ({ ok: true, sourceId: 'source-1', added: ['fieldwork'] })),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Copy to Notebook…' }))
+  let dialog = within(await screen.findByRole('dialog', { name: 'Copy to Notebook' }))
+  const current = dialog.getByRole('checkbox', { name: 'Research' })
+  expect(current.getAttribute('aria-checked')).toBe('true')
+  expect(current.hasAttribute('disabled')).toBe(true)
+  expect(dialog.getByText('Already in this Notebook')).toBeDefined()
+  await user.click(dialog.getByRole('checkbox', { name: 'Analysis' }))
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(window.citadex.library.copyToNotebooks).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Copy to Notebook…' }))
+  dialog = within(await screen.findByRole('dialog', { name: 'Copy to Notebook' }))
+  expect(dialog.getByRole('button', { name: 'Copy' }).hasAttribute('disabled')).toBe(true)
+  await user.type(dialog.getByRole('searchbox', { name: 'Find a Notebook' }), 'FIELD')
+  expect(dialog.queryByRole('checkbox', { name: 'Analysis' })).toBeNull()
+  const destination = dialog.getByRole('checkbox', { name: 'Fieldwork' })
+  destination.focus()
+  await user.keyboard(' ')
+  await user.click(dialog.getByRole('button', { name: 'Copy' }))
+  expect(window.citadex.library.copyToNotebooks).toHaveBeenCalledExactlyOnceWith('source-1', ['fieldwork'])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByText('Copied to 1 Notebook')).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Options for Methods' })).toBeDefined()
+})
+
+test('Move to Notebook omits the current Notebook, searches and moves with a refreshed Source list and Toast', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  selectedSources = ['source-1']
+  Object.assign(window.citadex.workspace, { list: vi.fn(async () => [notebook, { ...notebook, id: 'fieldwork', title: 'Fieldwork' }, { ...notebook, id: 'analysis', title: 'Analysis' }]) })
+  Object.assign(window.citadex.library, {
+    moveToNotebook: vi.fn(async () => { notebookSources = []; return { ok: true, sourceId: 'source-1', orphaned: false } }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Move to Notebook…' }))
+  let dialog = within(await screen.findByRole('dialog', { name: 'Move to Notebook' }))
+  expect(dialog.queryByText('Research')).toBeNull()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(window.citadex.library.moveToNotebook).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Move to Notebook…' }))
+  dialog = within(await screen.findByRole('dialog', { name: 'Move to Notebook' }))
+  const search = dialog.getByRole('searchbox', { name: 'Find a Notebook' })
+  await waitFor(() => expect(document.activeElement).toBe(search))
+  await user.type(search, 'FIELD')
+  expect(dialog.queryByRole('button', { name: 'Analysis' })).toBeNull()
+  await user.tab()
+  await user.tab()
+  expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Fieldwork' }))
+  await user.keyboard('{Enter}')
+  expect(window.citadex.library.moveToNotebook).toHaveBeenCalledExactlyOnceWith('source-1', notebook.id, 'fieldwork')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByText('Moved to Fieldwork')).toBeDefined()
+  expect(window.citadex.library.listNotebookSources).toHaveBeenLastCalledWith(notebook.id)
+  expect(vi.mocked(window.citadex.library.listNotebookSources).mock.calls).toHaveLength(2)
+  expect(screen.queryByRole('button', { name: 'Options for Methods' })).toBeNull()
+  expect(screen.getByText('No Sources yet.')).toBeDefined()
+})
+
+test('Notebook-only Copy offers Add to your Library first, leaves Cancel unchanged and adds only on confirmation', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ notebookOnly: true })]
+  Object.assign(window.citadex.workspace, { list: vi.fn(async () => [notebook, { ...notebook, id: 'fieldwork', title: 'Fieldwork' }]) })
+  Object.assign(window.citadex.library, {
+    sourceUsage: vi.fn(async () => ({ notebooks: [{ id: notebook.id, title: notebook.title }] })),
+    copyToNotebooks: vi.fn(async () => ({ ok: false, code: 'notebook-only' })),
+    addToLibraryAndCopy: vi.fn(async () => { notebookSources = [source()]; return { sourceId: 'source-1', added: ['fieldwork'] } }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const requestCopy = async () => {
+    await user.click(trigger)
+    await user.click(screen.getByRole('menuitem', { name: 'Copy to Notebook…' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Copy to Notebook' }))
+    await user.click(picker.getByRole('checkbox', { name: 'Fieldwork' }))
+    await user.click(picker.getByRole('button', { name: 'Copy' }))
+    return within(await screen.findByRole('dialog', { name: 'Add to your Library first?' }))
+  }
+  let dialog = await requestCopy()
+  expect(dialog.getByText('A Source outside the Library can only be in one Notebook.')).toBeDefined()
+  expect(window.citadex.library.copyToNotebooks).toHaveBeenLastCalledWith('source-1', ['fieldwork'])
+  expect(window.citadex.library.addToLibraryAndCopy).not.toHaveBeenCalled()
+  await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Cancel' })))
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(window.citadex.library.addToLibraryAndCopy).not.toHaveBeenCalled()
+  expect(screen.getByRole('img', { name: /Notebook-only · read from/ })).toBeDefined()
+  expect(screen.queryByText('Copied to 1 Notebook')).toBeNull()
+  dialog = await requestCopy()
+  await user.click(dialog.getByRole('button', { name: 'Add and copy' }))
+  expect(window.citadex.library.addToLibraryAndCopy).toHaveBeenCalledExactlyOnceWith('source-1', ['fieldwork'])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByText('Copied to 1 Notebook')).toBeDefined()
+  await waitFor(() => expect(screen.queryByRole('img', { name: /Notebook-only · read from/ })).toBeNull())
+})
+
+test('Notebook-only Move offers Add to your Library first, cancels unchanged and adds and moves on confirmation', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ notebookOnly: true })]
+  Object.assign(window.citadex.workspace, { list: vi.fn(async () => [notebook, { ...notebook, id: 'fieldwork', title: 'Fieldwork' }]) })
+  Object.assign(window.citadex.library, {
+    moveToNotebook: vi.fn(async () => ({ ok: false, code: 'notebook-only' })),
+    addToLibraryAndMove: vi.fn(async () => { notebookSources = []; return { sourceId: 'source-1', orphaned: false } }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const requestMove = async () => {
+    await user.click(trigger)
+    await user.click(screen.getByRole('menuitem', { name: 'Move to Notebook…' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Move to Notebook' }))
+    await user.click(picker.getByRole('button', { name: 'Fieldwork' }))
+    return within(await screen.findByRole('dialog', { name: 'Add to your Library first?' }))
+  }
+  let dialog = await requestMove()
+  expect(dialog.getByText('A Source outside the Library can only be in one Notebook.')).toBeDefined()
+  expect(window.citadex.library.moveToNotebook).toHaveBeenLastCalledWith('source-1', notebook.id, 'fieldwork')
+  expect(window.citadex.library.addToLibraryAndMove).not.toHaveBeenCalled()
+  const cancel = dialog.getByRole('button', { name: 'Cancel' })
+  expect(cancel.getAttribute('data-variant')).toBe('ghost')
+  expect(dialog.getByRole('button', { name: 'Add and move' }).getAttribute('data-variant')).toBe('primary')
+  await waitFor(() => expect(document.activeElement).toBe(cancel))
+  await user.click(cancel)
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  expect(window.citadex.library.addToLibraryAndMove).not.toHaveBeenCalled()
+  expect(screen.getByRole('img', { name: /Notebook-only · read from/ })).toBeDefined()
+  expect(vi.mocked(window.citadex.library.listNotebookSources).mock.calls).toHaveLength(1)
+  dialog = await requestMove()
+  await user.click(dialog.getByRole('button', { name: 'Add and move' }))
+  expect(window.citadex.library.addToLibraryAndMove).toHaveBeenCalledExactlyOnceWith('source-1', notebook.id, 'fieldwork')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByText('Moved to Fieldwork')).toBeDefined()
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Options for Methods' })).toBeNull())
+  expect(vi.mocked(window.citadex.library.listNotebookSources).mock.calls).toHaveLength(2)
+})
+
 test('Remove from Notebook offers to keep an orphaned Source and saves Don’t ask again', async () => {
   const user = userEvent.setup()
   notebookSources = [source()]
