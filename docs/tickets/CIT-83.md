@@ -22,7 +22,7 @@ updated: 2026-11-10T22:07:12Z
 
 The Deep Dive job's audio stages:
 
-1. **Voicing:** voice the grounded script with Higgs Audio v3 4B BF16 (`docs/MODELS.md`), through the scheduler with the LLM unloaded first. Higgs clones one speaker per request, so each Host's turns are voiced in one batch request with that Host's Voice reference clip and its transcript. A turn that runs away is retried with the next seed.
+1. **Voicing:** voice the grounded script with Higgs Audio v3 4B Q8_0 (`docs/MODELS.md`), through the scheduler with the LLM unloaded first. Higgs clones one speaker per request, so each Host's turns are voiced in one batch request with that Host's Voice reference clip and its transcript. A turn that runs away is retried with the next seed.
 2. **Assembly:** join the turns in script order, and build a transcript whose lines carry Host names, citations and start times.
 3. **Artifact:** save a podcast Artifact with its Line-up snapshot and verification report, and count it as Notebook activity.
 
@@ -30,14 +30,15 @@ This covers the voicing half of CIT-43.
 
 ## Facts (audio.cpp v0.9.4, checked in the M0 renders; `docs/benchmarks/M0.md` › Higgs)
 
-- Model folder: `models/audio/Higgs-Audio-v3-TTS-4B-BF16-GGUF`. PATH must include `<audio.cpp>/cudart-runtime`.
+- Model folder: `models/audio/Higgs-Audio-v3-TTS-4B-GGUF` (Q8_0). PATH must include `<audio.cpp>/cudart-runtime`.
 - One request per Host:
   `audiocpp_cli --task tts --family higgs_audio_tts --model <folder> --backend cuda --voice-ref <reference.wav> --reference-text <its transcript> --request-option seed=<n> --batch-text-dir <dir of NNN.txt, one per turn> --batch-merge-audio concat --batch-manifest-out <manifest.json> --out <host.wav>`
 - The manifest's `requests[]` gives each turn's `id` (file stem) and `samples`, in order. That lets the concatenated WAV be split back into turns.
 - Turns are joined in script order with a 0.3 s gap.
 - **Runaway:** a turn can fail to reach end-of-clip and hit `max_tokens`, which makes the request fail. Seeds in order 11 → 23 → 7 completed every M0 script. If all seeds fail, the stage fails with a clear error.
 - **Voice reference:** each Voice needs a reference clip (about 15 s, cut at a sentence end) **and its exact transcript**. The Voice catalogue gets a reference-transcript field for this.
-- Measured: peak 9.9 GB VRAM; RTF 0.61 (2 Hosts) and 0.72 (4 Hosts) on a free card.
+- **Run-on:** a turn can also keep talking after its text ends (seen in 3 of 9 Voice previews: about 10 extra seconds). Treat a turn longer than `words / 2 + 2` seconds as a failed seed (the same guard as CIT-162).
+- Measured: peak 7.0 GB VRAM; RTF 0.37 (2 Hosts) and 0.45 (4 Hosts) on a free card.
 
 ## Acceptance criteria
 
