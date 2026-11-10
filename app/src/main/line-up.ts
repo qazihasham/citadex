@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { AppDatabase } from './database'
 import type { DefaultHostInput, DefaultLineUp, HostCount, HostCountOption, HostSlot, LineUp, Role, RoleInput, RoleUsage, Voice } from '../shared/citadex'
 
@@ -23,6 +23,24 @@ function matchesDefault(id: string, name: string, instructions: string): boolean
 }
 
 const slotDefaultRoleIds = ['lead', 'curious-co-host', 'skeptic', 'practitioner'] as const
+
+interface VoiceCatalogueEntry {
+  id: string
+  reference: string
+  referenceText: string
+}
+
+export interface VoiceReference {
+  path: string
+  text: string
+}
+
+export function getVoiceReference(voicesDirectory: string, id: string): VoiceReference {
+  const catalogue = JSON.parse(readFileSync(join(voicesDirectory, 'catalogue.json'), 'utf8')) as { voices: VoiceCatalogueEntry[] }
+  const voice = catalogue.voices.find((entry) => entry.id === id)
+  if (!voice) throw new Error('Voice not found')
+  return { path: resolve(voicesDirectory, voice.reference), text: voice.referenceText }
+}
 
 export function createLineUp(
   database: AppDatabase,

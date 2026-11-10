@@ -8,14 +8,14 @@ let directory: string
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'citadex-media-'))
-  mkdirSync(join(directory, 'theo'))
-  writeFileSync(join(directory, 'theo/preview.wav'), 'preview')
+  mkdirSync(join(directory, 'david'))
+  writeFileSync(join(directory, 'david/preview.wav'), 'preview')
 })
 
 afterEach(() => { rmSync(directory, { recursive: true }) })
 
 test('resolves a Voice preview inside the Voice library', () => {
-  expect(resolveVoiceMediaPath(directory, 'citadex-media://voices/theo/preview.wav')).toBe(join(directory, 'theo/preview.wav'))
+  expect(resolveVoiceMediaPath(directory, 'citadex-media://voices/david/preview.wav')).toBe(join(directory, 'david/preview.wav'))
 })
 
 test('resolves only PDF media URLs for a known Source', () => {
@@ -82,19 +82,19 @@ function mediaStream(start?: number, end?: number): ReadableStream<Uint8Array> {
 
 test.each([
   'citadex-media://voices/../secret.wav',
-  'citadex-media://voices/theo/../../secret.wav',
-  'citadex-media://voices/theo/../theo/preview.wav',
+  'citadex-media://voices/david/../../secret.wav',
+  'citadex-media://voices/david/../david/preview.wav',
   'citadex-media://voices//C:/secret.wav',
   'citadex-media://voices/C:\\secret.wav',
   'citadex-media://voices//etc/secret.wav',
   'citadex-media://voices/%2e%2e/secret.wav',
-  'citadex-media://voices/theo%2f..%2fsecret.wav',
-  'citadex-media://voices/theo%5c..%5csecret.wav',
+  'citadex-media://voices/david%2f..%2fsecret.wav',
+  'citadex-media://voices/david%5c..%5csecret.wav',
   'citadex-media://voices/%252e%252e/secret.wav',
-  'citadex-media://voices/theo/preview.mp3',
+  'citadex-media://voices/david/preview.mp3',
   'citadex-media://voices/catalogue.json',
-  'citadex-media://other/theo/preview.wav',
-  'file:///theo/preview.wav',
+  'citadex-media://other/david/preview.wav',
+  'file:///david/preview.wav',
 ])('rejects unsafe or non-WAV media URL %s', (url) => {
   expect(resolveVoiceMediaPath(directory, url)).toBeNull()
 })

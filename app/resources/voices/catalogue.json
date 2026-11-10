@@ -1,68 +1,85 @@
 {
   "voices": [
     {
-      "id": "theo",
-      "name": "Theo",
-      "description": "Friendly and relaxed, a little playful · American",
-      "reference": "theo/reference.wav",
-      "preview": "theo/preview.wav",
-      "previewSeconds": 6.533333333333333
+      "id": "david",
+      "name": "David",
+      "description": "Real and laid back",
+      "reference": "david/reference.wav",
+      "preview": "david/preview.wav",
+      "previewSeconds": 7.16,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "maya",
-      "name": "Maya",
-      "description": "Warm and upbeat, curious · American",
-      "reference": "maya/reference.wav",
-      "preview": "maya/preview.wav",
-      "previewSeconds": 7.466666666666667
+      "id": "siren",
+      "name": "Siren",
+      "description": "Natural, realistic and conversational",
+      "reference": "siren/reference.wav",
+      "preview": "siren/preview.wav",
+      "previewSeconds": 7.84,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "ethan",
-      "name": "Ethan",
-      "description": "Warm and steady, a little deeper · American",
-      "reference": "ethan/reference.wav",
-      "preview": "ethan/preview.wav",
-      "previewSeconds": 6.8
+      "id": "lauren",
+      "name": "Lauren",
+      "description": "Friendly, comforting and soft",
+      "reference": "lauren/reference.wav",
+      "preview": "lauren/preview.wav",
+      "previewSeconds": 8.44,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "isla",
-      "name": "Isla",
-      "description": "Warm and articulate · British",
-      "reference": "isla/reference.wav",
-      "preview": "isla/preview.wav",
-      "previewSeconds": 9.466666666666667
+      "id": "jarnathan",
+      "name": "Jarnathan",
+      "description": "Confident and versatile",
+      "reference": "jarnathan/reference.wav",
+      "preview": "jarnathan/preview.wav",
+      "previewSeconds": 7.28,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "sam",
-      "name": "Sam",
-      "description": "Upbeat and expressive · American",
-      "reference": "sam/reference.wav",
-      "preview": "sam/preview.wav",
-      "previewSeconds": 8.4
+      "id": "ryan",
+      "name": "Ryan",
+      "description": "Pleasant and smooth",
+      "reference": "ryan/reference.wav",
+      "preview": "ryan/preview.wav",
+      "previewSeconds": 7.4,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "nora",
-      "name": "Nora",
-      "description": "Calm and grounded, low and clear · American",
-      "reference": "nora/reference.wav",
-      "preview": "nora/preview.wav",
-      "previewSeconds": 7.6
+      "id": "hope",
+      "name": "Hope",
+      "description": "Upbeat and clear",
+      "reference": "hope/reference.wav",
+      "preview": "hope/preview.wav",
+      "previewSeconds": 8.16,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "oliver",
-      "name": "Oliver",
-      "description": "Friendly and witty, relaxed · British",
-      "reference": "oliver/reference.wav",
-      "preview": "oliver/preview.wav",
-      "previewSeconds": 7.2
+      "id": "jessica",
+      "name": "Jessica",
+      "description": "Playful, bright and warm",
+      "reference": "jessica/reference.wav",
+      "preview": "jessica/preview.wav",
+      "previewSeconds": 8,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     },
     {
-      "id": "jess",
-      "name": "Jess",
-      "description": "Warm and lively, relaxed · American",
-      "reference": "jess/reference.wav",
-      "preview": "jess/preview.wav",
-      "previewSeconds": 8
+      "id": "karina",
+      "name": "Karina",
+      "description": "Warm, natural and conversational",
+      "reference": "karina/reference.wav",
+      "preview": "karina/preview.wav",
+      "previewSeconds": 7.92,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
+    },
+    {
+      "id": "mike",
+      "name": "Mike",
+      "description": "Warm, sincere and dynamic",
+      "reference": "mike/reference.wav",
+      "preview": "mike/preview.wav",
+      "previewSeconds": 7.48,
+      "referenceText": "Hi, and welcome back. Today we're digging into a study that surprised me. The researchers tracked sleep, heart rate and stress in forty people for three weeks. And honestly? The results weren't what anyone expected, including the authors themselves."
     }
   ]
 }

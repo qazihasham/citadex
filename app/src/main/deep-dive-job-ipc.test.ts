@@ -14,10 +14,10 @@ import { createLineUp } from './line-up'
 test('starts a Deep Dive job with valid Notebook Sources and finishes after grounding', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-'))
   writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
-    { id: 'theo', name: 'Theo', description: 'Friendly and relaxed' },
-    { id: 'maya', name: 'Maya', description: 'Warm and upbeat' },
-    { id: 'ethan', name: 'Ethan', description: 'Warm and steady' },
-    { id: 'isla', name: 'Isla', description: 'Warm and articulate' },
+    { id: 'david', name: 'David', description: 'Friendly and relaxed' },
+    { id: 'siren', name: 'Siren', description: 'Warm and upbeat' },
+    { id: 'ryan', name: 'Ryan', description: 'Warm and steady' },
+    { id: 'lauren', name: 'Lauren', description: 'Warm and articulate' },
   ] }))
   const database = openDatabase(join(directory, 'citadex.db'))
   database.run('UPDATE roles SET instructions = ? WHERE id = ?', 'Updated lead instructions', 'lead')
@@ -51,14 +51,14 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after grou
 
   try {
     const input = { minutes: 10, sourceIds: [sourceId], lineUp: { hosts: [
-      { slot: 1, voiceId: 'theo', roleId: 'lead' },
-      { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+      { slot: 1, voiceId: 'david', roleId: 'lead' },
+      { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
     ] } }
     const queued = start({}, notebook.id, input) as Awaited<ReturnType<typeof jobs.enqueue>>
     expect(queued).toMatchObject({ type: 'deep-dive', title: 'Deep Dive · 10 min', state: 'queued', input: {
       minutes: 10, sourceIds: [sourceId], lineUp: { hosts: [
-        { slot: 1, voiceId: 'theo', voiceName: 'Theo', roleId: 'lead', roleName: 'Lead', roleInstructions: 'Updated lead instructions' },
-        { slot: 2, voiceId: 'maya', voiceName: 'Maya', roleId: 'curious-co-host', roleName: 'Curious co-host', roleInstructions: expect.any(String) },
+        { slot: 1, voiceId: 'david', voiceName: 'David', roleId: 'lead', roleName: 'Lead', roleInstructions: 'Updated lead instructions' },
+        { slot: 2, voiceId: 'siren', voiceName: 'Siren', roleId: 'curious-co-host', roleName: 'Curious co-host', roleInstructions: expect.any(String) },
       ] },
     } })
     await jobs.idle()
@@ -78,11 +78,11 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after grou
       [notebook.id, { minutes: 10, sourceIds: [3] }], [notebook.id, { minutes: 10, sourceIds: ['foreign-source'] }],
     ] as const) expect(() => start({}, badNotebookId, badInput)).toThrow(TypeError)
     for (const badLineUp of [
-      { hosts: [{ slot: 1, voiceId: 'theo', roleId: 'lead' }, { slot: 2, voiceId: 'maya', roleId: 'lead' }, { slot: 3, voiceId: 'ethan', roleId: 'skeptic' }] },
-      { hosts: [{ slot: 1, voiceId: 'theo', roleId: 'lead' }, { slot: 2, voiceId: 'theo', roleId: 'curious-co-host' }] },
-      { hosts: [{ slot: 1, voiceId: 'missing', roleId: 'lead' }, { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' }] },
-      { hosts: [{ slot: 1, voiceId: 'theo', roleId: 'lead' }, { slot: 2, voiceId: 'maya', roleId: 'skeptic' }] },
-      { hosts: [{ slot: 2, voiceId: 'theo', roleId: 'lead' }, { slot: 1, voiceId: 'maya', roleId: 'curious-co-host' }] },
+      { hosts: [{ slot: 1, voiceId: 'david', roleId: 'lead' }, { slot: 2, voiceId: 'siren', roleId: 'lead' }, { slot: 3, voiceId: 'ryan', roleId: 'skeptic' }] },
+      { hosts: [{ slot: 1, voiceId: 'david', roleId: 'lead' }, { slot: 2, voiceId: 'david', roleId: 'curious-co-host' }] },
+      { hosts: [{ slot: 1, voiceId: 'missing', roleId: 'lead' }, { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' }] },
+      { hosts: [{ slot: 1, voiceId: 'david', roleId: 'lead' }, { slot: 2, voiceId: 'siren', roleId: 'skeptic' }] },
+      { hosts: [{ slot: 2, voiceId: 'david', roleId: 'lead' }, { slot: 1, voiceId: 'siren', roleId: 'curious-co-host' }] },
     ]) expect(() => start({}, notebook.id, { ...input, lineUp: badLineUp })).toThrow(TypeError)
     expect(() => start({}, notebook.id, input, 'extra')).toThrow(TypeError)
   } finally {

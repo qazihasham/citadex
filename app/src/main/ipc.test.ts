@@ -238,16 +238,16 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(await bridge!.workspace.trash()).toEqual([])
     expect(Object.keys(bridge!.voices)).toEqual(['list'])
     expect(Object.keys(bridge!.lineUp).sort()).toEqual(['getDefault', 'hostCountOptions', 'setHost', 'setHostCount'])
-    expect((await bridge!.voices.list()).map((voice) => voice.id)).toEqual(['theo', 'maya', 'ethan', 'isla', 'sam', 'nora', 'oliver', 'jess'])
+    expect((await bridge!.voices.list()).map((voice) => voice.id)).toEqual(['david', 'siren', 'lauren', 'jarnathan', 'ryan', 'hope', 'jessica', 'karina', 'mike'])
     expect((await bridge!.lineUp.getDefault()).hostCount).toBe(2)
     expect(await bridge!.lineUp.hostCountOptions()).toEqual([{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }])
     await bridge!.lineUp.setHostCount(4)
-    await bridge!.lineUp.setHost(1, { voiceId: 'isla', roleId: 'skeptic' })
+    await bridge!.lineUp.setHost(1, { voiceId: 'lauren', roleId: 'skeptic' })
     expect(await bridge!.lineUp.getDefault()).toEqual({ hostCount: 4, effectiveHostCount: 4, hosts: [
-      { slot: 1, voiceId: 'isla', roleId: 'skeptic' },
-      { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
-      { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
-      { slot: 4, voiceId: 'theo', roleId: 'practitioner' },
+      { slot: 1, voiceId: 'lauren', roleId: 'skeptic' },
+      { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
+      { slot: 3, voiceId: 'david', roleId: 'skeptic' },
+      { slot: 4, voiceId: 'jarnathan', roleId: 'practitioner' },
     ] })
     expect(Object.keys(bridge!.settings).sort()).toEqual(['get', 'set'])
     await bridge!.settings.set('example', 'Through the bridge')
@@ -473,9 +473,9 @@ test('Default Line-up channels reject invalid Host counts, slots and Voice or Ro
       expect(() => handlers.get('line-up:set-host-count')!({}, count)).toThrow(TypeError)
     }
     for (const slot of [undefined, null, '1', 0, 5, 1.5, NaN, {}, []]) {
-      expect(() => handlers.get('line-up:set-host')!({}, slot, { voiceId: 'maya' })).toThrow(TypeError)
+      expect(() => handlers.get('line-up:set-host')!({}, slot, { voiceId: 'siren' })).toThrow(TypeError)
     }
-    for (const input of [undefined, null, [], 'theo', 2, { voiceId: 2 }, { roleId: null }, { voiceId: 'theo', roleId: 2 }]) {
+    for (const input of [undefined, null, [], 'david', 2, { voiceId: 2 }, { roleId: null }, { voiceId: 'david', roleId: 2 }]) {
       expect(() => handlers.get('line-up:set-host')!({}, 1, input)).toThrow(TypeError)
     }
     expect(lineUp.getDefaultLineUp()).toEqual(before)

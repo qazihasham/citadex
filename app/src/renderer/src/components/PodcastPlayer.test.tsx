@@ -18,14 +18,14 @@ test('shows a disabled loading play control until audio metadata is ready', () =
 test('reads metadata already available on mount and when the audio source changes', () => {
   vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4)
   const duration = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(6.8)
-  const { rerender } = render(<PodcastPlayer src="citadex-media://voices/ethan/preview.wav" title="Research overview" />)
+  const { rerender } = render(<PodcastPlayer src="citadex-media://voices/ryan/preview.wav" title="Research overview" />)
 
   expect(screen.getByText('0:00 / 0:06')).toBeDefined()
   expect(screen.getByRole('button', { name: 'Play Research overview' }).hasAttribute('disabled')).toBe(false)
   expect(screen.queryByRole('img', { name: 'Loading audio' })).toBeNull()
 
   duration.mockReturnValue(12.8)
-  rerender(<PodcastPlayer src="citadex-media://voices/maya/preview.wav" title="Research overview" />)
+  rerender(<PodcastPlayer src="citadex-media://voices/siren/preview.wav" title="Research overview" />)
   expect(screen.getByText('0:00 / 0:12')).toBeDefined()
   expect(screen.getByRole('button', { name: 'Play Research overview' }).hasAttribute('disabled')).toBe(false)
 })

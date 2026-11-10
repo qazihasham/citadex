@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 26 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 27 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -71,11 +71,56 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 26 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 27 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
   expect(reopened.get('PRAGMA journal_mode')).toEqual({ journal_mode: 'wal' })
+})
+
+test('migration 27 maps old Voice ids in saved settings and preserves non-Voice settings', () => {
+  const { database, path } = openTemporaryDatabase()
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'jess', 1)
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'nora', 2)
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'oliver', 3)
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'sam', 4)
+  database.run('UPDATE settings SET value = ? WHERE key = ?', '4', 'defaultLineUp.hostCount')
+  database.run('PRAGMA user_version = 26')
+  database.close()
+  databases.splice(databases.length - 1, 1)
+
+  const migrated = openDatabase(path)
+  databases.push(migrated)
+
+  expect(migrated.all('SELECT slot, voice_id FROM default_line_up ORDER BY slot')).toEqual([
+    { slot: 1, voice_id: 'jarnathan' },
+    { slot: 2, voice_id: 'hope' },
+    { slot: 3, voice_id: 'jessica' },
+    { slot: 4, voice_id: 'karina' },
+  ])
+  expect(migrated.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')).toEqual({ value: '4' })
+  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 27 })
+})
+
+test('migration 27 maps the four original default Host Voices to their replacements', () => {
+  const { database, path } = openTemporaryDatabase()
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'theo', 1)
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'maya', 2)
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'ethan', 3)
+  database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'isla', 4)
+  database.run('PRAGMA user_version = 26')
+  database.close()
+  databases.splice(databases.length - 1, 1)
+
+  const migrated = openDatabase(path)
+  databases.push(migrated)
+
+  expect(migrated.all('SELECT slot, voice_id FROM default_line_up ORDER BY slot')).toEqual([
+    { slot: 1, voice_id: 'david' },
+    { slot: 2, voice_id: 'siren' },
+    { slot: 3, voice_id: 'ryan' },
+    { slot: 4, voice_id: 'lauren' },
+  ])
 })
 
 test('migration 15 preserves existing Source passages, Notebook membership and Chat selection', () => {

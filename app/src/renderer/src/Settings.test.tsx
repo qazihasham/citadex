@@ -9,10 +9,10 @@ import { Home } from './Home'
 import { NotebookScreen } from './Notebook'
 
 const voices: Voice[] = [
-  { id: 'theo', name: 'Theo', description: 'Friendly and relaxed', previewUrl: 'citadex-media://voices/theo/preview.wav' },
-  { id: 'maya', name: 'Maya', description: 'Warm and upbeat', previewUrl: 'citadex-media://voices/maya/preview.wav' },
-  { id: 'ethan', name: 'Ethan', description: 'Warm and steady', previewUrl: 'citadex-media://voices/ethan/preview.wav' },
-  { id: 'isla', name: 'Isla', description: 'Warm and articulate', previewUrl: 'citadex-media://voices/isla/preview.wav' },
+  { id: 'david', name: 'David', description: 'Friendly and relaxed', previewUrl: 'citadex-media://voices/david/preview.wav' },
+  { id: 'siren', name: 'Siren', description: 'Warm and upbeat', previewUrl: 'citadex-media://voices/siren/preview.wav' },
+  { id: 'ryan', name: 'Ryan', description: 'Warm and steady', previewUrl: 'citadex-media://voices/ryan/preview.wav' },
+  { id: 'lauren', name: 'Lauren', description: 'Warm and articulate', previewUrl: 'citadex-media://voices/lauren/preview.wav' },
 ]
 let defaultLineUp: DefaultLineUp
 let countOptions: HostCountOption[]
@@ -34,10 +34,10 @@ beforeEach(() => {
   FakeAudio.instances = []
   vi.stubGlobal('Audio', FakeAudio)
   defaultLineUp = { hostCount: 2, effectiveHostCount: 2, hosts: [
-    { slot: 1, voiceId: 'theo', roleId: 'lead' },
-    { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
-    { slot: 3, voiceId: 'ethan', roleId: 'skeptic' },
-    { slot: 4, voiceId: 'isla', roleId: 'practitioner' },
+    { slot: 1, voiceId: 'david', roleId: 'lead' },
+    { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
+    { slot: 3, voiceId: 'ryan', roleId: 'skeptic' },
+    { slot: 4, voiceId: 'lauren', roleId: 'practitioner' },
   ] }
   countOptions = [{ hosts: 2, allowed: true }, { hosts: 3, allowed: true }, { hosts: 4, allowed: true }]
   roleData = [
@@ -362,12 +362,12 @@ test('Voices used by another visible Host remain choosable with the Host number'
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
-  expect(screen.getByRole('option', { name: /Maya.*used by Host 2/ }).getAttribute('aria-disabled')).toBeNull()
-  expect(screen.getByRole('option', { name: /Ethan.*Warm and steady/ }).getAttribute('aria-disabled')).toBeNull()
+  expect(screen.getByRole('option', { name: /Siren.*used by Host 2/ }).getAttribute('aria-disabled')).toBeNull()
+  expect(screen.getByRole('option', { name: /Ryan.*Warm and steady/ }).getAttribute('aria-disabled')).toBeNull()
   await user.keyboard('{Escape}')
   await user.click(within(screen.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: '3' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
-  expect(screen.getByRole('option', { name: /Ethan.*used by Host 3/ }).getAttribute('aria-disabled')).toBeNull()
+  expect(screen.getByRole('option', { name: /Ryan.*used by Host 3/ }).getAttribute('aria-disabled')).toBeNull()
 })
 
 test('choosing a hidden Host Voice saves the swap, and Roles may repeat', async () => {
@@ -375,11 +375,11 @@ test('choosing a hidden Host Voice saves the swap, and Roles may repeat', async 
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
-  await user.click(screen.getByRole('option', { name: /Ethan.*Warm and steady/ }))
-  expect(window.citadex.lineUp.setHost).toHaveBeenCalledWith(1, { voiceId: 'ethan' })
-  expect(host.getByRole('button', { name: 'Voice' }).textContent).toContain('Ethan')
+  await user.click(screen.getByRole('option', { name: /Ryan.*Warm and steady/ }))
+  expect(window.citadex.lineUp.setHost).toHaveBeenCalledWith(1, { voiceId: 'ryan' })
+  expect(host.getByRole('button', { name: 'Voice' }).textContent).toContain('Ryan')
   await user.click(within(screen.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: '3' }))
-  expect(within(screen.getByRole('group', { name: 'Host 3' })).getByRole('button', { name: 'Voice' }).textContent).toContain('Theo')
+  expect(within(screen.getByRole('group', { name: 'Host 3' })).getByRole('button', { name: 'Voice' }).textContent).toContain('David')
   await user.click(host.getByRole('combobox', { name: 'Role' }))
   await user.click(screen.getByRole('option', { name: 'Skeptic' }))
   expect(window.citadex.lineUp.setHost).toHaveBeenCalledWith(1, { roleId: 'skeptic' })
@@ -392,10 +392,10 @@ test('choosing a used Voice refreshes both Hosts and announces the swap', async 
   const first = within(await screen.findByRole('group', { name: 'Host 1' }))
   const second = within(screen.getByRole('group', { name: 'Host 2' }))
   await user.click(first.getByRole('button', { name: 'Voice' }))
-  await user.click(screen.getByRole('option', { name: /Maya.*used by Host 2/ }))
+  await user.click(screen.getByRole('option', { name: /Siren.*used by Host 2/ }))
 
-  expect(first.getByRole('button', { name: 'Voice' }).textContent).toBe('Maya')
-  expect(second.getByRole('button', { name: 'Voice' }).textContent).toBe('Theo')
+  expect(first.getByRole('button', { name: 'Voice' }).textContent).toBe('Siren')
+  expect(second.getByRole('button', { name: 'Voice' }).textContent).toBe('David')
   expect(first.getByRole('status').textContent).toBe('Swapped Voices with Host 2')
   expect(first.getByRole('status').getAttribute('aria-live')).toBe('polite')
 })
@@ -406,29 +406,29 @@ test.each(['Escape', 'Tab', 'outside', 'choose'])('closing the Voice picker with
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
-  await user.click(list.getByRole('button', { name: 'Play preview of Maya' }))
-  await user.click(list.getByRole('button', { name: 'Play preview of Theo' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of Siren' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of David' }))
   const audio = FakeAudio.instances[0]
   expect(audio.paused).toBe(false)
   audio.currentTime = 2
   const plays = audio.play.mock.calls.length
 
   if (method === 'outside') await user.click(screen.getByRole('heading', { name: 'Settings' }))
-  else if (method === 'choose') await user.click(list.getByRole('option', { name: /Theo/ }))
+  else if (method === 'choose') await user.click(list.getByRole('option', { name: /David/ }))
   else await user.keyboard(`{${method}}`)
 
   expect(screen.queryByRole('listbox', { name: 'Voice' })).toBeNull()
   expect(audio.paused).toBe(true)
   expect(audio.currentTime).toBe(0)
   expect(audio.play).toHaveBeenCalledTimes(plays)
-  expect(host.getByRole('button', { name: 'Play preview of Theo' })).toBeDefined()
+  expect(host.getByRole('button', { name: 'Play preview of David' })).toBeDefined()
 })
 
 test.each(['Escape', 'Tab', 'outside'])('closing the Voice picker with %s preserves a beside-button preview when no list preview was played', async (method) => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
-  await user.click(host.getByRole('button', { name: 'Play preview of Theo' }))
+  await user.click(host.getByRole('button', { name: 'Play preview of David' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const audio = FakeAudio.instances[0]
   const pauses = audio.pause.mock.calls.length
@@ -438,14 +438,14 @@ test.each(['Escape', 'Tab', 'outside'])('closing the Voice picker with %s preser
   expect(screen.queryByRole('listbox', { name: 'Voice' })).toBeNull()
   expect(audio.paused).toBe(false)
   expect(audio.pause).toHaveBeenCalledTimes(pauses)
-  expect(host.getByRole('button', { name: 'Stop preview of Theo' })).toBeDefined()
+  expect(host.getByRole('button', { name: 'Stop preview of David' })).toBeDefined()
 })
 
 test('one player previews any Voice from each Host picker without changing the chosen Voice', async () => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
-  await user.click(host.getByRole('button', { name: 'Play preview of Theo' }))
+  await user.click(host.getByRole('button', { name: 'Play preview of David' }))
   expect(FakeAudio.instances).toHaveLength(1)
   const audio = FakeAudio.instances[0]
   for (const index of [1, 2]) {
@@ -460,7 +460,7 @@ test('one player previews any Voice from each Host picker without changing the c
       expect(audio.pause.mock.calls.length).toBeGreaterThan(pauses)
       expect(list.getByRole('button', { name: `Stop preview of ${voice.name}` })).toBeDefined()
       expect(list.getByText('· Playing preview')).toBeDefined()
-      expect(row.getByRole('button', { name: 'Voice' }).textContent).toBe(index === 1 ? 'Theo' : 'Maya')
+      expect(row.getByRole('button', { name: 'Voice' }).textContent).toBe(index === 1 ? 'David' : 'Siren')
     }
     await user.keyboard('{Escape}')
   }
@@ -474,15 +474,15 @@ test('ending a clip resets its control, toggling stops it, and leaving Settings 
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
-  await user.click(list.getByRole('button', { name: 'Play preview of Maya' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of Siren' }))
   const audio = FakeAudio.instances[0]
   act(() => { audio.dispatchEvent(new Event('ended')) })
-  expect(list.getByRole('button', { name: 'Play preview of Maya' })).toBeDefined()
+  expect(list.getByRole('button', { name: 'Play preview of Siren' })).toBeDefined()
   expect(list.queryByText('· Playing preview')).toBeNull()
-  await user.click(list.getByRole('button', { name: 'Play preview of Maya' }))
-  await user.click(list.getByRole('button', { name: 'Stop preview of Maya' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of Siren' }))
+  await user.click(list.getByRole('button', { name: 'Stop preview of Siren' }))
   expect(audio.paused).toBe(true)
-  await user.click(list.getByRole('button', { name: 'Play preview of Maya' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of Siren' }))
   view.unmount()
   expect(audio.paused).toBe(true)
 })
@@ -493,14 +493,14 @@ test('a failed preview resets the control and allows retrying', async () => {
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
-  const button = list.getByRole('button', { name: 'Play preview of Maya' })
+  const button = list.getByRole('button', { name: 'Play preview of Siren' })
   FakeAudio.instances[0].play.mockRejectedValueOnce(new Error('Audio unavailable'))
   await user.click(button)
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Could not play the Voice preview. Try again.')
-  expect(list.getByRole('button', { name: 'Play preview of Maya' })).toBeDefined()
-  await user.click(list.getByRole('button', { name: 'Play preview of Maya' }))
+  expect(list.getByRole('button', { name: 'Play preview of Siren' })).toBeDefined()
+  await user.click(list.getByRole('button', { name: 'Play preview of Siren' }))
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(list.getByRole('button', { name: 'Stop preview of Maya' })).toBeDefined()
+  expect(list.getByRole('button', { name: 'Stop preview of Siren' })).toBeDefined()
 })
 
 test('an interrupted play request cannot stop a newer preview', async () => {
@@ -509,13 +509,13 @@ test('an interrupted play request cannot stop a newer preview', async () => {
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
-  const first = list.getByRole('button', { name: 'Play preview of Maya' })
+  const first = list.getByRole('button', { name: 'Play preview of Siren' })
   let rejectFirst!: (error: Error) => void
   FakeAudio.instances[0].play.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectFirst = reject }))
   await user.click(first)
-  await user.click(list.getByRole('button', { name: 'Play preview of Theo' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of David' }))
   await act(async () => { rejectFirst(new Error('Interrupted')) })
-  expect(list.getByRole('button', { name: 'Stop preview of Theo' })).toBeDefined()
+  expect(list.getByRole('button', { name: 'Stop preview of David' })).toBeDefined()
   expect(FakeAudio.instances[0].paused).toBe(false)
   expect(screen.queryByRole('alert')).toBeNull()
 })
@@ -526,10 +526,10 @@ test('a media decoding error stops the preview and resets its control', async ()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
-  await user.click(list.getByRole('button', { name: 'Play preview of Maya' }))
+  await user.click(list.getByRole('button', { name: 'Play preview of Siren' }))
   act(() => { FakeAudio.instances[0].dispatchEvent(new Event('error')) })
   expect(screen.getByRole('alert').textContent).toBe('Could not play the Voice preview. Try again.')
-  expect(list.getByRole('button', { name: 'Play preview of Maya' })).toBeDefined()
+  expect(list.getByRole('button', { name: 'Play preview of Siren' })).toBeDefined()
   expect(FakeAudio.instances[0].paused).toBe(true)
 })
 
@@ -537,14 +537,14 @@ test('changing a previewing Host Voice or hiding its slot stops the old preview'
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
-  await user.click(host.getByRole('button', { name: 'Play preview of Theo' }))
+  await user.click(host.getByRole('button', { name: 'Play preview of David' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
-  await user.click(screen.getByRole('option', { name: /Ethan.*Warm and steady/ }))
+  await user.click(screen.getByRole('option', { name: /Ryan.*Warm and steady/ }))
   expect(FakeAudio.instances[0].paused).toBe(true)
-  expect(host.getByRole('button', { name: 'Play preview of Ethan' })).toBeDefined()
+  expect(host.getByRole('button', { name: 'Play preview of Ryan' })).toBeDefined()
   const counts = within(screen.getByRole('group', { name: 'Hosts' }))
   await user.click(counts.getByRole('button', { name: '4' }))
-  await user.click(within(screen.getByRole('group', { name: 'Host 4' })).getByRole('button', { name: 'Play preview of Isla' }))
+  await user.click(within(screen.getByRole('group', { name: 'Host 4' })).getByRole('button', { name: 'Play preview of Lauren' }))
   await user.click(counts.getByRole('button', { name: '2' }))
   expect(FakeAudio.instances[0].paused).toBe(true)
   expect(screen.queryByRole('button', { name: /Stop preview/ })).toBeNull()

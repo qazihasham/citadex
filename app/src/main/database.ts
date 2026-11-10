@@ -351,6 +351,18 @@ const migrations = [
     INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
     INSERT INTO passages_fts(rowid, text) VALUES (new.rowid, new.text);
   END;`,
+  `UPDATE default_line_up SET voice_id = CASE voice_id
+    WHEN 'theo' THEN 'david'
+    WHEN 'maya' THEN 'siren'
+    WHEN 'ethan' THEN 'ryan'
+    WHEN 'isla' THEN 'lauren'
+    WHEN 'jess' THEN 'jarnathan'
+    WHEN 'nora' THEN 'hope'
+    WHEN 'oliver' THEN 'jessica'
+    WHEN 'sam' THEN 'karina'
+    ELSE voice_id
+  END
+  WHERE voice_id IN ('theo', 'maya', 'ethan', 'isla', 'jess', 'nora', 'oliver', 'sam');`,
 ]
 
 export interface AppDatabase {
@@ -382,6 +394,14 @@ export function openDatabase(path: string): AppDatabase {
       } finally {
         if (index === 10 || index === 13 || index === 23) database.exec('PRAGMA foreign_keys = ON')
       }
+    }
+    if (version === 0) {
+      database.exec(`UPDATE default_line_up SET voice_id = CASE slot
+        WHEN 1 THEN 'david'
+        WHEN 2 THEN 'siren'
+        WHEN 3 THEN 'lauren'
+        WHEN 4 THEN 'jarnathan'
+      END`)
     }
   } catch (error) {
     database.close()

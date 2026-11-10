@@ -472,10 +472,10 @@ beforeEach(() => {
   trashedNote = undefined
   jobListener = undefined
   const defaultLineUp = { hostCount: 2 as const, effectiveHostCount: 2 as const, hosts: [
-    { slot: 1 as const, voiceId: 'theo', roleId: 'lead' },
-    { slot: 2 as const, voiceId: 'maya', roleId: 'curious-co-host' },
-    { slot: 3 as const, voiceId: 'ethan', roleId: 'skeptic' },
-    { slot: 4 as const, voiceId: 'isla', roleId: 'practitioner' },
+    { slot: 1 as const, voiceId: 'david', roleId: 'lead' },
+    { slot: 2 as const, voiceId: 'siren', roleId: 'curious-co-host' },
+    { slot: 3 as const, voiceId: 'ryan', roleId: 'skeptic' },
+    { slot: 4 as const, voiceId: 'lauren', roleId: 'practitioner' },
   ] }
   vi.stubGlobal('citadex', { settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}) }, jobs: {
     startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
@@ -974,8 +974,8 @@ test('Generate now queues the chosen length and ticked ready Sources in Artifact
   await user.click(within(sheet).getByRole('button', { name: 'Generate now' }))
   expect(window.citadex.jobs.startDeepDive).toHaveBeenCalledWith(notebook.id, { minutes: 15, sourceIds: ['first'], lineUp: {
     hosts: [
-      { slot: 1, voiceId: 'theo', roleId: 'lead' },
-      { slot: 2, voiceId: 'maya', roleId: 'curious-co-host' },
+      { slot: 1, voiceId: 'david', roleId: 'lead' },
+      { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
     ],
   } })
   expect(screen.queryByRole('dialog', { name: 'Deep Dive Audio' })).toBeNull()
