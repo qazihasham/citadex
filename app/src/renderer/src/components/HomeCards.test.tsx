@@ -1,5 +1,6 @@
 ﻿// @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './test-utils'
 import { AppIcon } from './AppIcon'
@@ -8,6 +9,26 @@ import { NotebookCard } from './NotebookCard'
 import { ProjectCard } from './ProjectCard'
 
 afterEach(cleanup)
+
+test('opens a Project when its title text is clicked', async () => {
+  const onOpen = vi.fn()
+  const user = userEvent.setup()
+  render(<ProjectCard title="Research" count={1} color="project-ocean" href="/projects/research" onOpen={onOpen} />)
+
+  await user.click(screen.getByRole('heading', { name: 'Research' }))
+
+  expect(onOpen).toHaveBeenCalledOnce()
+})
+
+test('opens a Notebook when its title text is clicked', async () => {
+  const onOpen = vi.fn()
+  const user = userEvent.setup()
+  render(<NotebookCard title="Research notes" meta="1 source" href="/notebooks/research" onOpen={onOpen} />)
+
+  await user.click(screen.getByRole('heading', { name: 'Research notes' }))
+
+  expect(onOpen).toHaveBeenCalledOnce()
+})
 
 test('shows Notebook tags below its meta and omits them when untagged', () => {
   const { rerender } = render(<NotebookCard title="Research notes" meta="Never opened · 0 sources" href="/notebooks/research" tags={['Research', 'Industry']} />)
@@ -35,6 +56,16 @@ test('shows singular and plural notebook counts and keeps project options clicka
   expect(onMenu).toHaveBeenCalledOnce()
   rerender(<ProjectCard title="Research" count={3} color="project-ocean" href="/projects/research" />)
   expect(screen.getByText('3 notebooks')).toBeDefined()
+})
+
+test('renders Project and Notebook card titles through two-line truncation', () => {
+  const { rerender } = render(<ProjectCard title="LongProjectName" count={1} color="project-ocean" href="/projects/long" />)
+  expect(screen.getByRole('heading', { name: 'LongProjectName' }).className).toContain('line-clamp-2')
+  expect(screen.getByRole('heading', { name: 'LongProjectName' }).className).toContain('wrap-anywhere')
+
+  rerender(<NotebookCard title="LongNotebookName" meta="1 source" href="/notebooks/long" />)
+  expect(screen.getByRole('heading', { name: 'LongNotebookName' }).className).toContain('line-clamp-2')
+  expect(screen.getByRole('heading', { name: 'LongNotebookName' }).className).toContain('wrap-anywhere')
 })
 
 test('uses the requested AppIcon size and token color and presents an actionable empty state', () => {
