@@ -1,7 +1,7 @@
 ---
 id: CIT-34
 title: "M0 · Measure 2, 3 and 4 Hosts on VibeVoice"
-status: In Review
+status: Done
 labels: [Feature, human-gate, pipeline, spike]
 milestone: M0
 parent: CIT-25
@@ -11,9 +11,9 @@ related: [CIT-22, CIT-36, CIT-45]
 duplicate_of: null
 created: 2026-11-08T11:58:50Z
 started: 2026-11-08T14:43:15Z
-completed: null
+completed: 2026-11-10T22:07:12Z
 canceled: null
-updated: 2026-11-08T19:39:24Z
+updated: 2026-11-10T22:07:12Z
 ---
 
 # M0 · Measure 2, 3 and 4 Hosts on VibeVoice
@@ -65,3 +65,7 @@ What I found:
 * The VRAM numbers here still stand.
 
 Follow-up: CIT-45, a settings sweep. Note: main was force-pushed on 2026-11-09 to strip co-author trailers, so the commit hashes in earlier comments changed. The trees are unchanged and the old history is kept under tag `backup/pre-root-rewrite`.
+
+### 2026-11-10T22:07:12Z · Claude Code
+
+**Done (owner's human gate passed on Higgs).** The voice model moved from VibeVoice to Higgs Audio v3 4B BF16 (CIT-118). On 2026-11-11 the owner confirmed the four Voices stay distinct in the Higgs 4-Host sample (Ryan, Siren, Lauren, Jarnathan), so the app allows up to 4 Hosts. ROADMAP › M0 › More Hosts is ticked.
