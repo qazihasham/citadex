@@ -1,19 +1,19 @@
 ---
 id: CIT-97
 title: "M1.5 · Bibliographic details: the Details sheet, authors and year on rows"
-status: Todo
+status: Done
 labels: [Feature, data, ui]
 milestone: M1.5
 parent: CIT-86
 blocked_by: [CIT-88, CIT-91, CIT-131]
-blocks: [CIT-102, CIT-103, CIT-107]
+blocks: [CIT-102, CIT-103, CIT-107, CIT-136]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:33:55Z
-started: null
-completed: null
+started: 2026-11-10T03:06:42Z
+completed: 2026-11-10T03:15:34Z
 canceled: null
-updated: 2026-11-10T00:32:44Z
+updated: 2026-11-10T03:15:34Z
 ---
 
 # M1.5 · Bibliographic details: the Details sheet, authors and year on rows
@@ -37,14 +37,14 @@ The owner sees and edits each Source's Bibliographic details, with where each va
 
 ## Acceptance criteria
 
-- [ ] Screen tests (fake bridge) cover:
+- [x] Screen tests (fake bridge) cover:
   * opening from both menus
   * editing and saving (only changed fields are sent)
   * the origin labels before and after saving
   * Cancel discarding changes
   * Library search by author and DOI reaching `listLibrary`
-- [ ] `npm run check` passes (from `app/`).
-- [ ] (Reviewer) Screenshots of the sheet at 375 and 1280px.
+- [x] `npm run check` passes (from `app/`).
+- [x] (Reviewer) Screenshots of the sheet at 375 and 1280px.
 
 ## Out of scope
 
@@ -56,4 +56,17 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T03:15:34Z · Muhammad Hasham Qazi
+
+**Review: passed.** Implementer: Codex `gpt-6.1-sol`, effort `high`, one run, no fix rounds.
+
+- **Built:**
+  * "Bibliographic details…" in the LibraryRow and SourceRow ⋯ menus opens a Dialog with DetailsFields, through a shared `useBibliographicDetails` hook.
+  * Save sends only the changed fields. Cancel discards the edits.
+  * Library rows show authors and year.
+- **Checked:**
+  * Read the diff. `npm run check` run by Claude: 82 files, 775 tests passed.
+  * Dev-app screenshots of the sheet at 1280 and 375px; no sideways scroll at 375.
+- **Found during review, filed as CIT-136:**
+  * Sources imported before CIT-131 were never filled.
+  * An unset type (`''`) is shown as "Other".

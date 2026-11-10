@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
-import type { Chat, Note, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
+import type { BibliographicDetails, Chat, Note, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
@@ -145,6 +145,57 @@ function outputJob(overrides: Partial<Job> = {}): Job {
   return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
+
+test('Source menu opens Bibliographic details, Cancel discards local edits, and Save changes only the edited field', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source()]
+  let details: BibliographicDetails = {
+    fields: { type: '', authors: [], year: '', venue: 'Original venue', volume: '', issue: '', pages: '', doi: '', url: '', citationKey: '' },
+    origins: { venue: 'pdf' }, aiPages: {},
+  }
+  Object.assign(window.citadex.library, {
+    details: vi.fn(async () => details),
+    setDetails: vi.fn(async (_id: string, partial: Partial<BibliographicDetails['fields']>) => {
+      details = { ...details, fields: { ...details.fields, ...partial }, origins: { venue: 'user' } }
+      return details
+    }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  await user.click(trigger)
+  const item = screen.getByRole('menuitem', { name: 'Bibliographic details…' })
+  item.focus()
+  await user.keyboard('{Enter}')
+  let dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  expect(window.citadex.library.details).toHaveBeenCalledWith(notebookSources[0].id)
+  expect(dialog.getByText('From the PDF')).toBeDefined()
+  await user.clear(dialog.getByRole('textbox', { name: 'Venue' }))
+  await user.type(dialog.getByRole('textbox', { name: 'Venue' }), 'Discarded venue')
+  expect(dialog.getByText('Edited by you')).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(window.citadex.library.setDetails).not.toHaveBeenCalled()
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details…' }))
+  dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  expect(dialog.getByRole<HTMLInputElement>('textbox', { name: 'Venue' }).value).toBe('Original venue')
+  expect(dialog.getByText('From the PDF')).toBeDefined()
+  await user.clear(dialog.getByRole('textbox', { name: 'Venue' }))
+  await user.type(dialog.getByRole('textbox', { name: 'Venue' }), 'Saved venue')
+  await user.click(dialog.getByRole('button', { name: 'Save details' }))
+  await waitFor(() => expect(window.citadex.library.setDetails).toHaveBeenCalledExactlyOnceWith(notebookSources[0].id, { venue: 'Saved venue' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details…' }))
+  dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  expect(dialog.getByText('Edited by you')).toBeDefined()
+  expect(dialog.getByRole<HTMLInputElement>('textbox', { name: 'Venue' }).value).toBe('Saved venue')
+  await user.click(dialog.getByRole('textbox', { name: 'Venue' }))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+})
 
 test('Add note creates a Note, opens it with its content and focuses the editor', async () => {
   const user = userEvent.setup()

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import { Home } from './Home'
-import type { LibrarySource, SourceStateChange } from '../../shared/citadex'
+import type { BibliographicDetails, LibrarySource, SourceStateChange } from '../../shared/citadex'
 
 const source: LibrarySource = {
   id: 'source-1', sha256: 'hash', originalFilename: 'research.docx', storedPath: 'library/research.docx',
@@ -45,6 +45,51 @@ afterEach(() => {
 function showHome() {
   return render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 }
+
+test('Library Bibliographic details saves only changed fields and shows their saved origins on reopening', async () => {
+  const user = userEvent.setup()
+  let details: BibliographicDetails = {
+    fields: { type: 'article', authors: [{ given: 'Ada', family: 'Ng' }], year: '2024', venue: 'Nature', volume: '', issue: '', pages: '', doi: '10.1234/methods', url: '', citationKey: 'ng2024' },
+    origins: { authors: 'pdf', year: 'bibtex', venue: 'ai', doi: 'user' }, aiPages: { venue: 2 },
+  }
+  Object.assign(window.citadex.library, {
+    details: vi.fn(async () => details),
+    setDetails: vi.fn(async (_id: string, partial: Partial<BibliographicDetails['fields']>) => {
+      details = { ...details, fields: { ...details.fields, ...partial }, origins: { ...details.origins, authors: 'user', year: 'user' } }
+      return details
+    }),
+  })
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const trigger = await screen.findByRole('button', { name: `Options for ${source.title}` })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  expect(window.citadex.library.details).toHaveBeenCalledWith(source.id)
+  expect(dialog.getByText('From the PDF')).toBeDefined()
+  expect(dialog.getByText('From BibTeX')).toBeDefined()
+  expect(dialog.getByText('Found by AI on page 2')).toBeDefined()
+  expect(dialog.getByText('Edited by you')).toBeDefined()
+  expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+  await user.clear(dialog.getByRole('textbox', { name: 'Year' }))
+  await user.type(dialog.getByRole('textbox', { name: 'Year' }), '2025')
+  await user.clear(dialog.getByRole('textbox', { name: 'Family' }))
+  await user.type(dialog.getByRole('textbox', { name: 'Family' }), 'Patel')
+  await user.type(dialog.getByRole('textbox', { name: 'Venue' }), 'x')
+  await user.keyboard('{Backspace}')
+  expect(window.citadex.library.setDetails).not.toHaveBeenCalled()
+  await user.click(dialog.getByRole('button', { name: 'Save details' }))
+  await waitFor(() => expect(window.citadex.library.setDetails).toHaveBeenCalledExactlyOnceWith(source.id, { authors: [{ given: 'Ada', family: 'Patel' }], year: '2025' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await user.click(trigger)
+  await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details…' }))
+  const reopened = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
+  expect(reopened.getAllByText('Edited by you')).toHaveLength(3)
+  expect(reopened.queryByText('From the PDF')).toBeNull()
+  expect(reopened.queryByText('From BibTeX')).toBeNull()
+  expect(reopened.getByText('Found by AI on page 2')).toBeDefined()
+})
 
 test('Library Tags menu applies, removes and creates Source tags and returns focus to the row menu', async () => {
   const user = userEvent.setup()
@@ -169,6 +214,23 @@ test('Library lists Sources with usage and added dates, without selection tickbo
   expect(window.citadex.library.listLibrary).toHaveBeenCalledWith({ sort: 'added', query: '', inNoNotebook: false })
 })
 
+test('Library rows show the shortened authors and year provided by listLibrary', async () => {
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([{ ...source, authorsShort: 'Ng, Patel et al.', year: '2024' }])
+  showHome()
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Library' }))
+  const row = within(await screen.findByRole('row'))
+  expect(row.getByText('Ng, Patel et al. · 2024 · Used in 2 Notebooks · Added Mar 18, 2026')).toBeDefined()
+})
+
+test.each(['Patel', '10.1234/methods'])('Library search passes the author or DOI query %s to listLibrary', async query => {
+  const user = userEvent.setup()
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  await screen.findByRole('row')
+  await user.type(screen.getByRole('searchbox', { name: 'Search your Library' }), query)
+  await waitFor(() => expect(window.citadex.library.listLibrary).toHaveBeenLastCalledWith({ sort: 'added', query, inNoNotebook: false }))
+})
+
 test('sort and the In no Notebook toggle request the chosen Library options', async () => {
   const user = userEvent.setup()
   showHome()
@@ -270,7 +332,7 @@ test('Open shows the Source viewer and Back returns to the Library with keyboard
   expect(document.activeElement).toBe(screen.getByRole('grid', { name: 'Library Sources' }))
 
   await user.click(screen.getByRole('button', { name: `Options for ${source.title}` }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Tags…'])
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open', 'Rename', 'Bibliographic details…', 'Tags…'])
   await user.click(screen.getByRole('menuitem', { name: 'Open' }))
   expect(await screen.findByText('A passage from the Source.')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Back to Library' }))

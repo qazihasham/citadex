@@ -4,7 +4,8 @@ import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../share
 import type { Job } from '../../shared/jobs'
 import { DeepDiveSheet } from './DeepDiveSheet'
 import { useSourceTagPicker } from './useSourceTagPicker'
-import { Button, ChatMessage, Checkbox, Composer, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { useBibliographicDetails } from './useBibliographicDetails'
+import { Button, ChatMessage, Checkbox, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, TagPicker, TextField, ToastProvider, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -52,6 +53,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [noteTitle, setNoteTitle] = useState('')
   const [error, setError] = useState<string>()
   const sourceTags = useSourceTagPicker(setError)
+  const bibliographic = useBibliographicDetails(setError)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sources, setSources] = useState<Source[]>([])
@@ -482,8 +484,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   )
   const sourcesPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={sourceTags.onMenuCloseAutoFocus} items={[
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event) }} items={[
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
+            { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
             { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
             ...(item.notebookOnly && item.missingOnDisk ? [{ label: 'Locate file…', onSelect: () => void locateSource(item) }] : []),
             ...(item.notebookOnly && item.changedOnDisk && !item.missingOnDisk ? [{ label: 'Re-read', onSelect: () => void rereadSource(item) }] : []),
@@ -535,6 +538,13 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </ResizableSplit>
     </main>
     <TagPicker {...sourceTags.picker} />
+    {bibliographic.fields && <Dialog open title="Bibliographic details" onClose={bibliographic.saving ? undefined : bibliographic.close} footer={<>
+      <Button variant="ghost" disabled={bibliographic.saving} onClick={bibliographic.close}>Cancel</Button>
+      <Button variant="primary" loading={bibliographic.saving} onClick={() => void bibliographic.save()}>Save details</Button>
+    </>}>
+      <DetailsFields {...bibliographic.fields} />
+      {bibliographic.error && <p role="alert" className="m-0 text-meta text-danger">{bibliographic.error}</p>}
+    </Dialog>}
     {addingSources && <Dialog open title="Add sources" onClose={() => setAddingSources(false)} footer={<Button variant="primary" onClick={() => setAddingSources(false)}>Done</Button>}>
       <Dropzone accept=".pdf,.docx,.pptx,.xlsx" hint="PDF, DOCX, PPTX or XLSX" onFiles={files => { void importPaths(files.map(file => window.citadex.library.getPathForFile(file))) }} />
       <div className="flex flex-wrap gap-2"><Button variant="tonal" onClick={() => void browseFiles()}>Browse files</Button><Button variant="tonal" onClick={() => void browseFolder()}>Browse folder</Button></div>

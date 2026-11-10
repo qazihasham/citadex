@@ -10,7 +10,7 @@ export type LibraryRowProps = {
   title: string
   icon: 'doc' | 'slides' | 'spreadsheet'
   authors?: string
-  year?: number
+  year?: string | number
   tags: string[]
   notebookCount: number
   added: Date
