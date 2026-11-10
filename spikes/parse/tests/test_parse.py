@@ -106,7 +106,7 @@ def test_parse_pdf_exports_equation_latex_and_full_resolution_figures(tmp_path: 
     assert equations, [block["type"] for block in payload["blocks"]]
     assert all(token in equations[0]["text"] for token in (r"\frac", r"\mu", r"\sigma"))
     assert figures and figures[0]["location"]["number"] == 1
-    assert isinstance(figures[0]["caption"], str)
+    assert "FIGURE 1" in figures[0]["caption"].upper()
     bbox = figures[0]["location"]["bbox"]
     with Image.open(output / figures[0]["image"]) as image:
         assert image.format == "PNG"

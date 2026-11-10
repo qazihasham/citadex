@@ -1,7 +1,7 @@
 ---
 id: CIT-92
 title: "M1.5 · Enrichment in the parse sidecar: equations, table rows, figures"
-status: Todo
+status: Done
 labels: [Feature, pipeline]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-98]
 related: [CIT-24]
 duplicate_of: null
 created: 2026-11-08T23:33:10Z
-started: null
-completed: null
+started: 2026-11-10T09:18:57Z
+completed: 2026-11-10T09:45:35Z
 canceled: null
-updated: 2026-11-10T07:28:13Z
+updated: 2026-11-10T09:45:35Z
 ---
 
 # M1.5 · Enrichment in the parse sidecar: equations, table rows, figures
@@ -51,15 +51,15 @@ Add a separate `enrich` operation to the Docling sidecar. For one PDF it returns
 
 ## Acceptance criteria
 
-- [ ] Python tests (`uv run pytest` in `spikes/parse`) on the fixture page check:
+- [x] Python tests (`uv run pytest` in `spikes/parse`) on the fixture page check:
   * Equation 1's LaTeX (non-empty, contains a recognisable symbol from it)
   * a figure record with page, bbox and caption
   * a table row with its header (if the fixture has a table)
   * the progress lines in order
   * no `enrichment.json` left after a simulated cancel
-- [ ] Main-process contract tests (fake spawn) cover `enrichPdf`: parsing progress, resolving the JSON, and aborting.
-- [ ] `npm run check` passes (from `app/`).
-- [ ] (Reviewer) A real run on the Frontiers golden PDF: its counts and time go in `docs/benchmarks/M1.md`.
+- [x] Main-process contract tests (fake spawn) cover `enrichPdf`: parsing progress, resolving the JSON, and aborting.
+- [x] `npm run check` passes (from `app/`).
+- [x] (Reviewer) A real run on the Frontiers golden PDF: its counts and time go in `docs/benchmarks/M1.md`.
 
 ## Out of scope
 
@@ -72,3 +72,16 @@ Run Python with `uv run` from `spikes/parse`; don't install packages globally. I
 ## Comments
 
 None.
+
+### 2026-11-10T09:45:35Z · Muhammad Hasham Qazi
+
+**Passed after two fix rounds.** gpt-6.1-sol, effort high (one run plus two resumes).
+
+1. Codex had skipped the real-model tests, reading "never download" as "never run the models". Told it the local models are allowed.
+2. The figure caption was empty. Diagnosed in review: Docling nests the caption as a child of the picture, which `iterate_items()` skips without `traverse_pictures=True`. Codex now resolves picture children, with a nearest-caption fallback after that.
+
+Checks:
+* Full Python suite (real models): 43 passed.
+* `npm run check`: 943 passed.
+* Real run on the Frontiers golden PDF: 68 s; 1 equation, 47 table rows and 13 figures. Numbers and quality notes (logo figures, label-only captions, LaTeX residue) are in `docs/benchmarks/M1.md` for CIT-98 and CIT-104.
+* A "Windows fatal exception: access violation" diagnostic from Docling appears in the pytest output, but every test passes and the CLI exits 0.

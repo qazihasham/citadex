@@ -81,3 +81,39 @@ the legacy licence field. Unknown licences, bundled terms outside the allowlist,
 and expressions with any unlisted OR alternative are flagged conservatively.
 The recorded audit in `../results/parse-licences-2026-11-08.tsv` has 10 flags;
 these must be resolved before adopting this dependency set under `docs/VISION.md`.
+
+## PDF enrichment (CIT-92)
+
+The separate operation enriches one PDF, leaving the default fast parse unchanged:
+
+```powershell
+uv run parse enrich tests/fixtures/fbioe-13-1659002-page-5.pdf C:/Citadex/spike-work/enrichment --artifacts-path C:/Citadex/docling-models
+```
+
+It writes `enrichment.json` and `figure-NNN-page-P.png` files directly into the
+output directory. Equations include LaTeX and page text for context. Table rows
+use one-based table and original row numbers and retain column headers in their
+searchable text. Figure bounding boxes are `[left, top, right, bottom]` in the
+Docling provenance coordinate system. Stdout contains flushed JSON progress lines
+for `equations`, `tables`, `figures` (completed/total pictures), and `done`.
+The final JSON is published with an atomic rename; cancellation cannot expose a
+partially written `enrichment.json`.
+
+The new contract tests use a fake converter. The reviewer runs the complete
+Python suite, including the real offline CPU fixture test:
+
+```powershell
+uv run pytest
+```
+
+The existing PDF parsing tests also run real CPU models. To verify without any
+model execution, use:
+
+```powershell
+uv run pytest -q -k 'not pdf and not enrich_cli_exports_fixture'
+```
+
+The reviewer also runs the Frontiers golden PDF and records its counts and time
+in `docs/benchmarks/M1.md`. Main-process tests use a fake spawn; a real-process
+run and cancellation check belong to the reviewer. Cancellation kills the direct
+child only, avoiding `taskkill /T` in the sandbox.

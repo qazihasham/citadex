@@ -2,12 +2,79 @@ import { basename, extname } from 'node:path'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
 import type { LibraryParser } from './library'
 
 export type PassageLocationType = 'page' | 'slide' | 'sheet' | 'document'
 export interface ParsedPassage { locationType: PassageLocationType; locationNumber: number; text: string }
 export interface DoclingResult { parserTitle: string | null; propertyTitle: string | null; passages: ParsedPassage[] }
+
+export interface EnrichmentResult {
+  equations: { page: number; latex: string; text: string }[]
+  tableRows: { page: number; table: number; row: number; header: string[]; cells: string[]; text: string }[]
+  figures: { page: number; bbox: [number, number, number, number]; caption: string; image: string }[]
+}
+export interface EnrichmentProgress { step: 'equations' | 'tables' | 'figures' | 'done'; done?: number; total?: number }
+interface EnrichOptions {
+  onProgress?: (progress: EnrichmentProgress) => void
+  signal?: AbortSignal
+  projectDirectory?: string
+  artifactsPath?: string
+  spawnProcess?: (command: string, args: string[], options: SpawnOptions) => ChildProcess
+}
+
+export function enrichPdf(pdfPath: string, outDir: string, options: EnrichOptions = {}): Promise<EnrichmentResult> {
+  const spec = buildDoclingCommand(options.projectDirectory ?? join(import.meta.dirname, '../../../spikes/parse'), pdfPath, outDir, options.artifactsPath ?? 'C:/Citadex/docling-models')
+  spec.args.splice(4, 0, 'enrich')
+  return new Promise((resolve, reject) => {
+    const abortError = () => Object.assign(new Error('Docling enrichment aborted'), { name: 'AbortError' })
+    if (options.signal?.aborted) { reject(abortError()); return }
+    const child = (options.spawnProcess ?? spawn)(spec.command, spec.args, {
+      env: { ...process.env, ...spec.env }, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    const decoder = new StringDecoder('utf8')
+    let buffer = ''
+    let settled = false
+    const finish = (error?: unknown, result?: EnrichmentResult) => {
+      if (settled) return
+      settled = true
+      options.signal?.removeEventListener('abort', abort)
+      child.stdout?.off('data', onData)
+      if (error) reject(error)
+      else resolve(result!)
+    }
+    const abort = () => { finish(abortError()); child.kill() }
+    const progress = (line: string) => {
+      if (!line.trim()) return
+      const event = JSON.parse(line) as EnrichmentProgress
+      options.onProgress?.(event)
+    }
+    const onData = (chunk: Buffer) => {
+      try {
+        buffer += decoder.write(chunk)
+        let newline: number
+        while (!settled && (newline = buffer.indexOf('\n')) !== -1) {
+          const line = buffer.slice(0, newline)
+          buffer = buffer.slice(newline + 1)
+          progress(line)
+        }
+      } catch (error) { finish(error); child.kill() }
+    }
+    child.stdout?.on('data', onData)
+    child.once('error', error => finish(error))
+    child.once('close', code => {
+      if (settled) return
+      try {
+        progress(buffer + decoder.end())
+        if (code !== 0) throw new Error(`Docling enrichment exited with code ${String(code)}`)
+        finish(undefined, JSON.parse(readFileSync(join(outDir, 'enrichment.json'), 'utf8')) as EnrichmentResult)
+      } catch (error) { finish(error) }
+    })
+    options.signal?.addEventListener('abort', abort, { once: true })
+    if (options.signal?.aborted) abort()
+  })
+}
 
 interface DoclingBlock { type?: unknown; text?: unknown; location?: { type?: unknown; number?: unknown } }
 interface DoclingDocument { source?: unknown; title?: unknown; metadata?: { title?: unknown }; blocks?: unknown }
