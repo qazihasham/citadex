@@ -11,6 +11,22 @@ import { DEEP_DIVE_MINUTES, type DeepDiveInput } from '../shared/deep-dive'
 import type { Jobs } from './jobs'
 import { bibliographicFields } from './bibliography'
 import type { BibliographicFieldsPartial } from './bibliography'
+import { duplicatesChannels, type Duplicates } from '../shared/citadex'
+
+export function registerDuplicatesHandlers(ipcMain: IpcMainLike, duplicates: Duplicates): void {
+  ipcMain.handle(duplicatesChannels.forSource, (_event, ...args) => {
+    const [sourceId] = args
+    if (args.length !== 1 || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Source id must be a non-empty string')
+    return duplicates.forSource(sourceId)
+  })
+  for (const method of ['keepBoth', 'replace'] as const) {
+    ipcMain.handle(duplicatesChannels[method], (_event, ...args) => {
+      const [newerId, olderId] = args
+      if (args.length !== 2 || typeof newerId !== 'string' || !newerId.trim() || typeof olderId !== 'string' || !olderId.trim() || newerId === olderId) throw new TypeError('Two distinct Source ids must be non-empty strings')
+      return duplicates[method](newerId, olderId)
+    })
+  }
+}
 
 export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'> & Pick<Jobs, 'enqueue'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>): void {
   const register = (channel: string, action: (id: string) => unknown) => {

@@ -10,6 +10,8 @@ import type { LlamaChatResponse, LlamaServer } from './llama-server'
 import { createWorkspace } from './workspace'
 import { createBibliography, pdfMetadataReader } from './bibliography'
 import type { BibliographicDetails, BibliographicFieldsPartial, PdfMetadataReader } from './bibliography'
+import { createDuplicates } from './duplicates'
+import { trashLibrarySource } from './source-trash'
 
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
@@ -31,7 +33,7 @@ export class NotebookOnlySourceError extends Error {
 export interface Library {
   import(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
   intake(notebookId: string, filePaths: string[], options?: { notebookOnly?: boolean }): Promise<SourceImportOutcome[]>
-  listNotebookSources(notebookId: string): Source[]
+  listNotebookSources(notebookId: string): (Source & { possibleDuplicate: boolean })[]
   listLibrary(options: LibraryListOptions): LibrarySource[]
   rename(sourceId: string, title: string): Source
   searchLibrary(notebookId: string, query: string): Source[]
@@ -94,6 +96,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   const now = options.now ?? (() => new Date())
   const diskStates = new Map<string, Pick<Source, 'changedOnDisk' | 'missingOnDisk'>>()
   const bibliography = createBibliography(database)
+  const duplicates = createDuplicates(database)
   const metadataReader = options.pdfMetadataReader ?? pdfMetadataReader
   const select = 'SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time FROM sources'
   function get(id: string): Source {
@@ -121,6 +124,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   }
   function changeState(id: string, state: SourceState, error: string | null = null): Source {
     database.run('UPDATE sources SET state = ?, error = ? WHERE id = ?', state, error, id)
+    if (state === 'ready') duplicates.check(id)
     const source = get(id)
     emitStateChange(source)
     return source
@@ -153,7 +157,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   }
   function setDetails(sourceId: string, partial: BibliographicFieldsPartial): BibliographicDetails {
     const source = get(sourceId)
-    return bibliography.setDetails(sourceId, partial, source.type === 'pdf' ? '' : 'other')
+    const result = bibliography.setDetails(sourceId, partial, source.type === 'pdf' ? '' : 'other')
+    duplicates.check(sourceId)
+    return result
   }
   async function fillFromPdfMetadata(sourceId: string): Promise<BibliographicDetails> {
     const source = get(sourceId)
@@ -187,7 +193,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       pages: pages || undefined,
       doi: doi && text.toLocaleLowerCase().includes(doi.toLocaleLowerCase()) ? doi : undefined,
     }
-    return bibliography.fill(sourceId, partial, 'pdf')
+    const result = bibliography.fill(sourceId, partial, 'pdf')
+    duplicates.check(sourceId)
+    return result
   }
   async function suggestTitles(sources: Source[]): Promise<void> {
     const titler = options.titler
@@ -307,20 +315,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     })
   }
   function deleteFromLibrary(sourceId: string): void {
-    const source = get(sourceId)
-    if (source.notebookOnly) throw new Error('Delete from Library is only available for Library Sources')
-    if (database.get('SELECT id FROM trash_items WHERE id = ?', sourceId)) throw new Error('Source is already in Trash')
-    for (const row of database.all('SELECT notebook_id FROM notebook_sources WHERE source_id = ? ORDER BY notebook_id', sourceId)) {
-      const notebookId = row.notebook_id as string
-      const chatIds = database.all(`SELECT cs.chat_id FROM chat_sources cs JOIN chats c ON c.id = cs.chat_id
-        WHERE cs.source_id = ? AND c.notebook_id = ? ORDER BY cs.chat_id`, sourceId, notebookId).map(chat => chat.chat_id as string)
-      const excluded = database.get('SELECT 1 FROM studio_source_exclusions WHERE source_id = ? AND notebook_id = ?', sourceId, notebookId)
-      database.run('INSERT INTO trashed_source_links (source_id, notebook_id, chat_ids, studio_excluded) VALUES (?, ?, ?, ?)', sourceId, notebookId, JSON.stringify(chatIds), excluded ? 1 : 0)
-    }
-    database.run('DELETE FROM notebook_sources WHERE source_id = ?', sourceId)
-    database.run('DELETE FROM chat_sources WHERE source_id = ?', sourceId)
-    database.run('DELETE FROM studio_source_exclusions WHERE source_id = ?', sourceId)
-    database.run("INSERT INTO trash_items (id, kind, title, deleted_at, parent_notebook_id) VALUES (?, 'Source', ?, ?, NULL)", sourceId, source.title, now().toISOString())
+    trashLibrarySource(database, get(sourceId), now().toISOString())
   }
   function removeFromNotebook(notebookId: string, sourceId: string, transactional = true): { orphaned: boolean } {
     const source = get(sourceId)
@@ -426,6 +421,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     },
     listNotebookSources(notebookId) {
       return database.all(`${select} JOIN notebook_sources ON notebook_sources.source_id = sources.id WHERE notebook_sources.notebook_id = ? ORDER BY sources.created, sources.id`, notebookId).map(mapSource).map(checkDisk)
+        .map(source => ({ ...source, possibleDuplicate: duplicates.forSource(source.id) !== null }))
     },
     listLibrary(listOptions) {
       const titleExpression = "COALESCE(NULLIF(trim(sources.user_title), ''), NULLIF(trim(sources.ai_title), ''), NULLIF(trim(sources.parser_title), ''), NULLIF(trim(sources.property_title), ''), sources.title)"
@@ -456,7 +452,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         const authorFamilies = sourceDetails.fields.authors.map(author => author.family)
         const authorsShort = authorFamilies.length === 1 ? authorFamilies[0] : authorFamilies.length === 2 ? `${authorFamilies[0]} and ${authorFamilies[1]}` : authorFamilies.length > 2 ? `${authorFamilies[0]}, ${authorFamilies[1]} et al.` : ''
         return {
-        ...mapSource(row), title: row.display_title as string, notebookCount: Number(row.notebook_count), authorsShort, year: sourceDetails.fields.year,
+        ...mapSource(row), possibleDuplicate: duplicates.forSource(row.id as string) !== null, title: row.display_title as string, notebookCount: Number(row.notebook_count), authorsShort, year: sourceDetails.fields.year,
         tags: database.all('SELECT tags.name FROM tags JOIN source_tags ON source_tags.tag_id = tags.id WHERE source_tags.source_id = ? ORDER BY lower(tags.name), tags.name', row.id as string).map(tag => tag.name as string),
       }})
     },

@@ -10,7 +10,7 @@ const sources: LibrarySource[] = ['Alpha', 'Beta', 'Gamma', 'Delta'].map((title,
   id: title, title, sha256: title, originalFilename: `${title}.pdf`, storedPath: `${title}.pdf`,
   type: 'pdf', missingOnDisk: false, userTitle: null, parserTitle: null, propertyTitle: null,
   state: 'ready', error: null, created: '2026-03-18T12:00:00.000Z', notebookCount: index,
-  tags: index < 2 ? ['HCI', 'Shared'] : ['Shared'], authorsShort: '', year: '',
+  tags: index < 2 ? ['HCI', 'Shared'] : ['Shared'], authorsShort: '', year: '', possibleDuplicate: false,
 }))
 const tags = ['HCI', 'Shared', 'AI'].map(name => ({ id: name, name, usageCount: 2 }))
 

@@ -140,7 +140,15 @@ export interface BibliographicDetails {
   origins: Partial<Record<BibliographicField, BibliographicOrigin>>
   aiPages: Partial<Record<BibliographicField, 1 | 2>>
 }
-export type LibrarySource = Source & { notebookCount: number; tags: string[]; authorsShort: string; year: string }
+export type NotebookSource = Source & { possibleDuplicate: boolean }
+export type LibrarySource = NotebookSource & { notebookCount: number; tags: string[]; authorsShort: string; year: string }
+export interface DuplicateSource { id: string; title: string; details: BibliographicDetails; notebooks: string[]; added: string }
+export interface DuplicatePair { newer: DuplicateSource; older: DuplicateSource }
+export interface Duplicates {
+  forSource(sourceId: string): DuplicatePair | null
+  keepBoth(newerId: string, olderId: string): void
+  replace(newerId: string, olderId: string): void
+}
 export type TagKind = 'source' | 'notebook'
 export interface Tag { id: string; name: string }
 export interface TagWithUsage extends Tag { usageCount: number }
@@ -207,6 +215,7 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  duplicates: { [Method in keyof Duplicates]: (...args: Parameters<Duplicates[Method]>) => Promise<ReturnType<Duplicates[Method]>> }
   jobs: JobsApi
   setup: SetupApi
   chat: {
@@ -219,7 +228,7 @@ export interface Citadex {
     browseFiles(): Promise<string[]>
     browseFolder(): Promise<string[]>
     getPathForFile(file: File): string
-    listNotebookSources(notebookId: string): Promise<Source[]>
+    listNotebookSources(notebookId: string): Promise<NotebookSource[]>
     listLibrary(options: LibraryListOptions): Promise<LibrarySource[]>
     rename(sourceId: string, title: string): Promise<Source>
     searchLibrary(notebookId: string, query: string): Promise<Source[]>
@@ -325,6 +334,10 @@ export type ViewerSource =
 export const settingsChannels = {
   get: 'settings:get',
   set: 'settings:set',
+} as const
+
+export const duplicatesChannels = {
+  forSource: 'duplicates:for-source', keepBoth: 'duplicates:keep-both', replace: 'duplicates:replace',
 } as const
 
 export const setupChannels = { paths: 'setup:paths', check: 'setup:check', complete: 'setup:complete' } as const

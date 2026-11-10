@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerDuplicatesHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
 import { createWorkspace } from './workspace'
@@ -12,6 +12,7 @@ import { createSetupService } from './setup-service'
 import { defaultSetupPaths } from './setup'
 import { createTags } from './tags'
 import { NotebookOnlySourceError } from './library'
+import { createDuplicates } from './duplicates'
 
 test('tag IPC validates kinds, ids, names and tag id arrays', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
@@ -104,11 +105,12 @@ test('registered settings and Roles channels work through the explicit preload b
     }, { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) }, { readdirSync: () => [] })
     registerWorkspaceHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createWorkspace(database, () => 'notebook-1', () => new Date('2026-03-18T12:00:00.000Z')))
     registerTagsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createTags(database))
+    registerDuplicatesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createDuplicates(database))
     for (const [id, sha256] of [['source-through-ipc', 'ipc-one'], ['source-two', 'ipc-two']]) database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, sha256, `${id}.pdf`, `${id}.pdf`, 'pdf', id, 'ready', '2026-03-18T12:00:00.000Z')
     registerRolesHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
     registerLineUpHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createLineUp(database, undefined, () => 12282))
 
-    expect([...handlers.keys()].sort()).toEqual(['library:add-to-library', 'library:add-to-library-and-copy', 'library:add-to-library-and-move', 'library:add-to-notebook', 'library:browse-files', 'library:browse-folder', 'library:copy-many-to-notebooks', 'library:copy-to-notebooks', 'library:delete-from-library', 'library:delete-many-from-library', 'library:details', 'library:export-bibtex', 'library:import', 'library:list-library', 'library:list-notebook-sources', 'library:locate', 'library:move-to-notebook', 'library:remove-from-notebook', 'library:rename', 'library:reread', 'library:retry', 'library:search-library', 'library:set-details', 'library:source-usage', 'library:usage-of-many', 'library:viewer-source', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'setup:check', 'setup:complete', 'setup:paths', 'tags:add-tag-to-sources', 'tags:create', 'tags:delete', 'tags:list', 'tags:notebook-tags', 'tags:remove-tag-from-sources', 'tags:rename', 'tags:set-notebook-tags', 'tags:set-source-tags', 'tags:source-tags', 'tags:usage', 'voices:list', 'workspace:append-answer-to-note', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-note', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-note', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:get-note', 'workspace:list', 'workspace:list-chats', 'workspace:list-notes', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:note-citation', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-note', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:save-answer-to-new-note', 'workspace:save-note', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:set-studio-source-selection', 'workspace:studio-source-selection', 'workspace:trash'])
+    expect([...handlers.keys()].sort()).toEqual(['duplicates:for-source', 'duplicates:keep-both', 'duplicates:replace', 'library:add-to-library', 'library:add-to-library-and-copy', 'library:add-to-library-and-move', 'library:add-to-notebook', 'library:browse-files', 'library:browse-folder', 'library:copy-many-to-notebooks', 'library:copy-to-notebooks', 'library:delete-from-library', 'library:delete-many-from-library', 'library:details', 'library:export-bibtex', 'library:import', 'library:list-library', 'library:list-notebook-sources', 'library:locate', 'library:move-to-notebook', 'library:remove-from-notebook', 'library:rename', 'library:reread', 'library:retry', 'library:search-library', 'library:set-details', 'library:source-usage', 'library:usage-of-many', 'library:viewer-source', 'line-up:get-default', 'line-up:host-count-options', 'line-up:set-host', 'line-up:set-host-count', 'roles:add', 'roles:delete', 'roles:list', 'roles:restore-all', 'roles:restore-default', 'roles:update', 'roles:usage', 'settings:get', 'settings:set', 'setup:check', 'setup:complete', 'setup:paths', 'tags:add-tag-to-sources', 'tags:create', 'tags:delete', 'tags:list', 'tags:notebook-tags', 'tags:remove-tag-from-sources', 'tags:rename', 'tags:set-notebook-tags', 'tags:set-source-tags', 'tags:source-tags', 'tags:usage', 'voices:list', 'workspace:append-answer-to-note', 'workspace:change-project-color', 'workspace:chat-source-selection', 'workspace:create', 'workspace:create-chat', 'workspace:create-note', 'workspace:create-project', 'workspace:delete-chat', 'workspace:delete-forever', 'workspace:delete-note', 'workspace:delete-notebook', 'workspace:delete-project', 'workspace:empty-trash', 'workspace:get-note', 'workspace:list', 'workspace:list-chats', 'workspace:list-notes', 'workspace:list-projects', 'workspace:move-to-project', 'workspace:note-citation', 'workspace:open', 'workspace:recent-notebooks', 'workspace:rename', 'workspace:rename-chat', 'workspace:rename-note', 'workspace:rename-project', 'workspace:restore-trash-item', 'workspace:save-answer-to-new-note', 'workspace:save-note', 'workspace:select-new-source-in-all-chats', 'workspace:set-chat-source-selection', 'workspace:set-first-question', 'workspace:set-studio-source-selection', 'workspace:studio-source-selection', 'workspace:trash'])
     expect(await handlers.get('setup:paths')!({})).toEqual(defaultSetupPaths)
     expect(await handlers.get('settings:get')!({}, 'example')).toBeNull()
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
@@ -135,7 +137,11 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
-    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'duplicates', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])
+    expect(Object.keys(bridge!.duplicates).sort()).toEqual(['forSource', 'keepBoth', 'replace'])
+    expect(await bridge!.duplicates.forSource('source-through-ipc')).toBeNull()
+    await expect(bridge!.duplicates.keepBoth('', 'source-two')).rejects.toThrow(TypeError)
+    await expect(bridge!.duplicates.replace('source-through-ipc', '')).rejects.toThrow(TypeError)
     expect(Object.keys(bridge!.tags).sort()).toEqual(['addTagToSources', 'create', 'delete', 'list', 'notebookTags', 'removeTagFromSources', 'rename', 'setNotebookTags', 'setSourceTags', 'sourceTags', 'usage'])
     expect(await bridge!.tags.create('source', 'Methods')).toMatchObject({ name: 'Methods' })
     expect(await bridge!.tags.list('source')).toMatchObject([{ name: 'Methods', usageCount: 0 }])

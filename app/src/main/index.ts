@@ -3,12 +3,13 @@ import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerChatHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerChatHandlers, registerDuplicatesHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
 import { createDoclingParser } from './docling'
 import { createLibrary } from './library'
+import { createDuplicates } from './duplicates'
 import { createRetriever } from './retrieval'
 import { EngineScheduler } from './engine-scheduler'
 import { LlamaServer, readLlamaPaths } from './llama-server'
@@ -81,6 +82,7 @@ void app.whenReady().then(async () => {
   registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
   const workspace = createWorkspace(database)
   registerTagsHandlers(ipcMain, createTags(database))
+  registerDuplicatesHandlers(ipcMain, createDuplicates(database))
   workspace.purgeExpired()
   registerWorkspaceHandlers(ipcMain, workspace)
   registerChatHandlers(ipcMain, createChat(database, {

@@ -1,9 +1,15 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
 import { jobsChannels } from '../shared/jobs'
+import { duplicatesChannels } from '../shared/citadex'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
+  duplicates: {
+    forSource: sourceId => ipcRenderer.invoke(duplicatesChannels.forSource, sourceId),
+    keepBoth: (newerId, olderId) => ipcRenderer.invoke(duplicatesChannels.keepBoth, newerId, olderId),
+    replace: (newerId, olderId) => ipcRenderer.invoke(duplicatesChannels.replace, newerId, olderId),
+  },
   jobs: {
     list: notebookId => ipcRenderer.invoke(jobsChannels.list, notebookId),
     cancel: id => ipcRenderer.invoke(jobsChannels.cancel, id),

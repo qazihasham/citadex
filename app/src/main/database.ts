@@ -274,6 +274,12 @@ const migrations = [
     passage_text TEXT NOT NULL,
     quote TEXT NOT NULL
   );`,
+  `CREATE TABLE duplicate_pairs (
+    newer_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    older_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    decision TEXT CHECK (decision IS NULL OR decision = 'keep-both'),
+    PRIMARY KEY (newer_id, older_id)
+  );`,
 ]
 
 export interface AppDatabase {

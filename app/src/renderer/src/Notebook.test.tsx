@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
-import type { BibliographicDetails, Chat, Note, Notebook, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
+import type { BibliographicDetails, Chat, Note, Notebook, NotebookSource, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
@@ -1174,8 +1174,8 @@ test('adds and selects new Sources from events before import returns, and ignore
   const user = userEvent.setup()
   let finishIntake!: (outcomes: SourceImportOutcome[]) => void
   libraryImport.mockReturnValue(new Promise<SourceImportOutcome[]>(resolve => { finishIntake = resolve }))
-  let finishInitialList!: (sources: Source[]) => void
-  vi.mocked(window.citadex.library.listNotebookSources).mockReturnValueOnce(new Promise<Source[]>(resolve => { finishInitialList = resolve }))
+  let finishInitialList!: (sources: NotebookSource[]) => void
+  vi.mocked(window.citadex.library.listNotebookSources).mockReturnValueOnce(new Promise<NotebookSource[]>(resolve => { finishInitialList = resolve }))
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   await screen.findByRole('heading', { name: 'Latest Chat' })
   await user.click(within(screen.getByRole('region', { name: 'Sources' })).getByRole('button', { name: 'Add sources' }))
