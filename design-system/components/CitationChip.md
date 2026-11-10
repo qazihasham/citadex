@@ -5,6 +5,7 @@ A small numbered marker after a factual unit that says where it comes from. Hove
 - Provide `n` (the number shown), `quote`, `sourceTitle`, `page` (page, slide or sheet label, such as "p. 5", "Slide 3", "Sheet Results") and `onOpen`.
 - Numbers restart at 1 in each answer or transcript and follow first use: the same passage cited twice keeps its first number.
 - `stale`: the Source has changed or been deleted since the answer was written. The card shows the stored quote with the line "This Source has changed since. Showing the saved quote." and clicking still opens what can be opened (GROUNDING.md, point 10).
+- `yourNote`: the cited Source is one of the owner's own Notes, turned into a Source. The hover card starts with the `note` Icon and "Your note · {title}" in place of the plain Source title, and the chip's accessible name ends with ", your note". The chip itself looks the same (no colour), so a note never reads as stronger or weaker evidence by colour alone.
 - Several chips after one unit sit in a row with a 4px gap and wrap with the text.
 
 ## Reference

@@ -8,6 +8,7 @@ The readable view of an Artifact's verification report (GROUNDING.md, point 9): 
   - Repaired: the original text struck through in `ink-subtle`, the text that shipped in `ink`, and the reason.
   - Cut: the cut text in `ink-subtle`, and the reason ("The number 18% isn't in the cited quote").
 - Every item says which check caught it: "Number check" (deterministic) or "Meaning check" (semantic).
+- An item whose evidence is the owner's own Note (a Note-Source) says "Your note" before its Source title, so evidence from the owner's writing is never mistaken for a paper.
 - No status colours: the report is a record, not an alert. Outcomes read by icon and word.
 
 ## Reference
