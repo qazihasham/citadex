@@ -9,6 +9,7 @@ The readable view of an Artifact's verification report (GROUNDING.md, point 9): 
   - Cut: the cut text in `ink-subtle`, and the reason ("The number 18% isn't in the cited quote").
 - Every item says which check caught it: "Number check" (deterministic) or "Meaning check" (semantic).
 - An item whose evidence is the owner's own Note (a Note-Source) says "Your note" before its Source title, so evidence from the owner's writing is never mistaken for a paper.
+- Optional item fields `sourceTitle` and `yourNote` supply the evidence label. When `sourceTitle` is present, show it on a `caption`, `ink-muted` line after the reason and check, prefixed with "Your note · " when `yourNote` is true. Omit this line when no Source title is supplied.
 - No status colours: the report is a record, not an alert. Outcomes read by icon and word.
 
 ## Reference

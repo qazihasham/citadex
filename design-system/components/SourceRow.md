@@ -4,6 +4,7 @@ A source in the Sources panel: file-type icon, file name, and a checkbox that in
 
 - Provide `name`, `icon` (`doc` for PDF and DOCX, `slides` for PPTX, `spreadsheet` for XLSX), and `checked`/`onChange` or `defaultChecked` (on by default).
 - Long names truncate with an ellipsis; the full name is the accessible label.
+- Optional `yourNote` marks a Source made from a Note: a 16px `note` Icon in `ink-muted` right after the name, with `space-1` separation, wrapped in a Tooltip with the accessible name "Your note", as in LibraryRow. The name truncates before the mark, which never wraps or hides.
 - `status` shows where an import is: `queued`, `reading`, `indexing`, `ready` (default) or `failed`. Only a `ready` Source can be ticked.
 - `progress` (optional, while `reading`): pages or slides done and the total, shown as words.
 - `enriching` (optional, on a `ready` Source): `{ step, done, total }`, e.g. `{ step: 'figures', done: 3, total: 12 }`. The meta line reads "Enriching · figures 3 of 12", and a 16px Spinner sits in the end slot just before the tickbox. The file icon and the tickbox stay unchanged and enabled, because the Source can already be used. The meta line has a Tooltip: "You can use this Source now. Adding equations, tables and figure descriptions." No Badge.

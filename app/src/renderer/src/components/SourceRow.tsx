@@ -21,6 +21,7 @@ type SourceRowProps = {
   onRetry?: () => void
   disabledReason?: string
   notebookOnly?: boolean
+  yourNote?: boolean
   path?: string
   changedOnDisk?: boolean
   possibleDuplicate?: boolean
@@ -30,7 +31,7 @@ type SourceRowProps = {
   actions?: ReactNode
 }
 
-export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, error, onRetry, disabledReason, notebookOnly = false, path, changedOnDisk = false, possibleDuplicate = false, onCompareDuplicate, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
+export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, error, onRetry, disabledReason, notebookOnly = false, yourNote = false, path, changedOnDisk = false, possibleDuplicate = false, onCompareDuplicate, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
@@ -51,6 +52,7 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
     <div className="flex min-w-0 flex-col justify-center">
       <div className="flex min-w-0 items-center gap-1">
         {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-sm text-left text-label font-medium text-ink fine-hover:underline focus-visible:focus-ring" title={name}>{name}</button> : <span className="min-w-0 truncate text-label font-medium text-ink" title={name}>{name}</span>}
+        {yourNote && <Tooltip label="Your note"><span className="shrink-0"><Icon name="note" size={16} label="Your note" className="text-ink-muted" /></span></Tooltip>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>
       {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && (isEnriching ? <Tooltip label="You can use this Source now. Adding equations, tables and figure descriptions."><span tabIndex={0} className="min-w-0 truncate rounded-sm focus-visible:focus-ring">{meta}</span></Tooltip> : <span className="min-w-0 truncate">{meta}</span>)}</p>}

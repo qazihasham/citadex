@@ -2,8 +2,28 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { VerificationReport } from './VerificationReport'
+import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
+
+test('labels evidence from Your note before its Source title and keeps the report keyboard accessible', async () => {
+  const user = userEvent.setup()
+  render(<VerificationReport counts={{ units: 2, factual: 2, connective: 0, citations: 2, passed: 0, repaired: 1, cut: 1 }} items={[
+    { outcome: 'repaired', text: 'It was 18%.', finalText: 'It was 8%.', reason: 'The quote says 8%.', check: 'deterministic', sourceTitle: 'My synthesis', yourNote: true },
+    { outcome: 'cut', text: 'It doubled.', reason: 'The quote does not support this.', check: 'semantic', sourceTitle: 'Published methods' },
+  ]} />)
+  expect(screen.queryByText('Your note · My synthesis')).toBeNull()
+  await user.tab()
+  const trigger = screen.getByRole('button', { name: /2 units/ })
+  expect(document.activeElement).toBe(trigger)
+  await user.keyboard('{Enter}')
+  expect(screen.getByText('Your note · My synthesis')).toBeDefined()
+  expect(screen.getByText('Published methods')).toBeDefined()
+  expect(screen.queryByText('Your note · Published methods')).toBeNull()
+  await user.keyboard(' ')
+  expect(screen.queryByText('Your note · My synthesis')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+})
 
 test('shows report counts and the repaired and cut units with reasons', () => {
   render(<VerificationReport counts={{ units: 2, factual: 2, connective: 0, citations: 3, passed: 0, repaired: 1, cut: 1 }} items={[

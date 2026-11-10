@@ -50,7 +50,7 @@ const galleryRemoved = [{ text: 'The method works for every learner.', reason: '
 const galleryAudio = 'citadex-media://voices/ethan/preview.wav'
 const galleryVerificationCounts = { units: 48, factual: 31, connective: 17, citations: 34, passed: 26, repaired: 3, cut: 2 }
 const galleryVerificationItems = [
-  { outcome: 'repaired' as const, text: 'The rate increased by 18%.', finalText: 'The rate increased by 8%.', reason: 'The cited quote says 8%.', check: 'deterministic' as const },
+  { outcome: 'repaired' as const, text: 'The rate increased by 18%.', finalText: 'The rate increased by 8%.', reason: 'The cited quote says 8%.', check: 'deterministic' as const, sourceTitle: 'My synthesis', yourNote: true },
   { outcome: 'cut' as const, text: 'This proves the approach works for everyone.', reason: 'The Sources do not support this conclusion.', check: 'semantic' as const },
 ]
 
@@ -136,6 +136,7 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-progress"><h2 className="m-0 text-panel-title font-semibold" id="gallery-progress">Progress</h2><Progress value={42} max={100} label="Source indexing" /><Progress label="Preparing sources" showValue={false} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-source-row"><h2 className="m-0 text-panel-title font-semibold" id="gallery-source-row">SourceRow</h2><div className="flex w-full max-w-panel flex-col">
       <SourceRow name="Cognitive science.pdf" icon="doc" />
+      <SourceRow name="My synthesis" icon="doc" yourNote />
       <SourceRow name="Learning study published.pdf" icon="doc" possibleDuplicate onCompareDuplicate={() => setRowComparison(true)} />
       <SourceRow name="Enriching source.pdf" icon="doc" enriching={{ step: 'figures', done: 3, total: 12 }} />
       <SourceRow name="Queued chapter.pdf" icon="doc" status="queued" />
@@ -175,6 +176,7 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-composer"><h2 className="m-0 text-panel-title font-semibold" id="gallery-composer">Composer</h2><div className="flex w-full max-w-measure flex-col gap-4"><Composer meta="3 sources" /><Composer value="What are the main findings?" onChange={() => {}} meta="3 sources" /></div></section>
     <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-chat-message"><h2 className="m-0 text-panel-title font-semibold" id="gallery-chat-message">ChatMessage and CitationChip</h2>
       <ChatMessage role="question" text="What helps people remember what they learn?" />
+      <CitationChip citation={{ n: 2, sourceTitle: 'My synthesis', quote: 'Revisiting ideas helps me remember.', page: 'Document 1', yourNote: true }} onOpen={() => {}} />
       <ChatMessage role="answer" state="waiting" />
       <ChatMessage role="answer" state="steps" steps={[{ label: 'Finding passages', status: 'done' }, { label: 'Writing', status: 'running' }, { label: 'Checking 12 claims', status: 'pending' }]} />
       <ChatMessage role="answer" state="done" units={galleryUnits} onOpen={() => {}} actions={<Menu label="Save to note" trigger={<Button variant="ghost" size="sm" icon="note">Save to note</Button>} items={[

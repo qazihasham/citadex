@@ -118,6 +118,7 @@ export interface NoteCitation {
 export interface TrashItem { id: string; kind: string; title: string; deletedAt: string; expiresAt: string; parentNotebookId?: string | null }
 export type SourceState = 'queued' | 'reading' | 'indexing' | 'ready' | 'failed'
 export interface Source {
+  yourNote?: boolean
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'; progress?: { current: number; total: number }
   notebookOnly?: boolean; fileSize?: number; modifiedTime?: number; changedOnDisk?: boolean
   missingOnDisk: boolean

@@ -24,7 +24,73 @@ vi.mock('./components/NoteEditor', () => ({
 
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); document.documentElement.removeAttribute('style'); vi.unstubAllGlobals() })
 
+test('Note menu turns a Note into a Source, then updates it, with Toasts and refreshed Sources', async () => {
+  const user = userEvent.setup()
+  notebookNotes = [note({ title: 'Research note' })]
+  let saved: Source | null = null
+  Object.assign(window.citadex.workspace, {
+    noteSource: vi.fn(async () => saved),
+    turnNoteIntoSource: vi.fn(async () => {
+      saved = source({ id: 'note-source', title: 'Research note', type: 'note', yourNote: true })
+      notebookSources = [saved]
+      return saved
+    }),
+    updateNoteSource: vi.fn(async () => {
+      saved = { ...saved!, title: 'Updated research note' }
+      notebookSources = [saved]
+      return saved
+    }),
+  })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const trigger = await screen.findByRole('button', { name: 'More options for Research note' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  const turn = await screen.findByRole('menuitem', { name: 'Turn into a Source' })
+  await waitFor(() => expect(turn.getAttribute('data-disabled')).toBeNull())
+  await user.keyboard('{ArrowDown}{Enter}')
+  expect(await screen.findByText('Added to your Library as a Source')).toBeDefined()
+  expect(await screen.findByRole('checkbox', { name: 'Include Research note' })).toBeDefined()
+  expect(window.citadex.workspace.turnNoteIntoSource).toHaveBeenCalledExactlyOnceWith('note-1')
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+  await user.keyboard('{Enter}')
+  const update = await screen.findByRole('menuitem', { name: 'Update Source' })
+  await user.click(update)
+  expect(await screen.findByText('Source updated')).toBeDefined()
+  expect(await screen.findByRole('checkbox', { name: 'Include Updated research note' })).toBeDefined()
+  expect(window.citadex.workspace.updateNoteSource).toHaveBeenCalledExactlyOnceWith('note-1')
+  expect(screen.queryByRole('checkbox', { name: 'Include Research note' })).toBeNull()
+  await user.click(trigger)
+  expect(await screen.findByRole('menuitem', { name: 'Update Source' })).toBeDefined()
+  expect(screen.queryByRole('menuitem', { name: 'Turn into a Source' })).toBeNull()
+})
+
 const notebook: Notebook = { id: 'notebook-1', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
+
+test('Notebook Sources identify a Source made from Your note', async () => {
+  notebookSources = [source({ title: 'My synthesis', type: 'note', yourNote: true }), source({ id: 'paper', title: 'A paper' })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const ownSource = within(await screen.findByRole('group', { name: 'My synthesis' }))
+  expect(ownSource.getByRole('img', { name: 'Your note' })).toBeDefined()
+  expect(within(screen.getByRole('group', { name: 'A paper' })).queryByRole('img', { name: 'Your note' })).toBeNull()
+})
+
+test('Chat answer citations identify Your note on focus and open its Source with Enter', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.chat.messages).mockResolvedValueOnce([{
+    id: 'answer-own-note', chatId: 'chat-1', role: 'assistant', text: 'My finding.', created: notebook.created,
+    units: [{ id: 'unit-own-note', kind: 'factual', text: 'My finding.', citations: [{
+      sourceId: 'own-source', sourceTitle: 'My synthesis', yourNote: true,
+      location: { type: 'document', number: 1 }, passage: { page: 1, text: 'My evidence.' }, quote: 'My evidence.',
+    }] }], cutUnits: [], report: null,
+  }])
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const chip = await screen.findByRole('button', { name: 'Citation 1: My synthesis, Document 1, your note' })
+  chip.focus()
+  expect(await screen.findByText('Your note · My synthesis')).toBeDefined()
+  expect(screen.getByRole('img', { name: 'Your note' })).toBeDefined()
+  await user.keyboard('{Enter}')
+  expect(viewerSource).toHaveBeenCalledExactlyOnceWith('own-source')
+})
 
 function possibleDuplicatePair(): DuplicatePair {
   const details: BibliographicDetails = { fields: { type: 'article', authors: [{ given: 'Ada', family: 'Ng' }], year: '2026', venue: 'Methods journal', volume: '', issue: '', pages: '', doi: '10.1234/methods', url: '', citationKey: 'ng2026' }, origins: {}, aiPages: {} }
@@ -313,6 +379,26 @@ test('renderCitation shows the fetched quote and opens its Source with the quote
   expect(noteCitation).toHaveBeenCalledTimes(1)
 })
 
+test('renderCitation identifies Your note in the chip and its hover card', async () => {
+  const user = userEvent.setup()
+  notebookNotes = [note({ title: 'Saved findings', markdown: 'My finding. [[cite:own-citation]]' })]
+  Object.assign(window.citadex.workspace, { noteCitation: vi.fn(async () => ({
+    sourceId: 'own-source', sourceTitle: 'My synthesis', yourNote: true,
+    location: { type: 'document', number: 1 }, passage: { page: 1, text: 'My evidence.' }, quote: 'My evidence.',
+  })) })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Saved findings' }))
+  await screen.findByRole('textbox', { name: 'Note text' })
+  const chips = render(<>{noteEditorProps!.renderCitation('own-citation')}</>)
+  const chip = within(chips.container).getByRole('button', { name: 'Citation 1: My synthesis, Document 1, your note' })
+  await user.hover(chip)
+  expect(await screen.findByText('Your note · My synthesis')).toBeDefined()
+  expect(screen.getByRole('img', { name: 'Your note' })).toBeDefined()
+  chip.focus()
+  await user.keyboard('{Enter}')
+  expect(viewerSource).toHaveBeenCalledExactlyOnceWith('own-source')
+})
+
 test('renderCitation uses plain text for an unavailable Source and caches the null result', async () => {
   notebookNotes = [note({ title: 'Saved findings', markdown: 'A finding. [[cite:unavailable-1]]' })]
   const noteCitation = vi.fn(async () => null)
@@ -406,6 +492,7 @@ beforeEach(() => {
   }, chat: {
     ask: askChat, messages: vi.fn(async () => []), onProgress: (listener: typeof progressListener) => { progressListener = listener; return () => { progressListener = undefined } },
   }, workspace: {
+    noteSource: vi.fn(async () => null),
     listNotes: vi.fn(async () => notebookNotes),
     createNote: vi.fn(async () => { const created = note(); notebookNotes = [created, ...notebookNotes]; return created }),
     getNote: vi.fn(async (id: string) => notebookNotes.find(item => item.id === id) ?? null),

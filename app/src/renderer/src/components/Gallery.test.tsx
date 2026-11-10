@@ -7,6 +7,23 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('gallery demonstrates Your note on a SourceRow, CitationChip and VerificationReport item', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  const sources = within(screen.getByRole('region', { name: 'SourceRow' }))
+  const mark = sources.getByRole('img', { name: 'Your note' })
+  await user.hover(mark)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Your note')
+  const answers = within(screen.getByRole('region', { name: 'ChatMessage and CitationChip' }))
+  const chip = answers.getByRole('button', { name: 'Citation 2: My synthesis, Document 1, your note' })
+  chip.focus()
+  expect(await screen.findByText('Your note · My synthesis')).toBeDefined()
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: /48 units/ }))
+  const report = within(screen.getByRole('region', { name: 'PodcastPlayer, TranscriptLine and VerificationReport' }))
+  expect(report.getByText('Your note · My synthesis')).toBeDefined()
+})
+
 test('LibraryRow and SourceRow gallery Badges open the Possible duplicate comparison', async () => {
   const user = userEvent.setup()
   render(<Gallery />)

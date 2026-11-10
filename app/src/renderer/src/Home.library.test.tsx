@@ -46,6 +46,23 @@ function showHome() {
   return render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
 }
 
+test('Library identifies Your note beside the Source title with a Tooltip', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.library.listLibrary).mockResolvedValue([
+    { ...source, type: 'note', title: 'My synthesis', yourNote: true },
+    { ...source, id: 'paper' },
+  ])
+  showHome()
+  await user.click(screen.getByRole('button', { name: 'Library' }))
+  const grid = within(await screen.findByRole('grid', { name: 'Library Sources' }))
+  const rows = grid.getAllByRole('row')
+  const ownRow = within(rows.find(row => row.textContent?.includes('My synthesis'))!)
+  const mark = ownRow.getByRole('img', { name: 'Your note' })
+  await user.hover(mark)
+  expect((await screen.findByRole('tooltip')).textContent).toBe('Your note')
+  expect(within(rows.find(row => row.textContent?.includes(source.title))!).queryByRole('img', { name: 'Your note' })).toBeNull()
+})
+
 const duplicatePair: DuplicatePair = {
   newer: { id: source.id, title: source.title, added: source.created, notebooks: ['Research'], details: {
     fields: { type: 'article', authors: [{ given: 'Ada', family: 'Ng' }], year: '2026', venue: 'Methods journal', volume: '', issue: '', pages: '1–12', doi: '10.1234/methods', url: '', citationKey: 'ng2026' }, origins: {}, aiPages: {},

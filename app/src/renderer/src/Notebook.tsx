@@ -47,6 +47,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [citationCache] = useState(() => new Map<string, Promise<NoteCitation | null>>())
   const [openedNoteCitations, setOpenedNoteCitations] = useState<{ id: string; data: NoteCitation | null }[]>([])
   const [notes, setNotes] = useState<Note[]>([])
+  const [noteSources, setNoteSources] = useState<Record<string, Source | null | undefined>>({})
   const lastNote = useRef<Note>(undefined)
   const [chat, setChat] = useState<Chat>()
   const [messages, setMessages] = useState<StoredChatMessage[]>([])
@@ -144,6 +145,27 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       setNotes(items => [created, ...items])
       await openNote(created.id)
     } catch { showToast({ message: 'Could not create this Note. Try again.', tone: 'danger' }) }
+  }
+
+  async function loadNoteSource(noteId: string) {
+    setNoteSources(items => ({ ...items, [noteId]: undefined }))
+    try {
+      const source = await window.citadex.workspace.noteSource(noteId)
+      setNoteSources(items => ({ ...items, [noteId]: source }))
+    } catch { showToast({ message: 'Could not check this Note’s Source. Try again.', tone: 'danger' }) }
+  }
+
+  async function saveNoteSource(noteId: string) {
+    const updating = Boolean(noteSources[noteId])
+    try {
+      const source = updating
+        ? await window.citadex.workspace.updateNoteSource(noteId)
+        : await window.citadex.workspace.turnNoteIntoSource(noteId)
+      setNoteSources(items => ({ ...items, [noteId]: source }))
+      showToast({ message: updating ? 'Source updated' : 'Added to your Library as a Source' })
+      try { setSources(await window.citadex.library.listNotebookSources(notebook.id)) }
+      catch { setError('Could not refresh Sources. Reopen this Notebook to try again.') }
+    } catch { showToast({ message: updating ? 'Could not update this Source. Try again.' : 'Could not turn this Note into a Source. Try again.', tone: 'danger' }) }
   }
 
   async function saveAnswer(messageId: string, noteId?: string) {
@@ -343,7 +365,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     const page = data.location.type === 'page' ? `p. ${data.location.number}`
       : data.location.type === 'slide' ? `Slide ${data.location.number}`
         : data.location.type === 'sheet' ? `Sheet ${data.location.number}` : `Document ${data.location.number}`
-    return <CitationChip citation={{ id, n: index + 1, sourceTitle: data.sourceTitle, quote: data.quote, page }} onOpen={() => { void openSource(data.sourceId, data.location.number, data.quote) }} />
+    return <CitationChip citation={{ id, n: index + 1, sourceTitle: data.sourceTitle, quote: data.quote, page, yourNote: data.yourNote }} onOpen={() => { void openSource(data.sourceId, data.location.number, data.quote) }} />
   }
 
   const openAtSourceId = openAt?.sourceId
@@ -581,7 +603,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   )
   const sourcesPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
-          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
+          <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} yourNote={item.yourNote} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
             ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
             { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
@@ -603,7 +625,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection label="Studio tools"><StudioGrid><StudioTile label="Deep Dive Audio" description="A conversation between Hosts about your Sources." icon="play" color="cobalt" disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /></StudioGrid></PanelSection>
         <PanelSection title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
-          {notes.length > 0 && <div className="-ml-3 flex flex-col">{notes.map(note => <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`Options for ${note.title}`} triggerIcon="more" triggerLabel={`More options for ${note.title}`} align="end" items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
+          {notes.length > 0 && <div className="-ml-3 flex flex-col">{notes.map(note => <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`Options for ${note.title}`} triggerIcon="more" triggerLabel={`More options for ${note.title}`} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
           {jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
@@ -724,7 +746,7 @@ function toChatUnits(message: StoredChatMessage): ChatUnit[] {
       const location = citation.location.type === 'page' ? `p. ${citation.location.number}`
         : citation.location.type === 'slide' ? `Slide ${citation.location.number}`
           : citation.location.type === 'sheet' ? `Sheet ${citation.location.number}` : `Document ${citation.location.number}`
-      return { id: identity, n: numbers.get(identity)!, quote: citation.quote, sourceTitle: citation.sourceTitle, page: location, sourceId: citation.sourceId, pageNumber: citation.location.number }
+      return { id: identity, n: numbers.get(identity)!, quote: citation.quote, sourceTitle: citation.sourceTitle, yourNote: citation.yourNote, page: location, sourceId: citation.sourceId, pageNumber: citation.location.number }
     }),
   }))
 }

@@ -11,6 +11,26 @@ const citation = { id: 'source-1-p5', n: 1, quote: 'Learning improved after spac
 
 afterEach(cleanup)
 
+test('Your note citation keeps its mark on hover and keyboard focus and opens with Enter', async () => {
+  const user = userEvent.setup()
+  const onOpen = vi.fn()
+  const ownCitation = { ...citation, yourNote: true }
+  render(<CitationChip citation={ownCitation} onOpen={onOpen} />)
+  const chip = screen.getByRole('button', { name: 'Citation 1: Learning and memory, p. 5, your note' })
+  await user.hover(chip)
+  expect(await screen.findByText('Your note · Learning and memory')).toBeDefined()
+  expect(screen.getByRole('img', { name: 'Your note' })).toBeDefined()
+  await user.unhover(chip)
+  await user.tab()
+  expect(document.activeElement).toBe(chip)
+  expect(await screen.findByText('Your note · Learning and memory')).toBeDefined()
+  await user.keyboard('{Escape}')
+  expect(document.activeElement).toBe(chip)
+  expect(screen.queryByText('Your note · Learning and memory')).toBeNull()
+  await user.keyboard('{Enter}')
+  expect(onOpen).toHaveBeenCalledWith(ownCitation)
+})
+
 test('answer actions are available by keyboard only when the answer is done', async () => {
   const user = userEvent.setup()
   const onSave = vi.fn()

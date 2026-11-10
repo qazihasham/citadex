@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 
 export type VerificationCounts = { units: number; factual: number; connective: number; citations: number; passed: number; repaired: number; cut: number }
-export type VerificationItem = { outcome: 'repaired' | 'cut'; text: string; finalText?: string; reason: string; check: 'deterministic' | 'semantic' }
+export type VerificationItem = { outcome: 'repaired' | 'cut'; text: string; finalText?: string; reason: string; check: 'deterministic' | 'semantic'; sourceTitle?: string; yourNote?: boolean }
 type VerificationReportProps = { counts: VerificationCounts; items: VerificationItem[] }
 
 export function VerificationReport({ counts, items }: VerificationReportProps) {
@@ -37,6 +37,7 @@ function ReportGroup({ title, items }: { title: 'Repaired' | 'Cut'; items: Verif
         <div className="min-w-0 text-body text-ink">
           {item.outcome === 'repaired' ? <><span className="sr-only">Removed: </span><del className="text-ink-subtle no-underline">{item.text}</del>{' '}<span className="sr-only">Replaced with: </span><ins className="no-underline">{item.finalText}</ins></> : <><span className="sr-only">Removed: </span><del className="text-ink-subtle no-underline">{item.text}</del></>}
           <p className="mb-0 mt-1 text-caption text-ink-muted">{item.reason} · {item.check === 'deterministic' ? 'Number check' : 'Meaning check'}</p>
+          {item.sourceTitle && <p className="mb-0 mt-1 text-caption text-ink-muted">{item.yourNote ? `Your note · ${item.sourceTitle}` : item.sourceTitle}</p>}
         </div>
       </li>)}
     </ul>
