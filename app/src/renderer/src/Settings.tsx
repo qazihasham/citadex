@@ -239,15 +239,16 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
       {preview.error && <p className="cx-text-meta" role="alert">{preview.error}</p>}
       {defaultLineUp && <>
-        <div className="flex flex-col items-start">
-          <SegmentedControl label="Hosts" value={String(defaultLineUp.effectiveHostCount)} onChange={(value) => {
+        <fieldset className="m-0 flex min-w-0 flex-col gap-field-label-gap border-0 p-0">
+          <legend className="group-label m-0 mb-field-label-gap">Hosts</legend>
+          <SegmentedControl label="Number of Hosts" labelHidden value={String(defaultLineUp.effectiveHostCount)} onChange={(value) => {
             if (visibleHosts.some((host) => host.slot > Number(value) && preview.playing?.startsWith(`host-${host.slot}:`))) preview.stop()
             void saveLineUp(() => window.citadex.lineUp.setHostCount(Number(value) as HostCount))
           }} options={hostCountOptions.map(({ hosts, allowed, reason }) => ({
             value: String(hosts), label: String(hosts), disabled: !allowed, disabledReason: reason,
           }))} />
           {hostCountHint && <p className="cx-text-meta">{hostCountHint}</p>}
-        </div>
+        </fieldset>
         <List role="presentation">{visibleHosts.map((host) => <HostRow key={host.slot}
           index={host.slot} voices={voices.map((voice) => ({ ...voice, usedBy: visibleHosts.find((other) => other.slot !== host.slot && other.voiceId === voice.id)?.slot }))}
           voiceId={host.voiceId} onVoiceChange={(voiceId) => {

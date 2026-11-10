@@ -70,6 +70,10 @@ test('SegmentedControl shows its label by default and can hide it while keeping 
   rerender(<SegmentedControl label="Notebook view" labelHidden options={options} />)
   expect(screen.queryByText('Notebook view')).toBeNull()
   expect(screen.getByRole('group', { name: 'Notebook view' })).toBeDefined()
+
+  rerender(<SegmentedControl label="Number of Hosts" labelHidden options={options} />)
+  expect(screen.queryByText('Number of Hosts')).toBeNull()
+  expect(screen.getByRole('group', { name: 'Number of Hosts' })).toBeDefined()
 })
 
 test('SegmentedControl selects by click and arrow keys', async () => {

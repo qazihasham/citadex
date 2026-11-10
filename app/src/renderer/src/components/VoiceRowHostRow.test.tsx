@@ -82,9 +82,11 @@ test('Voice rows stay square inside a clipped List and Host preview aligns to th
   const voiceRow = screen.getAllByText('Maya')[0].parentElement?.parentElement
   expect(voiceRow?.className).toContain('rounded-none')
   const host = screen.getByRole('group', { name: 'Host 1' })
+  expect(within(host).getByText('Host 1').className).toContain('row-title')
   const preview = within(host).getByRole('button', { name: 'Play preview of Maya' })
-  expect(preview.parentElement?.className).toContain('h-control-xl')
+  expect(preview.parentElement?.className).toContain('h-field-h')
   expect(preview.parentElement?.className).toContain('place-items-center')
+  expect(host.firstElementChild?.className).not.toContain('min-h-10')
 })
 
 test.each([true, false])('closing HostRow stops a preview only when started inside the list: %s', async (inside) => {

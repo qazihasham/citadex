@@ -28,10 +28,10 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
   const chosenVoice = voices.find(voice => voice.id === voiceId)
   const previewing = previewingId === voiceId
 
-  return <div className="@container/host flex flex-col gap-2 p-3" role="group" aria-labelledby={`host-${index}-label`}>
-    <div className="flex min-h-10 items-center justify-between">
-      <p className="m-0 text-label font-semibold text-ink" id={`host-${index}-label`}>{hostName}</p>
-      {actions && <Menu label={`More actions for ${hostName}`} triggerIcon="more" triggerLabel={`More actions for ${hostName}`} align="end" items={actions} />}
+  return <div className="@container/host flex flex-col gap-3 p-3" role="group" aria-labelledby={`host-${index}-label`}>
+    <div className="flex items-center justify-between">
+      <p className="m-0 row-title text-ink" id={`host-${index}-label`}>{hostName}</p>
+      {actions && <Menu label={`More actions for ${hostName}`} trigger={<IconButton icon="more" label={`More actions for ${hostName}`} className="-my-2" />} align="end" items={actions} />}
     </div>
     <div className="grid grid-cols-2 gap-4 host-narrow:grid-cols-1">
       <div className="flex items-end gap-2">
@@ -46,7 +46,7 @@ export function HostRow({ index, voices, voiceId, onVoiceChange, roles, roleId, 
           if (listPreview.current != null && previewingId === listPreview.current) onTogglePreview(listPreview.current)
           listPreview.current = null
         }} /></div>
-        <div className="grid h-control-xl place-items-center">
+        <div className="grid h-field-h place-items-center">
           <IconButton icon={previewing ? 'stop' : 'play'} label={`${previewing ? 'Stop' : 'Play'} preview of ${chosenVoice?.name ?? 'Voice'}`} pressed={previewing} className={previewing ? 'bg-surface-3' : undefined} onClick={() => onTogglePreview(voiceId)} />
         </div>
       </div>
