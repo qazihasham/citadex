@@ -19,15 +19,16 @@ test('Bibliographic detail origins rank user above BibTeX, PDF, AI and none', ()
     database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'source', 'hash', 'paper.pdf', 'paper.pdf', 'pdf', 'paper', 'ready', 'now')
     const bibliography = createBibliography(database)
     bibliography.fill('source', { year: '2021', venue: 'AI venue' }, 'ai', '', 2)
-    bibliography.fill('source', { year: '2022', venue: 'PDF venue' }, 'pdf')
-    bibliography.fill('source', { year: '2023', venue: 'BibTeX venue' }, 'bibtex')
+    bibliography.fill('source', { year: '2022', venue: 'PDF venue', volume: '2' }, 'pdf')
+    bibliography.fill('source', { year: '2023', venue: 'BibTeX venue', issue: '3' }, 'bibtex')
     bibliography.fill('source', { year: '2024', venue: 'Late PDF venue' }, 'pdf')
     bibliography.setDetails('source', { year: '2025' })
     bibliography.fill('source', { year: '2026', venue: 'Late BibTeX venue' }, 'bibtex')
+    bibliography.fill('source', { year: '2027', venue: 'Late AI venue', volume: '99', issue: '99' }, 'ai', '', 2)
 
     expect(bibliography.details('source')).toMatchObject({
-      fields: { year: '2025', venue: 'BibTeX venue' },
-      origins: { year: 'user', venue: 'bibtex' },
+      fields: { year: '2025', venue: 'BibTeX venue', volume: '2', issue: '3' },
+      origins: { year: 'user', venue: 'bibtex', volume: 'pdf', issue: 'bibtex' },
       aiPages: {},
     })
   } finally { database.close() }

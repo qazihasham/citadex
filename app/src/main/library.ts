@@ -239,14 +239,83 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
             let acceptedProposal = typeof proposal === 'string' ? proposal.trim() : ''
             const normalizedProposal = normalizedTitleText(acceptedProposal)
             const normalizedInput = normalizedTitleText(text)
-            if (!normalizedProposal || !normalizedInput.includes(normalizedProposal)) continue
-            const strippedProposal = acceptedProposal.replace(/^(?:Review|Perspective|Article|Original\s+Research|Research\s+Article|Editorial|Commentary|Brief\s+Report|Open\s+Access)\s+/i, '').trim()
-            if (strippedProposal && normalizedInput.includes(normalizedTitleText(strippedProposal))) acceptedProposal = strippedProposal
-            const source = get(prior.id)
-            const title = source.userTitle?.trim() || acceptedProposal || source.parserTitle?.trim() || source.propertyTitle?.trim() || basename(source.originalFilename, extname(source.originalFilename))
-            database.run('UPDATE sources SET ai_title = ?, title = ? WHERE id = ?', acceptedProposal, title, source.id)
-            emitStateChange(get(source.id))
+            if (normalizedProposal && normalizedInput.includes(normalizedProposal)) {
+              const strippedProposal = acceptedProposal.replace(/^(?:Review|Perspective|Article|Original\s+Research|Research\s+Article|Editorial|Commentary|Brief\s+Report|Open\s+Access)\s+/i, '').trim()
+              if (strippedProposal && normalizedInput.includes(normalizedTitleText(strippedProposal))) acceptedProposal = strippedProposal
+              const source = get(prior.id)
+              const title = source.userTitle?.trim() || acceptedProposal || source.parserTitle?.trim() || source.propertyTitle?.trim() || basename(source.originalFilename, extname(source.originalFilename))
+              database.run('UPDATE sources SET ai_title = ?, title = ? WHERE id = ?', acceptedProposal, title, source.id)
+              emitStateChange(get(source.id))
+            }
           } catch { /* Title suggestions never affect reading or Source state. */ }
+          if (prior.type === 'pdf') {
+            try {
+              const text = titleText(prior).slice(0, 6000)
+              const response: LlamaChatResponse = await engine.chat({
+                messages: [
+                  { role: 'system', content: 'Copy each value exactly as printed in the supplied text: authors, publication year, journal or conference name, volume, issue and page range. Return null for anything not clearly printed.' },
+                  { role: 'user', content: text },
+                ],
+                temperature: 0,
+                max_tokens: 384,
+                response_format: { type: 'json_schema', json_schema: { name: 'bibliographic_details', strict: true, schema: {
+                  type: 'object', additionalProperties: false,
+                  required: ['authors', 'year', 'venue', 'volume', 'issue', 'pages'],
+                  properties: {
+                    authors: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['family', 'given'], properties: { family: { type: 'string' }, given: { type: ['string', 'null'] } } } },
+                    year: { type: ['string', 'null'] }, venue: { type: ['string', 'null'] }, volume: { type: ['string', 'null'] }, issue: { type: ['string', 'null'] }, pages: { type: ['string', 'null'] },
+                  },
+                } } },
+              })
+              const proposal = response.json && typeof response.json === 'object' ? response.json as Record<string, unknown> : {}
+              const pageTexts = ([1, 2] as const).map(page => {
+                const passages = database.all("SELECT text FROM passages WHERE source_id = ? AND location_type = 'page' AND location_number = ? ORDER BY rowid", prior.id, page)
+                return normalizedTitleText(passages.map(row => row.text as string).join('\n'))
+              })
+              const pageFor = (value: string, evidencePages = pageTexts): 1 | 2 | undefined => {
+                const normalized = normalizedTitleText(value).toLocaleLowerCase()
+                if (!normalized) return undefined
+                const index = evidencePages.findIndex(page => page.toLocaleLowerCase().includes(normalized))
+                return index < 0 ? undefined : (index + 1) as 1 | 2
+              }
+              const partials: Partial<Record<1 | 2, BibliographicFieldsPartial>> = {}
+              const add = (page: 1 | 2, field: keyof BibliographicFieldsPartial, value: BibliographicFieldsPartial[keyof BibliographicFieldsPartial]) => {
+                const partial = partials[page] ??= {}
+                ;(partial as Record<string, unknown>)[field] = value
+              }
+              if (Array.isArray(proposal.authors)) {
+                const authors = proposal.authors.flatMap(candidate => {
+                  if (!candidate || typeof candidate !== 'object') return []
+                  const author = candidate as Record<string, unknown>
+                  if (typeof author.family !== 'string' || !author.family.trim()) return []
+                  const family = author.family.trim()
+                  const given = typeof author.given === 'string' ? author.given.trim() : ''
+                  const page = pageFor(family)
+                  if (!page || (given && pageFor(given) !== page)) return []
+                  return [{ page, value: { family, given } }]
+                })
+                if (authors.length) add(Math.min(...authors.map(author => author.page)) as 1 | 2, 'authors', authors.map(author => author.value))
+              }
+              const source = get(prior.id)
+              const sourceTitle = normalizedTitleText(source.aiTitle?.trim() || source.title).toLocaleLowerCase()
+              const venuePageTexts = pageTexts.map(page => sourceTitle ? page.toLocaleLowerCase().split(sourceTitle).join(' ') : page)
+              for (const field of ['year', 'venue', 'volume', 'issue', 'pages'] as const) {
+                const value = proposal[field]
+                if (typeof value !== 'string' || !value.trim()) continue
+                const candidate = value.trim()
+                if (field === 'year' && !/^\d{4}$/.test(candidate)) continue
+                if (field === 'pages' && !/^[A-Za-z]?\d+(\s*[-–]\s*[A-Za-z]?\d+)?$/.test(candidate)) continue
+                if (field === 'venue' && sourceTitle.includes(normalizedTitleText(candidate).toLocaleLowerCase())) continue
+                const page = pageFor(candidate, field === 'venue' ? venuePageTexts : pageTexts)
+                if (page) add(page, field, candidate)
+              }
+              for (const page of [1, 2] as const) {
+                const partial = partials[page]
+                if (partial) bibliography.fill(prior.id, partial, 'ai', '', page)
+              }
+              duplicates.check(prior.id)
+            } catch { /* AI Bibliographic details never affect a Source's state. */ }
+          }
         }
       },
     }) } catch { /* Scheduler failures leave every Source on its existing title fallback. */ }

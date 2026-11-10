@@ -655,8 +655,10 @@ test('AI Source titles require a verbatim match in the first two pages and run o
     for (const file of files) writeFileSync(file, file)
     const pageText = ['Multi-\nmodal   Retrieval', 'Exact Case Title', 'Third Page Title', 'No title on these pages', 'User Chosen Title']
     const proposals = ['Multimodal Retrieval', 'A paraphrase title', 'exact case title', 'Later Page Title', 'User Chosen Title']
-    let call = 0
-    const fakeChat = vi.fn(async (request: LlamaChatRequest) => ({ json: { title: proposals[call++] }, responseText: request.messages.map(message => message.content).join('\n') }))
+    let titleCall = 0
+    const fakeChat = vi.fn(async (request: LlamaChatRequest) => typeof request.messages[0].content === 'string' && request.messages[0].content.startsWith('Copy the document title')
+      ? { json: { title: proposals[titleCall++] }, responseText: request.messages.map(message => message.content).join('\n') }
+      : { json: { authors: [], year: null, venue: null, volume: null, issue: null, pages: null } })
     const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: fakeChat } as unknown as Engine & Pick<LlamaServer, 'chat'>
     const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine)) } as unknown as Pick<EngineScheduler, 'run'>
     const events: SourceStateChange[] = []
@@ -673,7 +675,7 @@ test('AI Source titles require a verbatim match in the first two pages and run o
     const imported = await library.import(notebook.id, files)
 
     expect(fakeScheduler.run).toHaveBeenCalledOnce()
-    expect(fakeChat).toHaveBeenCalledTimes(files.length)
+    expect(fakeChat).toHaveBeenCalledTimes(files.length * 2)
     expect(imported.map(item => item.source?.title)).toEqual(['Multimodal Retrieval', 'Parser 2', 'Parser 3', 'Parser 4', 'User Chosen Title'])
     expect(imported[0].source?.aiTitle).toBe('Multimodal Retrieval')
     expect(imported[1].source?.aiTitle).toBeNull()
@@ -684,6 +686,133 @@ test('AI Source titles require a verbatim match in the first two pages and run o
     expect(library.searchLibrary(searchNotebook.id, 'Multimodal')).toMatchObject([{ id: imported[0].source!.id, title: 'Multimodal Retrieval' }])
     expect(events.some(event => event.id === imported[0].source!.id && event.aiTitle === 'Multimodal Retrieval')).toBe(true)
     expect(fakeChat.mock.calls[0][0]).toMatchObject({ temperature: 0, max_tokens: 128, response_format: { type: 'json_schema' } })
+  } finally { db.close() }
+})
+
+test('AI Bibliographic details keep only first-two-page evidence, respect existing origins, and share one scheduler run', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const files = ['evidence.pdf', 'failed.pdf'].map(name => join(root, name))
+    for (const file of files) writeFileSync(file, file)
+    let bibliographyCall = 0
+    const fakeChat = vi.fn(async (request: LlamaChatRequest) => {
+      if (request.messages.some(message => typeof message.content === 'string' && message.content.startsWith('Copy the document title'))) return { json: { title: null } }
+      if (bibliographyCall++ === 1) throw new Error('Model unavailable')
+      return { json: {
+        authors: [
+          { family: 'Doe', given: 'Jane' },
+          { family: 'Invented', given: 'Nobody' },
+          { family: 'Doe', given: 'Unprinted' },
+        ],
+        year: '2024', venue: 'Journal of Exact Results', volume: '99', issue: '2', pages: '31-44',
+      } }
+    })
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: fakeChat } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: vi.fn(async (work: { engine: typeof fakeEngine; execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine)) } as unknown as Pick<EngineScheduler, 'run'>
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, createId: (() => { let id = 0; return () => `source-${++id}` })(),
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: 'Parser title', propertyTitle: null, passages: [
+        { locationType: 'page', locationNumber: 1, text: 'Printed title. A useful introduction.' },
+        { locationType: 'page', locationNumber: 2, text: 'Jane Doe. 2024. Jour-\nnal of Exact Results, Volume 8, Issue 2, pages 31-44.' },
+        { locationType: 'page', locationNumber: 3, text: 'Invented year 1999. Volume 99, pages 900-999.' },
+      ] })) },
+      titler: { scheduler: fakeScheduler, engine: fakeEngine },
+    })
+
+    const imported = await library.import(notebook.id, files)
+
+    expect(fakeScheduler.run).toHaveBeenCalledOnce()
+    expect(fakeChat).toHaveBeenCalledTimes(4)
+    expect(fakeChat.mock.calls[1][0]).toMatchObject({ temperature: 0, max_tokens: 384, response_format: { type: 'json_schema' } })
+    const details = library.details(imported[0].source!.id)
+    expect(details.fields).toMatchObject({
+      authors: [{ family: 'Doe', given: 'Jane' }], year: '2024', venue: 'Journal of Exact Results', volume: '', issue: '2', pages: '31-44',
+    })
+    expect(details.aiPages).toMatchObject({ authors: 2, year: 2, venue: 2, issue: 2, pages: 2 })
+    expect(details.aiPages.volume).toBeUndefined()
+    expect(details.origins).toMatchObject({ authors: 'ai', year: 'ai', venue: 'ai', issue: 'ai', pages: 'ai' })
+    expect(details.origins.volume).toBeUndefined()
+    expect(imported.map(item => item.source?.state)).toEqual(['ready', 'ready'])
+    expect(library.details(imported[1].source!.id).origins).toEqual({})
+  } finally { db.close() }
+})
+
+test.each([
+  { title: 'Wellness Prediction from Wearable Sensors with Contextual Self-Reports', aiTitle: true, venue: 'sensors', otherText: 'No journal printed here.', expected: '' },
+  { title: 'Wellness Prediction from Wearable Sensors with Contextual Self-Reports', aiTitle: false, venue: 'Sensors', otherText: 'No journal printed here.', expected: '' },
+  { title: 'Wellness Prediction from Wearable Sensors with Contextual Self-Reports', aiTitle: true, venue: 'Sensors', otherText: 'Sensors', expected: '' },
+  { title: 'Sensor Systems', aiTitle: true, venue: 'Sensor Systems Research', otherText: 'No journal printed here.', expected: '' },
+  { title: 'Contextual Self-Reports', aiTitle: true, venue: 'Sensors', otherText: 'Published in Sensors', expected: 'Sensors' },
+])('AI venues require evidence outside the Source title: $title / $venue / $aiTitle / $otherText', async ({ title, aiTitle, venue, otherText, expected }) => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'venue.pdf')
+    writeFileSync(file, 'source bytes')
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: vi.fn(async (request: LlamaChatRequest) => ({ json: request.max_tokens === 128
+      ? { title: aiTitle ? title : null }
+      : { authors: [], year: null, venue, volume: null, issue: null, pages: null } })) } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: async (work: { execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine) } as unknown as Pick<EngineScheduler, 'run'>
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: aiTitle ? 'Parser fallback' : title, propertyTitle: null, passages: [
+        { locationType: 'page', locationNumber: 1, text: `${title}\nResearch` },
+        { locationType: 'page', locationNumber: 2, text: otherText },
+      ] })) },
+      pdfMetadataReader: async () => ({ pageTexts: [] }),
+      titler: { scheduler: fakeScheduler, engine: fakeEngine },
+    })
+
+    const source = (await library.import(notebook.id, [file]))[0].source!
+    const details = library.details(source.id)
+
+    expect(source.title).toBe(title)
+    expect(details.fields.venue).toBe(expected)
+    expect(details.origins.venue).toBe(expected ? 'ai' : undefined)
+    expect(details.aiPages.venue).toBe(expected ? 2 : undefined)
+  } finally { db.close() }
+})
+
+test.each([
+  { pages: '9 pages', expected: '' },
+  { pages: '18 pages', expected: '' },
+  { pages: '123-145', expected: '123-145' },
+  { pages: '5045', expected: '5045' },
+  { pages: 'e1234', expected: 'e1234' },
+  { pages: ' S1 – S9 ', expected: 'S1 – S9' },
+])('AI pages accept printed ranges or article numbers rather than counts: $pages', async ({ pages, expected }) => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'pages.pdf')
+    writeFileSync(file, 'source bytes')
+    const fakeEngine = { id: 'chat', device: 'cpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, chat: vi.fn(async (request: LlamaChatRequest) => ({ json: request.max_tokens === 128
+      ? { title: null }
+      : { authors: [], year: null, venue: null, volume: null, issue: null, pages } })) } as unknown as Engine & Pick<LlamaServer, 'chat'>
+    const fakeScheduler = { run: async (work: { execute: (engine: typeof fakeEngine) => Promise<unknown> }) => work.execute(fakeEngine) } as unknown as Pick<EngineScheduler, 'run'>
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: 'Printed title', propertyTitle: null, passages: [
+        { locationType: 'page', locationNumber: 1, text: 'Printed title' },
+        { locationType: 'page', locationNumber: 2, text: `Publication details: ${pages.trim()}.` },
+      ] })) },
+      pdfMetadataReader: async () => ({ pageTexts: [] }),
+      titler: { scheduler: fakeScheduler, engine: fakeEngine },
+    })
+
+    const source = (await library.import(notebook.id, [file]))[0].source!
+    const details = library.details(source.id)
+
+    expect(details.fields.pages).toBe(expected)
+    expect(details.origins.pages).toBe(expected ? 'ai' : undefined)
+    expect(details.aiPages.pages).toBe(expected ? 2 : undefined)
   } finally { db.close() }
 })
 
@@ -740,7 +869,7 @@ test('AI title generation starts after indexing and only titles Ready Sources', 
 
     expect(statesWhenTitling).toEqual(['ready', 'failed'])
     expect(fakeScheduler.run).toHaveBeenCalledOnce()
-    expect(fakeChat).toHaveBeenCalledOnce()
+    expect(fakeChat).toHaveBeenCalledTimes(2)
     expect(imported).toMatchObject([
       { outcome: 'added', source: { state: 'ready', title: 'Printed title' } },
       { outcome: 'failed', source: { state: 'failed', title: 'Parser fallback', aiTitle: null } },
