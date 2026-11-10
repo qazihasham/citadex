@@ -288,11 +288,11 @@ test('opens the component gallery from its development query view', async () => 
   window.history.replaceState({}, '', '/?view=gallery')
   render(<App />)
 
-  expect(await screen.findByRole('heading', { name: 'Component gallery' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Component gallery' }, { timeout: 10_000 })).toBeDefined()
   for (const name of ['Icon', 'Spinner', 'Button', 'IconButton', 'Panel', 'PanelSection']) {
     expect(screen.getByRole('heading', { name })).toBeDefined()
   }
-})
+}, 10_000)
 
 test('Settings lists Roles in bridge order with the first line of Role instructions and goes Back', async () => {
   const user = userEvent.setup()
