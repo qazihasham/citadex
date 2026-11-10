@@ -1,5 +1,39 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'katex/dist/katex.min.css';
+
+.note-text {
+  @apply text-body-lg text-ink;
+  overflow-wrap: anywhere;
+}
+
+.note-text p { margin-block: 0 var(--space-4); }
+.note-text :last-child { margin-bottom: 0; }
+.note-text h1 { @apply text-sheet-title; margin-block: var(--space-6) var(--space-4); }
+.note-text :is(h2, h3, h4, h5, h6) { @apply text-card-title; margin-block: var(--space-6) var(--space-4); }
+.note-text > :first-child { margin-top: 0; }
+.note-text :is(ul, ol) { padding-left: var(--space-6); margin-block: var(--space-4); }
+.note-text ul { list-style-type: disc; }
+.note-text ol { list-style-type: decimal; }
+.note-text blockquote {
+  border-left: var(--space-1) solid var(--line-strong);
+  padding-left: var(--space-4);
+  margin-block: var(--space-4);
+  color: var(--ink-muted);
+}
+.note-text a { color: var(--accent); text-decoration-line: underline; }
+.note-text code { font-family: var(--font-mono); background: var(--surface-2); border-radius: var(--radius-sm); }
+.note-text pre { overflow-x: auto; padding: var(--space-4); background: var(--surface-2); border-radius: var(--radius-sm); }
+.note-text strong { font-weight: var(--weight-semibold); }
+.note-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-subtle);
+}
+.note-toolbar { animation: tooltip-fade var(--dur-tooltip) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .note-toolbar { animation: none; } }
 
 * {
   scrollbar-width: thin;
@@ -276,6 +310,7 @@ textarea,
   /* Sizes and layers. */
   --tile-min: 9.5rem;
   --thumb-aspect: 4 / 3;
+  --control-xs: 28px;
   --control-sm: 36px;
   --control-md: 40px;
   --control-lg: 48px;
@@ -605,6 +640,7 @@ textarea,
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --spacing-control-xl: var(--control-xl);
+  --spacing-control-xs: var(--control-xs);
   --container-host: var(--host-container);
   --container-source-viewer-wide: var(--source-viewer-wide);
 }

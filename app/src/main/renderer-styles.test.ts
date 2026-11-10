@@ -127,6 +127,17 @@ test('hairlines, spacing and icon geometry remain backed by design tokens', asyn
   }
 })
 
+test('compact IconButton dimensions compile from the existing control-xs token', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const source = await readFile(path, 'utf8')
+  expect(source).toContain('--control-xs: 28px;')
+  const compiler = await compile(source, { base: dirname(path), onDependency: () => {} })
+  const css = compiler.build(['size-control-xs', 'min-h-0', 'p-0'])
+  expect(css).toMatch(/\.size-control-xs\s*\{\s*width: var\(--control-xs\);\s*height: var\(--control-xs\);/)
+  expect(css).toMatch(/\.min-h-0\s*\{\s*min-height: 0px;/)
+  expect(css).toMatch(/\.p-0\s*\{\s*padding: 0px;/)
+})
+
 test('renderer text utilities use defined BRAND roles instead of Tailwind default sizes', async () => {
   const root = fileURLToPath(new URL('../renderer/src', import.meta.url))
   const source = await readFile(join(root, 'global.css'), 'utf8')

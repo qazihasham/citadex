@@ -584,6 +584,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   "size": {
     "tokens": [
       {
+        "name": "control-xs",
+        "value": "28px",
+        "usage": "Compact icon buttons inside dense rows and floating toolbars (row ⋯ triggers, VoicePicker previews, the NoteEditor selection toolbar)."
+      },
+      {
         "name": "control-sm",
         "value": "36px",
         "usage": "Compact buttons and research chips."

@@ -1,7 +1,7 @@
 ---
 id: CIT-89
 title: "DS · NoteEditor and rendered equations"
-status: Todo
+status: Done
 labels: [Feature, design-system, ui]
 milestone: M1.5
 parent: CIT-86
@@ -10,10 +10,10 @@ blocks: [CIT-93, CIT-105]
 related: []
 duplicate_of: null
 created: 2026-11-08T23:32:48Z
-started: null
-completed: null
+started: 2026-11-10T00:42:59Z
+completed: 2026-11-10T01:12:50Z
 canceled: null
-updated: 2026-11-09T23:51:06Z
+updated: 2026-11-10T01:12:50Z
 ---
 
 # DS · NoteEditor and rendered equations
@@ -45,13 +45,13 @@ updated: 2026-11-09T23:51:06Z
 
 ## Acceptance criteria
 
-- [ ] Matches the specs and appears in the gallery: an empty Note, a Note with headings, lists and a saved answer with chips, and an equation block.
-- [ ] Tests:
+- [x] Matches the specs and appears in the gallery: an empty Note, a Note with headings, lists and a saved answer with chips, and an equation block.
+- [x] Tests:
   * Markdown round-trip, so what's saved equals what's loaded for headings, lists, links, quotes and chip markers.
   * Shortcuts.
   * Autosave debounce.
   * Chip hover and click inside the editor.
-- [ ] No network fetch for fonts. `npm run check` passes.
+- [x] No network fetch for fonts. `npm run check` passes.
 
 ## Notes for the implementer
 
@@ -59,4 +59,27 @@ Use only design-system tokens; no literal colours, sizes, spacing, radii, shadow
 
 ## Comments
 
-None.
+### 2026-11-10T01:12:50Z · Muhammad Hasham Qazi
+
+**Review: passed after three Codex runs.** Implementer: Codex `gpt-6.1-sol`, effort `high`.
+
+- **Runs:**
+  * Run 1 stopped about halfway.
+  * A fresh run 2 finished most of the rest with 3 tests failing.
+  * Run 3 resumed run 2 and fixed them.
+  * Last copy and scroll fix: `gpt-6-luna`, effort `high`, ephemeral.
+- **Built:**
+  * NoteEditor (TipTap 3.33.0, Markdown in and out): shortcuts, Ctrl+B/I/K with a link popover, a selection toolbar with roving focus, debounced save plus save on blur or unmount, retry on failure, a quiet Saving/Saved status, live CitationChips stored as `[[cite:id]]` atoms, and `$…$` / `$$…$$` equations.
+  * Equation (KaTeX 0.19.1, MathML kept, raw-LaTeX fallback with a Tooltip).
+  * KaTeX fonts are bundled locally, and the CSP gains `font-src 'self'`.
+  * IconButton gets `size="xs"`.
+- **Design system:**
+  * Claude added the `control-xs` token (28px), with its usage rule in BRAND.
+  * Codex documented IconButton's `xs` size in `IconButton.md`.
+- **Sent back (fixed):**
+  1. Typed equations saved extra `$` delimiters.
+  2. Tab in the selection toolbar focused the container, not Bold.
+  3. The toolbar buttons were too tall.
+  4. The placeholder was "Untitled Note"; it's now "Untitled note".
+  5. Block equations showed a stray vertical scrollbar.
+- **Checked:** read the code. `npm run check` run by Claude: 79 files, 737 tests passed. Gallery screenshots at 1100px.

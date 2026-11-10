@@ -13,6 +13,11 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | Name | lucide icon |
 | --- | --- |
 | `add`, `plus` | `Plus` |
+| `bold` | `Bold` (Note selection toolbar) |
+| `italic` | `Italic` (Note selection toolbar) |
+| `link` | `Link` (Note selection toolbar) |
+| `heading` | `Heading` (Note selection toolbar) |
+| `quote` | `Quote` (Note selection toolbar) |
 | `alert-triangle` | `TriangleAlert` |
 | `book` | `BookOpen` (a Project's Notebook count) |
 | `note` | `NotebookPen` (a Source made from the person's own Note) |

@@ -62,7 +62,7 @@ Sizes are in `rem`, so the whole interface grows with the reader's text-size set
 - Radii grow with the surface: `radius-xs` checkboxes → `radius-sm` small icons and menu items → `radius-md` inputs, chips, 48px icons → `radius-lg` menus, alerts, tiles → `radius-xl` option and suggestion cards, lists → `radius-2xl` cards and panels → `radius-3xl` sheets. Buttons, tabs, segments, the composer and toasts are pills (`radius-pill`). When one rounded shape sits inside another, the inner radius is the outer radius minus the inset between them.
 - Depth comes from lightness, not shadow: each step up the surface scale is one layer closer. Shadows are reserved for things that float: `shadow-pop` (menus, toasts, tooltips), `shadow-sheet`, `shadow-composer`, and `shadow-tile` on saturated icons. Buttons and controls never cast a shadow or glow, the primary Button included: it is a flat `primary` fill.
 - Materials: the app bar is translucent `chrome` with a 20px backdrop blur so content scrolls visibly under it; a dialog's `scrim` blurs the page 8px. Under reduced transparency both turn solid.
-- Controls are at least 40px tall (`control-md`) and grow to `touch-target` 44px on touch screens. Primary sheet buttons and tiles are 48px (`control-lg`); inputs 52px (`control-xl`).
+- Controls are at least 40px tall (`control-md`) and grow to `touch-target` 44px on touch screens. Primary sheet buttons and tiles are 48px (`control-lg`); inputs 52px (`control-xl`). Compact icon buttons inside dense rows and floating toolbars are `control-xs` (28px) with a 16px icon; on touch screens their hit area still reaches `touch-target`.
 
 ## Layout and responsiveness
 

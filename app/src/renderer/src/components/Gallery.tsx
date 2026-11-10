@@ -32,7 +32,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, DetailsFields, DuplicateCompare, FigureGrid, LibraryRow, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport, type BibDetails, type ComparedSource } from './index'
+import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, StudioTile, TranscriptLine, VerificationReport, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -75,6 +75,7 @@ function GalleryContent() {
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
     <BibliographicGallery />
+    <NoteGallery />
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-library-row">
       <h2 id="gallery-library-row" className="m-0 text-panel-title font-semibold">LibraryRow</h2>
       <List role="grid" aria-label="Library Sources">
@@ -204,6 +205,25 @@ function GalleryContent() {
     </List></section>
     <Dialog open={deleteOpen} alert title="Delete role?" onClose={() => setDeleteOpen(false)} footer={<><Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => setDeleteOpen(false)}>Delete role</Button></>}><p>This removes the Role from your Settings.</p></Dialog>
   </main>
+}
+
+function NoteGallery() {
+  const [emptyTitle, setEmptyTitle] = useState('')
+  const [researchTitle, setResearchTitle] = useState('Learning reflections')
+  const { showToast } = useToast()
+  return <>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-note-editor">
+      <h2 id="gallery-note-editor" className="m-0 text-panel-title font-semibold">NoteEditor</h2>
+      <NoteEditor markdown="" title={emptyTitle} onTitleChange={setEmptyTitle} onSave={() => {}} renderCitation={() => null} />
+      <NoteEditor markdown={'# Research findings\n\n## Next steps\n\n- Read the Source\n- Compare results\n\n1. Revisit the findings\n2. Write a reflection\n\n## Saved answer\n\nSpaced practice improves long-term recall. [[cite:learning-p5]]\n\n> Revisit ideas over time.\n\n[Read the Source](https://example.com/study)\n\nEnergy is $E=mc^2$.\n\n$$\n\\frac{a}{b}\n$$'} title={researchTitle} onTitleChange={setResearchTitle} onSave={() => {}} renderCitation={id => id === galleryCitation.id ? <CitationChip citation={galleryCitation} onOpen={() => showToast({ message: 'Opened Learning and memory from Note' })} /> : null} />
+    </section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-equation">
+      <h2 id="gallery-equation" className="m-0 text-panel-title font-semibold">Equation</h2>
+      <p className="m-0 text-body-lg">Inline maths: <Equation latex="E=mc^2" display="inline" /></p>
+      <Equation latex={'\\int_0^1 x^2\\,dx = \\frac{1}{3}'} display="block" />
+      <Equation latex={'\\notACommand{'} display="inline" />
+    </section>
+  </>
 }
 
 const galleryDetails: BibDetails = {

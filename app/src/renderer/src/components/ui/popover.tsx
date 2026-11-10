@@ -16,4 +16,6 @@ function PopoverContent({ className, align = 'start', sideOffset = 4, ...props }
   </PopoverPrimitive.Portal>
 }
 
-export { Popover, PopoverTrigger, PopoverContent }
+const PopoverAnchor = PopoverPrimitive.Anchor
+
+export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor }

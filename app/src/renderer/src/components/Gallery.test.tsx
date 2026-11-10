@@ -7,6 +7,21 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('the NoteEditor and Equation gallery shows empty writing, a saved answer with live chips, and maths', async () => {
+  render(<Gallery />)
+  const notes = screen.getByRole('region', { name: 'NoteEditor' })
+  expect(within(notes).getAllByRole('textbox', { name: 'Note text' })).toHaveLength(2)
+  expect(within(notes).getByRole('heading', { name: 'Research findings' })).toBeDefined()
+  expect(within(notes).getAllByRole('listitem')).toHaveLength(4)
+  const chip = await within(notes).findByRole('button', { name: 'Citation 1: Learning and memory, p. 5' })
+  await userEvent.setup().click(chip)
+  expect(screen.getByText('Opened Learning and memory from Note')).toBeDefined()
+  expect(notes.querySelector('math[display="block"]')).toBeTruthy()
+  const equations = screen.getByRole('region', { name: 'Equation' })
+  expect(equations.querySelectorAll('math')).toHaveLength(2)
+  expect(equations.querySelector('math[display="block"]')).toBeTruthy()
+})
+
 test('the Bibliographic details gallery shows populated and empty forms and comparison states', async () => {
   const user = userEvent.setup()
   render(<Gallery />)
