@@ -1206,6 +1206,31 @@ test('Notebook restores side panel widths from the app-wide storage key', async 
   expect(screen.getByRole('separator', { name: 'Resize Studio panel' }).getAttribute('aria-valuetext')).toBe('420 pixels')
 })
 
+test('Sources can collapse to a persistent rail with Add sources while Studio is collapsed too', async () => {
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+
+  const collapseSources = await screen.findByRole('button', { name: 'Collapse Sources' })
+  collapseSources.focus()
+  await user.keyboard('{Enter}')
+  expect(localStorage.getItem('notebook.notebook-1.sources-panel')).toBe('collapsed')
+  const sourcesRail = screen.getByRole('navigation', { name: 'Sources' })
+  expect(sourcesRail.classList.contains('w-14')).toBe(true)
+  expect(within(sourcesRail).getByRole('button', { name: 'Expand Sources' })).toBeDefined()
+  await user.click(within(sourcesRail).getByRole('button', { name: 'Add sources' }))
+  expect(await screen.findByRole('dialog', { name: 'Add sources' })).toBeDefined()
+  await user.click(within(screen.getByRole('dialog', { name: 'Add sources' })).getByRole('button', { name: 'Close' }))
+
+  await user.click(screen.getByRole('button', { name: 'Collapse Studio' }))
+  expect(screen.getByRole('navigation', { name: 'Studio' })).toBeDefined()
+  expect(screen.getByRole('navigation', { name: 'Sources' })).toBeDefined()
+
+  cleanup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  expect(screen.getByRole('navigation', { name: 'Sources' })).toBeDefined()
+  expect(screen.getByRole('navigation', { name: 'Studio' })).toBeDefined()
+})
+
 const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, missingOnDisk: false, created: '2026-03-18T12:00:00.000Z', ...overrides })
 
 test('Search your Library adds a matching Source to this Notebook', async () => {
@@ -1593,6 +1618,7 @@ test('stacks the panels below the Chat without a split handle on a compact scree
   const chatRegion = screen.getByRole('region', { name: 'Chat' })
   const sources = screen.getByRole('region', { name: 'Sources' })
   const studio = screen.getByRole('region', { name: 'Studio' })
+  expect(within(sources).queryByRole('button', { name: 'Collapse Sources' })).toBeNull()
   expect(chatRegion.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(sources.compareDocumentPosition(studio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   for (const panel of [sources, studio]) {

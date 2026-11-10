@@ -16,6 +16,7 @@ type HorizontalSplitProps = {
   left: ReactNode
   right: ReactNode
   children: ReactNode
+  leftCollapsed?: boolean
   rightCollapsed?: boolean
   storageKey: string
 }
@@ -75,13 +76,13 @@ function VerticalSplit({ top, bottom, defaultSize = 55, minSize = 20, storageKey
   </div>
 }
 
-function HorizontalSplit({ left, right, children, rightCollapsed = false, storageKey }: HorizontalSplitProps) {
+function HorizontalSplit({ left, right, children, leftCollapsed = false, rightCollapsed = false, storageKey }: HorizontalSplitProps) {
   const stacked = usePanelStacked()
   if (stacked) return <div className="flex min-w-0 flex-col gap-4">{children}{left}{right}</div>
-  return <HorizontalPanels left={left} right={right} rightCollapsed={rightCollapsed} storageKey={storageKey} orientation="horizontal">{children}</HorizontalPanels>
+  return <HorizontalPanels left={left} right={right} leftCollapsed={leftCollapsed} rightCollapsed={rightCollapsed} storageKey={storageKey} orientation="horizontal">{children}</HorizontalPanels>
 }
 
-function HorizontalPanels({ left, right, children, rightCollapsed = false, storageKey }: HorizontalSplitProps) {
+function HorizontalPanels({ left, right, children, leftCollapsed = false, rightCollapsed = false, storageKey }: HorizontalSplitProps) {
   const [tokens] = useState(() => {
     const styles = getComputedStyle(document.documentElement)
     const read = (name: string) => parseFloat(styles.getPropertyValue(name))
@@ -116,7 +117,7 @@ function HorizontalPanels({ left, right, children, rightCollapsed = false, stora
       else setRightWidth(width)
       try { localStorage.setItem(`${storageKey}.${side}`, String(width)) } catch { /* Storage may be unavailable. */ }
     }
-    saveWidth('left', layout.sources, leftWidth)
+    if (!leftCollapsed) saveWidth('left', layout.sources, leftWidth)
     if (!rightCollapsed) saveWidth('right', layout.studio, rightWidth)
   }
   const resetWidth = (side: 'left' | 'right') => {
@@ -145,8 +146,8 @@ function HorizontalPanels({ left, right, children, rightCollapsed = false, stora
   }
 
   return <ResizablePanelGroup elementRef={groupElement} orientation="horizontal" onLayoutChanged={saveLayout} className="min-h-0 flex-1 flex-row">
-    <ResizablePanel id="sources" panelRef={leftRef} defaultSize={leftWidth} minSize={tokens.min} maxSize={tokens.max} groupResizeBehavior="preserve-pixel-size" className="h-full">{left}</ResizablePanel>
-    <ResizableHandle aria-label="Resize Sources panel" aria-valuetext={`${Math.round(leftWidth)} pixels`} disableDoubleClick onDoubleClick={() => resetWidth('left')} onKeyDownCapture={event => resizeWithKeyboard('left', event)} className={handleClass}><span aria-hidden="true" className="h-8 w-1 rounded-pill bg-line-strong group-focus-visible:focus-ring" /></ResizableHandle>
+    <ResizablePanel id="sources" panelRef={leftRef} defaultSize={leftCollapsed ? tokens.rail : leftWidth} minSize={leftCollapsed ? tokens.rail : tokens.min} maxSize={leftCollapsed ? tokens.rail : tokens.max} groupResizeBehavior="preserve-pixel-size" className="h-full">{left}</ResizablePanel>
+    <ResizableHandle aria-label="Resize Sources panel" aria-hidden={leftCollapsed || undefined} disabled={leftCollapsed} aria-valuetext={`${Math.round(leftWidth)} pixels`} disableDoubleClick onDoubleClick={() => resetWidth('left')} onKeyDownCapture={event => resizeWithKeyboard('left', event)} className={handleClass}><span aria-hidden="true" className={`h-8 w-1 rounded-pill bg-line-strong group-focus-visible:focus-ring ${leftCollapsed ? 'invisible' : ''}`} /></ResizableHandle>
     <ResizablePanel id="conversation" minSize={tokens.conversationMin} className="h-full">{children}</ResizablePanel>
     <ResizableHandle aria-label="Resize Studio panel" aria-hidden={rightCollapsed || undefined} disabled={rightCollapsed} aria-valuetext={`${Math.round(rightWidth)} pixels`} disableDoubleClick onDoubleClick={() => resetWidth('right')} onKeyDownCapture={event => resizeWithKeyboard('right', event)} className={handleClass}><span aria-hidden="true" className={`h-8 w-1 rounded-pill bg-line-strong group-focus-visible:focus-ring ${rightCollapsed ? 'invisible' : ''}`} /></ResizableHandle>
     <ResizablePanel id="studio" panelRef={rightRef} defaultSize={rightCollapsed ? tokens.rail : rightWidth} minSize={rightCollapsed ? tokens.rail : tokens.min} maxSize={rightCollapsed ? tokens.rail : tokens.max} groupResizeBehavior="preserve-pixel-size" className="h-full">{right}</ResizablePanel>

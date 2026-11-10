@@ -111,6 +111,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     setOpenedSource(current => current?.sourceId === id ? undefined : current)
   })
   const panelLayout = usePanelLayout()
+  const sourcesStorageKey = `notebook.${notebook.id}.sources-panel`
+  const [sourcesChoice, setSourcesChoice] = useState<boolean | undefined>(() => {
+    try {
+      const stored = localStorage.getItem(sourcesStorageKey)
+      return stored === 'collapsed' ? true : stored === 'expanded' ? false : undefined
+    } catch { return undefined }
+  })
+  const sourcesCollapsed = panelLayout !== 'stacked' && (sourcesChoice ?? false)
   const studioStorageKey = `notebook.${notebook.id}.studio-panel`
   const [studioChoice, setStudioChoice] = useState<boolean | undefined>(() => {
     try {
@@ -258,6 +266,11 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   function chooseStudioCollapsed(collapsed: boolean) {
     setStudioChoice(collapsed)
     try { localStorage.setItem(studioStorageKey, collapsed ? 'collapsed' : 'expanded') } catch { /* Keep the current choice if storage is unavailable. */ }
+  }
+
+  function chooseSourcesCollapsed(collapsed: boolean) {
+    setSourcesChoice(collapsed)
+    try { localStorage.setItem(sourcesStorageKey, collapsed ? 'collapsed' : 'expanded') } catch { /* Keep the current choice if storage is unavailable. */ }
   }
 
   useEffect(() => {
@@ -609,7 +622,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </section>
   )
   const sourcesPanel = (
-      <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
+      <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Sources" side="left" width="100%" collapsed={sourcesCollapsed} onExpand={() => chooseSourcesCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseSourcesCollapsed(true)} rail={[{ icon: 'plus', label: 'Add sources', onClick: () => { setSkippedFiles([]); setAddingSources(true) } }]} scrollable={false} actions={<Button size="sm" onClick={() => { setSkippedFiles([]); setAddingSources(true) }}>Add sources</Button>}>
           <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} enriching={item.enrichment?.state === 'running' ? { step: item.enrichment.step, done: item.enrichment.done, total: item.enrichment.total } : undefined} enrichmentQueued={item.enrichment?.state === 'queued'} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} yourNote={item.yourNote} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
             ...(item.type === 'pdf' && (!item.enrichment || item.enrichment.state === 'failed') ? [{ label: item.enrichment?.state === 'failed' ? 'Enrich again' : 'Enrich now', onSelect: () => void enrichSource(item) }] : []),
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
@@ -674,7 +687,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       </div>
     </header>
     <main className="flex min-h-0 flex-1 flex-col p-4 min-panel-stack:overflow-hidden min-panel-stack:p-6" aria-label={notebook.title}>
-      <ResizableSplit orientation="horizontal" storageKey="notebook-panel-widths" left={sourcesPanel} right={studioPanel} rightCollapsed={studioCollapsed}>
+      <ResizableSplit orientation="horizontal" storageKey="notebook-panel-widths" left={sourcesPanel} right={studioPanel} leftCollapsed={sourcesCollapsed} rightCollapsed={studioCollapsed}>
         <div className={`grid h-full min-h-0 min-w-0 gap-4 ${openedNote && panelLayout === 'expanded' ? 'grid-cols-2' : ''}`}>
           {(!openedNote || panelLayout === 'expanded') && conversation}
           {openedNote && <section aria-label="Note" className="h-full min-h-0 min-w-0 overflow-y-auto rounded-2xl border border-line bg-bg">
