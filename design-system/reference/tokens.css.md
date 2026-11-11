@@ -139,6 +139,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --dialog-w-md: 32rem;
   --dialog-w-lg: 40rem;
   --dialog-inset: var(--space-5);
+  --dialog-edge: var(--space-10);
   --dialog-gap: var(--space-4);
   --dialog-radius: var(--radius-2xl);
   /* Fields: every TextField, Select trigger, VoicePicker trigger and search box */
