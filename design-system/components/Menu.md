@@ -6,7 +6,7 @@ A small floating list of actions or toggles anchored to its trigger. Its list is
 - It grows out of its trigger and closes on outside click, Escape or picking an action. Checkable rows stay open.
 - `selection: 'single'` makes the checkable rows a single choice (`menuitemradio`, like a speed picker): exactly one row is checked, and picking a row closes the Menu.
 - Put destructive items last, after a separator, with `danger`.
-- Labels are short verbs or nouns in sentence case; end with "…" only when the item opens a dialog that asks for more.
+- Labels are short verbs or nouns in sentence case, with no trailing "…", even when the item opens a dialog (owner, 2026-11-11). "…" only ends a cut-off name (TruncatedText) or a status in progress ("Saving…").
 
 ## List style
 
