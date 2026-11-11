@@ -88,7 +88,7 @@ test.each(['grid', 'list'])('applies and creates Notebook tags from the %s menu 
   const trigger = await all.findByRole('button', { name: 'Options for Recent research' })
   trigger.focus()
   await user.keyboard('{Enter}')
-  await user.click(screen.getByRole('menuitem', { name: 'Tags…' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Tags' }))
   const input = await screen.findByRole('combobox', { name: 'Find or create a tag' })
   expect(document.activeElement).toBe(input)
   await user.keyboard('{Enter}')

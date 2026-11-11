@@ -104,16 +104,16 @@ function GalleryContent() {
           { label: 'Rename', onSelect: () => showToast({ message: 'Rename selected' }) },
           { label: 'Bibliographic details', onSelect: () => showToast({ message: 'Bibliographic details selected' }) },
           { label: 'Tags', onSelect: () => showToast({ message: 'Tags selected' }) },
-          { label: 'Copy to Notebook…', onSelect: () => showToast({ message: 'Copy to Notebook selected' }) },
+          { label: 'Copy to Notebook', onSelect: () => showToast({ message: 'Copy to Notebook selected' }) },
           { label: 'Delete from Library', danger: true, onSelect: () => showToast({ message: 'Delete from Library selected' }) },
         ]} />)}
       </List>
     </section>
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-selection-bar">
       <h2 id="gallery-selection-bar" className="m-0 text-panel-title font-semibold">SelectionBar</h2>
-      <SelectionBar count={1} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook…', onClick: () => {} }, { label: 'Tags', onClick: () => {} }, { label: 'Delete from Library', variant: 'danger', onClick: () => {} }]} />
-      <SelectionBar count={24} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook…', onClick: () => {} }, { label: 'Tags', onClick: () => {} }]} />
-      <div className="w-full max-w-panel"><SelectionBar count={4} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook…', onClick: () => {} }, { label: 'Tags', onClick: () => {} }, { label: 'Delete from Library', variant: 'danger', onClick: () => {} }]} /></div>
+      <SelectionBar count={1} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook', onClick: () => {} }, { label: 'Tags', onClick: () => {} }, { label: 'Delete from Library', variant: 'danger', onClick: () => {} }]} />
+      <SelectionBar count={24} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook', onClick: () => {} }, { label: 'Tags', onClick: () => {} }]} />
+      <div className="w-full max-w-panel"><SelectionBar count={4} total={24} onSelectAll={() => {}} onClear={() => {}} actions={[{ label: 'Copy to Notebook', onClick: () => {} }, { label: 'Tags', onClick: () => {} }, { label: 'Delete from Library', variant: 'danger', onClick: () => {} }]} /></div>
     </section>
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tag">
       <h2 id="gallery-tag" className="m-0 text-panel-title font-semibold">Tag</h2>
@@ -153,7 +153,7 @@ function GalleryContent() {
       <SourceRow name="Presentation.pptx" icon="slides" status="reading" progress={{ current: 4, total: 18 }} />
       <SourceRow name="Spreadsheet.xlsx" icon="spreadsheet" status="indexing" />
       <SourceRow name="Notebook-only source with a very long title that truncates.pdf" icon="doc" notebookOnly path="C:/Research/notebook-only.pdf" changedOnDisk actions={<Menu label="Source options" triggerIcon="more" triggerLabel="Options for Notebook-only source" items={[{ label: 'Re-read' }, { label: 'Add to Library' }]} />} />
-      <SourceRow name="Missing source.pdf" icon="doc" notebookOnly path="C:/Research/missing.pdf" missingOnDisk actions={<Menu label="Missing Source options" triggerIcon="more" triggerLabel="Options for Missing source.pdf" items={[{ label: 'Locate file…' }, { label: 'Remove from Notebook' }]} />} />
+      <SourceRow name="Missing source.pdf" icon="doc" notebookOnly path="C:/Research/missing.pdf" missingOnDisk actions={<Menu label="Missing Source options" triggerIcon="more" triggerLabel="Options for Missing source.pdf" items={[{ label: 'Locate file' }, { label: 'Remove from Notebook' }]} />} />
       <SourceRow name="Failed import.xlsx" icon="spreadsheet" status="failed" error="The spreadsheet could not be read." onRetry={() => {}} actions={<Menu label="Failed Source options" triggerIcon="more" triggerLabel="Options for Failed import.xlsx" items={[{ label: 'Remove from Notebook' }]} />} />
     </div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-figure-grid"><h2 className="m-0 text-panel-title font-semibold" id="gallery-figure-grid">FigureGrid</h2>

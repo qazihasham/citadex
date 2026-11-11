@@ -320,8 +320,8 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
     const triggerKey = `${slot}:${notebook.id}`
     return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(triggerKey, node); else notebookTags.triggers.current.delete(triggerKey) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
       { label: 'Rename', onSelect: () => startRename(notebook) },
-      { label: 'Tags\u2026', onSelect: () => void notebookTags.open(notebook.id, triggerKey) },
-      { label: 'Move to project…', onSelect: () => setMovingNotebook(notebook) },
+    { label: 'Tags', onSelect: () => void notebookTags.open(notebook.id, triggerKey) },
+      { label: 'Move to project', onSelect: () => setMovingNotebook(notebook) },
       { type: 'separator' },
       { label: 'Delete', danger: true, onSelect: () => setDeleteNotebookTarget(notebook) },
     ]} />
@@ -381,9 +381,9 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
         <div className="flex flex-wrap items-end gap-4">
           <Select label="Sort Library" value={librarySort} onChange={event => changeLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
-          <Menu label="Library options" triggerIcon="more" triggerLabel="Library options" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }, { label: 'Import BibTeX…', disabled: importingBibtex, onSelect: () => void importBibtex() }]} />
+          <Menu label="Library options" triggerIcon="more" triggerLabel="Library options" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }, { label: 'Import BibTeX', disabled: importingBibtex, onSelect: () => void importBibtex() }]} />
         </div>
-        {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook\u2026', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }, { label: 'Export BibTeX', onClick: () => void exportBibtex({ sourceIds: checkedSources }) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }, { label: 'Export BibTeX', onClick: () => void exportBibtex({ sourceIds: checkedSources }) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Chip selected={!tagId} onClick={() => changeLibraryTag(undefined)}>All</Chip>
           {filterTags.map(tag => <Chip key={tag.id} selected={tagId === tag.id} onClick={() => changeLibraryTag(tag.id)}>{tag.name}</Chip>)}
           <Chip selected={inNoNotebook} onClick={toggleInNoNotebook}>In no Notebook</Chip>
@@ -398,10 +398,10 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
             { label: 'Open', onSelect: () => void openLibrarySource(item.id) },
             ...(item.type === 'pdf' && (!item.enrichment || item.enrichment.state === 'failed') ? [{ label: item.enrichment?.state === 'failed' ? 'Enrich again' : 'Enrich now', onSelect: () => void enrichSource(item) }] : []),
             { label: 'Rename', onSelect: () => { setSourceToRename(item); setSourceTitle(item.userTitle ?? item.title); setSourceTitleError(undefined); setSourceSaveError(undefined) } },
-            ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
-            { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
-            { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
-            { label: 'Copy to Notebook…', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
+            ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
+            { label: 'Bibliographic details', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
+            { label: 'Tags', onSelect: () => void sourceTags.open(item.id) },
+            { label: 'Copy to Notebook', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
             { type: 'separator' },
             { label: 'Delete from Library', danger: true, onSelect: () => void libraryDeletion.open(item, sourceTags.triggers.current.get(item.id)) },
           ]} />)}

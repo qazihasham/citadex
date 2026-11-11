@@ -105,7 +105,7 @@ test('bulk Copy uses the existing multi-Notebook picker, re-lists and confirms t
   await showLibrary()
   await user.click(tick('Alpha'))
   await user.click(within(selection()).getByRole('button', { name: 'Select all 4' }))
-  await user.click(within(selection()).getByRole('button', { name: 'Copy to Notebook…' }))
+  await user.click(within(selection()).getByRole('button', { name: 'Copy to Notebook' }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Copy to Notebook' }))
   expect(document.activeElement).toBe(dialog.getByRole('searchbox', { name: 'Find a Notebook' }))
   expect(dialog.getByRole('button', { name: 'Copy' }).hasAttribute('disabled')).toBe(true)

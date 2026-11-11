@@ -702,12 +702,12 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
           <ResizableSplit storageKey={`notebook.${notebook.id}.sources-chats`} top={<PanelSection area="notebook-sources" scrollable title="Notebook Sources" action={<Button variant="ghost" size="sm" onClick={() => { setLibraryQuery(''); setSearchingLibrary(true) }}>Search your Library</Button>}>{sources.length ? <div className="-mx-3 flex flex-col">{sources.map(item => <SourceRow key={item.id} name={item.title} icon={item.type === 'pptx' ? 'slides' : item.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={item.state} progress={item.progress} enriching={item.enrichment?.state === 'running' ? { step: item.enrichment.step, done: item.enrichment.done, total: item.enrichment.total } : undefined} enrichmentQueued={item.enrichment?.state === 'queued'} error={item.error ?? undefined} onRetry={() => void retrySource(item.id)} onOpen={() => void openSource(item.id)} checked={selectedSources.includes(item.id)} disabledReason={item.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(item.id, checked)} yourNote={item.yourNote} notebookOnly={item.notebookOnly} path={item.storedPath} changedOnDisk={item.changedOnDisk} missingOnDisk={item.missingOnDisk} possibleDuplicate={item.possibleDuplicate} onCompareDuplicate={() => void duplicateCompare.open(item.id)} actions={<Menu label={`Options for ${item.title}`} triggerIcon="more" triggerLabel={`Options for ${item.title}`} align="end" triggerRef={node => { if (node) sourceTags.triggers.current.set(item.id, node); else sourceTags.triggers.current.delete(item.id) }} onCloseAutoFocus={event => { sourceTags.onMenuCloseAutoFocus(event); bibliographic.onMenuCloseAutoFocus(event); libraryDeletion.onMenuCloseAutoFocus(event); notebookTransfer.onMenuCloseAutoFocus(event); duplicateCompare.onMenuCloseAutoFocus(event) }} items={[
             ...(item.type === 'pdf' && (!item.enrichment || item.enrichment.state === 'failed') ? [{ label: item.enrichment?.state === 'failed' ? 'Enrich again' : 'Enrich now', onSelect: () => void enrichSource(item) }] : []),
             { label: 'Rename', onSelect: () => { setSourceTitle(item.userTitle ?? item.title); setSourceToRename(item) } },
-            ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate…', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
-            { label: 'Bibliographic details…', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
-            { label: 'Tags…', onSelect: () => void sourceTags.open(item.id) },
-            { label: 'Copy to Notebook…', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
-            { label: 'Move to Notebook…', onSelect: () => void notebookTransfer.openMove(item.id, notebook.id, sourceTags.triggers.current.get(item.id)) },
-            ...(item.notebookOnly && item.missingOnDisk ? [{ label: 'Locate file…', onSelect: () => void locateSource(item) }] : []),
+            ...(item.possibleDuplicate ? [{ label: 'Compare possible duplicate', onSelect: () => void duplicateCompare.open(item.id, sourceTags.triggers.current.get(item.id)) }] : []),
+            { label: 'Bibliographic details', onSelect: () => void bibliographic.open(item.id, sourceTags.triggers.current.get(item.id)) },
+            { label: 'Tags', onSelect: () => void sourceTags.open(item.id) },
+            { label: 'Copy to Notebook', onSelect: () => void notebookTransfer.openCopy(item.id, sourceTags.triggers.current.get(item.id)) },
+            { label: 'Move to Notebook', onSelect: () => void notebookTransfer.openMove(item.id, notebook.id, sourceTags.triggers.current.get(item.id)) },
+            ...(item.notebookOnly && item.missingOnDisk ? [{ label: 'Locate file', onSelect: () => void locateSource(item) }] : []),
             ...(item.notebookOnly && item.changedOnDisk && !item.missingOnDisk ? [{ label: 'Re-read', onSelect: () => void rereadSource(item) }] : []),
             ...(item.notebookOnly ? [{ label: 'Add to Library', onSelect: () => void addSourceToLibrary(item) }] : []),
             { type: 'separator' },
@@ -757,7 +757,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(notebook.id, node); else notebookTags.triggers.current.delete(notebook.id) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
           { label: 'Export BibTeX', onSelect: () => void exportBibtex() },
           { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },
-          { label: 'Tags…', onSelect: () => void notebookTags.open(notebook.id) },
+          { label: 'Tags', onSelect: () => void notebookTags.open(notebook.id) },
           { type: 'separator' },
           { label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
         ]} />
