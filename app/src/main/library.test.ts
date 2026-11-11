@@ -293,6 +293,65 @@ test('Bibliographic details preserve owner edits and only fill PDF metadata prin
   } finally { db.close() }
 })
 
+test.each([
+  {
+    creator: 'Tad T. Brunyé, Mitchell V. Petrimoulx and Cantelon, Julie A.',
+    printed: 'Tad T. Brunyé Mitchell V. Petrimoulx Cantelon Julie A.',
+    authors: [
+      { given: 'Tad T.', family: 'Brunyé' },
+      { given: 'Mitchell V.', family: 'Petrimoulx' },
+      { given: 'Julie A.', family: 'Cantelon' },
+    ],
+  },
+  {
+    creator: 'Philip Schmidt, Attila Reiss Robert Duerichen Claus Marberger and Laerhoven, Kristof Van',
+    printed: 'Philip Schmidt Attila Reiss Robert Duerichen Claus Marberger Laerhoven Kristof Van',
+    authors: [
+      { given: 'Philip', family: 'Schmidt' },
+      { given: 'Attila Reiss Robert Duerichen Claus', family: 'Marberger' },
+      { given: 'Kristof Van', family: 'Laerhoven' },
+    ],
+  },
+  {
+    creator: 'Liangyue Yu, Yao Ge Shuja Ansari Muhammad Imran and Ahmad, Wasim',
+    printed: 'Liangyue Yu Yao Ge Shuja Ansari Muhammad Imran Ahmad Wasim',
+    authors: [
+      { given: 'Liangyue', family: 'Yu' },
+      { given: 'Yao Ge Shuja Ansari Muhammad', family: 'Imran' },
+      { given: 'Wasim', family: 'Ahmad' },
+    ],
+  },
+  {
+    creator: 'Smith, John',
+    printed: 'Smith John',
+    authors: [{ given: 'John', family: 'Smith' }],
+  },
+  {
+    creator: 'Smith, John; Doe, Jane',
+    printed: 'Smith John Doe Jane',
+    authors: [{ given: 'John', family: 'Smith' }, { given: 'Jane', family: 'Doe' }],
+  },
+])('PDF metadata author parsing preserves author names in "$creator"', async ({ creator, printed, authors }) => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const file = join(root, 'paper.pdf')
+    writeFileSync(file, 'pdf bytes')
+    db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'author-source', 'hash-author-source', 'paper.pdf', file, 'pdf', 'paper', 'ready', '2026-01-01')
+    const workspace = createWorkspace(db)
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async () => {} },
+      pdfMetadataReader: async () => ({ info: {}, metadata: { creator }, pageTexts: [printed] }),
+    })
+
+    await library.fillFromPdfMetadata('author-source')
+
+    expect(library.details('author-source').fields.authors).toEqual(authors)
+  } finally { db.close() }
+})
+
 test('PDF metadata absent from the first two pages is discarded while printed DOI punctuation is trimmed', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))

@@ -222,11 +222,16 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       const normalized = normalizedTitleText(candidate(value))
       return normalized && evidenceText.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()) ? normalized : ''
     }
-    const authors = (parsed.metadata?.creator ?? parsed.info?.Author ?? '').split(/\s*;\s*|\s+and\s+/i).map(author => {
-      const parts = author.includes(',') ? author.split(',').map(part => part.trim()) : author.trim().split(/\s+/)
-      const family = parts[0] && author.includes(',') ? parts[0] : parts.pop() ?? ''
-      const given = author.includes(',') ? parts.slice(1).join(' ') : parts.join(' ')
-      return { given, family }
+    const authors = (parsed.metadata?.creator ?? parsed.info?.Author ?? '').split(/\s*;\s*|\s+and\s+/i).flatMap(author => {
+      const commaParts = author.split(',').map(part => part.trim())
+      const commaSeparatedAuthors = commaParts.length >= 3 || commaParts.every(part => part.split(/\s+/).length >= 2)
+      const names = commaSeparatedAuthors ? commaParts : [author]
+      return names.map(name => {
+        const parts = name.includes(',') ? name.split(',').map(part => part.trim()) : name.trim().split(/\s+/)
+        const family = parts[0] && name.includes(',') ? parts[0] : parts.pop() ?? ''
+        const given = name.includes(',') ? parts.slice(1).join(' ') : parts.join(' ')
+        return { given, family }
+      })
     }).filter(author => author.family && evidenceText.toLocaleLowerCase().includes(author.family.toLocaleLowerCase()))
     const rawYear = candidate(parsed.metadata?.coverDate || parsed.metadata?.createDate).match(/\b\d{4}\b/)?.[0]
     const rawDoi = text.match(/10\.\d{4,9}\/[^ ]+/i)?.[0]?.replace(/["<>].*$/, '') ?? ''
