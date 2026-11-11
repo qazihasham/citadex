@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { JobType } from './jobs'
 import type { AppDatabase } from './database'
 import type { Engine, EngineScheduler } from './engine-scheduler'
@@ -10,13 +12,21 @@ import { findQuote } from '../shared/quote-matching'
 import { groundUnits, type Unit } from './grounding'
 import { createGroundingLlm } from './grounding-eval'
 import { prepareFigurePassages } from './figure-passages'
+import { voiceHostTurns, readMonoPcmWav, writeMonoPcmWav, type AudioCppEngine } from './higgs'
+import { getVoiceReference } from './line-up'
 
 interface DeepDiveDeps {
   database: AppDatabase
   retrieve: Retriever['retrieve']
   engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>
   scheduler: EngineScheduler
+  audioEngine: Engine & Pick<AudioCppEngine, 'run'>
+  voicesDirectory: string
+  voiceHostTurns?: typeof voiceHostTurns
 }
+
+interface CheckedTurn { slot: number; voiceName: string; units: Unit[] }
+interface VoicedTurn { slot: number; clipFile: string; duration: number }
 
 interface LedgerClaim {
   figureId?: string
@@ -336,6 +346,85 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         checkedTurns[0].units.unshift(welcome)
         checkedTurns.at(-1)!.units.push(signOff)
         return { json: { turns: checkedTurns, report: grounded.report } }
+      },
+    }, {
+      name: 'voicing', step: 'Recording the voices',
+      run: async ctx => {
+        ctx.signal.throwIfAborted()
+        const input = ctx.input as DeepDiveJobInput
+        const { turns } = JSON.parse(await readFile(ctx.outputPaths[2], 'utf8')) as { turns: CheckedTurn[] }
+        const hosts = [...input.lineUp.hosts].sort((a, b) => a.slot - b.slot)
+        const voiced: VoicedTurn[] = new Array(turns.length)
+        for (const [hostIndex, host] of hosts.entries()) {
+          ctx.signal.throwIfAborted()
+          const hostTurns = turns.map((turn, index) => ({ ...turn, index })).filter(turn => turn.slot === host.slot)
+          if (hostTurns.length) {
+            const workDir = join(ctx.workDirectory, `host-${host.slot}`)
+            mkdirSync(workDir, { recursive: true })
+            const texts = hostTurns.map(turn => turn.units.map(unit => unit.text).join(' '))
+            const savedPath = join(workDir, 'completed.json')
+            const saved = existsSync(savedPath)
+              ? JSON.parse(readFileSync(savedPath, 'utf8')) as { texts: string[]; turns: VoicedTurn[] } : undefined
+            let hostClips = saved?.turns
+            if (!saved || JSON.stringify(saved.texts) !== JSON.stringify(texts)
+              || hostClips?.length !== hostTurns.length || !hostClips.every(turn => existsSync(turn.clipFile))) {
+              const clips = await ctx.runEngine({ engine: deps.audioEngine, execute: engine => {
+                ctx.signal.throwIfAborted()
+                return (deps.voiceHostTurns ?? voiceHostTurns)({
+                  texts, voiceRef: getVoiceReference(deps.voicesDirectory, host.voiceId), workDir, signal: ctx.signal,
+                  run: (_command, args, signal) => engine.run(args, signal),
+                })
+              } })
+              ctx.signal.throwIfAborted()
+              if (clips.length !== hostTurns.length) throw new Error('Host clip count does not match turn count')
+              hostClips = clips.map((clip, index) => {
+                const { samples, sampleRate } = readMonoPcmWav(clip)
+                const clipFile = join(workDir, `turn-${index}.wav`)
+                writeFileSync(clipFile, clip)
+                return { slot: host.slot, clipFile, duration: samples.length / sampleRate }
+              })
+              // Publish only after every clip is saved; interrupted Hosts are recorded again.
+              writeFileSync(`${savedPath}.tmp`, JSON.stringify({ texts, turns: hostClips }))
+              renameSync(`${savedPath}.tmp`, savedPath)
+            }
+            hostClips!.forEach((clip, index) => { voiced[hostTurns[index].index] = clip })
+          }
+          ctx.reportProgress((hostIndex + 1) / hosts.length, 'Recording the voices')
+        }
+        ctx.signal.throwIfAborted()
+        return { json: { turns: voiced } }
+      },
+    }, {
+      name: 'assembly', step: 'Putting the episode together',
+      run: async ctx => {
+        ctx.signal.throwIfAborted()
+        const { turns } = JSON.parse(await readFile(ctx.outputPaths[2], 'utf8')) as { turns: CheckedTurn[] }
+        const voiced = JSON.parse(await readFile(ctx.outputPaths[3], 'utf8')) as { turns: VoicedTurn[] }
+        const clips = []
+        for (const turn of voiced.turns) {
+          ctx.signal.throwIfAborted()
+          clips.push(readMonoPcmWav(await readFile(turn.clipFile)))
+        }
+        ctx.signal.throwIfAborted()
+        const sampleRate = clips[0].sampleRate
+        if (clips.some(clip => clip.sampleRate !== sampleRate)) throw new Error('Host clips have different sample rates')
+        const gap = Math.round(sampleRate * 0.3)
+        const samples = new Int16Array(clips.reduce((total, clip) => total + clip.samples.length, 0) + gap * (clips.length - 1))
+        const lines = []
+        let offset = 0
+        for (const [index, clip] of clips.entries()) {
+          const turn = turns[index]
+          const start = offset / sampleRate
+          samples.set(clip.samples, offset)
+          offset += clip.samples.length
+          lines.push({ slot: turn.slot, voiceName: turn.voiceName, start, end: offset / sampleRate, units: turn.units })
+          if (index < clips.length - 1) offset += gap
+        }
+        ctx.signal.throwIfAborted()
+        const transcriptPath = `${ctx.workDirectory}.transcript.json`
+        writeFileSync(`${transcriptPath}.tmp`, JSON.stringify({ lines }))
+        renameSync(`${transcriptPath}.tmp`, transcriptPath)
+        return { data: writeMonoPcmWav({ sampleRate, samples }), extension: 'wav' }
       },
     }],
   }

@@ -10,11 +10,12 @@ import { registerJobsHandlers } from './ipc'
 import { createWorkspace } from './workspace'
 import { jobsChannels } from '../shared/jobs'
 import { createLineUp } from './line-up'
+import { writeMonoPcmWav } from './higgs'
 
-test('starts a Deep Dive job with valid Notebook Sources and finishes after grounding', async () => {
+test('starts a Deep Dive job with valid Notebook Sources and finishes after audio assembly', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-'))
   writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
-    { id: 'david', name: 'David', description: 'Friendly and relaxed' },
+    { id: 'david', name: 'David', description: 'Friendly and relaxed', reference: 'david.wav', referenceText: 'I am David.' },
     { id: 'siren', name: 'Siren', description: 'Warm and upbeat' },
     { id: 'ryan', name: 'Ryan', description: 'Warm and steady' },
     { id: 'lauren', name: 'Lauren', description: 'Warm and articulate' },
@@ -30,7 +31,12 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after grou
   database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, sourceId)
   database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('p', ?, 'page', 1, 'The rate was 15%.')", sourceId)
   const scheduler = new EngineScheduler()
-  const deepDiveJobType = createDeepDiveJobType({ database, scheduler, retrieve: async () => [], engine: {
+  const deepDiveJobType = createDeepDiveJobType({ database, scheduler, retrieve: async () => [],
+    voicesDirectory: directory,
+    audioEngine: { id: 'fake-audio', device: 'gpu', isRunning: () => true, start: async () => {}, stop: async () => {},
+      run: async () => { throw new Error('No audio.cpp process in tests') } },
+    voiceHostTurns: async options => options.texts.map(() => writeMonoPcmWav({ sampleRate: 10, samples: new Int16Array(10) })),
+    engine: {
     id: 'fake-llm', device: 'gpu', isRunning: () => true, start: async () => {}, stop: async () => {},
     countChatTokens: async () => 100,
     chat: async request => ({ json: request.response_format?.json_schema.name === 'claim_ledger'
@@ -68,6 +74,8 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after grou
         { name: 'ledger', step: 'Reading your Sources', state: 'done', progress: 1 },
         { name: 'script', step: 'Writing the script', state: 'done', progress: 1 },
         { name: 'grounding', step: 'Checking the script', state: 'done', progress: 1, error: null },
+        { name: 'voicing', step: 'Recording the voices', state: 'done', progress: 1, error: null },
+        { name: 'assembly', step: 'Putting the episode together', state: 'done', error: null },
       ],
     }])
 

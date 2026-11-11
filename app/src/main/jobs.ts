@@ -8,6 +8,8 @@ import type { Job, JobStage, JobState } from '../shared/jobs'
 export interface StageContext {
   input: unknown
   outputPaths: string[]
+  /** Persistent stage folder; its path is also the stage output filename stem. */
+  workDirectory: string
   signal: AbortSignal
   reportProgress(fraction: number, stepText?: string): void
   runEngine<E extends Engine, T>(work: ModelWork<E, T>): Promise<T>
@@ -87,6 +89,9 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
           if (!unfinished) database.run("UPDATE job_stages SET state = 'queued', progress = NULL, error = NULL, output_path = NULL WHERE job_id = ? AND sort_order >= ?", job.id, index)
           unfinished = true
           if (stopped) return
+          if (!/^[a-zA-Z0-9_-]+$/.test(stage.name)) throw new Error('Invalid stage filename')
+          const workDirectory = join(directory, `${String(index + 1).padStart(2, '0')}-${stage.name}`)
+          mkdirSync(workDirectory, { recursive: true })
           database.run("UPDATE job_stages SET state = 'running' WHERE job_id = ? AND sort_order = ?", job.id, index)
           changed(job.id)
           const reportProgress = (fraction: number, stepText?: string) => {
@@ -95,7 +100,7 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
             database.run('UPDATE job_stages SET progress = ?, step = COALESCE(?, step) WHERE job_id = ? AND sort_order = ?', fraction, stepText ?? null, job.id, index)
             changed(job.id)
           }
-          const result = await abortable(stage.run({ input: job.input, outputPaths: [...outputPaths], signal: controller.signal,
+          const result = await abortable(stage.run({ input: job.input, outputPaths: [...outputPaths], workDirectory, signal: controller.signal,
             reportProgress,
             runEngine: work => {
               controller.signal.throwIfAborted()

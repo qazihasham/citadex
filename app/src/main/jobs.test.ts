@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -28,6 +28,40 @@ afterEach(async () => {
 function start(types: JobType[]) {
   return createJobs(database, { storageRoot: directory, scheduler: new EngineScheduler(), types })
 }
+
+test('stage work directories are isolated, survive restart and are removed with the job', async () => {
+  const paths: string[] = []
+  let resumed = false
+  let entered = false
+  const types: JobType[] = [{ type: 'demo', stages: [
+    { name: 'prepare', step: 'Preparing', run: async ctx => {
+      paths.push(ctx.workDirectory)
+      expect(statSync(ctx.workDirectory).isDirectory()).toBe(true)
+      return { json: {} }
+    } },
+    { name: 'voice', step: 'Recording the voices', run: async ctx => {
+      paths.push(ctx.workDirectory)
+      const clip = join(ctx.workDirectory, 'clip.wav')
+      if (resumed) expect(readFileSync(clip, 'utf8')).toBe('saved Host')
+      else writeFileSync(clip, 'saved Host')
+      entered = true
+      await new Promise<void>(resolve => ctx.signal.addEventListener('abort', () => resolve(), { once: true }))
+      return { json: {} }
+    } },
+  ] }]
+  jobs = start(types)
+  const job = jobs.enqueue({ notebookId, type: 'demo', title: 'Podcast', input: {} })
+  await vi.waitFor(() => expect(entered).toBe(true))
+  await jobs.stop()
+  expect(paths).toEqual([join(directory, 'Jobs', job.id, '01-prepare'), join(directory, 'Jobs', job.id, '02-voice')])
+  resumed = true
+  entered = false
+  jobs = start(types)
+  await vi.waitFor(() => expect(entered).toBe(true))
+  expect(paths[2]).toBe(paths[1])
+  await jobs.cancel(job.id)
+  expect(existsSync(join(directory, 'Jobs', job.id))).toBe(false)
+})
 
 test('resumes an interrupted stage and queued jobs after restart, keeping earlier output untouched', async () => {
   let attempts = 0
@@ -88,7 +122,7 @@ test('runs jobs in creation order and persists their input and complete stage fi
   const path = jobs.list(notebookId).find(job => job.id === first.id)!.stages[0].outputPath!
   expect(path).toBe(join(directory, 'Jobs', first.id, '01-prepare.json'))
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ value: 1 })
-  expect(readdirSync(join(directory, 'Jobs', first.id))).toEqual(['01-prepare.json'])
+  expect(readdirSync(join(directory, 'Jobs', first.id))).toEqual(['01-prepare', '01-prepare.json'])
   await jobs.stop()
   database.close()
   database = openDatabase(join(directory, 'citadex.db'))

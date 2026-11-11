@@ -27,6 +27,8 @@ import { createJobs } from './jobs'
 import { demoJobType } from './jobs-demo'
 import { createDeepDiveJobType } from './deep-dive-job'
 import { jobsChannels } from '../shared/jobs'
+import { AudioCppEngine } from './higgs'
+import { defaultHiggsPaths } from './setup'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -63,11 +65,12 @@ void app.whenReady().then(async () => {
     embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
   })
   const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath, mmprojPath: llamaPaths.mmprojPath })
+  const audioEngine = new AudioCppEngine(defaultHiggsPaths)
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot, scheduler,
     types: [...(devJobs ? [demoJobType] : []), createDeepDiveJobType({
-      database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request),
+      database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request), audioEngine, voicesDirectory,
     })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)

@@ -11,6 +11,7 @@ import { createWorkspace } from './workspace'
 import type { DeepDiveInput } from '../shared/deep-dive'
 import type { Retriever } from './retrieval'
 import type { Unit, VerificationReport } from './grounding'
+import type { AudioCppEngine } from './higgs'
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -31,10 +32,12 @@ function setup() {
     countChatTokens: vi.fn(async () => 3500),
   }
   const retrieve = vi.fn<Retriever['retrieve']>().mockResolvedValue([])
-  const type = createDeepDiveJobType({ database, scheduler, engine, retrieve })
+  const audioEngine: Engine & Pick<AudioCppEngine, 'run'> = { ...engine, id: 'fake-audio',
+    run: async () => { throw new Error('Audio is not used in script tests') } }
+  const type = createDeepDiveJobType({ database, scheduler, engine, retrieve, audioEngine, voicesDirectory: directory })
   const input: DeepDiveInput = { minutes: 5, sourceIds: ['selected'], lineUp: { hosts: [] } }
   const controller = new AbortController()
-  const ctx: StageContext = { input, outputPaths: [], signal: controller.signal,
+  const ctx: StageContext = { input, outputPaths: [], workDirectory: directory, signal: controller.signal,
     reportProgress: vi.fn(), runEngine: work => scheduler.run(work) }
   return { directory, database, scheduler, engine, retrieve, type, input, controller, ctx }
 }
@@ -623,6 +626,8 @@ test('the ledger returns self-contained claims with Source details and the origi
   expect(type.stages.map(({ name, step }) => ({ name, step }))).toEqual([
     { name: 'ledger', step: 'Reading your Sources' }, { name: 'script', step: 'Writing the script' },
     { name: 'grounding', step: 'Checking the script' },
+    { name: 'voicing', step: 'Recording the voices' },
+    { name: 'assembly', step: 'Putting the episode together' },
   ])
   expect(await type.stages[0].run(ctx)).toEqual({ json: { claims: [{
     id: 'c1', sourceId: 'selected', sourceTitle: 'Source selected', location: { type: 'page', number: 3 },
@@ -787,7 +792,7 @@ test('retrying after the script is saved resumes at grounding and finishes with 
     .mockResolvedValueOnce(reply(structuredClone(script))).mockResolvedValueOnce(reply(structuredClone(script)))
     .mockResolvedValueOnce(reply(structuredClone(script)))
     .mockRejectedValueOnce(new Error('Verifier unavailable'))
-  const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [type] })
+  const jobs = createJobs(database, { storageRoot: directory, scheduler, types: [{ ...type, stages: type.stages.slice(0, 3) }] })
   cleanups.push(() => jobs.stop())
   const job = jobs.enqueue({ notebookId: notebook.id, type: 'deep-dive', title: 'Deep Dive', input })
   await jobs.idle()
