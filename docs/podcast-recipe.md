@@ -10,7 +10,7 @@ The settings the owner approved on 2026-11-11 ("perfect … a great balance"), w
 | Script | `app/src/main/deep-dive-job.ts` › stage `script` | LLM writes the conversation section by section from the claims. Temperature 0.7, JSON schema output. |
 | Checking | `app/src/main/deep-dive-job.ts` › stage `grounding` | Every factual Unit is checked against its quotes (`docs/GROUNDING.md`). |
 | Delivery | `app/src/main/deep-dive-delivery.ts` | Adds spoken fillers and picks the pauses between Hosts. |
-| Voices | `app/src/main/higgs.ts`, `app/resources/voices/catalogue.json` | Higgs Audio v3 (BF16) on audio.cpp voices each Host from a reference clip. |
+| Voices | `app/src/main/higgs.ts`, `app/resources/voices/catalogue.json` | Higgs Audio v3 4B Q8_0 on audio.cpp voices each Host from a reference clip. |
 
 ## Script prompt, in short
 
