@@ -109,6 +109,19 @@ html body[data-scroll-locked] {
   box-shadow: var(--shadow-pop);
 }
 
+@utility tooltip-surface {
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-4);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--type-caption-tracking);
+  text-align: center;
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
 @utility dialog-surface {
   border-radius: var(--dialog-radius);
   background-color: var(--surface-sheet);
@@ -178,6 +191,18 @@ html body[data-scroll-locked] {
 
 .menu-row:is([data-highlighted], [data-active]) { background-color: var(--menu-highlight); color: var(--ink); }
 .menu-row.danger-row[data-highlighted] { color: var(--danger); }
+
+.podcast-seek { position: relative; min-width: 0; flex: 1; }
+.podcast-seek-hover-time {
+  display: none;
+  position: absolute;
+  bottom: calc(50% + var(--space-3));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .podcast-seek.is-hovering .podcast-seek-hover-time { display: block; }
+}
 
 @utility menu-header {
   padding: var(--space-2) var(--menu-row-x) var(--space-1);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderWithTooltipProvider as render } from './test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
 import { PodcastPlayer } from './PodcastPlayer'
@@ -49,7 +50,8 @@ test.each([false, true])('shows a failure caption and disables playback after an
   expect(audio.currentTime).toBe(0)
 })
 
-test('plays, pauses, changes playback speed, and seeks with the keyboard', () => {
+test('plays, pauses, changes playback speed, and seeks with the keyboard', async () => {
+  const user = userEvent.setup()
   render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
   const audio = document.querySelector('audio')!
   Object.defineProperty(audio, 'duration', { configurable: true, value: 120 })
@@ -62,11 +64,36 @@ test('plays, pauses, changes playback speed, and seeks with the keyboard', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Pause Research overview' }))
   expect(pause).toHaveBeenCalledOnce()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Playback speed 1×. Change speed' }))
-  expect(audio.playbackRate).toBe(1.25)
+  await user.click(screen.getByRole('button', { name: 'Playback speed 1×. Change speed' }))
+  const speedMenu = screen.getByRole('menu')
+  expect(speedMenu).toBeDefined()
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(8)
+  expect(screen.getByRole('menuitemradio', { name: '1×' }).getAttribute('aria-checked')).toBe('true')
+  await user.click(screen.getByRole('menuitemradio', { name: '1.75×' }))
+  expect(audio.playbackRate).toBe(1.75)
+  expect(screen.queryByRole('menu')).toBeNull()
 
   const seek = screen.getByRole('slider', { name: 'Seek' })
   fireEvent.keyDown(seek, { key: 'ArrowRight' })
   expect(seek.getAttribute('aria-valuenow')).toBe('5')
   expect(audio.currentTime).toBe(5)
+})
+
+test('seek hover shows the time under the pointer and hides on leave', () => {
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const audio = document.querySelector('audio')!
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 400 })
+  fireEvent.loadedMetadata(audio)
+  const seek = screen.getByRole('slider', { name: 'Seek' })
+  const seekTrack = seek.closest('.podcast-seek') as HTMLDivElement
+  vi.spyOn(seekTrack, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, right: 400, top: 0, bottom: 44, width: 400, height: 44, toJSON: () => ({}) })
+
+  fireEvent(seekTrack, new MouseEvent('pointermove', { bubbles: true, clientX: 100 }))
+  expect(screen.getByText('1:40', { selector: '[aria-hidden="true"]' })).toBeDefined()
+  fireEvent(seekTrack, new MouseEvent('pointermove', { bubbles: true, clientX: 399 }))
+  const endTime = screen.getByText('6:39', { selector: '[aria-hidden="true"]' })
+  expect(endTime.classList.contains('whitespace-nowrap')).toBe(true)
+  expect(endTime.className).not.toMatch(/\b(?:wrap-anywhere|max-w-\S+)/)
+  fireEvent.pointerLeave(seekTrack)
+  expect(screen.queryByText('6:39', { selector: '[aria-hidden="true"]' })).toBeNull()
 })

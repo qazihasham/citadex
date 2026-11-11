@@ -100,6 +100,14 @@ test('Menu closes after selecting an action', async () => {
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
+test('Menu checkable rows stay open without single selection', async () => {
+  const user = userEvent.setup()
+  render(<Menu label="Options" triggerIcon="more" items={[{ label: 'Enabled', checked: true }]} />)
+  await user.click(screen.getByRole('button', { name: 'Options' }))
+  await user.click(screen.getByRole('menuitemcheckbox', { name: 'Enabled' }))
+  expect(screen.getByRole('menu', { name: 'Options' })).toBeDefined()
+})
+
 test('Menu positions itself using Radix collision handling', async () => {
   const user = userEvent.setup()
   vi.stubGlobal('innerWidth', 800)

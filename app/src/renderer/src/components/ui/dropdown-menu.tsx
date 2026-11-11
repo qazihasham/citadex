@@ -41,8 +41,16 @@ function DropdownMenuCheckboxItem({ className, ...props }: React.ComponentProps<
   return <DropdownMenuPrimitive.CheckboxItem className={cn('menu-row flex w-full cursor-default items-center outline-none aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
 }
 
+function DropdownMenuRadioGroup(props: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
+  return <DropdownMenuPrimitive.RadioGroup {...props} />
+}
+
+function DropdownMenuRadioItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+  return <DropdownMenuPrimitive.RadioItem className={cn('menu-row flex w-full cursor-default items-center outline-none aria-disabled:pointer-events-none aria-disabled:opacity-45', className)} {...props} />
+}
+
 function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
   return <DropdownMenuPrimitive.Separator className={cn('menu-separator', className)} {...props} />
 }
 
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator }
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator }

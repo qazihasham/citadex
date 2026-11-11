@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
+import { Menu } from './Menu'
 import { Slider } from './ui/slider'
 
 type PodcastPlayerProps = { src: string; title: string; onTime?: (time: number) => void; seekTo?: number }
-const speeds = [1, 1.25, 1.5, 2, 0.75]
+const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
 let rememberedSpeed = 1
+const rememberSpeed = (speed: number) => { rememberedSpeed = speed }
 
 export function PodcastPlayer({ src, title, onTime, seekTo }: PodcastPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -15,6 +17,9 @@ export function PodcastPlayer({ src, title, onTime, seekTo }: PodcastPlayerProps
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [speed, setSpeed] = useState(rememberedSpeed)
+  const [hover, setHover] = useState<{ time: number; x: number } | null>(null)
+  const seekRef = useRef<HTMLDivElement>(null)
+  const hoverLabelRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     const audio = audioRef.current
@@ -52,12 +57,31 @@ export function PodcastPlayer({ src, title, onTime, seekTo }: PodcastPlayerProps
     }
   }
 
-  const nextSpeed = () => {
-    const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length]
-    rememberedSpeed = next
+  const changeSpeed = (next: number) => {
+    rememberSpeed(next)
     setSpeed(next)
     if (audioRef.current) audioRef.current.playbackRate = next
   }
+
+  const showHoverTime = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') return
+    const track = seekRef.current
+    if (!track || duration <= 0) return
+    const rect = track.getBoundingClientRect()
+    const x = Math.max(0, Math.min(rect.width, event.clientX - rect.left))
+    setHover({ time: duration * (x / rect.width), x })
+  }
+
+  useLayoutEffect(() => {
+    if (!hover || !seekRef.current || !hoverLabelRef.current) return
+    const labelWidth = hoverLabelRef.current.getBoundingClientRect().width
+    const trackWidth = seekRef.current.getBoundingClientRect().width
+    setHover(current => {
+      if (!current) return current
+      const x = Math.max(labelWidth / 2, Math.min(trackWidth - labelWidth / 2, current.x))
+      return current.x === x ? current : { ...current, x }
+    })
+  }, [hover])
 
   const accessibleTime = `${accessibleDuration(time)} of ${accessibleDuration(duration)}`
   useEffect(() => {
@@ -65,12 +89,15 @@ export function PodcastPlayer({ src, title, onTime, seekTo }: PodcastPlayerProps
   }, [seekTo, seek])
 
   return <section aria-label={`Podcast player: ${title}`} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 p-4 compact:p-5">
-    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={event => { setDuration(event.currentTarget.duration); setReady(true); setFailed(false) }} onDurationChange={event => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={event => { setTime(event.currentTarget.currentTime); onTime?.(event.currentTarget.currentTime) }} onEnded={() => setPlaying(false)} onError={() => { setFailed(true); setReady(false); setPlaying(false) }} />
+    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={event => { setDuration(event.currentTarget.duration); event.currentTarget.playbackRate = speed; setReady(true); setFailed(false) }} onDurationChange={event => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={event => { setTime(event.currentTarget.currentTime); onTime?.(event.currentTarget.currentTime) }} onEnded={() => setPlaying(false)} onError={() => { setFailed(true); setReady(false); setPlaying(false) }} />
     <div className="flex min-w-0 flex-wrap items-center gap-3">
       <IconButton icon={playing ? 'pause' : 'play'} label={`${playing ? 'Pause' : 'Play'} ${title}`} variant="round" loading={!ready && !failed} disabled={!ready || failed} onClick={toggle} />
-      <Slider aria-label="Seek" aria-valuetext={accessibleTime} min={0} max={duration || 1} step={1} value={[time]} disabled={!ready || failed} onValueChange={values => seek(values[0] ?? 0)} onKeyDown={changeSeekByKeyboard} className="flex-1" />
+      <div ref={seekRef} className={`podcast-seek${hover ? ' is-hovering' : ''}`} onPointerMove={showHoverTime} onPointerLeave={() => setHover(null)}>
+        <Slider aria-label="Seek" aria-valuetext={accessibleTime} min={0} max={duration || 1} step={1} value={[time]} disabled={!ready || failed} onValueChange={values => seek(values[0] ?? 0)} onKeyDown={changeSeekByKeyboard} />
+        {hover && <span ref={hoverLabelRef} aria-hidden="true" className="podcast-seek-hover-time tooltip-surface tooltip-motion z-menu w-fit whitespace-nowrap tabular-nums" style={{ left: hover.x }}>{formatDuration(hover.time)}</span>}
+      </div>
       <span className="podcast-player-time whitespace-nowrap text-meta tabular-nums text-ink-muted">{formatDuration(time)} / {formatDuration(duration)}</span>
-      <Button variant="ghost" size="sm" aria-label={`Playback speed ${speed}×. Change speed`} className="tabular-nums" onClick={nextSpeed}>{speed}×</Button>
+      <Menu label="Playback speed" align="end" selection="single" trigger={<Button variant="ghost" size="sm" aria-label={`Playback speed ${speed}×. Change speed`} aria-haspopup="menu" className="tabular-nums">{speed}×</Button>} items={speeds.map(rate => ({ label: `${rate}×`, checked: rate === speed, onSelect: () => changeSpeed(rate) }))} />
     </div>
     {failed && <p className="m-0 text-caption text-ink-muted">Can't play this audio.</p>}
   </section>
