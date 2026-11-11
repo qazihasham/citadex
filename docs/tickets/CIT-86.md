@@ -1,7 +1,7 @@
 ---
 id: CIT-86
 title: "M1.5 · Spec: Library and organising (Library view, tags, BibTeX, duplicates, Notes, Enrichment)"
-status: Backlog
+status: Done
 labels: [Feature, data, pipeline, ui]
 milestone: M1.5
 parent: null
@@ -11,9 +11,9 @@ related: [CIT-13, CIT-24, CIT-54]
 duplicate_of: null
 created: 2026-11-08T23:31:57Z
 started: null
-completed: null
+completed: 2026-11-11T20:00:00Z
 canceled: null
-updated: 2026-11-08T23:34:38Z
+updated: 2026-11-11T20:00:00Z
 ---
 
 # M1.5 · Spec: Library and organising (Library view, tags, BibTeX, duplicates, Notes, Enrichment)
@@ -270,4 +270,6 @@ After M1 I can import papers into a Notebook and chat with them, but my Library 
 
 ## Comments
 
-None.
+### 2026-11-11T20:00:00Z · Muhammad Hasham Qazi
+
+Closed 2026-11-11 (owner OK): spec delivered. Every M1.5 ticket is Done except CIT-108 (the owner's Zotero check, in Backlog); acceptance run CIT-109.

@@ -1,7 +1,7 @@
 ---
 id: CIT-54
 title: "M1 · Spec: core (Home and Trash, Setup, import, grounded Chat, Source viewer, Deep Dive job)"
-status: Backlog
+status: Done
 labels: [Feature, data, pipeline, ui]
 milestone: M1
 parent: null
@@ -11,9 +11,9 @@ related: [CIT-12, CIT-13, CIT-24, CIT-25, CIT-42, CIT-43, CIT-52, CIT-53, CIT-86
 duplicate_of: null
 created: 2026-11-08T22:14:26Z
 started: null
-completed: null
+completed: 2026-11-11T20:00:00Z
 canceled: null
-updated: 2026-11-08T23:31:57Z
+updated: 2026-11-11T20:00:00Z
 ---
 
 # M1 · Spec: core (Home and Trash, Setup, import, grounded Chat, Source viewer, Deep Dive job)
@@ -189,4 +189,6 @@ The Library view, Copy or Move to Notebook, Source tags, Notebook tags, bibliogr
 
 ## Comments
 
-None.
+### 2026-11-11T20:00:00Z · Muhammad Hasham Qazi
+
+Closed 2026-11-11 (owner OK): spec delivered. Every M1 core ticket is Done and M1 is accepted.

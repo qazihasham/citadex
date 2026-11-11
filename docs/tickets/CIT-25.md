@@ -1,7 +1,7 @@
 ---
 id: CIT-25
 title: "M1 · Spec: multi-Host podcasts (Voice library, Roles, Line-ups)"
-status: Backlog
+status: Done
 labels: [Feature, pipeline, ui]
 milestone: M1
 parent: null
@@ -11,9 +11,9 @@ related: [CIT-22, CIT-54]
 duplicate_of: null
 created: 2026-11-08T11:45:13Z
 started: null
-completed: null
+completed: 2026-11-11T20:00:00Z
 canceled: null
-updated: 2026-11-08T22:14:26Z
+updated: 2026-11-11T20:00:00Z
 ---
 
 # M1 · Spec: multi-Host podcasts (Voice library, Roles, Line-ups)
@@ -96,4 +96,6 @@ When I make a Deep Dive in the Studio, I choose a Line-up: 2 to 4 Hosts. For eac
 
 ## Comments
 
-None.
+### 2026-11-11T20:00:00Z · Muhammad Hasham Qazi
+
+Closed 2026-11-11 (owner OK): spec delivered. Voice library, Roles and Line-ups are built and accepted in M1.
