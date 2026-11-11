@@ -68,7 +68,7 @@ test('lists deleted Notebooks, restores an item, and confirms permanent deletion
   cleanup()
   renderWithTooltipProvider(<Trash onBack={() => {}} />)
   await screen.findByText('Research notes')
-  await user.click(screen.getByRole('button', { name: 'Options for Research notes' }))
+  await user.click(screen.getByRole('button', { name: 'More options for Research notes' }))
   const deleteItem = screen.getByRole('menuitem', { name: 'Delete forever' })
   expect(deleteItem.classList.contains('text-danger')).toBe(true)
   await user.click(deleteItem)

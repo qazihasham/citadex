@@ -113,13 +113,13 @@ test.each(['failed', 'changed'] as const)('SourceRow keeps the %s Badge under th
   const name = 'A very long academic Source title that keeps its width.pdf'
   render(<SourceRow name={name} icon="doc" notebookOnly path="C:/Research/source.pdf" changedOnDisk
     status={state === 'failed' ? 'failed' : 'ready'} error="The PDF could not be read."
-    onOpen={() => {}} actions={<Menu label={`Options for ${name}`} triggerIcon="more" triggerLabel={`Options for ${name}`} items={[]} />} />)
+    onOpen={() => {}} actions={<Menu label={`More options for ${name}`} triggerIcon="more" triggerContext={name} items={[]} />} />)
   const badge = screen.getByText(state === 'failed' ? 'Failed' : 'Changed on disk')
   const title = screen.getByRole('button', { name })
   const metaLine = badge.closest('p')
   expect(metaLine).not.toBeNull()
   expect(metaLine?.parentElement).toBe(title.parentElement?.parentElement)
-  expect(screen.getByRole('button', { name: `Options for ${name}` }).parentElement?.contains(badge)).toBe(false)
+  expect(screen.getByRole('button', { name: `More options for ${name}` }).parentElement?.contains(badge)).toBe(false)
   if (state === 'failed') expect(metaLine?.textContent).toContain('The PDF could not be read.')
 })
 

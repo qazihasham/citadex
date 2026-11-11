@@ -45,8 +45,8 @@ test('renders a ListRow title, meta, leading and trailing slots in a List', () =
 
 test('Menu navigates enabled items, skips disabled items, and restores trigger focus on Escape and outside click', async () => {
   const user = userEvent.setup()
-  render(<><Menu label="Role actions" triggerIcon="more" triggerLabel="Role actions" items={[{ label: 'Edit' }, { label: 'Unavailable', disabled: true }, { label: 'Delete', danger: true }]} /><button>Outside</button></>)
-  const trigger = screen.getByRole('button', { name: 'Role actions' })
+  render(<><Menu label="More options for Role actions" triggerIcon="more" triggerContext="Role actions" items={[{ label: 'Edit' }, { label: 'Unavailable', disabled: true }, { label: 'Delete', danger: true }]} /><button>Outside</button></>)
+  const trigger = screen.getByRole('button', { name: 'More options for Role actions' })
   await user.click(trigger)
   const edit = screen.getByRole('menuitem', { name: 'Edit' })
   expect(document.body.hasAttribute('data-scroll-locked')).toBe(false)
@@ -70,8 +70,8 @@ test('Menu navigates enabled items, skips disabled items, and restores trigger f
 
 test('Menu opened by Enter highlights its first row', async () => {
   const user = userEvent.setup()
-  render(<Menu label="Role actions" triggerIcon="more" triggerLabel="Role actions" items={[{ label: 'Rename' }, { label: 'Delete', danger: true }]} />)
-  const trigger = screen.getByRole('button', { name: 'Role actions' })
+  render(<Menu label="More options for Role actions" triggerIcon="more" triggerContext="Role actions" items={[{ label: 'Rename' }, { label: 'Delete', danger: true }]} />)
+  const trigger = screen.getByRole('button', { name: 'More options for Role actions' })
   trigger.focus()
   await user.keyboard('{Enter}')
   const firstRow = screen.getByRole('menuitem', { name: 'Rename' })
@@ -79,12 +79,22 @@ test('Menu opened by Enter highlights its first row', async () => {
   expect(document.activeElement).toBe(firstRow)
 })
 
+test('More options Menu names its trigger and list while keeping a generic tooltip', async () => {
+  const user = userEvent.setup()
+  render(<Menu label="Golden set actions" triggerIcon="more" triggerContext="Golden set" items={[{ label: 'Edit' }]} />)
+  const trigger = screen.getByRole('button', { name: 'More options for Golden set' })
+  trigger.focus()
+  await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('More options'))
+  await user.click(trigger)
+  expect(screen.getByRole('menu', { name: 'More options for Golden set' })).toBeDefined()
+})
+
 test('Menu opens directly on document.body outside a List and restores trigger focus on Escape', async () => {
   const user = userEvent.setup()
-  render(<List><ListRow title="Lead" trailing={<Menu label="Role actions" triggerIcon="more" items={[{ label: 'Edit' }]} />} /></List>)
-  const trigger = screen.getByRole('button', { name: 'Role actions' })
+  render(<List><ListRow title="Lead" trailing={<Menu label="More options for Role actions" triggerIcon="more" triggerContext="Role actions" items={[{ label: 'Edit' }]} />} /></List>)
+  const trigger = screen.getByRole('button', { name: 'More options for Role actions' })
   await user.click(trigger)
-  expect(document.body.contains(screen.getByRole('menu', { name: 'Role actions' }))).toBe(true)
+  expect(document.body.contains(screen.getByRole('menu', { name: 'More options for Role actions' }))).toBe(true)
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).toBeNull()
   expect(document.activeElement).toBe(trigger)
@@ -93,8 +103,8 @@ test('Menu opens directly on document.body outside a List and restores trigger f
 test('Menu closes after selecting an action', async () => {
   const user = userEvent.setup()
   const onSelect = vi.fn()
-  render(<Menu label="Role actions" triggerIcon="more" items={[{ label: 'Edit', onSelect }]} />)
-  await user.click(screen.getByRole('button', { name: 'Role actions' }))
+  render(<Menu label="More options for Role actions" triggerIcon="more" triggerContext="Role actions" items={[{ label: 'Edit', onSelect }]} />)
+  await user.click(screen.getByRole('button', { name: 'More options for Role actions' }))
   await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
   expect(onSelect).toHaveBeenCalledOnce()
   expect(screen.queryByRole('menu')).toBeNull()
@@ -102,18 +112,18 @@ test('Menu closes after selecting an action', async () => {
 
 test('Menu checkable rows stay open without single selection', async () => {
   const user = userEvent.setup()
-  render(<Menu label="Options" triggerIcon="more" items={[{ label: 'Enabled', checked: true }]} />)
-  await user.click(screen.getByRole('button', { name: 'Options' }))
+  render(<Menu label="More options for Options" triggerIcon="more" triggerContext="Options" items={[{ label: 'Enabled', checked: true }]} />)
+  await user.click(screen.getByRole('button', { name: 'More options for Options' }))
   await user.click(screen.getByRole('menuitemcheckbox', { name: 'Enabled' }))
-  expect(screen.getByRole('menu', { name: 'Options' })).toBeDefined()
+  expect(screen.getByRole('menu', { name: 'More options for Options' })).toBeDefined()
 })
 
 test('Menu positions itself using Radix collision handling', async () => {
   const user = userEvent.setup()
   vi.stubGlobal('innerWidth', 800)
   vi.stubGlobal('innerHeight', 600)
-  render(<Menu label="Role actions" triggerIcon="more" align="end" items={[{ label: 'Edit' }]} />)
-  const trigger = screen.getByRole('button', { name: 'Role actions' })
+  render(<Menu label="More options for Role actions" triggerIcon="more" triggerContext="Role actions" align="end" items={[{ label: 'Edit' }]} />)
+  const trigger = screen.getByRole('button', { name: 'More options for Role actions' })
   await user.click(trigger)
   const menu = screen.getByRole('menu')
   expect(menu.hasAttribute('data-side')).toBe(true)

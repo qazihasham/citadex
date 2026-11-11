@@ -270,7 +270,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       {actionError && <p className="cx-text-meta" role="alert">{actionError}</p>}
       <List>{roles.map((role) => {
         return <ListRow key={role.id} title={role.name} meta={role.instructions.split(/\r?\n/)[0]}
-          trailing={<Menu label={`More actions for ${role.name}`} triggerIcon="more" triggerLabel={`More actions for ${role.name}`} align="end" items={[
+          trailing={<Menu label={`More options for ${role.name}`} triggerIcon="more" triggerContext={role.name} align="end" items={[
             { label: 'Edit', onSelect: () => editRole(role) },
             ...(role.predefined ? [{ label: 'Restore default', disabled: role.matchesDefaults, onSelect: () => void restoreRoleDefault(role) }] : []),
             { type: 'separator' },
@@ -288,7 +288,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
         <h3 className="m-0 text-panel-title font-semibold" id="source-tags-title">Source tags</h3>
         {tagsError && <p className="cx-text-meta" role="alert">{tagsError}</p>}
         {!tagsLoaded && !tagsError && <p className="cx-text-meta">Loading Source tags</p>}
-        {tagsLoaded && (sourceTags.length ? <List>{sourceTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Source' : 'Sources'}`} trailing={<Menu label={`Options for ${tag.name}`} triggerIcon="more" align="end" items={[
+        {tagsLoaded && (sourceTags.length ? <List>{sourceTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Source' : 'Sources'}`} trailing={<Menu label={`More options for ${tag.name}`} triggerIcon="more" triggerContext={tag.name} align="end" items={[
           { label: 'Rename', onSelect: () => { setTagToRename({ ...tag, kind: 'source' }); setTagName(tag.name); setTagNameError(undefined) } },
           { type: 'separator' },
           { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'source') },
@@ -298,7 +298,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
         <h3 className="m-0 text-panel-title font-semibold" id="notebook-tags-title">Notebook tags</h3>
         {notebookTagsError && <p className="cx-text-meta" role="alert">{notebookTagsError}</p>}
         {!notebookTagsLoaded && !notebookTagsError && <p className="cx-text-meta">Loading Notebook tags</p>}
-        {notebookTagsLoaded && (notebookTags.length ? <List>{notebookTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Notebook' : 'Notebooks'}`} trailing={<Menu label={`Options for ${tag.name}`} triggerIcon="more" align="end" items={[
+        {notebookTagsLoaded && (notebookTags.length ? <List>{notebookTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Notebook' : 'Notebooks'}`} trailing={<Menu label={`More options for ${tag.name}`} triggerIcon="more" triggerContext={tag.name} align="end" items={[
           { label: 'Rename', onSelect: () => { setTagToRename({ ...tag, kind: 'notebook' }); setTagName(tag.name); setTagNameError(undefined) } },
           { type: 'separator' },
           { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'notebook') },

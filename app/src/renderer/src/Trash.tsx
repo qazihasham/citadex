@@ -60,7 +60,7 @@ function TrashView({ onBack }: { onBack: () => void }) {
       </EmptyState>}
       {items.length > 0 && <List>{items.map(item => <ListRow key={item.id} title={item.title} meta={`${item.kind === 'Source' ? 'Source · ' : ''}${expiryLabel(item)}`} metaLines={2} trailing={<>
         <Button size="sm" variant="ghost" onClick={() => void restore(item)}>Restore</Button>
-        <Menu label={`Options for ${item.title}`} triggerIcon="more" align="end" items={[{ label: 'Delete forever', danger: true, onSelect: () => setTarget(item) }]} />
+        <Menu label={`More options for ${item.title}`} triggerIcon="more" triggerContext={item.title} align="end" items={[{ label: 'Delete forever', danger: true, onSelect: () => setTarget(item) }]} />
       </>} />)}</List>}
     </main>
     {target && <Dialog size="sm" open alert title={`Delete ${target.kind} forever`} onClose={() => setTarget(null)} footer={<><Button variant="ghost" onClick={() => setTarget(null)}>Cancel</Button><Button variant="danger" onClick={() => void deleteForever()}>Delete forever</Button></>}><p className="m-0 text-body">This {target.kind} will be permanently deleted.</p></Dialog>}

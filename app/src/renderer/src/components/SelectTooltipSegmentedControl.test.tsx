@@ -128,8 +128,8 @@ test('disabled segments stay focusable, expose their reason, show it in a Toolti
 
 test('IconButton exposes its accessible label in a Tooltip', async () => {
   const user = userEvent.setup()
-  renderWithTooltipProvider(<IconButton icon="more" label="More options" />)
-  const button = screen.getByRole('button', { name: 'More options' })
+  renderWithTooltipProvider(<IconButton icon="more" label="More options" context="Library" />)
+  const button = screen.getByRole('button', { name: 'More options for Library' })
   expect(button.hasAttribute('title')).toBe(false)
   await user.tab()
   expect(screen.getByRole('tooltip').textContent).toBe('More options')

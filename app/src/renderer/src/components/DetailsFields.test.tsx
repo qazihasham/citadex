@@ -53,7 +53,7 @@ test('authors can be added, edited and removed through their labelled ordered li
   await user.type(within(rows[2]).getByRole('textbox', { name: 'Family' }), 'Ali')
   expect(onChange).toHaveBeenLastCalledWith({ ...details, authors: [...details.authors, { given: '', family: 'Ali' }] })
   expect(screen.getByText('Edited by you')).toBeDefined()
-  await user.click(screen.getByRole('button', { name: 'Options for author 3' }))
+  await user.click(screen.getByRole('button', { name: 'More options for author 3' }))
   expect(screen.getByRole('menuitem', { name: 'Move down' }).getAttribute('aria-disabled')).toBe('true')
   await user.click(screen.getByRole('menuitem', { name: 'Remove' }))
   expect(within(list).getAllByRole('listitem')).toHaveLength(2)
@@ -84,14 +84,14 @@ test('Alt+Up and Alt+Down move the focused author, keep focus with that author a
 
 test('author Menu reordering is keyboard accessible and returns focus to the moved author’s trigger', async () => {
   const { user, onChange } = setup()
-  const trigger = screen.getByRole('button', { name: 'Options for author 2' })
+  const trigger = screen.getByRole('button', { name: 'More options for author 2' })
   await user.click(trigger)
   await user.keyboard('{Home}{Enter}')
   expect(onChange).toHaveBeenLastCalledWith({ ...details, authors: [details.authors[1], details.authors[0]] })
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Options for author 1' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More options for author 1' }))
   await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
   expect(onChange).toHaveBeenLastCalledWith(details)
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Options for author 2' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More options for author 2' }))
 })
 
 test('an empty non-PDF Source has no origin lines and the Type Select exposes every Bibliographic type', async () => {

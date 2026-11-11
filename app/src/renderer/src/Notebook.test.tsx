@@ -154,7 +154,7 @@ test('Notebook Replace refreshes Sources and selection, closes the older viewer,
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   await user.click(await screen.findByRole('button', { name: older.title }))
   expect(await screen.findByRole('region', { name: 'Source viewer' })).toBeDefined()
-  const trigger = screen.getByRole('button', { name: 'Options for Methods' })
+  const trigger = screen.getByRole('button', { name: 'More options for Methods' })
   await user.click(trigger)
   await user.click(screen.getByRole('menuitem', { name: 'Compare possible duplicate' }))
   await screen.findByRole('dialog', { name: 'Possible duplicate' })
@@ -204,7 +204,7 @@ test('Notebook refreshes Possible duplicate Badges after saving a matching DOI i
     }),
   })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: 'Bibliographic details' }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Bibliographic details' }))
   await user.type(dialog.getByRole('textbox', { name: 'DOI' }), '10.1234/methods')
@@ -223,7 +223,7 @@ test('edits Notebook tags from the page header with keyboard focus returning to 
   render(<NotebookScreen notebook={{ ...notebook, tags: ['Personal'] }} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   const header = within(screen.getByRole('banner'))
   expect(header.getByText('Personal')).toBeDefined()
-  const trigger = header.getByRole('button', { name: 'Options for Research' })
+  const trigger = header.getByRole('button', { name: 'More options for Research' })
   trigger.focus()
   await user.keyboard('{Enter}')
   await user.click(screen.getByRole('menuitem', { name: 'Tags' }))
@@ -244,7 +244,7 @@ test('Notebook menu exports BibTeX and confirms the exported file', async () => 
   const exportBibtex = vi.fn(async () => ({ path: 'D:/Exports/research.bib', count: 3 }))
   Object.assign(window.citadex.library, { exportBibtex })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(screen.getByRole('button', { name: 'Options for Research' }))
+  await user.click(screen.getByRole('button', { name: 'More options for Research' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Export BibTeX' }))
   expect(exportBibtex).toHaveBeenCalledExactlyOnceWith({ notebookId: notebook.id })
   expect(await screen.findByText('Exported 3 Sources to research.bib')).toBeDefined()
@@ -764,7 +764,7 @@ test('Notebook Copy to Notebook searches, skips existing membership, cancels and
     copyToNotebooks: vi.fn(async () => ({ ok: true, sourceId: 'source-1', added: ['fieldwork'] })),
   })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const trigger = await screen.findByRole('button', { name: 'More options for Methods' })
   await user.click(trigger)
   await user.click(screen.getByRole('menuitem', { name: 'Copy to Notebook' }))
   let dialog = within(await screen.findByRole('dialog', { name: 'Copy to Notebook' }))
@@ -789,7 +789,7 @@ test('Notebook Copy to Notebook searches, skips existing membership, cancels and
   expect(window.citadex.library.copyToNotebooks).toHaveBeenCalledExactlyOnceWith('source-1', ['fieldwork'])
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(await screen.findByText('Copied to 1 Notebook')).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Options for Methods' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'More options for Methods' })).toBeDefined()
 })
 
 test('Move to Notebook omits the current Notebook, searches and moves with a refreshed Source list and Toast', async () => {
@@ -801,7 +801,7 @@ test('Move to Notebook omits the current Notebook, searches and moves with a ref
     moveToNotebook: vi.fn(async () => { notebookSources = []; return { ok: true, sourceId: 'source-1', orphaned: false } }),
   })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const trigger = await screen.findByRole('button', { name: 'More options for Methods' })
   await user.click(trigger)
   await user.click(screen.getByRole('menuitem', { name: 'Move to Notebook' }))
   let dialog = within(await screen.findByRole('dialog', { name: 'Move to Notebook' }))
@@ -825,7 +825,7 @@ test('Move to Notebook omits the current Notebook, searches and moves with a ref
   expect(await screen.findByText('Moved to Fieldwork')).toBeDefined()
   expect(window.citadex.library.listNotebookSources).toHaveBeenLastCalledWith(notebook.id)
   expect(vi.mocked(window.citadex.library.listNotebookSources).mock.calls).toHaveLength(2)
-  expect(screen.queryByRole('button', { name: 'Options for Methods' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'More options for Methods' })).toBeNull()
   expect(screen.getByText('No Sources yet.')).toBeDefined()
 })
 
@@ -839,7 +839,7 @@ test('Notebook-only Copy offers Add to your Library first, leaves Cancel unchang
     addToLibraryAndCopy: vi.fn(async () => { notebookSources = [source()]; return { sourceId: 'source-1', added: ['fieldwork'] } }),
   })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const trigger = await screen.findByRole('button', { name: 'More options for Methods' })
   const requestCopy = async () => {
     await user.click(trigger)
     await user.click(screen.getByRole('menuitem', { name: 'Copy to Notebook' }))
@@ -875,7 +875,7 @@ test('Notebook-only Move offers Add to your Library first, cancels unchanged and
     addToLibraryAndMove: vi.fn(async () => { notebookSources = []; return { sourceId: 'source-1', orphaned: false } }),
   })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const trigger = await screen.findByRole('button', { name: 'More options for Methods' })
   const requestMove = async () => {
     await user.click(trigger)
     await user.click(screen.getByRole('menuitem', { name: 'Move to Notebook' }))
@@ -901,7 +901,7 @@ test('Notebook-only Move offers Add to your Library first, cancels unchanged and
   expect(window.citadex.library.addToLibraryAndMove).toHaveBeenCalledExactlyOnceWith('source-1', notebook.id, 'fieldwork')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(await screen.findByText('Moved to Fieldwork')).toBeDefined()
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Options for Methods' })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'More options for Methods' })).toBeNull())
   expect(vi.mocked(window.citadex.library.listNotebookSources).mock.calls).toHaveLength(2)
 })
 
@@ -910,7 +910,7 @@ test('Remove from Notebook offers to keep an orphaned Source and saves Don’t a
   notebookSources = [source()]
   removeFromNotebook.mockResolvedValue({ orphaned: true })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: 'Remove from Notebook' }))
   const dialog = within(await screen.findByRole('dialog', { name: "This Source isn't in any Notebook now" }))
   expect(window.citadex.settings.get).toHaveBeenCalledWith('library.askAboutOrphans')
@@ -924,14 +924,14 @@ test('Remove from Notebook offers to keep an orphaned Source and saves Don’t a
   await waitFor(() => expect(window.citadex.settings.set).toHaveBeenCalledWith('library.askAboutOrphans', 'false'))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(window.citadex.library.deleteFromLibrary).not.toHaveBeenCalled()
-  expect(screen.queryByRole('button', { name: 'Options for Methods' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'More options for Methods' })).toBeNull()
 })
 
 test('Notebook Source menu confirms Delete from Library with no Notebook usage and removes the Source after deletion', async () => {
   const user = userEvent.setup()
   notebookSources = [source()]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('button', { name: 'More options for Methods' }))
   const items = screen.getAllByRole('menuitem')
   const remove = screen.getByRole('menuitem', { name: 'Remove from Notebook' })
   const action = screen.getByRole('menuitem', { name: 'Delete from Library' })
@@ -951,7 +951,7 @@ test('an orphaned Source can move to Trash without disabling future prompts', as
   notebookSources = [source()]
   removeFromNotebook.mockResolvedValue({ orphaned: true })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: 'Remove from Notebook' }))
   const dialog = within(await screen.findByRole('dialog'))
   const move = dialog.getByRole('button', { name: 'Move to Trash' })
@@ -972,7 +972,7 @@ test.each([
   removeFromNotebook.mockResolvedValue({ orphaned })
   vi.mocked(window.citadex.settings.get).mockResolvedValue(ask)
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: 'Remove from Notebook' }))
   await screen.findByText(notebookOnly ? 'Sent to Trash' : 'Removed from this Notebook')
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -983,7 +983,7 @@ test('Notebook-only Sources do not offer Delete from Library', async () => {
   const user = userEvent.setup()
   notebookSources = [source({ notebookOnly: true })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  await user.click(await screen.findByRole('button', { name: 'Options for Methods' }))
+  await user.click(await screen.findByRole('button', { name: 'More options for Methods' }))
   expect(screen.getByRole('menuitem', { name: 'Remove from Notebook' })).toBeDefined()
   expect(screen.queryByRole('menuitem', { name: 'Delete from Library' })).toBeNull()
 })
@@ -1003,7 +1003,7 @@ test('Source menu opens Bibliographic details, Cancel discards local edits, and 
     }),
   })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const trigger = await screen.findByRole('button', { name: 'More options for Methods' })
   await user.click(trigger)
   const item = screen.getByRole('menuitem', { name: 'Bibliographic details' })
   item.focus()
@@ -1118,7 +1118,7 @@ test.each([false, true])('SourceRow Tags menu creates tags, retains existing tag
   const user = userEvent.setup()
   notebookSources = [source({ notebookOnly })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const trigger = await screen.findByRole('button', { name: 'Options for Methods' })
+  const trigger = await screen.findByRole('button', { name: 'More options for Methods' })
   trigger.focus()
   await user.keyboard('{Enter}')
   await user.click(screen.getByRole('menuitem', { name: 'Tags' }))
@@ -1331,7 +1331,7 @@ test('updates the open Chat title after its first question', async () => {
 
   const chatRegion = screen.getByRole('region', { name: 'Chat' })
   expect(await within(chatRegion).findByRole('heading', { name: 'What did the study find?' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Options for What did the study find?' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'More options for What did the study find?' })).toBeDefined()
 })
 
 test('loads stored Chat turns, numbers citations per answer and opens a cited Source', async () => {
@@ -1527,11 +1527,11 @@ test('Add sources can keep a file Notebook-only and shows its mark and changed s
   const row = await screen.findByRole('group', { name: 'Methods' })
   expect(within(row).getByRole('img', { name: 'Notebook-only · read from D:/papers/Methods.pdf, not in your Library' })).toBeDefined()
   expect(within(row).getByText('Changed on disk')).toBeDefined()
-  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(within(row).getByRole('button', { name: 'More options for Methods' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Re-read' }))
   await waitFor(() => expect(rereadSource).toHaveBeenCalledWith('source-1'))
   expect(await screen.findByText('Source re-read')).toBeDefined()
-  await user.click(within(screen.getByRole('group', { name: 'Methods' })).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(within(screen.getByRole('group', { name: 'Methods' })).getByRole('button', { name: 'More options for Methods' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Add to Library' }))
   await waitFor(() => expect(addSourceToLibrary).toHaveBeenCalledWith('source-1'))
   expect(await screen.findByText('Added to your Library')).toBeDefined()
@@ -1569,7 +1569,7 @@ test('a missing Notebook-only Source offers Locate file from its row Menu and cl
   const row = await screen.findByRole('group', { name: 'Methods' })
   expect(within(row).getByText('File not found')).toBeDefined()
   expect(within(row).queryByText('Changed on disk')).toBeNull()
-  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(within(row).getByRole('button', { name: 'More options for Methods' }))
   expect(screen.queryByRole('menuitem', { name: 'Re-read' })).toBeNull()
   await user.click(await screen.findByRole('menuitem', { name: 'Locate file' }))
   await waitFor(() => expect(locateSource).toHaveBeenCalledWith('source-1', 'D:/papers/selected.pdf', false))
@@ -1582,7 +1582,7 @@ test('an unchanged Notebook-only Source does not offer Re-read or Locate file', 
   notebookSources = [source({ notebookOnly: true, changedOnDisk: false })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   const row = await screen.findByRole('group', { name: 'Methods' })
-  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(within(row).getByRole('button', { name: 'More options for Methods' }))
   expect(await screen.findByRole('menuitem', { name: 'Add to Library' })).toBeDefined()
   expect(screen.queryByRole('menuitem', { name: 'Re-read' })).toBeNull()
   expect(screen.queryByRole('menuitem', { name: 'Locate file' })).toBeNull()
@@ -1607,7 +1607,7 @@ test('Rename saves a user title and Remove from Notebook clears membership and s
   selectedSources = ['source-1']
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   const row = await screen.findByRole('group', { name: 'Methods' })
-  await user.click(within(row).getByRole('button', { name: 'Options for Methods' }))
+  await user.click(within(row).getByRole('button', { name: 'More options for Methods' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
   const dialog = screen.getByRole('dialog', { name: 'Rename Source' })
   await user.clear(within(dialog).getByRole('textbox', { name: 'Source title' }))
@@ -1617,7 +1617,7 @@ test('Rename saves a user title and Remove from Notebook clears membership and s
   expect(await screen.findByRole('group', { name: 'My methods' })).toBeDefined()
 
   const renamedRow = screen.getByRole('group', { name: 'My methods' })
-  await user.click(within(renamedRow).getByRole('button', { name: 'Options for My methods' }))
+  await user.click(within(renamedRow).getByRole('button', { name: 'More options for My methods' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Remove from Notebook' }))
   await waitFor(() => expect(removeFromNotebook).toHaveBeenCalledWith(notebook.id, 'source-1'))
   expect(screen.queryByRole('group', { name: 'My methods' })).toBeNull()
@@ -1884,13 +1884,13 @@ test('creates, renames and moves a Chat to Trash', async () => {
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
 
   await user.click(await screen.findByRole('button', { name: 'New chat' }))
-  const chatMenu = await screen.findByRole('button', { name: 'Options for New chat' })
+  const chatMenu = await screen.findByRole('button', { name: 'More options for New chat' })
   await user.click(chatMenu)
   await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Methods review' } })
   await user.click(screen.getByRole('button', { name: 'Save chat' }))
   expect(await screen.findAllByText('Methods review')).toHaveLength(2)
-  await user.click(screen.getByRole('button', { name: 'Options for Methods review' }))
+  await user.click(screen.getByRole('button', { name: 'More options for Methods review' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Move Chat to Trash' })).getByRole('button', { name: 'Move to Trash' }))
   await waitFor(() => expect(window.citadex.workspace.deleteChat).toHaveBeenCalledWith('chat-2'))
@@ -1980,16 +1980,16 @@ test('Notebook Source menus enrich eligible PDFs and retry failed enrichment', a
   ]
   Object.assign(window.citadex.library, { enrichNow: vi.fn(async () => {}) })
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
-  const plainMenu = within(await screen.findByRole('group', { name: 'Plain PDF' })).getByRole('button', { name: 'Options for Plain PDF' })
+  const plainMenu = within(await screen.findByRole('group', { name: 'Plain PDF' })).getByRole('button', { name: 'More options for Plain PDF' })
   await user.click(plainMenu)
   await user.click(await screen.findByRole('menuitem', { name: 'Enrich now' }))
   expect(window.citadex.library.enrichNow).toHaveBeenCalledWith('plain-pdf')
   expect(await screen.findByText('Enriching Plain PDF in the background')).toBeDefined()
-  const failedMenu = within(screen.getByRole('group', { name: 'Failed PDF' })).getByRole('button', { name: 'Options for Failed PDF' })
+  const failedMenu = within(screen.getByRole('group', { name: 'Failed PDF' })).getByRole('button', { name: 'More options for Failed PDF' })
   await user.click(failedMenu)
   await user.click(await screen.findByRole('menuitem', { name: 'Enrich again' }))
   expect(window.citadex.library.enrichNow).toHaveBeenCalledWith('failed-pdf')
-  const noteMenu = within(screen.getByRole('group', { name: 'My note' })).getByRole('button', { name: 'Options for My note' })
+  const noteMenu = within(screen.getByRole('group', { name: 'My note' })).getByRole('button', { name: 'More options for My note' })
   await user.click(noteMenu)
   expect(screen.queryByRole('menuitem', { name: /Enrich (now|again)/ })).toBeNull()
 })

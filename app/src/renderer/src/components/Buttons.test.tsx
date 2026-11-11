@@ -60,6 +60,14 @@ test('icon buttons use their label for the accessible name and focus tooltip', a
   expect(onClick).toHaveBeenCalledOnce()
 })
 
+test('icon button context keeps the tooltip generic and names the thing it acts on', async () => {
+  const user = userEvent.setup()
+  render(<TooltipProvider><IconButton icon="more" label="More options" context="Golden set" /></TooltipProvider>)
+  expect(screen.getByRole('button', { name: 'More options for Golden set' })).toBeDefined()
+  await user.tab()
+  expect(screen.getByRole('tooltip').textContent).toBe('More options')
+})
+
 test('disabled icon buttons cannot be activated', async () => {
   const user = userEvent.setup()
   const onClick = vi.fn()

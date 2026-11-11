@@ -34,7 +34,7 @@ export function SelectionBar({ count, total, actions, onClear, onSelectAll }: Se
     <span aria-live="polite" aria-atomic="true" className="text-label font-medium text-ink">{count} selected</span>
     {canSelectAll && <Button variant="ghost" size="sm" onClick={onSelectAll}>Select all {total}</Button>}
     {actions.slice(0, 3).map(action => <Button key={action.label} variant={action.variant ?? 'tonal'} size="sm" onClick={action.onClick}>{action.label}</Button>)}
-    {actions.length > 3 && <Menu label="More selection actions" triggerIcon="more" triggerLabel="More selection actions" align="end" items={actions.slice(3).map(action => ({ label: action.label, danger: action.variant === 'danger', onSelect: action.onClick }))} />}
+    {actions.length > 3 && <Menu label="More options for selection" triggerIcon="more" triggerContext="selection" align="end" items={actions.slice(3).map(action => ({ label: action.label, danger: action.variant === 'danger', onSelect: action.onClick }))} />}
     <Button variant="ghost" size="sm" className="ml-auto" onClick={onClear}>Clear</Button>
   </div>
 }

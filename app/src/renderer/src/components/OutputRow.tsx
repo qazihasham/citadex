@@ -51,7 +51,7 @@ export function OutputRow({ title, meta, icon, color, playable = false, onPlay, 
       {job?.state === 'done' && !onOpen && playable && <IconButton icon="play" label={`Play ${title}`} onClick={onPlay} />}
       {!job && !pending && playable && <IconButton icon="play" label={`Play ${title}`} onClick={onPlay} />}
       {actions}
-      {onMenu && <IconButton icon="more" label={`More options for ${title}`} onClick={onMenu} />}
+  {onMenu && <IconButton icon="more" label="More options" context={title} onClick={onMenu} />}
     </div>
   </div>
 }

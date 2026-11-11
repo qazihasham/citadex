@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -44,7 +44,7 @@ test('opens a Notebook from its named card link and keeps options separately cli
   const link = screen.getByRole('link', { name: 'Open Cognitive science' })
   expect(link.getAttribute('href')).toBe('/notebooks/cognitive-science')
   expect(container.querySelector('.bg-project-pine')).not.toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Options for Cognitive science' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More options for Cognitive science' }))
   expect(onMenu).toHaveBeenCalledOnce()
 })
 
@@ -52,7 +52,7 @@ test('shows singular and plural notebook counts and keeps project options clicka
   const onMenu = vi.fn()
   const { rerender } = render(<ProjectCard title="Research" count={1} color="project-ocean" href="/projects/research" onMenu={onMenu} />)
   expect(screen.getByText('1 notebook')).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Options for Research' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More options for Research' }))
   expect(onMenu).toHaveBeenCalledOnce()
   rerender(<ProjectCard title="Research" count={3} color="project-ocean" href="/projects/research" />)
   expect(screen.getByText('3 notebooks')).toBeDefined()

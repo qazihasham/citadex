@@ -44,7 +44,7 @@ export function LibraryRow({ title, icon, authors, year, tags, notebookCount, ad
     </div>
     <div role="gridcell" className="flex min-w-0 items-center gap-2">
       <TagSummary tags={tags} />
-      {actions && <div className="shrink-0" onClick={event => event.stopPropagation()}><Menu label={`Options for ${title}`} triggerIcon="more" items={actions} align="end" triggerRef={actionsTriggerRef} onCloseAutoFocus={onActionsCloseAutoFocus} /></div>}
+      {actions && <div className="shrink-0" onClick={event => event.stopPropagation()}><Menu label={`More options for ${title}`} triggerIcon="more" triggerContext={title} items={actions} align="end" triggerRef={actionsTriggerRef} onCloseAutoFocus={onActionsCloseAutoFocus} /></div>}
     </div>
   </div>
 }

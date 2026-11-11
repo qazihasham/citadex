@@ -37,7 +37,7 @@ test('puts actions after the third in the overflow menu', async () => {
 
   expect(screen.getByRole('button', { name: 'Open' })).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Delete from Library' })).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'More selection actions' }))
+  await user.click(screen.getByRole('button', { name: 'More options for selection' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Delete from Library' }))
   expect(onFourth).toHaveBeenCalledOnce()
 })

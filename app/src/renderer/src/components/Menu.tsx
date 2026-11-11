@@ -9,15 +9,17 @@ export type MenuItem =
   | { type: 'header'; label: string }
   | { type: 'separator' }
   | { label: string; icon?: IconName; onSelect?: () => void; checked?: boolean; shortcut?: string; danger?: boolean; disabled?: boolean }
-type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; selection?: 'single'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
+type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; triggerContext?: string; align?: 'start' | 'end'; selection?: 'single'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
 
-export function Menu({ label, items, trigger: customTrigger, triggerIcon, triggerLabel, align = 'start', selection, open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
+export function Menu({ label, items, trigger: customTrigger, triggerIcon, triggerLabel, triggerContext, align = 'start', selection, open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
   const openMethod = useRef<'pointer' | 'keyboard'>('pointer')
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
   const menuOpen = open ?? internalOpen
   const changeOpen = (nextOpen: boolean) => { setInternalOpen(nextOpen); onOpenChange?.(nextOpen) }
+  const isMoreTrigger = triggerIcon === 'more'
+  const menuLabel = isMoreTrigger && triggerContext ? `More options for ${triggerContext}` : label
   const trigger = customTrigger ?? (triggerIcon
-    ? <IconButton icon={triggerIcon} label={triggerLabel || label} aria-haspopup="menu" onClick={() => changeOpen(true)} />
+    ? <IconButton icon={triggerIcon} label={isMoreTrigger ? 'More options' : triggerLabel || label} context={isMoreTrigger ? triggerContext : undefined} aria-haspopup="menu" onClick={() => changeOpen(true)} />
     : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>)
 
   const renderItem = (item: MenuItem, index: number) => {
@@ -44,7 +46,7 @@ export function Menu({ label, items, trigger: customTrigger, triggerIcon, trigge
     <DropdownMenuTrigger asChild ref={triggerRef} onPointerDown={() => { openMethod.current = 'pointer' }} onKeyDown={event => {
       if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) openMethod.current = 'keyboard'
     }}>{trigger}</DropdownMenuTrigger>
-    <DropdownMenuContent align={align} aria-label={label} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => {
+    <DropdownMenuContent align={align} aria-label={menuLabel} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => {
       event.preventDefault()
       const content = event.currentTarget as HTMLDivElement | null
       if (openMethod.current === 'keyboard') content?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')?.focus()

@@ -25,7 +25,7 @@ export function ProjectCard({ title, count, updated, meta, description, color, p
     <a ref={linkRef} className="absolute inset-0 z-0 rounded-2xl focus-visible:focus-ring" href={href} aria-label={`Open project ${title}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen() } }} />
     <div className="pointer-events-none relative z-1 flex min-h-10 items-center justify-between gap-3">
       <span className="inline-flex min-h-8 items-center gap-2 rounded-pill bg-on-saturated/15 px-3 text-meta font-semibold text-on-saturated"><Icon name="book" size={16} />{count} {count === 1 ? 'notebook' : 'notebooks'}</span>
-      {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2 text-on-saturated" icon="more" label={`Options for ${title}`} onClick={onMenu} />}
+  {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2 text-on-saturated" icon="more" label="More options" context={title} onClick={onMenu} />}
     </div>
     <div className="pointer-events-none relative z-1 min-w-0">
       <TruncatedText as="h3" className="m-0 mb-1 text-project-title font-semibold" text={title} lines={2} onClick={() => linkRef.current?.click()} />

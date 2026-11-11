@@ -15,7 +15,7 @@ export function NotebookCard({ title, meta, tags = [], icon = 'notebook', color 
     <a ref={linkRef} className="absolute inset-0 z-0 rounded-2xl focus-visible:focus-ring" href={href} aria-label={`Open ${title}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen() } }} />
     <div className="pointer-events-none relative z-1 flex items-center justify-between">
       <AppIcon icon={icon} color={color} />
-      {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2" icon="more" label={`Options for ${title}`} onClick={onMenu} />}
+  {menu ? <div className="pointer-events-auto relative z-1 -mr-2">{menu}</div> : <IconButton className="pointer-events-auto relative z-1 -mr-2" icon="more" label="More options" context={title} onClick={onMenu} />}
     </div>
     <div className="relative z-1 pointer-events-none min-w-0">
       <TruncatedText as="h3" className="m-0 mb-1 text-card-title font-medium text-ink" text={title} lines={2} onClick={() => linkRef.current?.click()} />

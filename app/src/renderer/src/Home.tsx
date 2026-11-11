@@ -318,7 +318,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
 
   function actions(notebook: Notebook, slot = 'all') {
     const triggerKey = `${slot}:${notebook.id}`
-    return <Menu label={`Options for ${notebook.title}`} triggerIcon="more" triggerLabel={`Options for ${notebook.title}`} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(triggerKey, node); else notebookTags.triggers.current.delete(triggerKey) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
+    return <Menu label={`More options for ${notebook.title}`} triggerIcon="more" triggerContext={notebook.title} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(triggerKey, node); else notebookTags.triggers.current.delete(triggerKey) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
       { label: 'Rename', onSelect: () => startRename(notebook) },
     { label: 'Tags', onSelect: () => void notebookTags.open(notebook.id, triggerKey) },
       { label: 'Move to project', onSelect: () => setMovingNotebook(notebook) },
@@ -328,7 +328,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
   }
 
   function projectActions(project: Project) {
-    return <Menu label={`Options for ${project.name}`} triggerIcon="more" triggerLabel={`Options for ${project.name}`} align="end" items={[
+    return <Menu label={`More options for ${project.name}`} triggerIcon="more" triggerContext={project.name} align="end" items={[
       { label: 'Rename', onSelect: () => startProject(project) },
       { label: 'Change colour', onSelect: () => startProject(project) },
       { type: 'separator' },
@@ -381,7 +381,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <h1 id="library-title" className="cx-text-page-title m-0">Library</h1>
         <div className="flex flex-wrap items-end gap-4">
           <Select label="Sort Library" value={librarySort} onChange={event => changeLibrarySort(event.target.value as LibraryListOptions['sort'])} options={[{ value: 'added', label: 'Date added' }, { value: 'title', label: 'Title' }]} />
-          <Menu label="Library options" triggerIcon="more" triggerLabel="Library options" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }, { label: 'Import BibTeX', disabled: importingBibtex, onSelect: () => void importBibtex() }]} />
+          <Menu label="More options for Library" triggerIcon="more" triggerContext="Library" align="end" items={[{ label: 'Export whole Library as BibTeX', onSelect: () => void exportBibtex({ all: true }) }, { label: 'Import BibTeX', disabled: importingBibtex, onSelect: () => void importBibtex() }]} />
         </div>
           {checkedSources.length > 0 ? <SelectionBar count={checkedSources.length} total={librarySources.length} onClear={clearSelection} onSelectAll={() => setCheckedSources(librarySources.map(item => item.id))} actions={[{ label: 'Copy to Notebook', onClick: () => void notebookTransfer.openCopyMany(checkedSources) }, { label: 'Tags', onClick: () => { if (document.activeElement instanceof HTMLButtonElement) void bulkTags.open(librarySources.filter(item => checkedSources.includes(item.id)), document.activeElement) } }, { label: 'Delete from Library', variant: 'danger', onClick: () => void libraryDeletion.openMany(checkedSources) }, { label: 'Export BibTeX', onClick: () => void exportBibtex({ sourceIds: checkedSources }) }]} /> : <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Chip selected={!tagId} onClick={() => changeLibraryTag(undefined)}>All</Chip>

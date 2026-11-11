@@ -94,7 +94,7 @@ export function DetailsFields({ value, origins = {}, aiPage = {}, citationKeyErr
             <TextField label="Given" value={author.given} onChange={event => change('authors', value.authors.map((item, position) => position === index ? { ...item, given: event.target.value } : item))} />
             <TextField label="Family" value={author.family} onChange={event => change('authors', value.authors.map((item, position) => position === index ? { ...item, family: event.target.value } : item))} />
           </div>
-          <Menu label={`Options for author ${index + 1}`} triggerIcon="more" align="end" items={[
+          <Menu label={`More options for author ${index + 1}`} triggerIcon="more" triggerContext={`author ${index + 1}`} align="end" items={[
             { label: 'Move up', disabled: index === 0, onSelect: () => moveAuthor(index, -1) },
             { label: 'Move down', disabled: index === value.authors.length - 1, onSelect: () => moveAuthor(index, 1) },
             { label: 'Remove', onSelect: () => {

@@ -58,7 +58,7 @@ test('ticking and menu actions stay separate from opening a Library Source', asy
   await user.keyboard('{Enter}')
   expect(onOpen).toHaveBeenCalledTimes(1)
   await user.tab()
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: `Options for ${source.title}` }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: `More options for ${source.title}` }))
   await user.keyboard('{Enter}')
   await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
   expect(onRename).toHaveBeenCalledOnce()

@@ -85,7 +85,7 @@ test.each(['grid', 'list'])('applies and creates Notebook tags from the %s menu 
   vi.mocked(window.citadex.tags.create).mockResolvedValue({ id: 'industry', name: 'Industry' })
   render(<Home onSettings={() => {}} onTrash={() => {}} onOpen={() => {}} />)
   const all = within(screen.getByRole('region', { name: 'Notebooks' }))
-  const trigger = await all.findByRole('button', { name: 'Options for Recent research' })
+  const trigger = await all.findByRole('button', { name: 'More options for Recent research' })
   trigger.focus()
   await user.keyboard('{Enter}')
   await user.click(screen.getByRole('menuitem', { name: 'Tags' }))
