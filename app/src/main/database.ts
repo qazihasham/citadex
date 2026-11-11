@@ -376,6 +376,12 @@ const migrations = [
     deleted_at TEXT
   );
   CREATE INDEX artifacts_notebook_id_idx ON artifacts(notebook_id);`,
+  `UPDATE default_line_up SET voice_id = CASE slot
+    WHEN 1 THEN 'ryan'
+    WHEN 2 THEN 'lauren'
+    WHEN 3 THEN 'siren'
+    WHEN 4 THEN 'jarnathan'
+  END WHERE slot BETWEEN 1 AND 4;`,
 ]
 
 export interface AppDatabase {
@@ -410,9 +416,9 @@ export function openDatabase(path: string): AppDatabase {
     }
     if (version === 0) {
       database.exec(`UPDATE default_line_up SET voice_id = CASE slot
-        WHEN 1 THEN 'david'
-        WHEN 2 THEN 'siren'
-        WHEN 3 THEN 'lauren'
+        WHEN 1 THEN 'ryan'
+        WHEN 2 THEN 'lauren'
+        WHEN 3 THEN 'siren'
         WHEN 4 THEN 'jarnathan'
       END`)
     }

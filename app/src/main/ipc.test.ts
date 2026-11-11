@@ -248,8 +248,8 @@ test('registered settings and Roles channels work through the explicit preload b
     await bridge!.lineUp.setHost(1, { voiceId: 'lauren', roleId: 'skeptic' })
     expect(await bridge!.lineUp.getDefault()).toEqual({ hostCount: 4, effectiveHostCount: 4, hosts: [
       { slot: 1, voiceId: 'lauren', roleId: 'skeptic' },
-      { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
-      { slot: 3, voiceId: 'david', roleId: 'skeptic' },
+      { slot: 2, voiceId: 'ryan', roleId: 'curious-co-host' },
+      { slot: 3, voiceId: 'siren', roleId: 'skeptic' },
       { slot: 4, voiceId: 'jarnathan', roleId: 'practitioner' },
     ] })
     expect(Object.keys(bridge!.settings).sort()).toEqual(['get', 'set'])

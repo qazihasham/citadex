@@ -17,6 +17,7 @@ beforeEach(() => {
     { id: 'ryan', name: 'Ryan', description: 'Warm and steady' },
     { id: 'lauren', name: 'Lauren', description: 'Warm and articulate' },
     { id: 'mike', name: 'Mike', description: 'Expressive' },
+    { id: 'karina', name: 'Karina', description: 'Clear and warm' },
   ] }))
   database = openDatabase(join(directory, 'citadex.db'))
   lineUp = createLineUp(database, directory, () => 12282)
@@ -24,9 +25,9 @@ beforeEach(() => {
 
 test('first start seeds the Default Line-up with two Hosts and all four slots', () => {
   expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, effectiveHostCount: 2, hosts: [
-    { slot: 1, voiceId: 'david', roleId: 'lead' },
-    { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
-    { slot: 3, voiceId: 'lauren', roleId: 'skeptic' },
+    { slot: 1, voiceId: 'ryan', roleId: 'lead' },
+    { slot: 2, voiceId: 'lauren', roleId: 'curious-co-host' },
+    { slot: 3, voiceId: 'siren', roleId: 'skeptic' },
     { slot: 4, voiceId: 'jarnathan', roleId: 'practitioner' },
   ] })
 })
@@ -47,6 +48,7 @@ test('listVoices returns catalogue order, descriptions and local preview URLs', 
     { id: 'ryan', name: 'Ryan', description: 'Warm and steady', previewUrl: 'citadex-media://voices/ryan/preview.wav' },
     { id: 'lauren', name: 'Lauren', description: 'Warm and articulate', previewUrl: 'citadex-media://voices/lauren/preview.wav' },
     { id: 'mike', name: 'Mike', description: 'Expressive', previewUrl: 'citadex-media://voices/mike/preview.wav' },
+    { id: 'karina', name: 'Karina', description: 'Clear and warm', previewUrl: 'citadex-media://voices/karina/preview.wav' },
   ])
 })
 
@@ -98,19 +100,28 @@ test('choosing a hidden or visible Host Voice swaps Voices and keeps Roles in th
   lineUp.setDefaultHost(1, { voiceId: 'ryan' })
   expect(lineUp.getDefaultLineUp()).toEqual({ hostCount: 2, effectiveHostCount: 2, hosts: [
     { slot: 1, voiceId: 'ryan', roleId: 'lead' },
-    { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
-    { slot: 3, voiceId: 'lauren', roleId: 'skeptic' },
+    { slot: 2, voiceId: 'lauren', roleId: 'curious-co-host' },
+    { slot: 3, voiceId: 'siren', roleId: 'skeptic' },
     { slot: 4, voiceId: 'jarnathan', roleId: 'practitioner' },
   ] })
   lineUp.setDefaultHost(2, { voiceId: 'ryan' })
   expect(lineUp.getDefaultLineUp().hosts.slice(0, 2)).toEqual([
-    { slot: 1, voiceId: 'siren', roleId: 'lead' },
+    { slot: 1, voiceId: 'lauren', roleId: 'lead' },
     { slot: 2, voiceId: 'ryan', roleId: 'curious-co-host' },
   ])
   database.close()
   database = openDatabase(join(directory, 'citadex.db'))
   lineUp = createLineUp(database, directory, () => 12282)
-  expect(lineUp.getDefaultLineUp().hosts[2].voiceId).toBe('lauren')
+  expect(lineUp.getDefaultLineUp().hosts[2].voiceId).toBe('siren')
+})
+
+test('a Voice chosen in Settings is kept after reopening', () => {
+  lineUp.setDefaultHost(1, { voiceId: 'karina' })
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  lineUp = createLineUp(database, directory, () => 12282)
+
+  expect(lineUp.getDefaultLineUp().hosts[0]).toEqual({ slot: 1, voiceId: 'karina', roleId: 'lead' })
 })
 
 test('a Host can use an unassigned Voice and repeat another Host Role, including a user Role', () => {
@@ -120,7 +131,7 @@ test('a Host can use an unassigned Voice and repeat another Host Role, including
   lineUp.setDefaultHost(1, { voiceId: 'mike' })
   expect(lineUp.getDefaultLineUp().hosts.slice(0, 2)).toEqual([
     { slot: 1, voiceId: 'mike', roleId: role.id },
-    { slot: 2, voiceId: 'siren', roleId: role.id },
+    { slot: 2, voiceId: 'lauren', roleId: role.id },
   ])
 })
 

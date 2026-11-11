@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 28 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 29 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -71,7 +71,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 28 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 29 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -94,13 +94,13 @@ test('migration 27 maps old Voice ids in saved settings and preserves non-Voice 
   databases.push(migrated)
 
   expect(migrated.all('SELECT slot, voice_id FROM default_line_up ORDER BY slot')).toEqual([
-    { slot: 1, voice_id: 'jarnathan' },
-    { slot: 2, voice_id: 'hope' },
-    { slot: 3, voice_id: 'jessica' },
-    { slot: 4, voice_id: 'karina' },
+    { slot: 1, voice_id: 'ryan' },
+    { slot: 2, voice_id: 'lauren' },
+    { slot: 3, voice_id: 'siren' },
+    { slot: 4, voice_id: 'jarnathan' },
   ])
   expect(migrated.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')).toEqual({ value: '4' })
-  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 28 })
+  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 29 })
 })
 
 test('migration 27 maps the four original default Host Voices to their replacements', () => {
@@ -118,10 +118,29 @@ test('migration 27 maps the four original default Host Voices to their replaceme
   databases.push(migrated)
 
   expect(migrated.all('SELECT slot, voice_id FROM default_line_up ORDER BY slot')).toEqual([
-    { slot: 1, voice_id: 'david' },
-    { slot: 2, voice_id: 'siren' },
-    { slot: 3, voice_id: 'ryan' },
-    { slot: 4, voice_id: 'lauren' },
+    { slot: 1, voice_id: 'ryan' },
+    { slot: 2, voice_id: 'lauren' },
+    { slot: 3, voice_id: 'siren' },
+    { slot: 4, voice_id: 'jarnathan' },
+  ])
+})
+
+test('migration 29 resets the previous default Line-up Voices and keeps Roles', () => {
+  const { database, path } = openTemporaryDatabase()
+  database.run("UPDATE default_line_up SET voice_id = CASE slot WHEN 1 THEN 'david' WHEN 2 THEN 'siren' WHEN 3 THEN 'david' WHEN 4 THEN 'siren' END")
+  database.run("UPDATE default_line_up SET role_id = CASE slot WHEN 1 THEN 'skeptic' WHEN 2 THEN 'lead' WHEN 3 THEN 'practitioner' WHEN 4 THEN 'curious-co-host' END")
+  database.run('PRAGMA user_version = 28')
+  database.close()
+  databases.splice(databases.length - 1, 1)
+
+  const migrated = openDatabase(path)
+  databases.push(migrated)
+
+  expect(migrated.all('SELECT slot, voice_id, role_id FROM default_line_up ORDER BY slot')).toEqual([
+    { slot: 1, voice_id: 'ryan', role_id: 'skeptic' },
+    { slot: 2, voice_id: 'lauren', role_id: 'lead' },
+    { slot: 3, voice_id: 'siren', role_id: 'practitioner' },
+    { slot: 4, voice_id: 'jarnathan', role_id: 'curious-co-host' },
   ])
 })
 
