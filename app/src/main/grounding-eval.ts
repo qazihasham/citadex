@@ -182,16 +182,16 @@ export function loadGroundingEvalItems(goldenDir = fileURLToPath(new URL('../../
   }))]
 }
 
-export function parseGroundingEvalArgs(args: string[]): { model: 'qwen' | 'gemma'; prompt: GroundingPromptVariant; limit?: number } {
-  let model: 'qwen' | 'gemma' = 'qwen'
+export function parseGroundingEvalArgs(args: string[]): { model: 'qwen'; prompt: GroundingPromptVariant; limit?: number } {
+  const model = 'qwen' as const
   let prompt: GroundingPromptVariant = 'claims'
   let limit: number | undefined
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]
-    if (arg === '--model' && (args[index + 1] === 'qwen' || args[index + 1] === 'gemma')) model = args[++index] as 'qwen' | 'gemma'
+    if (arg === '--model' && args[index + 1] === 'qwen') index += 1
     else if (arg === '--prompt' && (args[index + 1] === 'basic' || args[index + 1] === 'claims')) prompt = args[++index] as GroundingPromptVariant
     else if (arg === '--limit' && /^\d+$/.test(args[index + 1] ?? '') && Number(args[index + 1]) > 0) limit = Number(args[++index])
-    else throw new Error('usage: npm run eval:grounding -- [--model qwen|gemma] [--prompt basic|claims] [--limit N]')
+    else throw new Error('usage: npm run eval:grounding -- [--model qwen] [--prompt basic|claims] [--limit N]')
   }
   return { model, prompt, ...(limit === undefined ? {} : { limit }) }
 }

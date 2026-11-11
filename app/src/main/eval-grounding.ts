@@ -13,11 +13,8 @@ async function main(): Promise<void> {
   } finally {
     database.close()
   }
-  const modelPath = parsed.model === 'qwen'
-    ? paths.chatModelPath
-    : 'D:/Desktop/Local NotebookLM/models/llm/gemma-4-12b/gemma-4-12b-it-qat-q4_0.gguf'
   const scheduler = new EngineScheduler()
-  const engine = new LlamaServer({ id: `grounding-${parsed.model}`, mode: 'chat', executablePath: paths.executablePath, modelPath })
+  const engine = new LlamaServer({ id: `grounding-${parsed.model}`, mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath })
   try {
     const { paths: output } = await runGroundingEvalCommand(process.argv.slice(2), {
       llm: createGroundingLlm(scheduler, engine, parsed.prompt),

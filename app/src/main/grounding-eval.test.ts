@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { normalizeQuote } from '../shared/quote-matching'
-import { buildGroundingPrompt, calculateGroundingEvalScores, createGroundingLlm, loadGroundingEvalItems, runGroundingEval, runGroundingEvalCommand, type GroundingEvalItem } from './grounding-eval'
+import { buildGroundingPrompt, calculateGroundingEvalScores, createGroundingLlm, loadGroundingEvalItems, parseGroundingEvalArgs, runGroundingEval, runGroundingEvalCommand, type GroundingEvalItem } from './grounding-eval'
 
 const items: GroundingEvalItem[] = [
   { id: 'true-1', kind: 'true', category: 'true claims', unit: { id: 'true-1', kind: 'factual', text: 'The study used 12 participants.', citations: [{ sourceId: 'paper', passage: { page: 1, text: 'The study used 12 participants.' }, quote: 'The study used 12 participants.' }] } },
@@ -136,14 +136,22 @@ test('builds selectable basic and claim-by-claim verifier prompts', () => {
   expect(claimsPrompt).toContain('not stated')
 })
 
+test('rejects Gemma as a grounding eval model option', () => {
+  expect(() => parseGroundingEvalArgs(['--model', 'gemma'])).toThrow('usage: npm run eval:grounding -- [--model qwen] [--prompt basic|claims] [--limit N]')
+})
+
+test.each([{ args: [] }, { args: ['--model', 'qwen'] }])('parses the supported grounding eval model from $args', ({ args }) => {
+  expect(parseGroundingEvalArgs(args).model).toBe('qwen')
+})
+
 test('runs a fake-LLM eval command and writes JSON and Markdown results', async () => {
   const resultsDir = mkdtempSync(join(tmpdir(), 'grounding-eval-'))
   try {
-    const output = await runGroundingEvalCommand(['--model', 'gemma', '--prompt', 'basic', '--limit', '2'], {
+    const output = await runGroundingEvalCommand(['--model', 'qwen', '--prompt', 'basic', '--limit', '2'], {
       items, resultsDir, now: new Date('2026-11-09T12:00:00.000Z'),
       llm: { verify: async () => ({ verdict: 'supported', reason: 'Fake verifier.' }), repair: async (unit) => unit.text },
     })
-    expect(output.paths.jsonPath).toContain('grounding-2026-11-09-gemma-basic.json')
+    expect(output.paths.jsonPath).toContain('grounding-2026-11-09-qwen-basic.json')
     expect(output.result.rows).toHaveLength(2)
     expect(JSON.parse(readFileSync(output.paths.jsonPath, 'utf8')).rows).toHaveLength(2)
     expect(JSON.parse(readFileSync(output.paths.jsonPath, 'utf8')).rows[1].deterministicIssues).toEqual([
