@@ -36,6 +36,44 @@ test('retrieves scoped passages by reciprocal rank fusion of text and vector mat
   } finally { database.close() }
 })
 
+test('retrieves the nearest scoped passages when the Library has more than 4,096 vectors', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'citadex-retrieval-large-library-'))
+  directories.push(root)
+  const database = openDatabase(join(root, 'citadex.db'))
+  try {
+    database.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('n1', 'Notebook', 'now', 'now')")
+    database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('selected', 'selected', 'selected.pdf', 'selected.pdf', 'pdf', 'selected', 'ready', 'now')")
+    database.run("INSERT INTO notebook_sources (notebook_id, source_id) VALUES ('n1', 'selected')")
+
+    const vectors = [
+      ['nearest', 0.1, 'Nearest vector result'],
+      ['middle', 0.5, 'Middle vector result'],
+      ['furthest', 1, 'Furthest vector result'],
+    ] as const
+    for (const [id, distance, text] of vectors) {
+      database.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', id, 'selected', 'page', 1, text)
+      database.run('INSERT INTO passage_vectors (embedding, passage_id, source_id) VALUES (?, ?, ?)', JSON.stringify(Array.from({ length: 768 }, (_, index) => index === 0 ? distance : 0)), id, 'selected')
+    }
+
+    // Keep most vectors outside the selected Source to verify the library size does not constrain retrieval.
+    const fillerVector = JSON.stringify(Array(768).fill(10))
+    database.transaction(() => {
+      for (let index = 0; index < 4_094; index++) {
+        database.run('INSERT INTO passage_vectors (embedding, passage_id, source_id) VALUES (?, ?, ?)', fillerVector, `filler-${index}`, 'other')
+      }
+    })
+
+    const retriever = createRetriever(database, { embed: async texts => texts.map(() => Array(768).fill(0)) })
+    const results = await retriever.retrieve({ notebookId: 'n1', sourceIds: ['selected'], query: '?', limit: 3 })
+
+    expect(results.map(({ text }) => text)).toEqual([
+      'Nearest vector result',
+      'Middle vector result',
+      'Furthest vector result',
+    ])
+  } finally { database.close() }
+})
+
 test('unselected Sources are excluded even when they are linked to the Notebook and match both searches', async () => {
   const root = mkdtempSync(join(tmpdir(), 'citadex-retrieval-scope-'))
   directories.push(root)

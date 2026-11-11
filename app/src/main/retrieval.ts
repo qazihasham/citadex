@@ -78,14 +78,9 @@ export function createRetriever(database: AppDatabase, embedder: Embedder): Retr
 
     const queryVector = (await embedder.embed([request.query], 'query'))[0]
     if (!queryVector || queryVector.length !== 768 || queryVector.some(value => !Number.isFinite(value))) throw new Error('Embedding returned an invalid query vector')
-    const count = (database.get('SELECT COUNT(*) AS count FROM passage_vectors')?.count as number | undefined) ?? 0
-    const vectorRows = count ? database.all(`SELECT v.passage_id, v.distance FROM passage_vectors v
-      WHERE v.embedding MATCH ? AND k = ? ORDER BY v.distance`, JSON.stringify(queryVector), count) : []
-    const vectors = vectorRows.flatMap(row => {
-      const passage = database.get(`SELECT p.id, p.source_id, p.location_type, p.location_number, p.text, p.kind, p.figure_id FROM passages p
-        WHERE p.id = ? AND ${scope}`, row.passage_id as string, ...params) as PassageRow | undefined
-      return passage ? [passage] : []
-    })
+    const vectors = database.all(`SELECT p.id, p.source_id, p.location_type, p.location_number, p.text, p.kind, p.figure_id
+      FROM passage_vectors v JOIN passages p ON p.id = v.passage_id
+      WHERE ${scope} ORDER BY vec_distance_l2(v.embedding, ?) LIMIT 200`, ...params, JSON.stringify(queryVector)) as PassageRow[]
 
     const scores = new Map<string, { passage: PassageRow; score: number }>()
     const contribute = (rows: PassageRow[]) => rows.forEach((passage, index) => {
