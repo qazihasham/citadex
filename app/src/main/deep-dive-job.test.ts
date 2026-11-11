@@ -77,7 +77,7 @@ test('the Deep Dive ledger gives descriptions no citation ids and carries a capt
     { slot: 1, voiceName: 'Ada', roleName: 'Lead', roleInstructions: 'Explain clearly.' },
     { slot: 3, voiceName: 'Sam', roleName: 'Skeptic', roleInstructions: 'Ask careful questions.' },
   ] } }
-  vi.mocked(engine.chat).mockResolvedValue(reply({ turns: [{ slot: 1, units: [{ kind: 'factual', text: 'Training used mean squared error.', claimIds: ['c1'] }] }] }))
+  vi.mocked(engine.chat).mockResolvedValue(reply({ turns: [{ speaker: 'Ada', units: [{ kind: 'factual', text: 'Training used mean squared error.', claimIds: ['c1'] }] }] }))
   const script = await type.stages[1].run(ctx)
   expect(script).toMatchObject({ json: { turns: expect.arrayContaining([expect.objectContaining({ units: [expect.objectContaining({ citations: [expect.objectContaining({ figureId: 'figure-3' })] })] })]) } })
 })
@@ -104,15 +104,19 @@ function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
   return { ...setupResult, input, claims }
 }
 
-function section(words: number, text = 'word'): { turns: { slot: number; units: { kind: Unit['kind']; text: string; claimIds: string[] }[] }[] } {
-  return { turns: [{ slot: 1, units: [{ kind: 'connective', text: Array.from({ length: words }, () => text).join(' '), claimIds: [] }] }] }
+function section(words: number, text = 'word'): { turns: { speaker: string; units: { kind: Unit['kind']; text: string; claimIds: string[] }[] }[] } {
+  return { turns: [{ speaker: 'Ada', units: [{ kind: 'connective', text: Array.from({ length: words }, () => text).join(' '), claimIds: [] }] }] }
 }
 
 function conversation(words: number, text = 'word', turnCount = Math.max(10, Math.ceil(Math.round(words / 45) / 2) * 2), firstSlot = 1) {
   return { turns: Array.from({ length: turnCount }, (_, index) => ({
     ...section(Math.floor(words / turnCount) + (index < words % turnCount ? 1 : 0), text).turns[0],
-    slot: index % 2 === 0 ? firstSlot : firstSlot === 1 ? 3 : 1,
+    speaker: (index % 2 === 0 ? firstSlot : firstSlot === 1 ? 3 : 1) === 1 ? 'Ada' : 'Sam',
   })) }
+}
+
+function parsedTurns(turns: ReturnType<typeof conversation>['turns']) {
+  return turns.map(({ speaker, ...turn }) => ({ slot: speaker === 'Ada' ? 1 : 3, ...turn }))
 }
 
 interface ScriptTurn { slot: number; voiceName: string; units: Unit[] }
@@ -343,7 +347,7 @@ test.each(['token counting', 'verification', 'repair', 'progress'])('aborting du
 test.each(['too few turns', 'repeated Host'])('retries a section with %s once and accepts a second failure', async problem => {
   const { type, ctx, engine } = scriptSetup()
   const invalid = conversation(350, 'initial', problem === 'too few turns' ? 5 : 10)
-  if (problem === 'repeated Host') invalid.turns[1].slot = invalid.turns[0].slot
+  if (problem === 'repeated Host') invalid.turns[1].speaker = invalid.turns[0].speaker
   vi.mocked(engine.chat)
     .mockResolvedValueOnce(reply(structuredClone(invalid)))
     .mockResolvedValueOnce(reply(structuredClone(invalid)))
@@ -356,7 +360,7 @@ test.each(['too few turns', 'repeated Host'])('retries a section with %s once an
     'Write section 1 of 3', 'Write section 1 of 3', 'Write section 2 of 3',
     ...(problem === 'too few turns' ? ['Write section 2 of 3'] : []), 'Write section 3 of 3',
   ])
-  expect(result).toMatchObject({ json: { turns: [...invalid.turns, ...conversation(350, 'last').turns, ...conversation(350).turns].map(turn => ({ slot: turn.slot })) } })
+  expect(result).toMatchObject({ json: { turns: parsedTurns([...invalid.turns, ...conversation(350, 'last').turns, ...conversation(350).turns]).map(turn => ({ slot: turn.slot })) } })
 })
 
 test.each(['too few turns', 'repeated Host', 'repeated Host across sections'])(
@@ -364,11 +368,11 @@ test.each(['too few turns', 'repeated Host', 'repeated Host across sections'])(
     const { type, ctx, engine } = scriptSetup()
     const first = conversation(350, 'first')
     const invalid = conversation(350, 'invalid', problem === 'too few turns' ? 5 : 10)
-    if (problem === 'repeated Host') invalid.turns[1].slot = invalid.turns[0].slot
+    if (problem === 'repeated Host') invalid.turns[1].speaker = invalid.turns[0].speaker
     const corrected = conversation(350, 'corrected', 9)
     let expected
     if (problem === 'repeated Host across sections') {
-      invalid.turns.forEach(turn => { turn.slot = turn.slot === 1 ? 3 : 1 })
+      invalid.turns.forEach(turn => { turn.speaker = turn.speaker === 'Ada' ? 'Sam' : 'Ada' })
       vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(invalid)).mockResolvedValueOnce(reply(corrected))
       expected = [...first.turns, ...corrected.turns, ...conversation(350).turns]
     } else {
@@ -380,7 +384,7 @@ test.each(['too few turns', 'repeated Host', 'repeated Host across sections'])(
     const result = await type.stages[1].run(ctx)
 
     expect(engine.chat).toHaveBeenCalledTimes(5)
-    expect(result).toMatchObject({ json: { turns: expected.map(turn => ({ slot: turn.slot })) } })
+    expect(result).toMatchObject({ json: { turns: parsedTurns(expected).map(turn => ({ slot: turn.slot })) } })
   },
 )
 
@@ -433,7 +437,7 @@ test('script Units cite ledger claims, drop unknown ids and keep only the last t
     ['c1', 'c2', 'c3', 'c4', 'c5'], ['c6', 'c7', 'c8', 'c9', 'c10'], ['c11', 'c12', 'c13', 'c14', 'c15'], ['c11', 'c12', 'c13', 'c14', 'c15'],
   ])
   expect(JSON.parse(prompts[0].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual([])
-  expect(JSON.parse(prompts[1].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(first.turns.slice(-3))
+  expect(JSON.parse(prompts[1].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(parsedTurns(first.turns.slice(-3)))
 })
 
 test.each([
@@ -463,7 +467,7 @@ test.each([
     expect(prompt).toContain(`Write section ${4 + index} of ${4 + index}`)
     const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[]
     expect(assigned.map(claim => claim.id)).toEqual(claims.map(claim => claim.id).filter(id => !['c1', 'c6', 'c11', ...(index ? ['c2'] : [])].includes(id)))
-    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual((index ? extra[0] : planned[2]).turns.slice(-3))
+    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(parsedTurns((index ? extra[0] : planned[2]).turns.slice(-3)))
   }
 })
 
@@ -494,20 +498,20 @@ test.each([
     const prompt = String(vi.mocked(engine.chat).mock.calls[3][0].messages[0].content)
     expect(prompt).toContain(`targeting ${adjusted} spoken words`)
     expect(prompt).toContain('section 3 of 3')
-    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(second.turns.slice(-3))
+    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(parsedTurns(second.turns.slice(-3)))
   }
 })
 
 test.each([
   undefined, null, { turns: null }, { turns: [null] },
-  { turns: [{ slot: 1, units: null }] },
-  { turns: [{ slot: 1, units: [null] }] },
-  { turns: [{ slot: 1, units: [{ kind: 'other', text: 'Hello.', claimIds: [] }] }] },
-  { turns: [{ slot: 1, units: [{ kind: 'connective', text: 15, claimIds: [] }] }] },
-  { turns: [{ slot: 1, units: [{ kind: 'factual', text: 'A finding.', claimIds: null }] }] },
-  { turns: [{ slot: 1, units: [{ kind: 'factual', text: 'A finding.', claimIds: [1] }] }] },
-  ...[0, 2, 5, 1.5, '1'].map(slot => ({ turns: [{ slot, units: [] }] })),
-])('rejects malformed script Units and slots outside the Line-up (%#)', async json => {
+  { turns: [{ speaker: 'Ada', units: null }] },
+  { turns: [{ speaker: 'Ada', units: [null] }] },
+  { turns: [{ speaker: 'Ada', units: [{ kind: 'other', text: 'Hello.', claimIds: [] }] }] },
+  { turns: [{ speaker: 'Ada', units: [{ kind: 'connective', text: 15, claimIds: [] }] }] },
+  { turns: [{ speaker: 'Ada', units: [{ kind: 'factual', text: 'A finding.', claimIds: null }] }] },
+  { turns: [{ speaker: 'Ada', units: [{ kind: 'factual', text: 'A finding.', claimIds: [1] }] }] },
+  ...['Nobody', '', 1, null].map(speaker => ({ turns: [{ speaker, units: [] }] })),
+])('rejects malformed script Units and speakers outside the Line-up (%#)', async json => {
   const { type, ctx, engine } = scriptSetup()
   vi.mocked(engine.chat).mockResolvedValue(reply(json))
 
@@ -516,9 +520,9 @@ test.each([
 })
 
 test.each([
-  [{ turns: [{ slot: 3, units: [] }] }, 'turn 1 must contain at least one Unit'],
-  [{ turns: [{ slot: 2, units: [{ kind: 'connective', text: 'Hello.', claimIds: [] }] }] }, 'slot 2 is not in the Line-up'],
-  [{ turns: [{ slot: 1, units: [{ kind: 'other', text: 'Hello.', claimIds: [] }] }] }, 'turn 1 Unit 1 has an invalid kind'],
+  [{ turns: [{ speaker: 'Sam', units: [] }] }, 'turn 1 must contain at least one Unit'],
+  [{ turns: [{ speaker: 'Nobody', units: [{ kind: 'connective', text: 'Hello.', claimIds: [] }] }] }, 'speaker Nobody is not in the Line-up'],
+  [{ turns: [{ speaker: 'Ada', units: [{ kind: 'other', text: 'Hello.', claimIds: [] }] }] }, 'turn 1 Unit 1 has an invalid kind'],
 ])('reports the failed script rule: %s', async (json, message) => {
   const { type, ctx, engine } = scriptSetup()
   vi.mocked(engine.chat).mockResolvedValue(reply(json))
@@ -530,7 +534,7 @@ test.each([
 test('retries malformed script JSON once with the same request and accepts a valid response', async () => {
   const { type, ctx, engine } = scriptSetup()
   vi.mocked(engine.chat)
-    .mockResolvedValueOnce(reply({ turns: [{ slot: 2, units: [{ kind: 'connective', text: 'Bad slot.', claimIds: [] }] }] }))
+    .mockResolvedValueOnce(reply({ turns: [{ speaker: 'Nobody', units: [{ kind: 'connective', text: 'Bad speaker.', claimIds: [] }] }] }))
     .mockResolvedValueOnce(reply(conversation(350)))
 
   await type.stages[1].run(ctx)
@@ -541,10 +545,10 @@ test('retries malformed script JSON once with the same request and accepts a val
 
 test('fails after the one malformed script retry', async () => {
   const { type, ctx, engine } = scriptSetup()
-  const invalid = { turns: [{ slot: 2, units: [{ kind: 'connective', text: 'Bad slot.', claimIds: [] }] }] }
+  const invalid = { turns: [{ speaker: 'Nobody', units: [{ kind: 'connective', text: 'Bad speaker.', claimIds: [] }] }] }
   vi.mocked(engine.chat).mockResolvedValue(reply(invalid))
 
-  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script returned invalid turns: slot 2 is not in the Line-up')
+  await expect(type.stages[1].run(ctx)).rejects.toThrow('Deep Dive script returned invalid turns: speaker Nobody is not in the Line-up')
   expect(engine.chat).toHaveBeenCalledTimes(2)
   expect(vi.mocked(engine.chat).mock.calls[1][0]).toEqual(vi.mocked(engine.chat).mock.calls[0][0])
 })
@@ -625,6 +629,7 @@ test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
         expect(prompt.indexOf('Connective Units')).toBeLessThan(prompt.indexOf(host.roleInstructions))
       }
       expect(prompt).toContain('Voice name')
+      expect(prompt).toContain('A Host never says their own name; when addressing someone, use another Host\'s name.')
       expect(prompt).toContain(`targeting ${words} spoken words`)
       expect(prompt).toContain(`at least ${Math.round(words / 45)} turns`)
       expect(prompt).toContain('short turns of one to three sentences that alternate between Hosts')
@@ -632,8 +637,8 @@ test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
       expect(prompt).toContain('natural, lively conversation with short reactions and questions')
       expect(request).toMatchObject({ temperature: 0.7, max_tokens: 3072,
         response_format: { type: 'json_schema', json_schema: { strict: true, schema: {
-          required: ['turns'], properties: { turns: { minItems: 1, items: { required: ['slot', 'units'], properties: {
-            slot: { type: 'integer', enum: [1, 3] },
+          required: ['turns'], properties: { turns: { minItems: 1, items: { required: ['speaker', 'units'], properties: {
+            speaker: { type: 'string', enum: ['Ada', 'Sam'] },
             units: { type: 'array', minItems: 1, maxItems: 3, items: { required: ['kind', 'text', 'claimIds'] } },
           } } } },
         } } },
@@ -643,6 +648,30 @@ test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
     expect(ctx.reportProgress).toHaveBeenLastCalledWith(1, 'Writing the script')
   },
 )
+
+test('uses Voice names for script speakers and removes only a Host’s own opening name', async () => {
+  const { type, ctx, engine, input } = scriptSetup()
+  input.lineUp.hosts[0].voiceName = 'Siren'
+  input.lineUp.hosts[1].voiceName = 'Karina'
+  const response = (targetWords: number) => ({ turns: Array.from({ length: 10 }, (_, index) => ({
+    speaker: index % 2 === 0 ? 'Siren' : 'Karina',
+    units: [{ kind: 'connective', text: index === 0 ? 'Siren, how can practitioners use it?' : index === 1 ? 'Siren, how can practitioners use it?' : Array.from({ length: Math.ceil(targetWords / 10) }, () => 'word').join(' '), claimIds: [] }],
+  })) })
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    const targetWords = Number(String(request.messages[0].content).match(/targeting (\d+) spoken words/)?.[1])
+    return reply(response(targetWords))
+  })
+
+  const result = await type.stages[1].run(ctx)
+  const { turns } = ('json' in result ? result.json : null) as { turns: { slot: number; voiceName: string; units: Unit[] }[] }
+
+  expect(turns[0]).toMatchObject({ slot: 1, voiceName: 'Siren' })
+  expect(turns[0].units[0].text).toBe('How can practitioners use it?')
+  expect(turns[1]).toMatchObject({ slot: 3, voiceName: 'Karina' })
+  expect(turns[1].units[0].text).toBe('Siren, how can practitioners use it?')
+  const request = vi.mocked(engine.chat).mock.calls[0][0]
+  expect(JSON.stringify(request.response_format)).toContain('"speaker":{"type":"string","enum":["Siren","Karina"]}')
+})
 
 test('the ledger returns self-contained claims with Source details and the original matched quote', async () => {
   const { database, type, ctx, engine } = setup()
@@ -835,7 +864,7 @@ test('retrying after the script is saved resumes at grounding and finishes with 
   expect(JSON.parse(saved)).toMatchObject({ claims: [{ id: 'c1', sourceId: 'selected', claim: 'The rate was 15%.' }] })
   const scriptPath = failed.stages[1].outputPath!
   const savedScript = readFileSync(scriptPath, 'utf8')
-  expect(JSON.parse(savedScript)).toMatchObject({ turns: [...script.turns, ...script.turns, ...script.turns].map(turn => ({
+  expect(JSON.parse(savedScript)).toMatchObject({ turns: parsedTurns([...script.turns, ...script.turns, ...script.turns]).map(turn => ({
     slot: turn.slot, voiceName: turn.slot === 1 ? 'Ada' : 'Sam',
     units: [
       factualUnit(expect.any(String)), { kind: 'connective', citations: [] },

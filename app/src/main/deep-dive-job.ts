@@ -72,11 +72,12 @@ function parseTurns(value: unknown, hosts: DeepDiveJobInput['lineUp']['hosts']):
     if (!turn || typeof turn !== 'object') {
       throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} must be an object`)
     }
-    if (!Number.isInteger(turn.slot)) {
-      throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} slot must be an integer`)
+    if (typeof turn.speaker !== 'string') {
+      throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} speaker must be a Voice name`)
     }
-    if (!hosts.some(host => host.slot === turn.slot)) {
-      throw new Error(`Deep Dive script returned invalid turns: slot ${String(turn.slot)} is not in the Line-up`)
+    const speaker = hosts.find(host => host.voiceName === turn.speaker)
+    if (!speaker) {
+      throw new Error(`Deep Dive script returned invalid turns: speaker ${turn.speaker} is not in the Line-up`)
     }
     if (!Array.isArray(turn.units)) {
       throw new Error(`Deep Dive script returned invalid turns: turn ${turnIndex + 1} Units must be an array`)
@@ -99,14 +100,24 @@ function parseTurns(value: unknown, hosts: DeepDiveJobInput['lineUp']['hosts']):
       }
     }
   }
-  return value.turns as DraftTurn[]
+  return value.turns.map((turn: { speaker: string; units: DraftTurn['units'] }) => {
+    const speaker = hosts.find(host => host.voiceName === turn.speaker)!
+    const ownName = new RegExp(`^${speaker.voiceName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')},\\s*(\\S)`, 'i')
+    return {
+      slot: speaker.slot,
+      units: turn.units.map((unit, unitIndex) => ({
+        ...unit,
+        text: unitIndex === 0 ? unit.text.replace(ownName, (_, first: string) => first.toUpperCase()) : unit.text,
+      })),
+    }
+  })
 }
 
 function scriptSchema(hosts: DeepDiveJobInput['lineUp']['hosts']) {
   return { type: 'object', additionalProperties: false, required: ['turns'], properties: {
     turns: { type: 'array', minItems: 1, items: {
-      type: 'object', additionalProperties: false, required: ['slot', 'units'], properties: {
-        slot: { type: 'integer', enum: hosts.map(host => host.slot) },
+      type: 'object', additionalProperties: false, required: ['speaker', 'units'], properties: {
+        speaker: { type: 'string', enum: hosts.map(host => host.voiceName) },
         units: { type: 'array', minItems: 1, maxItems: 3, items: {
           type: 'object', additionalProperties: false, required: ['kind', 'text', 'claimIds'], properties: {
             kind: { type: 'string', enum: ['factual', 'connective'] }, text: { type: 'string' },
@@ -235,6 +246,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
               'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
               ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
               "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",
+              "A Host never says their own name; when addressing someone, use another Host's name.",
               `Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least ${Math.round(words / 45)} turns; no Host may take two turns in a row.`,
               'Do not write a welcome or sign-off; these are added after checking the script.',
               `Write section ${index + 1} of ${Math.max(sectionCount, index + 1)}, targeting ${words} spoken words. Return turns for the Line-up as Units.`,

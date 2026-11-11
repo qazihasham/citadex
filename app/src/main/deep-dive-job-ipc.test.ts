@@ -43,7 +43,7 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after audi
       ? { claims: [{ passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' }] }
       : request.response_format?.json_schema.name === 'grounding_verdict'
         ? { claims: String(request.messages[0].content).includes('Unit kind: connective') ? [] : [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Checked.' }
-        : { turns: [{ slot: 1, units: [
+        : { turns: [{ speaker: 'David', units: [
           { kind: 'factual', text: 'The rate was 15%.', claimIds: ['c1'] },
           { kind: 'connective', text: Array.from({ length: 495 }, () => 'word').join(' '), claimIds: [] },
         ] }] },
