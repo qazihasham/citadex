@@ -6,7 +6,7 @@ type PodcastViewProps = { podcast: Podcast; sources: Source[]; actions: ReactNod
 
 export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }: PodcastViewProps) {
   const [time, setTime] = useState(0)
-  const [seekTo, setSeekTo] = useState<number>()
+  const [seekTo, setSeekTo] = useState<{ time: number; play?: boolean }>()
   const onTime = useCallback((value: number) => { setTime(value); setSeekTo(undefined) }, [])
   const activeLine = podcast.lines.findIndex(line => line.start <= time && time < line.end)
   const transcript = useRef<HTMLOListElement>(null)
@@ -46,11 +46,15 @@ export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }:
 
   return <>
     <PanelHeader headingId="podcast-title" title={<TruncatedText text={podcast.title} />} actions={<><IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />{actions}</>} />
+    <div className="shrink-0 px-4 pt-4">
+      <div className="mx-auto w-full min-w-0 max-w-measure">
+        <PodcastPlayer src={podcast.audioUrl} title={podcast.title} onTime={onTime} seekTo={seekTo} />
+      </div>
+    </div>
     <div className="min-h-0 flex-1 overflow-y-auto p-4" onWheel={markManualScroll} onTouchMove={markManualScroll} onPointerDown={event => { if (event.target === event.currentTarget) markManualScroll() }} onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) markManualScroll() }}>
       <div className="mx-auto flex w-full min-w-0 max-w-measure flex-col gap-4">
-        <PodcastPlayer src={podcast.audioUrl} title={podcast.title} onTime={onTime} seekTo={seekTo} />
         <ol ref={transcript} aria-label="Transcript" className="m-0 list-none p-0">
-          {lines.map((line, index) => <TranscriptLine key={index} host={line.voiceName} start={line.start} active={index === activeLine} units={line.units} onSeek={setSeekTo} onOpenCitation={citation => {
+          {lines.map((line, index) => <TranscriptLine key={index} host={line.voiceName} start={line.start} active={index === activeLine} units={line.units} onSeek={time => setSeekTo({ time, play: true })} onOpenCitation={citation => {
             const target = citations.get(citation.id ?? '')
             if (target) onOpenSource(target.sourceId, target.pageNumber, target.quote)
           }} />)}

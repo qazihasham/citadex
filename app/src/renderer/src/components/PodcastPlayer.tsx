@@ -4,7 +4,7 @@ import { IconButton } from './IconButton'
 import { Menu } from './Menu'
 import { Slider } from './ui/slider'
 
-type PodcastPlayerProps = { src: string; title: string; onTime?: (time: number) => void; seekTo?: number }
+type PodcastPlayerProps = { src: string; title: string; onTime?: (time: number) => void; seekTo?: { time: number; play?: boolean } }
 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
 let rememberedSpeed = 1
 const rememberSpeed = (speed: number) => { rememberedSpeed = speed }
@@ -85,11 +85,16 @@ export function PodcastPlayer({ src, title, onTime, seekTo }: PodcastPlayerProps
 
   const accessibleTime = `${accessibleDuration(time)} of ${accessibleDuration(duration)}`
   useEffect(() => {
-    if (audioRef.current && seekTo != null && Math.abs(audioRef.current.currentTime - seekTo) > 0.5) seek(seekTo)
+    const audio = audioRef.current
+    if (!audio || !seekTo) return
+    seek(seekTo.time)
+    if (seekTo.play) {
+      void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+    }
   }, [seekTo, seek])
 
   return <section aria-label={`Podcast player: ${title}`} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 p-4 compact:p-5">
-    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={event => { setDuration(event.currentTarget.duration); event.currentTarget.playbackRate = speed; setReady(true); setFailed(false) }} onDurationChange={event => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={event => { setTime(event.currentTarget.currentTime); onTime?.(event.currentTarget.currentTime) }} onEnded={() => setPlaying(false)} onError={() => { setFailed(true); setReady(false); setPlaying(false) }} />
+    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={event => { setDuration(event.currentTarget.duration); event.currentTarget.playbackRate = speed; setReady(true); setFailed(false) }} onDurationChange={event => setDuration(event.currentTarget.duration || 0)} onTimeUpdate={event => { setTime(event.currentTarget.currentTime); onTime?.(event.currentTarget.currentTime) }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onError={() => { setFailed(true); setReady(false); setPlaying(false) }} />
     <div className="flex min-w-0 flex-wrap items-center gap-3">
       <IconButton icon={playing ? 'pause' : 'play'} label={`${playing ? 'Pause' : 'Play'} ${title}`} variant="round" loading={!ready && !failed} disabled={!ready || failed} onClick={toggle} />
       <div ref={seekRef} className={`podcast-seek${hover ? ' is-hovering' : ''}`} onPointerMove={showHoverTime} onPointerLeave={() => setHover(null)}>

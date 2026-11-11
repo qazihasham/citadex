@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithTooltipProvider as render } from './test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -77,6 +77,39 @@ test('plays, pauses, changes playback speed, and seeks with the keyboard', async
   fireEvent.keyDown(seek, { key: 'ArrowRight' })
   expect(seek.getAttribute('aria-valuenow')).toBe('5')
   expect(audio.currentTime).toBe(5)
+})
+
+test('updates the play button when audio pauses outside the button', () => {
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const audio = document.querySelector('audio')!
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 120 })
+  fireEvent.loadedMetadata(audio)
+  vi.spyOn(audio, 'play').mockResolvedValue(undefined)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Play Research overview' }))
+  expect(screen.getByRole('button', { name: 'Pause Research overview' })).toBeDefined()
+
+  fireEvent(audio, new Event('pause'))
+  expect(screen.getByRole('button', { name: 'Play Research overview' })).toBeDefined()
+})
+
+test('seeks and starts playback for each external play request, including the same time twice', async () => {
+  const { rerender } = render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const audio = document.querySelector('audio')!
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 120 })
+  fireEvent.loadedMetadata(audio)
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+  const seekTo = { time: 42, play: true }
+
+  rerender(<PodcastPlayer src="podcast://episode" title="Research overview" seekTo={seekTo} />)
+  expect(audio.currentTime).toBe(42)
+  expect(play).toHaveBeenCalledOnce()
+  await screen.findByRole('button', { name: 'Pause Research overview' })
+
+  rerender(<PodcastPlayer src="podcast://episode" title="Research overview" seekTo={{ time: 42, play: true }} />)
+  expect(audio.currentTime).toBe(42)
+  expect(play).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Pause Research overview' })).toBeDefined())
 })
 
 test('seek hover shows the time under the pointer and hides on leave', () => {
