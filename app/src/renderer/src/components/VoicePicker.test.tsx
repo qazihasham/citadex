@@ -38,6 +38,16 @@ test('choosing a used Voice calls onChange and closes the list', async () => {
   expect(screen.queryByRole('listbox')).toBeNull()
 })
 
+test('VoicePicker trigger uses a calm focus border without an outer ring', () => {
+  setup()
+  const trigger = screen.getByRole('button', { name: 'Voice' })
+  trigger.focus()
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.className).not.toContain('focus-ring')
+  expect(trigger.className).toContain('focus-visible:border-accent')
+  expect(trigger.className).toContain('outline-none')
+})
+
 test('a row preview toggles that Voice without choosing it or closing the list', async () => {
   const { user, onTogglePreview, onChange, onClose } = setup()
   await user.click(screen.getByRole('button', { name: 'Voice' }))

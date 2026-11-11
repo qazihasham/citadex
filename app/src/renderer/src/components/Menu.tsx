@@ -3,7 +3,7 @@ import { Button } from './Button'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
-import type { ReactElement, Ref } from 'react'
+import { useRef, type ReactElement, type Ref } from 'react'
 
 export type MenuItem =
   | { type: 'header'; label: string }
@@ -12,6 +12,7 @@ export type MenuItem =
 type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; align?: 'start' | 'end'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
 
 export function Menu({ label, items, trigger: customTrigger, triggerIcon, triggerLabel, align = 'start', open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
+  const openMethod = useRef<'pointer' | 'keyboard'>('pointer')
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
   const menuOpen = open ?? internalOpen
   const changeOpen = (nextOpen: boolean) => { setInternalOpen(nextOpen); onOpenChange?.(nextOpen) }
@@ -20,11 +21,14 @@ export function Menu({ label, items, trigger: customTrigger, triggerIcon, trigge
     : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>)
 
   return <DropdownMenu open={menuOpen} onOpenChange={changeOpen}>
-    <DropdownMenuTrigger asChild ref={triggerRef}>{trigger}</DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild ref={triggerRef} onPointerDown={() => { openMethod.current = 'pointer' }} onKeyDown={event => {
+      if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) openMethod.current = 'keyboard'
+    }}>{trigger}</DropdownMenuTrigger>
     <DropdownMenuContent align={align} aria-label={label} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={(event) => {
       event.preventDefault()
       const content = event.currentTarget as HTMLDivElement | null
-      content?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')?.focus()
+      if (openMethod.current === 'keyboard') content?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')?.focus()
+      else content?.focus()
     }}>
       {items.map((item, index) => {
         if ('type' in item && item.type === 'header') return <DropdownMenuLabel key={`header-${index}`}>{item.label}</DropdownMenuLabel>

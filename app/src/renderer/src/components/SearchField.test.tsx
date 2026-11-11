@@ -26,3 +26,14 @@ test('SearchField reports typing and clears with its clear button or Escape', as
   await user.keyboard('{Escape}')
   expect(onChange).toHaveBeenLastCalledWith('')
 })
+
+test('SearchField keeps its focus border without adding an outer ring', () => {
+  render(<SearchHarness onChange={() => undefined} />)
+  const search = screen.getByRole('searchbox', { name: 'Search your Library' })
+  search.focus()
+  expect(document.activeElement).toBe(search)
+  const field = search.closest('label')
+  expect(field?.className).toContain('focus-within:border-accent')
+  expect(field?.className).not.toContain('focus-ring')
+  expect(search.className).toContain('outline-none')
+})

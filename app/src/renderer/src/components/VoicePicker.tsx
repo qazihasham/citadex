@@ -48,7 +48,7 @@ export function VoicePicker({ label, voices, value, onChange, previewingId, onTo
             event.preventDefault()
             changeOpen(true)
           }
-        }} className="field-control flex w-full min-w-0 max-w-full items-center justify-between gap-2 border border-line-strong bg-bg-well text-left text-ink shadow-none outline-none transition-colors focus-visible:border-accent focus-visible:focus-ring aria-expanded:border-accent">
+        }} className="field-control flex w-full min-w-0 max-w-full items-center justify-between gap-2 border border-line-strong bg-bg-well text-left text-ink shadow-none outline-none transition-colors focus-visible:border-accent aria-expanded:border-accent">
           <span className="min-w-0 flex-1 truncate">{voices.find(voice => voice.id === value)?.name}</span>
           <Icon name="chevron-down" size={16} className="text-ink-muted" />
         </button>

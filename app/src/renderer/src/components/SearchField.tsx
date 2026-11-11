@@ -21,7 +21,7 @@ export function SearchField({ label, value, onChange, className, onKeyDown, ...p
     }
   }
 
-  return <label className={`flex min-h-11 w-full max-w-80 items-center gap-2 rounded-pill border border-line-strong bg-surface-1 px-4 text-ink-muted focus-within:border-accent focus-within:focus-ring ${className ?? ''}`}>
+  return <label className={`flex min-h-11 w-full max-w-80 items-center gap-2 rounded-pill border border-line-strong bg-surface-1 px-4 text-ink-muted focus-within:border-accent ${className ?? ''}`}>
     <Icon name="search" size={16} />
     <span className="sr-only">{label}</span>
     <input {...props} type="search" aria-label={label} placeholder={label} value={value} onChange={handleChange} onKeyDown={handleKeyDown} className="search-field-input min-h-10 min-w-0 flex-1 border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-subtle" />

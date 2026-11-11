@@ -33,6 +33,21 @@ test('Select labels its trigger and reports the chosen option', async () => {
   expect(screen.getByRole('combobox', { name: 'Language' }).textContent).toBeTruthy()
 })
 
+test('Select trigger uses a calm focus border and keeps the danger border when invalid', () => {
+  const { rerender } = render(<Select label="Language" options={[{ value: 'en', label: 'English' }]} />)
+  const trigger = screen.getByRole('combobox', { name: 'Language' })
+  trigger.focus()
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.className).not.toContain('focus-ring')
+  expect(trigger.className).toContain('focus-visible:border-accent')
+  expect(trigger.className).toContain('outline-none')
+
+  rerender(<Select label="Language" error="Choose a language." options={[{ value: 'en', label: 'English' }]} />)
+  const invalidTrigger = screen.getByRole('combobox', { name: 'Language' })
+  expect(invalidTrigger.className).toContain('aria-invalid:border-danger')
+  expect(invalidTrigger.className).toContain('focus-visible:aria-invalid:border-danger')
+})
+
 test('Select renders its value inside a truncating element', () => {
   render(<Select label="Language" options={[{ value: 'en', label: 'English' }]} defaultValue="en" />)
   const value = document.querySelector('[data-slot="select-value"]')

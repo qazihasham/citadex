@@ -54,7 +54,11 @@ test('Menu navigates enabled items, skips disabled items, and restores trigger f
   expect(edit.className).toContain('menu-row')
   expect(edit.className).not.toMatch(/(?:^|\s)(?:bg-hover|hover:bg-hover|focus:bg-hover)(?:\s|$)/)
   expect(edit.className).not.toMatch(/\b(?:min-h-11|text-label|p-2|min-w-60)\b/)
+  expect(edit.hasAttribute('data-highlighted')).toBe(false)
+  expect(document.activeElement).toBe(screen.getByRole('menu'))
+  await user.keyboard('{ArrowDown}')
   expect(document.activeElement).toBe(edit)
+  expect(edit.hasAttribute('data-highlighted')).toBe(true)
   await user.keyboard('{ArrowDown}')
   expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }))
   await user.keyboard('{Escape}')
@@ -62,6 +66,17 @@ test('Menu navigates enabled items, skips disabled items, and restores trigger f
   await user.click(trigger)
   fireEvent.pointerDown(document.body)
   expect(screen.queryByRole('menu')).toBeNull()
+})
+
+test('Menu opened by Enter highlights its first row', async () => {
+  const user = userEvent.setup()
+  render(<Menu label="Role actions" triggerIcon="more" triggerLabel="Role actions" items={[{ label: 'Rename' }, { label: 'Delete', danger: true }]} />)
+  const trigger = screen.getByRole('button', { name: 'Role actions' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  const firstRow = screen.getByRole('menuitem', { name: 'Rename' })
+  expect(firstRow.hasAttribute('data-highlighted')).toBe(true)
+  expect(document.activeElement).toBe(firstRow)
 })
 
 test('Menu opens directly on document.body outside a List and restores trigger focus on Escape', async () => {

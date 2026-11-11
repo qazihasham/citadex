@@ -19,6 +19,24 @@ test('renders a labelled input with a hint and supports uncontrolled typing', as
   expect(input.className).not.toMatch(/(?:^|\s)(?:min-h-13|text-body|px-4)(?:\s|$)/)
 })
 
+test('text fields use a calm accent border on focus while errors keep the danger border', () => {
+  const { rerender } = render(<><TextField label="Name" /><TextField label="Notes" multiline /></>)
+  for (const field of [screen.getByRole('textbox', { name: 'Name' }), screen.getByRole('textbox', { name: 'Notes' })]) {
+    field.focus()
+    expect(document.activeElement).toBe(field)
+    expect(field.className).not.toContain('focus-ring')
+    expect(field.className).toContain('focus-visible:border-accent')
+    expect(field.className).toContain('outline-none')
+  }
+
+  rerender(<TextField label="Name" error="Enter a name." />)
+  const invalidField = screen.getByRole('textbox', { name: 'Name' })
+  invalidField.focus()
+  expect(document.activeElement).toBe(invalidField)
+  expect(invalidField.className).toContain('aria-invalid:border-danger')
+  expect(invalidField.className).toContain('focus-visible:aria-invalid:border-danger')
+})
+
 test('shows an error with an icon and marks the field invalid', () => {
   render(<TextField label="Notebook name" error="Enter a name for this Notebook." />)
   const input = screen.getByRole('textbox', { name: 'Notebook name' })

@@ -37,7 +37,7 @@ export function Select({ label, hint, error, placeholder, options, id: suppliedI
   return <div className="flex min-w-0 flex-col gap-field-label-gap">
     <label className="field-label text-ink" htmlFor={id}>{label}</label>
     <SelectPrimitive value={selectedValue} onValueChange={handleValueChange} name={props.name} required={props.required} disabled={props.disabled}>
-      <SelectTrigger id={id} className={cn('field-control w-full max-w-full border-line-strong bg-bg-well text-ink shadow-none transition-colors focus-visible:border-accent focus-visible:focus-ring aria-expanded:border-accent disabled:bg-surface-3 disabled:text-ink-muted', className)} aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
+      <SelectTrigger id={id} className={cn('field-control w-full max-w-full border-line-strong bg-bg-well text-ink shadow-none transition-colors focus-visible:border-accent aria-expanded:border-accent aria-invalid:border-danger focus-visible:aria-invalid:border-danger disabled:bg-surface-3 disabled:text-ink-muted', className)} aria-invalid={error ? true : undefined} aria-describedby={describedBy}>
         <span className="block min-w-0 flex-1 overflow-hidden"><SelectValue className={!selectedLabel && placeholder ? 'text-ink-subtle' : undefined} placeholder={placeholder}>{selectedLabel ? <span className="block min-w-0 truncate">{selectedLabel}</span> : undefined}</SelectValue></span>
       </SelectTrigger>
       <SelectContent className="menu-surface max-h-(--radix-select-content-available-height)" position="popper" align="start">
