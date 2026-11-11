@@ -84,11 +84,15 @@ test('enrichPdf rejects spawn errors and unsuccessful exits instead of reading s
   await expect(exitFailure).rejects.toThrow('Docling enrichment exited with code 1')
 })
 
-test.each([true, false])('enrichPdf rejects malformed progress with progress callback %s', async (listen) => {
+test('enrichPdf ignores non-progress stdout and resolves the enrichment JSON', async () => {
   const { outDir, child, stdout, kill, spawnProcess } = fixture()
-  const pending = enrichPdf('source.pdf', outDir, { spawnProcess, onProgress: listen ? vi.fn() : undefined })
-  stdout.write('invalid JSON\n')
+  const onProgress = vi.fn()
+  const result = { equations: [{ page: 1, latex: '\\mu', text: 'Mean' }], tableRows: [], figures: [] }
+  const pending = enrichPdf('source.pdf', outDir, { spawnProcess, onProgress })
+  stdout.write('1234 some text\n{"step":"equations"}\n')
+  writeFileSync(join(outDir, 'enrichment.json'), JSON.stringify(result))
   child.emit('close', 0)
-  await expect(pending).rejects.toBeInstanceOf(SyntaxError)
-  expect(kill).toHaveBeenCalledOnce()
+  await expect(pending).resolves.toEqual(result)
+  expect(onProgress).toHaveBeenCalledExactlyOnceWith({ step: 'equations' })
+  expect(kill).not.toHaveBeenCalled()
 })

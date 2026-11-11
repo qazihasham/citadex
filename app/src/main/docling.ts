@@ -69,7 +69,10 @@ export function enrichPdf(pdfPath: string, outDir: string, options: EnrichOption
     const abort = () => terminate(abortError())
     const progress = (line: string) => {
       if (!line.trim()) return
-      const event = JSON.parse(line) as EnrichmentProgress
+      let parsed: unknown
+      try { parsed = JSON.parse(line) } catch { return }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !('step' in parsed)) return
+      const event = parsed as EnrichmentProgress
       options.onProgress?.(event)
     }
     const onData = (chunk: Buffer) => {
