@@ -167,6 +167,8 @@ The owner's standing choices (2026-11-10), from repeated feedback. Every new scr
 - **One navy family.** Floating surfaces and highlights use the navy chrome (`surface-2`, `selected`), never a lighter neutral grey that stands apart from the panels.
 - **Nothing touches the window edge.** Menus, popovers, Select lists, hover cards and tooltips keep `float-edge` (12px) clear of the window, and flip or shift to stay inside it.
 - **Long names end in "…" with the full name on hover** (TruncatedText). Never a hard cut.
+- **Every ⋯ button is "More options"** (owner, 2026-11-11). Its tooltip reads exactly "More options" on every screen; its accessible name is "More options for {name}" (IconButton `context`, Menu `triggerContext`), so screen readers can tell rows apart. Never "Options for…", "More actions for…" or a name in the tooltip. Any new ⋯ button follows this.
+- **Action labels have no trailing "…"** ("Tags", not "Tags…"), even when they open a Dialog.
 - **Big targets for small controls.** In a pick list, the whole row (icon and name) toggles its checkbox, not only the box.
 - **Controls stay put.** Readouts that change (zoom level, page count) sit in fixed-width slots, so buttons never move.
 - **Symmetry.** What one side panel can do (collapse, resize), the other can too; panel headers look the same in all three columns.

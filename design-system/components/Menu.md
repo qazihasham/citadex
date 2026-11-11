@@ -2,7 +2,7 @@
 
 A small floating list of actions or toggles anchored to its trigger. Its list is the one list style every floating list in the app uses.
 
-- Provide `label`, `items` (`{label, icon?, onSelect?, checked?, shortcut?, danger?, disabled?}`, `{type:'header', label}`, `{type:'separator'}`), and a trigger: `triggerIcon` (an IconButton) or `triggerLabel` (a tonal Button). `align: 'end'` for triggers at the right edge.
+- Provide `label`, `items` (`{label, icon?, onSelect?, checked?, shortcut?, danger?, disabled?}`, `{type:'header', label}`, `{type:'separator'}`), and a trigger: `triggerIcon` (an IconButton) or `triggerLabel` (a tonal Button). With `triggerIcon: 'more'` the trigger is the standard ⋯ button: tooltip "More options", accessible name "More options for {triggerContext}", and the Menu's own `label` is the same accessible name. `align: 'end'` for triggers at the right edge.
 - It grows out of its trigger and closes on outside click, Escape or picking an action. Checkable rows stay open.
 - `selection: 'single'` makes the checkable rows a single choice (`menuitemradio`, like a speed picker): exactly one row is checked, and picking a row closes the Menu.
 - Put destructive items last, after a separator, with `danger`.
