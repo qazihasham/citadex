@@ -20,6 +20,7 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Export a whole Notebook** as one archive that another Citadex user can import. For the open-source release. Added 2026-11-08.
 - **Scripts to Podcasts in bulk.** Upload one or more ready-written scripts, choose the podcast settings once, and the app queues them and renders them one after another with those settings. Added 2026-11-11.
 - **MCP server.** Citadex exposes an MCP server, so MCP clients such as the Claude and ChatGPT desktop apps can make one podcast or a batch of them through the app (starting with Scripts to Podcasts). Added 2026-11-11.
+- **Skill files for the Claude and ChatGPT desktop apps.** Skills that teach these apps to write scripts in the format Citadex expects and to connect to and send them through the Citadex MCP server. Goes with the MCP server and Scripts to Podcasts in bulk. Added 2026-11-11.
 - **Bulk export Sources.** Select several Sources and export them as one zip file. A Windows save dialog asks where to write it each time. Added 2026-11-11.
 - **"Open in Windows Explorer" for Sources and Artifacts.** An item in the More options (⋯) menu that opens Explorer with the file selected. Added 2026-11-11.
 - **Sound effects for clicks and other UI actions.** Short, quiet sounds, with a Settings switch to turn them off. Added 2026-11-11.
