@@ -87,8 +87,13 @@ test('the Deep Dive ledger gives descriptions no citation ids and carries a capt
 function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
   const setupResult = setup()
   vi.mocked(setupResult.engine.chat).mockImplementation(async request => {
-    const targetWords = Number(String(request.messages[0].content).match(/targeting (\d+) spoken words/)?.[1])
-    return reply(conversation(targetWords))
+    const prompt = String(request.messages[0].content)
+    const targetWords = Number(prompt.match(/targeting (\d+) spoken words/)?.[1])
+    const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\nPrevious turns')[0]) as { id: string }[]
+    const draft = conversation(targetWords)
+    draft.turns[0].units[0].kind = 'factual'
+    draft.turns[0].units[0].claimIds = assigned.map(({ id }) => id)
+    return reply(draft)
   })
   const input: Omit<DeepDiveInput, 'lineUp'> & { lineUp: { hosts: (DeepDiveInput['lineUp']['hosts'][number] & {
     voiceName: string; roleName: string; roleInstructions: string
@@ -395,7 +400,7 @@ test.each(['token counting', 'verification', 'repair', 'progress'])('aborting du
 
 test.each(['too few turns', 'repeated Host'])('retries a section with %s once and accepts a second failure', async problem => {
   const { type, ctx, engine } = scriptSetup()
-  const invalid = conversation(350, 'initial', problem === 'too few turns' ? 5 : 10)
+  const invalid = conversation(350, 'initial', problem === 'too few turns' ? 4 : 10)
   if (problem === 'repeated Host') invalid.turns[1].speaker = invalid.turns[0].speaker
   vi.mocked(engine.chat)
     .mockResolvedValueOnce(reply(structuredClone(invalid)))
@@ -404,28 +409,73 @@ test.each(['too few turns', 'repeated Host'])('retries a section with %s once an
 
   const result = await type.stages[1].run(ctx)
 
-  expect(engine.chat).toHaveBeenCalledTimes(problem === 'too few turns' ? 5 : 4)
+  expect(engine.chat).toHaveBeenCalledTimes(5)
   expect(vi.mocked(engine.chat).mock.calls.map(([request]) => String(request.messages[0].content).match(/Write section \d of \d/)?.[0])).toEqual([
-    'Write section 1 of 3', 'Write section 1 of 3', 'Write section 2 of 3',
-    ...(problem === 'too few turns' ? ['Write section 2 of 3'] : []), 'Write section 3 of 3',
+    'Write section 1 of 3', 'Write section 1 of 3', 'Write section 2 of 3', 'Write section 2 of 3', 'Write section 3 of 3',
   ])
   expect(result).toMatchObject({ json: { turns: parsedTurns([...invalid.turns, ...conversation(350, 'last').turns, ...conversation(350).turns]).map(turn => ({ slot: turn.slot })) } })
+})
+
+test('retries a short section with its word and claim shortfall in the prompt', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    const prompt = String(request.messages[0].content)
+    const claims = JSON.parse(prompt.split('Claims:\n')[1].split('\n\nPrevious turns')[0]) as { id: string }[]
+    const isFirstSection = prompt.includes('Write section 1 of 3')
+    const shortDraft = isFirstSection && !prompt.includes('The previous draft was short by')
+    const ids = shortDraft ? claims.slice(0, 1).map(({ id }) => id) : claims.map(({ id }) => id)
+    return reply({ turns: conversation(shortDraft ? 150 : 350).turns.map(turn => ({
+      ...turn,
+      units: [{ ...turn.units[0], kind: 'factual', claimIds: ids }],
+    })) })
+  })
+
+  await type.stages[1].run(ctx)
+
+  const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => String(request.messages[0].content))
+  expect(prompts[1]).toContain('95 words and 4 claims')
+  expect(prompts.filter(prompt => prompt.includes('Write section 1 of 3'))).toHaveLength(2)
+})
+
+test('keeps the first short section when its underflow retry is truncated', async () => {
+  const { type, ctx, engine } = scriptSetup()
+  const firstDraft = conversation(150, 'first-draft')
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply(firstDraft))
+    .mockResolvedValueOnce({ ...reply(conversation(350, 'truncated-retry')), finishReason: 'length' })
+
+  const result = await type.stages[1].run(ctx)
+  const { turns } = ('json' in result ? result.json : null) as { turns: ScriptTurn[] }
+
+  expect(engine.chat).toHaveBeenCalledTimes(5)
+  expect(turns.slice(0, firstDraft.turns.length).map(turn => turn.units[0].text)).toEqual(firstDraft.turns.map(turn => turn.units[0].text))
+  expect(turns.some(turn => turn.units[0].text.includes('truncated-retry'))).toBe(false)
 })
 
 test.each(['too few turns', 'repeated Host', 'repeated Host across sections'])(
   'keeps a corrected nine-turn section after retrying %s', async problem => {
     const { type, ctx, engine } = scriptSetup()
     const first = conversation(350, 'first')
-    const invalid = conversation(350, 'invalid', problem === 'too few turns' ? 5 : 10)
+    const invalid = conversation(350, 'invalid', problem === 'too few turns' ? 4 : 10)
     if (problem === 'repeated Host') invalid.turns[1].speaker = invalid.turns[0].speaker
     const corrected = conversation(350, 'corrected', 9)
+    const addClaims = (draft: ReturnType<typeof conversation>, ids: string[]) => {
+      draft.turns[0].units[0].kind = 'factual'
+      draft.turns[0].units[0].claimIds = ids
+    }
     let expected
     if (problem === 'repeated Host across sections') {
       invalid.turns.forEach(turn => { turn.speaker = turn.speaker === 'Ada' ? 'Sam' : 'Ada' })
+      addClaims(first, ['c1', 'c2', 'c3', 'c4', 'c5'])
+      addClaims(invalid, ['c6', 'c7', 'c8', 'c9', 'c10'])
+      addClaims(corrected, ['c6', 'c7', 'c8', 'c9', 'c10'])
       vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(invalid)).mockResolvedValueOnce(reply(corrected))
       expected = [...first.turns, ...corrected.turns, ...conversation(350).turns]
     } else {
       const last = conversation(350, 'last', 10, 3)
+      addClaims(invalid, ['c1', 'c2', 'c3', 'c4', 'c5'])
+      addClaims(corrected, ['c1', 'c2', 'c3', 'c4', 'c5'])
+      addClaims(last, ['c6', 'c7', 'c8', 'c9', 'c10'])
       vi.mocked(engine.chat).mockResolvedValueOnce(reply(invalid)).mockResolvedValueOnce(reply(corrected)).mockResolvedValueOnce(reply(last))
       expected = [...corrected.turns, ...last.turns, ...conversation(350).turns]
     }
@@ -441,6 +491,12 @@ test('leaves greetings to grounding instead of requesting or inserting a script 
   const { type, ctx, engine } = scriptSetup()
   const first = conversation(350, 'first')
   const last = conversation(350, 'last')
+  for (const [draft, ids] of [[first, ['c1', 'c2', 'c3', 'c4']], [last, ['c6', 'c7', 'c8', 'c9']]] as const) {
+    for (const [index, turn] of draft.turns.slice(1, 5).entries()) {
+      turn.units[0].kind = 'factual'
+      turn.units[0].claimIds = [ids[index]]
+    }
+  }
   vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(last))
 
   const result = await type.stages[1].run(ctx)
@@ -461,10 +517,16 @@ test('script Units cite ledger claims, drop unknown ids and keep only the last t
   const { type, ctx, engine } = scriptSetup()
   const first = conversation(350, 'finding', 10, 3)
   first.turns[0].units[0].kind = 'factual'
-  first.turns[0].units[0].claimIds = ['c1', 'missing', 'c2']
+  first.turns[0].units[0].claimIds = ['c1', 'missing', 'c2', 'c3', 'c4']
   first.turns[0].units.push({ kind: 'connective', text: 'Interesting, Ada.', claimIds: [] })
   const finding = first.turns[0].units[0].text
-  vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(conversation(350, 'last', 10, 3)))
+  const second = conversation(350, 'last', 10, 3)
+  second.turns[0].units[0].kind = 'factual'
+  second.turns[0].units[0].claimIds = ['c6', 'c7', 'c8', 'c9', 'c10']
+  const third = conversation(350, 'final', 10, 3)
+  third.turns[0].units[0].kind = 'factual'
+  third.turns[0].units[0].claimIds = ['c11', 'c12', 'c13', 'c14', 'c15']
+  vi.mocked(engine.chat).mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(reply(second)).mockResolvedValueOnce(reply(third))
 
   const result = await type.stages[1].run(ctx)
   const { turns } = ('json' in result ? result.json : null) as { turns: { slot: number; voiceName: string; units: Unit[] }[] }
@@ -473,6 +535,8 @@ test('script Units cite ledger claims, drop unknown ids and keep only the last t
     { id: expect.any(String), kind: 'factual', text: finding, citations: [
       { sourceId: 'selected', passage: { page: 1, text: 'Finding 1 is supported.' }, quote: 'Finding 1' },
       { sourceId: 'selected', passage: { page: 2, text: 'Finding 2 is supported.' }, quote: 'Finding 2' },
+      { sourceId: 'selected', passage: { page: 3, text: 'Finding 3 is supported.' }, quote: 'Finding 3' },
+      { sourceId: 'selected', passage: { page: 4, text: 'Finding 4 is supported.' }, quote: 'Finding 4' },
     ] },
     { id: expect.any(String), kind: 'connective', text: 'Interesting, Ada.', citations: [] },
   ] })
@@ -483,72 +547,81 @@ test('script Units cite ledger claims, drop unknown ids and keep only the last t
   const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => String(request.messages[0].content))
   const assigned = prompts.map(prompt => JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[])
   expect(assigned.map(claims => claims.map(claim => claim.id))).toEqual([
-    ['c1', 'c2', 'c3', 'c4', 'c5'], ['c6', 'c7', 'c8', 'c9', 'c10'], ['c11', 'c12', 'c13', 'c14', 'c15'], ['c11', 'c12', 'c13', 'c14', 'c15'],
+    ['c1', 'c2', 'c3', 'c4', 'c5'], ['c6', 'c7', 'c8', 'c9', 'c10'], ['c11', 'c12', 'c13', 'c14', 'c15'],
   ])
   expect(JSON.parse(prompts[0].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual([])
   expect(JSON.parse(prompts[1].split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(parsedTurns(first.turns.slice(-3)))
 })
 
-test.each([
-  { lastWords: 300, extraWords: [80], totalWords: 980 },
-  { lastWords: 300, extraWords: [40, 40], totalWords: 980 },
-  { lastWords: 300, extraWords: [10, 10], totalWords: 920 },
-  { lastWords: 374, extraWords: [80], totalWords: 1054 },
-  { lastWords: 375, extraWords: [], totalWords: 975 },
-])('fills a short script one section at a time using unused claims ($lastWords, $extraWords)', async ({ lastWords, extraWords, totalWords }) => {
+test('adds a section with unused claims until the minimum word count is reached', async () => {
   const { type, ctx, engine, claims } = scriptSetup()
-  const planned = [conversation(300, 'first'), conversation(300, 'second'), conversation(lastWords, 'third')]
-  const extra = extraWords.map((words, index) => conversation(words, `extra${index}`))
-  for (const [index, draft] of [...planned, ...extra].entries()) {
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    const prompt = String(request.messages[0].content)
+    const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\nPrevious turns')[0]) as { id: string }[]
+    const extra = prompt.includes('Write section 4 of 4')
+    const draft = conversation(extra ? 80 : 200, extra ? 'extra' : 'planned')
     draft.turns[0].units[0].kind = 'factual'
-    draft.turns[0].units[0].claimIds = [index < 3 ? ['c1', 'c6', 'c11'][index] : `c${index - 1}`]
-    vi.mocked(engine.chat).mockResolvedValueOnce(reply(draft))
-  }
+    draft.turns[0].units[0].claimIds = extra ? assigned.map(({ id }) => id) : assigned.slice(0, 4).map(({ id }) => id)
+    return reply(draft)
+  })
 
   const result = await type.stages[1].run(ctx)
   const { turns } = ('json' in result ? result.json : null) as { turns: ScriptTurn[] }
 
-  expect(engine.chat).toHaveBeenCalledTimes(3 + extraWords.length)
-  expect(turns.flatMap(turn => turn.units.map(unit => unit.text))).toEqual([...planned, ...extra].flatMap(draft => draft.turns.flatMap(turn => turn.units.map(unit => unit.text))))
-  expect(turns.flatMap(turn => turn.units).reduce((total, unit) => total + (unit.text.match(/\S+/g)?.length ?? 0), 0)).toBe(totalWords)
-  for (let index = 0; index < extraWords.length; index++) {
-    const prompt = String(vi.mocked(engine.chat).mock.calls[3 + index][0].messages[0].content)
-    expect(prompt).toContain(`Write section ${4 + index} of ${4 + index}`)
-    const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[]
-    expect(assigned.map(claim => claim.id)).toEqual(claims.map(claim => claim.id).filter(id => !['c1', 'c6', 'c11', ...(index ? ['c2'] : [])].includes(id)))
-    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(parsedTurns((index ? extra[0] : planned[2]).turns.slice(-3)))
+  expect(engine.chat).toHaveBeenCalledTimes(5)
+  expect(turns.flatMap(turn => turn.units).reduce((total, unit) => total + (unit.text.match(/\S+/g)?.length ?? 0), 0)).toBe(680)
+  const prompt = String(vi.mocked(engine.chat).mock.calls[3][0].messages[0].content)
+  expect(prompt).toContain('Write section 4 of 4')
+  expect(prompt).toContain('targeting 135 spoken words')
+  const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\n')[0]) as { id: string }[]
+  expect(assigned.map(claim => claim.id)).toEqual(claims.map(claim => claim.id).filter(id => !['c1', 'c2', 'c3', 'c4', 'c6', 'c7', 'c8', 'c9', 'c11', 'c12', 'c13', 'c14'].includes(id)))
+  for (const [request] of vi.mocked(engine.chat).mock.calls) {
+    expect(Number(String(request.messages[0].content).match(/targeting (\d+) spoken words/)?.[1])).toBeLessThanOrEqual(350)
   }
 })
 
-test.each([
-  [350, 350, 275, 0, 275], [350, 350, 507, 0, 507],
-  [350, 350, 150, 1, 350], [350, 350, 508, 1, 350],
-])('checks spoken length (%i + %i + %i words), retries the last section %i times and then accepts', async (firstWords, secondWords, lastWords, retries, adjusted) => {
+test('does not top up when the initial sections have used every claim', async () => {
   const { type, ctx, engine } = scriptSetup()
-  const first = conversation(firstWords, 'first')
-  const firstText = first.turns[0].units[0].text
-  const second = conversation(secondWords, 'second')
-  const last = conversation(lastWords, 'last')
-  const replacement = conversation(adjusted, 'replacement')
-  vi.mocked(engine.chat)
-    .mockResolvedValueOnce(reply(first))
-    .mockResolvedValueOnce(reply(second))
-    .mockResolvedValueOnce(reply(last))
-    .mockResolvedValueOnce(reply(replacement))
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    const prompt = String(request.messages[0].content)
+    const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\nPrevious turns')[0]) as { id: string }[]
+    const draft = conversation(300, 'planned')
+    draft.turns[0].units[0].kind = 'factual'
+    draft.turns[0].units[0].claimIds = assigned.map(({ id }) => id)
+    return reply(draft)
+  })
 
-  const result = await type.stages[1].run(ctx)
+  await type.stages[1].run(ctx)
 
-  expect(engine.chat).toHaveBeenCalledTimes(3 + retries)
-  const { turns } = ('json' in result ? result.json : null) as { turns: { units: Unit[] }[] }
-  expect(turns).toHaveLength(first.turns.length + second.turns.length + (retries ? replacement : last).turns.length)
-  expect(turns[0].units[0].text).toBe(firstText)
-  if (retries) {
-    expect(turns[first.turns.length + second.turns.length].units[0].text).toContain('replacement')
-    const prompt = String(vi.mocked(engine.chat).mock.calls[3][0].messages[0].content)
-    expect(prompt).toContain(`targeting ${adjusted} spoken words`)
-    expect(prompt).toContain('section 3 of 3')
-    expect(JSON.parse(prompt.split('Previous turns (continuity only, not evidence):\n')[1])).toEqual(parsedTurns(second.turns.slice(-3)))
-  }
+  expect(engine.chat).toHaveBeenCalledTimes(3)
+})
+
+test('tops up through at most half the initial section count', async () => {
+  const { type, ctx, engine, claims } = scriptSetup()
+  claims.push(...Array.from({ length: 15 }, (_, index) => ({ ...claims[0], id: `c${index + 16}` })))
+  writeFileSync(ctx.outputPaths[0], JSON.stringify({ claims }))
+  vi.mocked(engine.chat).mockImplementation(async request => {
+    const prompt = String(request.messages[0].content)
+    const assigned = JSON.parse(prompt.split('Claims:\n')[1].split('\n\nPrevious turns')[0]) as { id: string }[]
+    const sectionNumber = Number(prompt.match(/Write section (\d+)/)?.[1])
+    const draft = conversation(sectionNumber < 4 ? 180 : 100, 'planned')
+    draft.turns[0].units[0].kind = 'factual'
+    draft.turns[0].units[0].claimIds = assigned.slice(0, Math.ceil(assigned.length * 0.8)).map(({ id }) => id)
+    return reply(draft)
+  })
+
+  await type.stages[1].run(ctx)
+
+  const prompts = vi.mocked(engine.chat).mock.calls.map(([request]) => String(request.messages[0].content))
+  const sectionNumbers = prompts.map(prompt => Number(prompt.match(/Write section (\d+)/)?.[1]))
+  expect(new Set(sectionNumbers.filter(section => section > 3))).toEqual(new Set([4, 5]))
+  expect(sectionNumbers.filter(section => section > 3).length).toBeLessThanOrEqual(4)
+  expect(prompts.every(prompt => Number(prompt.match(/targeting (\d+) spoken words/)?.[1]) <= 350)).toBe(true)
+  expect(prompts.every(prompt => {
+    const section = Number(prompt.match(/Write section (\d+)/)?.[1])
+    const requested = Number(prompt.match(/targeting (\d+) spoken words/)?.[1])
+    return requested <= (section < 4 ? 245 : section === 4 ? 195 : 95)
+  })).toBe(true)
 })
 
 test.each([
@@ -662,7 +735,7 @@ test.each(['token counting', 'last response'])('aborting during %s stops script 
   expect(engine.chat).toHaveBeenCalledTimes(phase === 'token counting' ? 0 : 2)
 })
 
-test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
+test.each([[5, 3, 245], [10, 5, 294], [30, 13, 339]] as const)(
   'writes %i minutes in %i sections with grounding rules before every Host Role', async (minutes, calls, words) => {
     const { type, ctx, engine, input } = scriptSetup(minutes)
     await type.stages[1].run(ctx)
@@ -727,9 +800,9 @@ test('whitespace-only Focus leaves the script prompt byte-identical', async () =
     'Host 3, Sam: Skeptic. Ask careful questions.',
     'Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.',
     'A Host never says their own name; when addressing someone, use another Host\'s name.',
-    'Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least 8 turns; no Host may take two turns in a row.',
+    'Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least 5 turns; no Host may take two turns in a row.',
     'Do not write a welcome or sign-off; these are added after checking the script.',
-    'Write section 1 of 3, targeting 350 spoken words. Return turns for the Line-up as Units.',
+    'Write section 1 of 3, targeting 245 spoken words. Return turns for the Line-up as Units.',
     'Claims:\n[{"id":"c1","claim":"Finding 1 is supported."},{"id":"c2","claim":"Finding 2 is supported."},{"id":"c3","claim":"Finding 3 is supported."},{"id":"c4","claim":"Finding 4 is supported."},{"id":"c5","claim":"Finding 5 is supported."}]',
     'Previous turns (continuity only, not evidence):\n[]',
   ].join('\n\n'))

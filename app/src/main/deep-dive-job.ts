@@ -65,6 +65,9 @@ function spokenWords(turns: DraftTurn[]): number {
   return turns.reduce((total, turn) => total + turn.units.reduce((words, unit) => words + (unit.text.match(/\S+/g)?.length ?? 0), 0), 0)
 }
 
+// Real runs measure Higgs at 125 spoken words/minute and grounding at an 85% shipped-script ratio.
+const SPOKEN_WORDS_PER_MINUTE = 125
+const EXPECTED_SHIP_RATIO = 0.85
 const MAX_VOICE_CHUNK_WORDS = 60
 
 function wordCount(text: string): number {
@@ -308,10 +311,10 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         const input = ctx.input as DeepDiveJobInput
         const focus = input.focus?.trim()
         const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
-        const target = Math.round(input.minutes * 150 * 1.4)
+        const target = Math.round(input.minutes * SPOKEN_WORDS_PER_MINUTE / EXPECTED_SHIP_RATIO)
         const sectionCount = Math.ceil(target / 350)
         const sections: DraftTurn[][] = []
-        const writeSection = async (index: number, words: number, retried = false): Promise<DraftTurn[]> => {
+        const writeSection = async (index: number, words: number, retried = false, shortfall?: { words: number; claims: number }, firstDraft?: DraftTurn[]): Promise<DraftTurn[]> => {
           ctx.signal.throwIfAborted()
           const used = new Set(sections.flatMap(section => section.flatMap(turn => turn.units.flatMap(unit => unit.claimIds))))
           const assigned = index < sectionCount
@@ -328,6 +331,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
               `Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least ${Math.round(words / 45)} turns; no Host may take two turns in a row.`,
               'Do not write a welcome or sign-off; these are added after checking the script.',
               `Write section ${index + 1} of ${Math.max(sectionCount, index + 1)}, targeting ${words} spoken words. Return turns for the Line-up as Units.`,
+              ...(shortfall ? [`The previous draft was short by ${shortfall.words} words and ${shortfall.claims} claims. Use the assigned claims and reach the word target.`] : []),
               `Claims:\n${JSON.stringify(assigned.map(({ id, claim }) => ({ id, claim })))}`,
               `Previous turns (continuity only, not evidence):\n${JSON.stringify(sections[index - 1]?.slice(-3) ?? [])}`,
             ].filter(Boolean).join('\n\n') }],
@@ -350,26 +354,34 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             turns = parseTurns(response.json, input.lineUp.hosts)
           } catch (error) {
             if (ctx.signal.aborted) throw error
+            if (firstDraft && (error instanceof SyntaxError || error instanceof Error && (error.message.startsWith('Deep Dive script returned invalid turns:')
+              || error.message === 'Deep Dive script response was truncated'))) return firstDraft
             if (!retried && (error instanceof Error && (error.message.startsWith('Deep Dive script returned invalid turns:')
               || error.message === 'Deep Dive script response was truncated'))) return writeSection(index, words, true)
             throw error
           }
           const previousSlot = sections[index - 1]?.at(-1)?.slot
           const repeatedHost = turns.some((turn, turnIndex) => turn.slot === (turnIndex ? turns[turnIndex - 1].slot : previousSlot))
-          if (!retried && (turns.length < Math.round(words / 45) || repeatedHost)) return writeSection(index, words, true)
+          const usedClaims = new Set(turns.flatMap(turn => turn.units.flatMap(unit => unit.claimIds)).filter(id => assigned.some(claim => claim.id === id)))
+          const missingWords = Math.max(0, words - spokenWords(turns))
+          const missingClaims = assigned.length - usedClaims.size
+          const underflow = spokenWords(turns) < words * 0.7 || (assigned.length > 0 && usedClaims.size < assigned.length * 0.8)
+          if (!retried && (turns.length < Math.round(words / 45) || repeatedHost || underflow)) {
+            return writeSection(index, words, true, underflow ? { words: missingWords, claims: missingClaims } : undefined, turns)
+          }
           return turns
         }
         for (let index = 0; index < sectionCount; index++) {
           sections.push(await writeSection(index, Math.round(target / sectionCount)))
           ctx.reportProgress((index + 1) / sectionCount, 'Writing the script')
         }
-        const words = spokenWords(sections.flat())
-        if (words < target * 0.85 || words > target * 1.15) {
-          sections[sectionCount - 1] = await writeSection(sectionCount - 1, Math.max(1, target - spokenWords(sections.slice(0, -1).flat())))
-        }
-        const minimum = input.minutes * 150 * 1.3
-        for (let extra = 0; extra < 2 && spokenWords(sections.flat()) < minimum; extra++) {
-          sections.push(await writeSection(sections.length, Math.min(350, target - spokenWords(sections.flat()))))
+        const minimum = Math.round(target * 0.9)
+        const extraLimit = Math.ceil(sectionCount / 2)
+        for (let extra = 0; extra < extraLimit && spokenWords(sections.flat()) < minimum; extra++) {
+          const written = spokenWords(sections.flat())
+          const unusedClaims = claims.some(claim => !sections.flat().some(turn => turn.units.some(unit => unit.claimIds.includes(claim.id))))
+          if (!unusedClaims || written >= target) break
+          sections.push(await writeSection(sections.length, Math.min(350, target - written)))
         }
         return { json: { turns: sections.flat().map(turn => ({
           slot: turn.slot, voiceName: input.lineUp.hosts.find(host => host.slot === turn.slot)!.voiceName,
