@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { openDatabase } from './database'
 import { createDeepDiveJobType } from './deep-dive-job'
+import { addFillers, turnGaps } from './deep-dive-delivery'
 import { EngineScheduler, type Engine } from './engine-scheduler'
 import { createJobs } from './jobs'
 import { readMonoPcmWav, writeMonoPcmWav, type AudioCppEngine, type voiceHostTurns } from './higgs'
@@ -17,7 +18,7 @@ afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) awai
 type AudioTestTurn = {
   slot: number
   voiceName: string
-  units: { id: string; kind: 'factual' | 'connective'; text: string; citations: { sourceId: string; passage: { page: number; text: string }; quote: string }[] }[]
+  units: { id: string; kind: 'factual' | 'connective'; text: string; citations: { sourceId: string; passage: { page: number; text: string }; quote: string }[]; fixed?: boolean }[]
 }
 
 function clip(samples: number, value: number) {
@@ -71,7 +72,7 @@ function setup(turnsOverride?: AudioTestTurn[]) {
 }
 
 test('records each Host in slot order with their Voice through the GPU scheduler', async () => {
-  const { start, input, notebookId, voice, directory, scheduler, engine, audioEngine } = setup()
+  const { start, input, notebookId, voice, directory, scheduler, engine, audioEngine, turns } = setup()
   await scheduler.run({ engine, execute: async () => {} })
   const scheduled = vi.spyOn(scheduler, 'run')
   const jobs = start()
@@ -79,9 +80,10 @@ test('records each Host in slot order with their Voice through the GPU scheduler
   await jobs.idle()
   const job = jobs.list(notebookId)[0]
   expect(job).toMatchObject({ state: 'done', currentStage: 'voicing', progress: 1 })
+  const voicedTexts = addFillers(turns, job.id)
   expect(voice.mock.calls.map(([options]) => ({ texts: options.texts, voiceRef: options.voiceRef }))).toEqual([
-    { texts: ['The rate was 15%. What does that mean?', 'Thanks for listening.'], voiceRef: { path: join(directory, 'ada.wav'), text: 'I am Ada.', name: 'Ada' } },
-    { texts: ['Let us explain.'], voiceRef: { path: join(directory, 'sam.wav'), text: 'I am Sam.', name: 'Sam' } },
+    { texts: [voicedTexts[0].join(' '), voicedTexts[2].join(' ')], voiceRef: { path: join(directory, 'ada.wav'), text: 'I am Ada.', name: 'Ada' } },
+    { texts: [voicedTexts[1].join(' ')], voiceRef: { path: join(directory, 'sam.wav'), text: 'I am Sam.', name: 'Sam' } },
   ])
   expect(scheduled.mock.calls.map(([work]) => work.engine)).toEqual([audioEngine, audioEngine])
   expect(engine.stop).toHaveBeenCalledOnce()
@@ -97,9 +99,9 @@ test('records each Host in slot order with their Voice through the GPU scheduler
 test('chunks a long Host turn at Unit boundaries and joins its clips with 0.15 second gaps', async () => {
   const unitTexts = Array.from({ length: 9 }, (_, index) => `${`unit${index + 1} `.repeat(index === 8 ? 27 : 26).trim()}.`)
   const turns: AudioTestTurn[] = [
-    { slot: 1, voiceName: 'Ada', units: [{ id: 'start', kind: 'connective', text: 'Start.', citations: [] }] },
-    { slot: 2, voiceName: 'Sam', units: unitTexts.map((text, index) => ({ id: `u${index}`, kind: 'connective', text, citations: [] })) },
-    { slot: 1, voiceName: 'Ada', units: [{ id: 'end', kind: 'connective', text: 'End.', citations: [] }] },
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'start', kind: 'connective', text: 'Start.', citations: [], fixed: true }] },
+    { slot: 2, voiceName: 'Sam', units: unitTexts.map((text, index) => ({ id: `u${index}`, kind: 'connective', text, citations: [], fixed: true })) },
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'end', kind: 'connective', text: 'End.', citations: [], fixed: true }] },
   ]
   const { start, input, notebookId, voice } = setup(turns)
   voice.mockReset().mockImplementation(async ({ texts }) => texts.map((_, index) =>
@@ -123,9 +125,9 @@ test('chunks a long Host turn at Unit boundaries and joins its clips with 0.15 s
 test('splits an oversized Unit at sentence boundaries', async () => {
   const sentences = Array.from({ length: 3 }, (_, index) => `${`sentence${index + 1} `.repeat(29).trim()} ${index + 1}.`)
   const turns: AudioTestTurn[] = [
-    { slot: 1, voiceName: 'Ada', units: [{ id: 'start', kind: 'connective', text: 'Start.', citations: [] }] },
-    { slot: 2, voiceName: 'Sam', units: [{ id: 'long', kind: 'connective', text: sentences.join(' '), citations: [] }] },
-    { slot: 1, voiceName: 'Ada', units: [{ id: 'end', kind: 'connective', text: 'End.', citations: [] }] },
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'start', kind: 'connective', text: 'Start.', citations: [], fixed: true }] },
+    { slot: 2, voiceName: 'Sam', units: [{ id: 'long', kind: 'connective', text: sentences.join(' '), citations: [], fixed: true }] },
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'end', kind: 'connective', text: 'End.', citations: [], fixed: true }] },
   ]
   const { start, input, notebookId, voice } = setup(turns)
   voice.mockReset().mockImplementation(async ({ texts }) => texts.map(() => clip(2, 4)))
@@ -158,7 +160,7 @@ test('after a crash in Host 2, restart and Retry reuse Host 1 clips', async () =
     .toEqual([Array(10).fill(11), Array(5).fill(22), Array(20).fill(33)])
 })
 
-test('assembles script-ordered audio with 0.3 second gaps and a timed, cited transcript without GPU work', async () => {
+test('assembles script-ordered audio with seeded pauses and a timed, cited transcript without GPU work', async () => {
   const { start, input, notebookId, scheduler, turns } = setup()
   const scheduled = vi.spyOn(scheduler, 'run')
   const jobs = start(true)
@@ -171,15 +173,16 @@ test('assembles script-ordered audio with 0.3 second gaps and a timed, cited tra
   expect(path).toMatch(/05-assembly\.wav$/)
   const wav = readMonoPcmWav(readFileSync(path))
   expect(wav.sampleRate).toBe(10)
+  const gaps = turnGaps(turns, job.id).map(gap => Math.round(gap * wav.sampleRate))
   expect([...wav.samples]).toEqual([
-    ...Array(10).fill(11), 0, 0, 0, ...Array(5).fill(22), 0, 0, 0, ...Array(20).fill(33),
+    ...Array(10).fill(11), ...Array(gaps[0]).fill(0), ...Array(5).fill(22), ...Array(gaps[1]).fill(0), ...Array(20).fill(33),
   ])
-  expect(wav.samples.length / wav.sampleRate).toBe(4.1)
+  expect(wav.samples.length).toBe(35 + gaps[0] + gaps[1])
   const transcript = JSON.parse(readFileSync(join(dirname(path), '05-assembly.transcript.json'), 'utf8'))
   expect(transcript).toEqual({ lines: [
     { slot: 1, voiceName: 'Ada', start: 0, end: 1, units: turns[0].units },
-    { slot: 2, voiceName: 'Sam', start: 1.3, end: 1.8, units: turns[1].units },
-    { slot: 1, voiceName: 'Ada', start: 2.1, end: 4.1, units: turns[2].units },
+    { slot: 2, voiceName: 'Sam', start: (10 + gaps[0]) / 10, end: (15 + gaps[0]) / 10, units: turns[1].units },
+    { slot: 1, voiceName: 'Ada', start: (15 + gaps[0] + gaps[1]) / 10, end: (35 + gaps[0] + gaps[1]) / 10, units: turns[2].units },
   ] })
 })
 

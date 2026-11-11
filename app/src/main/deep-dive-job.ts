@@ -14,6 +14,7 @@ import { createGroundingLlm } from './grounding-eval'
 import { prepareFigurePassages } from './figure-passages'
 import { voiceHostTurns, readMonoPcmWav, writeMonoPcmWav, type AudioCppEngine } from './higgs'
 import { getVoiceReference } from './line-up'
+import { addFillers, turnGaps } from './deep-dive-delivery'
 import type { Artifacts } from './artifacts'
 
 interface DeepDiveDeps {
@@ -465,6 +466,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveJobInput
         const { turns } = JSON.parse(await readFile(ctx.outputPaths[2], 'utf8')) as { turns: CheckedTurn[] }
+        const voicedUnits = addFillers(turns, ctx.jobId)
         const hosts = [...input.lineUp.hosts].sort((a, b) => a.slot - b.slot)
         const voiced: VoicedTurn[] = new Array(turns.length)
         for (const [hostIndex, host] of hosts.entries()) {
@@ -473,7 +475,9 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           if (hostTurns.length) {
             const workDir = join(ctx.workDirectory, `host-${host.slot}`)
             mkdirSync(workDir, { recursive: true })
-            const turnChunks = hostTurns.map(turn => chunkTurn(turn.units))
+            const turnChunks = hostTurns.map(turn => chunkTurn(turn.units.map((unit, unitIndex) => ({
+              ...unit, text: voicedUnits[turn.index][unitIndex],
+            }))))
             const texts = turnChunks.flat()
             const savedPath = join(workDir, 'completed.json')
             const saved = existsSync(savedPath)
@@ -525,6 +529,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         ctx.signal.throwIfAborted()
         const { turns } = JSON.parse(await readFile(ctx.outputPaths[2], 'utf8')) as { turns: CheckedTurn[] }
         const voiced = JSON.parse(await readFile(ctx.outputPaths[3], 'utf8')) as { turns: VoicedTurn[] }
+        const gaps = turnGaps(turns, ctx.jobId)
         const clips = []
         for (const turn of voiced.turns) {
           ctx.signal.throwIfAborted()
@@ -533,8 +538,8 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         ctx.signal.throwIfAborted()
         const sampleRate = clips[0].sampleRate
         if (clips.some(clip => clip.sampleRate !== sampleRate)) throw new Error('Host clips have different sample rates')
-        const gap = Math.round(sampleRate * 0.3)
-        const samples = new Int16Array(clips.reduce((total, clip) => total + clip.samples.length, 0) + gap * (clips.length - 1))
+        const gapSamples = gaps.map(gap => Math.round(sampleRate * gap))
+        const samples = new Int16Array(clips.reduce((total, clip) => total + clip.samples.length, 0) + gapSamples.reduce((total, gap) => total + gap, 0))
         const lines = []
         let offset = 0
         for (const [index, clip] of clips.entries()) {
@@ -543,7 +548,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           samples.set(clip.samples, offset)
           offset += clip.samples.length
           lines.push({ slot: turn.slot, voiceName: turn.voiceName, start, end: offset / sampleRate, units: turn.units })
-          if (index < clips.length - 1) offset += gap
+          if (index < clips.length - 1) offset += gapSamples[index]
         }
         ctx.signal.throwIfAborted()
         const transcriptPath = `${ctx.workDirectory}.transcript.json`
