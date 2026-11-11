@@ -11,7 +11,7 @@ Something Studio made, or is making: tool icon, title, meta, and actions.
   - `state: 'waiting'`: the meta line says what it waits for ("Waiting for the chat to finish"), no Progress, Cancel stays.
   - `state: 'failed'`: a `danger` Badge "Failed", the meta line says what went wrong in `ink-muted` ("Voicing stopped: the audio engine closed. Your script is kept."), and a tonal "Retry" Button (`onRetry`) that resumes from the last completed stage.
   - `state: 'cancelled'` rows are removed, not shown.
-  - `state: 'done'`: the title opens the output through `onOpen`; `aria-busy` is removed.
+  - `state: 'done'`: the whole row opens the output through `onOpen`; controls in the end slot keep their own action; `aria-busy` is removed.
 
 ## Reference
 

@@ -291,6 +291,14 @@ html body[data-scroll-locked] {
   grid-template-columns: calc(var(--space-1) * 7) minmax(0, 1fr) auto;
 }
 
+@utility output-row-open-target {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
 @utility voice-picker-option-grid {
   grid-template-columns: minmax(0, 1fr) auto;
 }
