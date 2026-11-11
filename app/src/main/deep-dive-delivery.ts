@@ -2,9 +2,9 @@ const OPENERS = ['So,', 'Well,', 'Hmm,', 'Um,', 'Uh,', 'Right, so', "Let's see, 
 const OPENER_PROBABILITY = 1 / 6
 const MID_HESITATION_PROBABILITY = 1 / 10
 const LONG_PAUSE_PROBABILITY = 1 / 8
-const ORDINARY_GAP = [0.2, 0.45] as const
-const QUESTION_GAP = [0.35, 0.6] as const
-const LONG_GAP = [0.7, 1] as const
+const ORDINARY_GAP = [0.15, 0.35] as const
+const QUESTION_GAP = [0.3, 0.5] as const
+const LONG_GAP = [0.6, 0.85] as const
 
 interface DeliveryUnit { text: string; fixed?: boolean }
 interface DeliveryTurn { units: DeliveryUnit[] }

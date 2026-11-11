@@ -46,18 +46,18 @@ describe('turnGaps', () => {
     expect(gaps).toHaveLength(variedTurns.length - 1)
     gaps.forEach((gap, index) => {
       const afterQuestion = variedTurns[index].units.at(-1)!.text.endsWith('?')
-      const isLong = gap >= 0.7
-      if (isLong) expect(gap).toBeLessThanOrEqual(1)
+      const isLong = gap >= 0.6
+      if (isLong) expect(gap).toBeLessThanOrEqual(0.85)
       else if (afterQuestion) {
-        expect(gap).toBeGreaterThanOrEqual(0.35)
-        expect(gap).toBeLessThanOrEqual(0.6)
+        expect(gap).toBeGreaterThanOrEqual(0.3)
+        expect(gap).toBeLessThanOrEqual(0.5)
       } else {
-        expect(gap).toBeGreaterThanOrEqual(0.2)
-        expect(gap).toBeLessThanOrEqual(0.45)
+        expect(gap).toBeGreaterThanOrEqual(0.15)
+        expect(gap).toBeLessThanOrEqual(0.35)
       }
-      if (index > 0 && isLong) expect(gaps[index - 1]).toBeLessThan(0.7)
+      if (index > 0 && isLong) expect(gaps[index - 1]).toBeLessThan(0.6)
     })
     expect(turnGaps(variedTurns, 'job-cit-191')).toEqual(gaps)
-    expect(gaps.filter(gap => gap >= 0.7).length).toBeGreaterThanOrEqual(4)
+    expect(gaps.filter(gap => gap >= 0.6).length).toBeGreaterThanOrEqual(4)
   })
 })
