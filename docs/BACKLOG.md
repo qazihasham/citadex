@@ -20,7 +20,9 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Export a whole Notebook** as one archive that another Citadex user can import. For the open-source release. Added 2026-11-08.
 - **Scripts to Podcasts in bulk.** Upload one or more ready-written scripts, choose the podcast settings once, and the app queues them and renders them one after another with those settings. Added 2026-11-11.
 - **MCP server.** Citadex exposes an MCP server, so MCP clients such as the Claude and ChatGPT desktop apps can make one podcast or a batch of them through the app (starting with Scripts to Podcasts). Added 2026-11-11.
-- **Bulk export Sources.** In a Notebook, select several Sources and export them as one zip file to a destination folder set in Settings. Added 2026-11-11.
+- **Bulk export Sources.** Select several Sources and export them as one zip file. A Windows save dialog asks where to write it each time. Added 2026-11-11.
+- **"Open in Windows Explorer" for Sources and Artifacts.** An item in the More options (⋯) menu that opens Explorer with the file selected. Added 2026-11-11.
+- **Sound effects for clicks and other UI actions.** Short, quiet sounds, with a Settings switch to turn them off. Added 2026-11-11.
 - **Resource optimisation across the app.** Memory, CPU and GPU use: idle LLM servers holding about 8 GB of VRAM, the dev app sharing the GPU with renders, startup and typing responsiveness. The owner felt typing lag in Settings › Add role on 2026-11-11; a measurement that day (41 keystrokes, no long tasks, no input event over 16ms) didn't reproduce it, and the GPU was busy with voice renders at the time. Added 2026-11-11.
 - **Harness for the Chat and Studio agents.** One shared harness for the LLM work in Chat and the Studio tools: prompts, tool calls, retries and tracing. Related to the agentic harness above. Added 2026-11-11.
 - **Prompt editing for audio and video generation.** Before generating, view and edit the whole prompt for that one generation. Wider than the per-podcast Focus. Added 2026-11-11.
@@ -32,7 +34,7 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 
 - Edit a script or storyboard before rendering; regenerate a single segment, slide or line; reorder slides.
 - Real-time read-aloud of documents (streaming TTS).
-- Google Drive sync of the storage root.
+- Google Drive sync of the storage root. (The owner asked for it again on 2026-11-11.)
 - Zotero sync and thesis citation styles. (BibTeX import and export moved into v1 on 2026-11-07.)
 - Spoken answers to pause-and-ask in a host's voice.
 - Anki export for flashcards.
