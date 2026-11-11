@@ -31,6 +31,29 @@ test('BibTeX import reports entries with no matching Source and no file', async 
   } finally { database.close() }
 })
 
+test('BibTeX import matches exported Note and XLSX Sources by Citation key', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'citadex-bibtex-import-'))
+  directories.push(root)
+  const database = openDatabase(join(root, 'citadex.db'))
+  try {
+    const insert = (id: string, type: string, title: string) => database.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, `hash-${id}`, `${id}.${type}`, `${id}.${type}`, type, title, 'ready', id)
+    insert('note-source', 'note', 'Lab observations')
+    insert('xlsx-source', 'xlsx', 'Measurements')
+    const workspace = createWorkspace(database)
+    const library = createLibrary(database, { storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} } })
+    library.setDetails('note-source', { citationKey: 'labNotes' })
+    library.setDetails('xlsx-source', { citationKey: 'measurements' })
+    const exported = library.exportBibtex(['note-source', 'xlsx-source'])
+    const bibPath = join(root, 'refs.bib')
+    writeFileSync(bibPath, exported.replace('labNotes', 'LABNOTES'))
+
+    const report = await library.importBibtex(bibPath)
+
+    expect(report).toEqual({ matched: 2, imported: 0, skipped: [] })
+    expect(library.listLibrary({})).toHaveLength(2)
+  } finally { database.close() }
+})
+
 test('BibTeX import matches DOI before title and year and preserves user edits', async () => {
   const root = mkdtempSync(join(tmpdir(), 'citadex-bibtex-import-'))
   directories.push(root)

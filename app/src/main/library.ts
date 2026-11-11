@@ -792,18 +792,20 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       for (const entry of entries) {
         const fields = entry.fields as Record<string, unknown>
         const title = titleFor(fields)
-        const doi = fieldText(fields.doi).toLocaleLowerCase()
+        const citationKey = entry.key.toLocaleLowerCase()
         const candidates = librarySources()
-        const doiMatch = doi ? candidates.find(row => bibliography.details(row.id as string).fields.doi.toLocaleLowerCase() === doi) : undefined
+        const citationKeyMatch = candidates.find(row => bibliography.details(row.id as string).fields.citationKey.toLocaleLowerCase() === citationKey)
+        const doi = fieldText(fields.doi).toLocaleLowerCase()
+        const doiMatch = !citationKeyMatch && doi ? candidates.find(row => bibliography.details(row.id as string).fields.doi.toLocaleLowerCase() === doi) : undefined
         const year = fieldText(fields.year)
         const normalized = normalizedTitle(title)
-        const titleMatch = doiMatch ? undefined : candidates.find(row => {
+        const titleMatch = citationKeyMatch || doiMatch ? undefined : candidates.find(row => {
           const sourceTitle = (row.user_title as string | null)?.trim() || (row.ai_title as string | null)?.trim()
             || (row.parser_title as string | null)?.trim() || (row.property_title as string | null)?.trim() || row.title as string
           const details = bibliography.details(row.id as string)
           return normalized && normalizedTitle(sourceTitle) === normalized && year && details.fields.year === year
         })
-        const matched = doiMatch ?? titleMatch
+        const matched = citationKeyMatch ?? doiMatch ?? titleMatch
         if (matched) {
           const sourceId = matched.id as string
           const before = bibliography.details(sourceId)
