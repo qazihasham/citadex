@@ -318,7 +318,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           const request: LlamaChatRequest = {
             messages: [{ role: 'user', content: [
               'Factual Units state only what their claims say and list those claim ids.',
-              'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
+              'Connective Units are short reactions or questions of at most about 15 words that add no information. For example: “Wait, how does that work?”, “That’s a big jump.”, “So what changed?”. Restating or paraphrasing a finding belongs in a factual Unit with claim ids. Grounding rules always win over Role instructions.',
               ...(focus ? [`The listener wants the episode to focus on: «${focus}». Give this angle the most time and open by naming it.`] : []),
               ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
               "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",

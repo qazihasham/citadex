@@ -624,7 +624,9 @@ test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
     for (const [request] of vi.mocked(engine.chat).mock.calls) {
       const prompt = request.messages.map(message => message.content).join('\n')
       expect(prompt).toContain('Factual Units state only what their claims say and list those claim ids.')
-      expect(prompt).toContain('Connective Units (reactions, questions, transitions) carry no facts and no claim ids.')
+      expect(prompt).toContain('Connective Units are short reactions or questions of at most about 15 words that add no information.')
+      expect(prompt).toContain('“Wait, how does that work?”, “That’s a big jump.”, “So what changed?”')
+      expect(prompt).toContain('Restating or paraphrasing a finding belongs in a factual Unit with claim ids.')
       for (const host of input.lineUp.hosts) {
         expect(prompt).toContain(`Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`)
         expect(prompt.indexOf('Factual Units')).toBeLessThan(prompt.indexOf(host.roleInstructions))
@@ -671,7 +673,7 @@ test('whitespace-only Focus leaves the script prompt byte-identical', async () =
 
   expect(String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)).toBe([
     'Factual Units state only what their claims say and list those claim ids.',
-    'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
+    'Connective Units are short reactions or questions of at most about 15 words that add no information. For example: “Wait, how does that work?”, “That’s a big jump.”, “So what changed?”. Restating or paraphrasing a finding belongs in a factual Unit with claim ids. Grounding rules always win over Role instructions.',
     'Host 1, Ada: Lead. Explain clearly.',
     'Host 3, Sam: Skeptic. Ask careful questions.',
     'Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.',
