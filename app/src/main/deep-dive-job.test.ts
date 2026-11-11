@@ -12,6 +12,7 @@ import type { DeepDiveInput } from '../shared/deep-dive'
 import type { Retriever } from './retrieval'
 import type { Unit, VerificationReport } from './grounding'
 import type { AudioCppEngine } from './higgs'
+import { createArtifacts } from './artifacts'
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -34,10 +35,11 @@ function setup() {
   const retrieve = vi.fn<Retriever['retrieve']>().mockResolvedValue([])
   const audioEngine: Engine & Pick<AudioCppEngine, 'run'> = { ...engine, id: 'fake-audio',
     run: async () => { throw new Error('Audio is not used in script tests') } }
-  const type = createDeepDiveJobType({ database, scheduler, engine, retrieve, audioEngine, voicesDirectory: directory })
+  const type = createDeepDiveJobType({ database, scheduler, engine, retrieve, audioEngine, voicesDirectory: directory,
+    artifacts: createArtifacts(database, { storageRoot: directory, workspace: createWorkspace(database) }) })
   const input: DeepDiveInput = { minutes: 5, sourceIds: ['selected'], lineUp: { hosts: [] } }
   const controller = new AbortController()
-  const ctx: StageContext = { input, outputPaths: [], workDirectory: directory, signal: controller.signal,
+  const ctx: StageContext = { jobId: 'job', notebookId: 'notebook', input, outputPaths: [], workDirectory: directory, signal: controller.signal,
     reportProgress: vi.fn(), runEngine: work => scheduler.run(work) }
   return { directory, database, scheduler, engine, retrieve, type, input, controller, ctx }
 }
@@ -205,7 +207,51 @@ test('cuts unsupported Units, drops an emptied turn and reports progress in scri
   ])
 })
 
-test('merges adjacent turns by the same Host after cuts, retaining all checked Units and signing off with the last surviving Host', async () => {
+test('keeps a fixed connective turn when cutting the middle Host would merge its neighbours', async () => {
+  const left = factualUnit('left')
+  const cut = factualUnit('middle', 'The rate was 90%.')
+  const right = factualUnit('right', 'The rate reached 15%.')
+  const { type, ctx, engine } = groundingSetup([
+    { slot: 1, voiceName: 'Ada', units: [left] },
+    { slot: 3, voiceName: 'Sam', units: [cut] },
+    { slot: 1, voiceName: 'Ada', units: [right] },
+  ])
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ claims: [{ claim: left.text, status: 'stated' }], reason: 'Quoted.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: cut.text, status: 'not stated' }], reason: 'Wrong rate.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: right.text, status: 'stated' }], reason: 'Quoted.' }))
+
+  const result = await type.stages[2].run(ctx)
+  const { turns } = ('json' in result ? result.json : null) as { turns: ScriptTurn[] }
+
+  expect(turns[1]).toMatchObject({ slot: 3, voiceName: 'Sam', units: [{
+    id: expect.any(String), kind: 'connective', text: 'How does that work?', citations: [], fixed: true,
+  }] })
+  expect(turns.filter(turn => turn.slot === 1)).toHaveLength(2)
+})
+
+test('does not keep a cut turn when its kept neighbours would not merge', async () => {
+  const left = factualUnit('left')
+  const cut = factualUnit('middle', 'The rate was 90%.')
+  const right = factualUnit('right', 'The rate reached 15%.')
+  const { type, ctx, engine } = groundingSetup([
+    { slot: 1, voiceName: 'Ada', units: [left] },
+    { slot: 3, voiceName: 'Sam', units: [cut] },
+    { slot: 3, voiceName: 'Sam', units: [right] },
+  ])
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ claims: [{ claim: left.text, status: 'stated' }], reason: 'Quoted.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: cut.text, status: 'not stated' }], reason: 'Wrong rate.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: right.text, status: 'stated' }], reason: 'Quoted.' }))
+
+  const result = await type.stages[2].run(ctx)
+  const { turns } = ('json' in result ? result.json : null) as { turns: ScriptTurn[] }
+
+  expect(turns.filter(turn => turn.slot === 3)).toHaveLength(1)
+  expect(turns.flatMap(turn => turn.units).map(unit => unit.text)).not.toContain('Go on.')
+})
+
+test('keeps a connective turn between Hosts when a cut would merge turns, then signs off with the last surviving Host', async () => {
   const first = factualUnit()
   const next = factualUnit('next', 'A rate of 15% was recorded.')
   const reaction: Unit = { id: 'reaction', kind: 'connective', text: 'Interesting.', citations: [] }
@@ -223,10 +269,11 @@ test('merges adjacent turns by the same Host after cuts, retaining all checked U
 
   const result = await type.stages[2].run(ctx)
 
-  expect(result).toMatchObject({ json: { turns: [{ slot: 1, voiceName: 'Ada', units: [
-    { text: 'Welcome to Citadex.', fixed: true }, first, reaction, next, question,
-    { text: 'Thanks for listening.', fixed: true },
-  ] }], report: { cuts: ['middle-repeat', 'last-repeat'] } } })
+  expect(result).toMatchObject({ json: { turns: [
+    { slot: 1, voiceName: 'Ada', units: [{ text: 'Welcome to Citadex.', fixed: true }, first, reaction] },
+    { slot: 3, voiceName: 'Sam', units: [{ text: 'How does that work?', fixed: true }] },
+    { slot: 1, voiceName: 'Ada', units: [next, question, { text: 'Thanks for listening.', fixed: true }] },
+  ], report: { cuts: ['middle-repeat', 'last-repeat'] } } })
 })
 
 test.each([{ turns: [] }, { turns: [{ slot: 1, voiceName: 'Ada', units: [
@@ -663,6 +710,8 @@ test('the script gives Focus the most time and names the angle at the opening', 
   expect(prompt).toContain('The listener wants the episode to focus on: «how the results compare»')
   expect(prompt).toContain('Give this angle the most time and open by naming it.')
   expect(prompt).toContain('Grounding rules always win over Role instructions.')
+  expect(prompt).toContain('A connective Unit never mentions a number, name, method, dataset or anything else from the Sources, and never repeats or presupposes a finding.')
+  expect(prompt).toContain('“How does that work?”, “Go on.”, “Why does that matter?”, “Interesting.”, “What did they find?”, “Say more about that.”')
 })
 
 test('whitespace-only Focus leaves the script prompt byte-identical', async () => {
@@ -673,7 +722,7 @@ test('whitespace-only Focus leaves the script prompt byte-identical', async () =
 
   expect(String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)).toBe([
     'Factual Units state only what their claims say and list those claim ids.',
-    'Connective Units are short reactions or questions of at most about 15 words that add no information. For example: “Wait, how does that work?”, “That’s a big jump.”, “So what changed?”. Restating or paraphrasing a finding belongs in a factual Unit with claim ids. Grounding rules always win over Role instructions.',
+    'Connective Units are short reactions or questions of at most about 15 words that add no information. For example: “Wait, how does that work?”, “That’s a big jump.”, “So what changed?”. Restating or paraphrasing a finding belongs in a factual Unit with claim ids. A connective Unit never mentions a number, name, method, dataset or anything else from the Sources, and never repeats or presupposes a finding. Examples: “How does that work?”, “Go on.”, “Why does that matter?”, “Interesting.”, “What did they find?”, “Say more about that.” Grounding rules always win over Role instructions.',
     'Host 1, Ada: Lead. Explain clearly.',
     'Host 3, Sam: Skeptic. Ask careful questions.',
     'Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.',
@@ -724,6 +773,7 @@ test('the ledger returns self-contained claims with Source details and the origi
     { name: 'grounding', step: 'Checking the script' },
     { name: 'voicing', step: 'Recording the voices' },
     { name: 'assembly', step: 'Putting the episode together' },
+    { name: 'save', step: 'Saving the podcast' },
   ])
   expect(await type.stages[0].run(ctx)).toEqual({ json: { claims: [{
     id: 'c1', sourceId: 'selected', sourceTitle: 'Source selected', location: { type: 'page', number: 3 },

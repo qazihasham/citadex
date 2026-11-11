@@ -10,6 +10,9 @@ beforeEach(() => {
   const notebooks: Notebook[] = []
   const projects: import('../../shared/citadex').Project[] = []
   vi.stubGlobal('citadex', {
+    artifacts: {
+      list: vi.fn(async () => []), getPodcast: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
+    },
     duplicates: { forSource: vi.fn(async () => null), keepBoth: vi.fn(async () => {}), replace: vi.fn(async () => {}) },
     setup: {
       paths: vi.fn(async () => ({ storageRoot: 'D:/Citadex', appDataRoot: 'C:/Citadex', modelsRoot: 'C:/Citadex/models', doclingProject: 'D:/Desktop/Local NotebookLM/spikes/parse' })),

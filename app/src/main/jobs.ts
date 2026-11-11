@@ -6,6 +6,8 @@ import type { Engine, EngineScheduler, ModelWork } from './engine-scheduler'
 import type { Job, JobStage, JobState } from '../shared/jobs'
 
 export interface StageContext {
+  jobId: string
+  notebookId: string
   input: unknown
   outputPaths: string[]
   /** Persistent stage folder; its path is also the stage output filename stem. */
@@ -100,7 +102,7 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
             database.run('UPDATE job_stages SET progress = ?, step = COALESCE(?, step) WHERE job_id = ? AND sort_order = ?', fraction, stepText ?? null, job.id, index)
             changed(job.id)
           }
-          const result = await abortable(stage.run({ input: job.input, outputPaths: [...outputPaths], workDirectory, signal: controller.signal,
+          const result = await abortable(stage.run({ jobId: job.id, notebookId: job.notebookId, input: job.input, outputPaths: [...outputPaths], workDirectory, signal: controller.signal,
             reportProgress,
             runEngine: work => {
               controller.signal.throwIfAborted()

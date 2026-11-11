@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 27 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 28 })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -71,7 +71,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 27 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 28 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -85,6 +85,7 @@ test('migration 27 maps old Voice ids in saved settings and preserves non-Voice 
   database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'oliver', 3)
   database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'sam', 4)
   database.run('UPDATE settings SET value = ? WHERE key = ?', '4', 'defaultLineUp.hostCount')
+  database.run('DROP TABLE artifacts')
   database.run('PRAGMA user_version = 26')
   database.close()
   databases.splice(databases.length - 1, 1)
@@ -99,7 +100,7 @@ test('migration 27 maps old Voice ids in saved settings and preserves non-Voice 
     { slot: 4, voice_id: 'karina' },
   ])
   expect(migrated.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')).toEqual({ value: '4' })
-  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 27 })
+  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 28 })
 })
 
 test('migration 27 maps the four original default Host Voices to their replacements', () => {
@@ -108,6 +109,7 @@ test('migration 27 maps the four original default Host Voices to their replaceme
   database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'maya', 2)
   database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'ethan', 3)
   database.run('UPDATE default_line_up SET voice_id = ? WHERE slot = ?', 'isla', 4)
+  database.run('DROP TABLE artifacts')
   database.run('PRAGMA user_version = 26')
   database.close()
   databases.splice(databases.length - 1, 1)
@@ -132,6 +134,7 @@ test('migration 15 preserves existing Source passages, Notebook membership and C
   database.run("INSERT INTO chat_sources (chat_id, source_id) VALUES ('chat', 'source')")
   database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('passage', 'source', 'page', 1, 'Saved evidence')")
   // Replay migration 15 with populated Sources and their dependent rows.
+  database.run('DROP TABLE artifacts')
   database.run('DROP TABLE source_enrichment')
   database.run('DROP TABLE source_figures')
   database.run('ALTER TABLE passages DROP COLUMN kind')
@@ -182,6 +185,7 @@ test('figure storage migration preserves passage rowids, vectors and FTS trigger
   }
   if (database.all('PRAGMA table_info(source_figures)').some(row => row.name === 'description')) database.run('ALTER TABLE source_figures DROP COLUMN description')
   if (database.all('PRAGMA table_info(source_enrichment)').some(row => row.name === 'sidecar_saved')) database.run('ALTER TABLE source_enrichment DROP COLUMN sidecar_saved')
+  database.run('DROP TABLE artifacts')
   database.run('PRAGMA user_version = 25')
   database.close()
   databases.splice(databases.indexOf(database), 1)

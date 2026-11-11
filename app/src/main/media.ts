@@ -63,6 +63,12 @@ export function resolveSourceMediaPath(url: string, sourcePath: (sourceId: strin
   try { return sourcePath(match[1]) } catch { return null }
 }
 
+export function resolveArtifactMediaPath(url: string, audioPath: (id: string) => string | null): string | null {
+  const match = /^citadex-media:\/\/artifacts\/([a-z0-9-]+)\/audio\.wav$/.exec(url)
+  if (!match) return null
+  try { return audioPath(match[1]) } catch { return null }
+}
+
 export function resolveFigureMediaPath(storageRoot: string, url: string, figurePath: (figureId: string) => string | null): string | null {
   const match = /^citadex-media:\/\/figures\/([a-z0-9-]+)$/.exec(url)
   if (!match) return null

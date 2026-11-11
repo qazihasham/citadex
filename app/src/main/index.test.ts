@@ -15,8 +15,13 @@ test.each([true, false])('startup registers services and serves media for the re
   mkdirSync(join(storageRoot, 'Library', 'source-1'), { recursive: true })
   writeFileSync(join(storageRoot, 'Library', 'source-1', 'figure.png'), 'inside image')
   writeFileSync(join(directory, 'outside.png'), 'outside image')
+  mkdirSync(join(storageRoot, 'Artifacts', 'podcast-1'), { recursive: true })
+  writeFileSync(join(storageRoot, 'Artifacts', 'podcast-1', 'audio.wav'), '0123456789')
   const seededDatabase = openDatabase(join(userData, 'citadex.db'))
   seededDatabase.run('INSERT INTO settings (key, value) VALUES (?, ?)', 'storage.root', storageRoot)
+  seededDatabase.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('podcast-notebook', 'Podcasts', 'now', 'now')")
+  seededDatabase.run(`INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids)
+    VALUES ('podcast-1', 'podcast-notebook', 'podcast', 'Test podcast', 'now', 'job-1', 1, '{"hosts":[]}', '[]')`)
   seededDatabase.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('figure-source', 'figure-source', 'study.pdf', ?, 'pdf', 'Study', 'ready', 'now')", join(storageRoot, 'Library', 'source-1', 'study.pdf'))
   seededDatabase.run("INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES ('figure-inside', 'figure-source', 0, 1, '[]', 'Inside', ?)", join(storageRoot, 'Library', 'source-1', 'figure.png'))
   seededDatabase.run("INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES ('figure-outside', 'figure-source', 1, 1, '[]', 'Outside', ?)", join(directory, 'outside.png'))
@@ -91,8 +96,8 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(handlers.has('jobs:retry')).toBe(true)
     expect(handlers.has('jobs:start-demo')).toBe(!isPackaged)
     expect(handlers.get('workspace:create')!({}, { title: 'Startup Notebook' })).toMatchObject({ title: 'Startup Notebook', projectId: null, lastOpened: null })
-    expect(handlers.get('workspace:list')!({})).toHaveLength(1)
-    const notebook = (handlers.get('workspace:list')!({}) as { id: string }[])[0]
+    expect(handlers.get('workspace:list')!({})).toHaveLength(2)
+    const notebook = (handlers.get('workspace:list')!({}) as { id: string }[]).find(item => item.id !== 'podcast-notebook')!
     expect(handlers.get('jobs:list')!({}, notebook.id)).toEqual([])
     const chat = handlers.get('workspace:create-chat')!({}, notebook.id) as { id: string }
     const answer = await handlers.get('chat:ask')!({}, chat.id, 'What can we discuss?')
@@ -111,6 +116,21 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(handlers.has('line-up:set-host')).toBe(true)
     expect(handlers.has('line-up:set-host-count')).toBe(true)
     const serveMedia = mediaHandlers.get('citadex-media')!
+    expect(handlers.get('artifacts:list')!({}, 'podcast-notebook')).toMatchObject([{ id: 'podcast-1' }])
+    expect(handlers.has('artifacts:get-podcast')).toBe(true)
+    const podcast = await serveMedia({ url: 'citadex-media://artifacts/podcast-1/audio.wav', headers: new Headers({ Range: 'bytes=2-5' }) })
+    expect(podcast.status).toBe(206)
+    expect(podcast.headers.get('Content-Range')).toBe('bytes 2-5/10')
+    expect(podcast.headers.get('Content-Type')).toBe('audio/wav')
+    expect(podcast.headers.get('Access-Control-Allow-Origin')).toBe(rendererOrigin)
+    expect(await podcast.text()).toBe('2345')
+    for (const path of ['../audio.wav', '%2e%2e/audio.wav', 'report.json', 'transcript.json']) {
+      expect((await serveMedia({ url: `citadex-media://artifacts/podcast-1/${path}`, headers: new Headers() })).status).toBe(404)
+    }
+    handlers.get('artifacts:rename')!({}, 'podcast-1', 'Renamed podcast')
+    expect(send).toHaveBeenCalledWith('artifacts:changed', 'podcast-notebook')
+    handlers.get('artifacts:trash')!({}, 'podcast-1')
+    expect((await serveMedia({ url: 'citadex-media://artifacts/podcast-1/audio.wav', headers: new Headers() })).status).toBe(404)
     const figure = await serveMedia({ url: 'citadex-media://figures/figure-inside', headers: new Headers() })
     expect(figure.status).toBe(200)
     expect(figure.headers.get('Content-Type')).toBe('image/png')

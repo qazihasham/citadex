@@ -48,6 +48,9 @@ beforeEach(() => {
   ]
   roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
+    artifacts: {
+      list: vi.fn(async () => []), getPodcast: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
+    },
     duplicates: { forSource: vi.fn(async () => null), keepBoth: vi.fn(async () => {}), replace: vi.fn(async () => {}) },
     setup: { paths: vi.fn(), check: vi.fn(async () => []), complete: vi.fn(async () => {}) },
     chat: { ask: vi.fn(), messages: vi.fn(async () => []), onProgress: vi.fn(() => () => {}) },

@@ -12,6 +12,26 @@ import type { Jobs } from './jobs'
 import { bibliographicFields } from './bibliography'
 import type { BibliographicFieldsPartial } from './bibliography'
 import { duplicatesChannels, type Duplicates } from '../shared/citadex'
+import { artifactsChannels } from '../shared/citadex'
+import type { Artifacts } from './artifacts'
+
+export function registerArtifactsHandlers(ipcMain: IpcMainLike, artifacts: Artifacts): void {
+  for (const [method, action] of [
+    ['list', (id: string) => artifacts.listArtifacts(id)],
+    ['getPodcast', (id: string) => artifacts.getPodcast(id)],
+    ['trash', (id: string) => artifacts.trashArtifact(id)],
+  ] as const) {
+    ipcMain.handle(artifactsChannels[method], (_event, ...args) => {
+      if (args.length !== 1 || typeof args[0] !== 'string' || !args[0].trim()) throw new TypeError('Artifact or Notebook id must be a non-empty string')
+      return action(args[0])
+    })
+  }
+  ipcMain.handle(artifactsChannels.rename, (_event, ...args) => {
+    const [id, title] = args
+    if (args.length !== 2 || typeof id !== 'string' || !id.trim() || typeof title !== 'string' || !title.trim()) throw new TypeError('Artifact id and title must be non-empty strings')
+    return artifacts.renameArtifact(id, title)
+  })
+}
 
 export function registerDuplicatesHandlers(ipcMain: IpcMainLike, duplicates: Duplicates): void {
   ipcMain.handle(duplicatesChannels.forSource, (_event, ...args) => {

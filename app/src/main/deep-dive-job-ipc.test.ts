@@ -11,8 +11,9 @@ import { createWorkspace } from './workspace'
 import { jobsChannels } from '../shared/jobs'
 import { createLineUp } from './line-up'
 import { writeMonoPcmWav } from './higgs'
+import { createArtifacts } from './artifacts'
 
-test('starts a Deep Dive job with valid Notebook Sources and finishes after audio assembly', async () => {
+test('starts a Deep Dive job with valid Notebook Sources and saves a podcast Artifact', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-'))
   writeFileSync(join(directory, 'catalogue.json'), JSON.stringify({ voices: [
     { id: 'david', name: 'David', description: 'Friendly and relaxed', reference: 'david.wav', referenceText: 'I am David.' },
@@ -32,6 +33,7 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after audi
   database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('p', ?, 'page', 1, 'The rate was 15%.')", sourceId)
   const scheduler = new EngineScheduler()
   const deepDiveJobType = createDeepDiveJobType({ database, scheduler, retrieve: async () => [],
+    artifacts: createArtifacts(database, { storageRoot: directory, workspace }),
     voicesDirectory: directory,
     audioEngine: { id: 'fake-audio', device: 'gpu', isRunning: () => true, start: async () => {}, stop: async () => {},
       run: async () => { throw new Error('No audio.cpp process in tests') } },
@@ -77,6 +79,7 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after audi
         { name: 'grounding', step: 'Checking the script', state: 'done', progress: 1, error: null },
         { name: 'voicing', step: 'Recording the voices', state: 'done', progress: 1, error: null },
         { name: 'assembly', step: 'Putting the episode together', state: 'done', error: null },
+        { name: 'save', step: 'Saving the podcast', state: 'done', error: null },
       ],
     }])
 

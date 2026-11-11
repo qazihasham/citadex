@@ -14,8 +14,10 @@ import { createGroundingLlm } from './grounding-eval'
 import { prepareFigurePassages } from './figure-passages'
 import { voiceHostTurns, readMonoPcmWav, writeMonoPcmWav, type AudioCppEngine } from './higgs'
 import { getVoiceReference } from './line-up'
+import type { Artifacts } from './artifacts'
 
 interface DeepDiveDeps {
+  artifacts: Pick<Artifacts, 'savePodcast'>
   database: AppDatabase
   retrieve: Retriever['retrieve']
   engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>
@@ -25,7 +27,7 @@ interface DeepDiveDeps {
   voiceHostTurns?: typeof voiceHostTurns
 }
 
-interface CheckedTurn { slot: number; voiceName: string; units: Unit[] }
+interface CheckedTurn { slot: number; voiceName: string; units: (Unit & { fixed?: boolean })[] }
 interface VoicedTurn { slot: number; clipFile: string; duration: number }
 
 interface LedgerClaim {
@@ -318,7 +320,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           const request: LlamaChatRequest = {
             messages: [{ role: 'user', content: [
               'Factual Units state only what their claims say and list those claim ids.',
-              'Connective Units are short reactions or questions of at most about 15 words that add no information. For example: “Wait, how does that work?”, “That’s a big jump.”, “So what changed?”. Restating or paraphrasing a finding belongs in a factual Unit with claim ids. Grounding rules always win over Role instructions.',
+              'Connective Units are short reactions or questions of at most about 15 words that add no information. For example: “Wait, how does that work?”, “That’s a big jump.”, “So what changed?”. Restating or paraphrasing a finding belongs in a factual Unit with claim ids. A connective Unit never mentions a number, name, method, dataset or anything else from the Sources, and never repeats or presupposes a finding. Examples: “How does that work?”, “Go on.”, “Why does that matter?”, “Interesting.”, “What did they find?”, “Say more about that.” Grounding rules always win over Role instructions.',
               ...(focus ? [`The listener wants the episode to focus on: «${focus}». Give this angle the most time and open by naming it.`] : []),
               ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
               "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",
@@ -418,10 +420,21 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           throw new Error('Every line was cut by the checks. Try more Sources or a shorter length.')
         }
         const units = new Map(grounded.units.map(unit => [unit.id, unit]))
-        const checkedTurns: typeof turns = []
-        for (const turn of turns) {
+        const checkedTurns: CheckedTurn[] = []
+        const connectivePhrases = ['How does that work?', 'Go on.', 'Why does that matter?', 'Interesting.', 'What did they find?', 'Say more about that.']
+        let connectivePhraseIndex = 0
+        for (const [turnIndex, turn] of turns.entries()) {
           const kept = turn.units.flatMap(unit => units.has(unit.id) ? [units.get(unit.id)!] : [])
-          if (!kept.length) continue
+          if (!kept.length) {
+            const previous = checkedTurns.at(-1)
+            const next = turns.slice(turnIndex + 1).find(candidate => candidate.units.some(unit => units.has(unit.id)))
+            if (previous && next && previous.slot === next.slot && previous.slot !== turn.slot) {
+              checkedTurns.push({ ...turn, units: [{
+                id: randomUUID(), kind: 'connective', text: connectivePhrases[connectivePhraseIndex++ % connectivePhrases.length], citations: [], fixed: true,
+              }] })
+            }
+            continue
+          }
           const previous = checkedTurns.at(-1)
           if (previous?.slot === turn.slot) previous.units.push(...kept)
           else checkedTurns.push({ ...turn, units: kept })
@@ -525,6 +538,16 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         writeFileSync(`${transcriptPath}.tmp`, JSON.stringify({ lines }))
         renameSync(`${transcriptPath}.tmp`, transcriptPath)
         return { data: writeMonoPcmWav({ sampleRate, samples }), extension: 'wav' }
+      },
+    }, {
+      name: 'save', step: 'Saving the podcast',
+      run: async ctx => {
+        ctx.signal.throwIfAborted()
+        const input = ctx.input as DeepDiveJobInput
+        const artifact = deps.artifacts.savePodcast({ jobId: ctx.jobId, notebookId: ctx.notebookId,
+          sourceIds: input.sourceIds, lineUp: input.lineUp, audioPath: ctx.outputPaths[4],
+          transcriptPath: ctx.outputPaths[4].replace(/\.wav$/, '.transcript.json'), groundingPath: ctx.outputPaths[2] })
+        return { json: { artifactId: artifact.id } }
       },
     }],
   }

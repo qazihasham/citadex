@@ -1,7 +1,7 @@
 ---
 id: CIT-83
 title: "M1 · Save the podcast Artifact: audio, transcript, Line-up snapshot and verification report"
-status: Todo
+status: Done
 labels: [Feature, data, pipeline]
 milestone: M1
 parent: CIT-54
@@ -10,10 +10,10 @@ blocks: [CIT-84]
 related: [CIT-43, CIT-118, CIT-165]
 duplicate_of: null
 created: 2026-11-08T22:19:00Z
-started: null
-completed: null
+started: 2026-11-11T02:26:52Z
+completed: 2026-11-11T03:18:46Z
 canceled: null
-updated: 2026-11-10T23:05:00Z
+updated: 2026-11-11T03:18:46Z
 ---
 
 # M1 · Save the podcast Artifact: audio, transcript, Line-up snapshot and verification report
@@ -53,13 +53,13 @@ When a Deep Dive job finishes, keep its podcast as an Artifact in the Notebook, 
 
 ## Acceptance criteria
 
-- [ ] Tests (temporary database and storage root):
+- [x] Tests (temporary database and storage root):
   - the `save` stage creates one Artifact with all three files and records activity, and running it again reuses the row;
   - list, get, rename and trash work;
   - Trash lists, restores and deletes forever (the folder is removed);
   - the media handler serves the audio with a range.
-- [ ] `npm run check` passes.
-- [ ] (Reviewer) A real 5-minute Deep Dive in the dev app leaves one podcast Artifact. Its `audioUrl` plays through `citadex-media`, and the Notebook moves to the top of Recent.
+- [x] `npm run check` passes.
+- [x] (Reviewer) A real 5-minute Deep Dive in the dev app leaves one podcast Artifact. Its `audioUrl` plays through `citadex-media`, and the Notebook moves to the top of Recent.
 
 ## Out of scope
 
@@ -74,3 +74,13 @@ Rewritten for Higgs Audio v3 4B, which the owner picked over VibeVoice on 2026-1
 ### 2026-11-10T23:05:00Z · Claude Code
 
 Split: voicing moved to CIT-165 and CIT-166; this ticket keeps saving the Artifact. Status back to Backlog until CIT-166 is Done.
+
+### 2026-11-11T03:18:46Z · Muhammad Hasham Qazi
+
+**Review 2026-11-11: passed.** gpt-6.1-sol, effort high, one run.
+- Migration with an `artifacts` table (`job_id` unique); `main/artifacts.ts` with list, getPodcast, rename, trash and savePodcast (temporary folder then rename; reuses the row for the same job); a `save` stage after assembly; Trash list, restore, delete forever and purge, which remove the folder; `citadex-media://artifacts/<id>/audio.wav` through the shared range-aware response; the IPC, bridge and `artifacts:changed` event.
+- `npm run check`: 1,069 of 1,069 pass (1,071 with CIT-175).
+- Real runs (jobs `214f4241…` and `6faccde9…`):
+  - each left one podcast Artifact ("Deep Dive · 2 Sources", 352 s and 447 s), with the Line-up snapshot (Voice and Role names), 61 transcript lines and 65 report Units;
+  - a range fetch of the audio returns 206 with `bytes 0-99/21438764`;
+  - Golden set moved to the top of Recent.

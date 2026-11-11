@@ -167,7 +167,7 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(bridge).toBeDefined()
     expect(await bridge!.library.enrichNow('source-through-ipc')).toBeUndefined()
     expect(await bridge!.library.figures('source-through-ipc')).toEqual([])
-    expect(Object.keys(bridge!).sort()).toEqual(['chat', 'duplicates', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['artifacts', 'chat', 'duplicates', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])
     expect(Object.keys(bridge!.duplicates).sort()).toEqual(['forSource', 'keepBoth', 'replace'])
     expect(await bridge!.duplicates.forSource('source-through-ipc')).toBeNull()
     await expect(bridge!.duplicates.keepBoth('', 'source-two')).rejects.toThrow(TypeError)

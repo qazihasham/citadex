@@ -2,6 +2,7 @@ import type { AppDatabase } from './database'
 import { rmSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { createSettings } from './settings'
+import { artifactDirectory } from './artifacts'
 import { mapSource, type Library } from './library'
 import type { Chat, Note, NoteCitation, Notebook, Project, ProjectColor, ProjectDeleteChoice, TrashItem, Workspace } from '../shared/citadex'
 
@@ -72,6 +73,11 @@ export function createWorkspace(
     }
     database.run('DELETE FROM passage_vectors WHERE source_id = ?', id)
     database.run('DELETE FROM sources WHERE id = ?', id)
+  }
+  function deleteArtifact(id: string): void {
+    const directory = artifactDirectory(createSettings(database).get('storage.root') ?? 'D:/Citadex', id)
+    rmSync(directory, { recursive: true, force: true })
+    database.run('DELETE FROM artifacts WHERE id = ?', id)
   }
   function cleanOrphanNotebookOnlySources(): void {
     const ids = database.all(`SELECT id FROM sources WHERE notebook_only = 1 AND NOT EXISTS
@@ -206,6 +212,7 @@ export function createWorkspace(
       const rows = database.all(`SELECT id, 'Notebook' AS kind, title, deleted_at, NULL AS parent_notebook_id FROM notebooks WHERE deleted_at IS NOT NULL
         UNION ALL SELECT id, 'Chat' AS kind, title, deleted_at, notebook_id AS parent_notebook_id FROM chats WHERE deleted_at IS NOT NULL
         UNION ALL SELECT id, 'Note' AS kind, CASE WHEN title IS NOT NULL AND title != '' THEN title ELSE markdown END AS title, deleted_at, notebook_id AS parent_notebook_id FROM notes WHERE deleted_at IS NOT NULL
+        UNION ALL SELECT id, 'Podcast' AS kind, title, deleted_at, notebook_id AS parent_notebook_id FROM artifacts WHERE deleted_at IS NOT NULL
         UNION ALL SELECT id, kind, title, deleted_at, parent_notebook_id FROM trash_items
         ORDER BY deleted_at DESC, id`)
       return rows.map(row => {
@@ -231,6 +238,13 @@ export function createWorkspace(
         const parentNotebookId = note.notebook_id as string
         database.run('UPDATE notes SET deleted_at = NULL WHERE id = ?', id)
         if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', parentNotebookId)) database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', parentNotebookId)
+        return get(parentNotebookId)
+      }
+      const artifact = database.get('SELECT notebook_id FROM artifacts WHERE id = ? AND deleted_at IS NOT NULL', id)
+      if (artifact) {
+        const parentNotebookId = artifact.notebook_id as string
+        database.run('UPDATE artifacts SET deleted_at = NULL WHERE id = ?', id)
+        database.run('UPDATE notebooks SET deleted_at = NULL WHERE id = ?', parentNotebookId)
         return get(parentNotebookId)
       }
       const child = database.get('SELECT parent_notebook_id FROM trash_items WHERE id = ?', id)
@@ -269,6 +283,7 @@ export function createWorkspace(
     },
     deleteForever(id: string): void {
       if (database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NOT NULL', id)) {
+        for (const row of database.all('SELECT id FROM artifacts WHERE notebook_id = ?', id)) deleteArtifact(String(row.id))
         database.run('DELETE FROM trash_items WHERE parent_notebook_id = ?', id)
         database.run('DELETE FROM notebooks WHERE id = ?', id)
         cleanOrphanNotebookOnlySources()
@@ -282,6 +297,10 @@ export function createWorkspace(
         database.run('DELETE FROM notes WHERE id = ?', id)
         return
       }
+      if (database.get('SELECT id FROM artifacts WHERE id = ? AND deleted_at IS NOT NULL', id)) {
+        deleteArtifact(id)
+        return
+      }
       const trashedSource = database.get("SELECT id FROM trash_items WHERE id = ? AND kind = 'Source'", id)
       if (!database.get('SELECT id FROM trash_items WHERE id = ?', id)) throw new Error('Trash item not found')
       database.transaction(() => {
@@ -291,6 +310,8 @@ export function createWorkspace(
     },
     emptyTrash(): void {
       database.transaction(() => {
+        for (const row of database.all(`SELECT id FROM artifacts WHERE deleted_at IS NOT NULL OR notebook_id IN
+          (SELECT id FROM notebooks WHERE deleted_at IS NOT NULL)`)) deleteArtifact(String(row.id))
         database.run('DELETE FROM notebooks WHERE deleted_at IS NOT NULL')
         database.run('DELETE FROM chats WHERE deleted_at IS NOT NULL')
         database.run('DELETE FROM notes WHERE deleted_at IS NOT NULL')
@@ -303,11 +324,14 @@ export function createWorkspace(
     purgeExpired(): number {
       const cutoff = new Date(now().getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()
       const count = (database.get('SELECT COUNT(*) AS count FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
+        + (database.get('SELECT COUNT(*) AS count FROM artifacts WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
         + (database.get('SELECT COUNT(*) AS count FROM chats WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
         + (database.get('SELECT COUNT(*) AS count FROM notes WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)?.count as number ?? 0)
         + (database.get('SELECT COUNT(*) AS count FROM trash_items WHERE deleted_at <= ?', cutoff)?.count as number ?? 0)
       database.transaction(() => {
         const expiredNotebooks = database.all('SELECT id FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff).map(row => row.id as string)
+        for (const row of database.all(`SELECT id FROM artifacts WHERE (deleted_at IS NOT NULL AND deleted_at <= ?) OR notebook_id IN
+          (SELECT id FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?)`, cutoff, cutoff)) deleteArtifact(String(row.id))
         for (const notebookId of expiredNotebooks) database.run('DELETE FROM trash_items WHERE parent_notebook_id = ?', notebookId)
         database.run('DELETE FROM notebooks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)
         database.run('DELETE FROM chats WHERE deleted_at IS NOT NULL AND deleted_at <= ?', cutoff)

@@ -29,6 +29,10 @@ import { createDeepDiveJobType } from './deep-dive-job'
 import { jobsChannels } from '../shared/jobs'
 import { AudioCppEngine } from './higgs'
 import { defaultHiggsPaths } from './setup'
+import { createArtifacts } from './artifacts'
+import { artifactsChannels } from '../shared/citadex'
+import { registerArtifactsHandlers } from './ipc'
+import { resolveArtifactMediaPath } from './media'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -66,11 +70,16 @@ void app.whenReady().then(async () => {
   })
   const chatEngine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.chatModelPath, mmprojPath: llamaPaths.mmprojPath })
   const audioEngine = new AudioCppEngine(defaultHiggsPaths)
+  const workspace = createWorkspace(database, undefined, undefined, () => library)
+  const artifacts = createArtifacts(database, { storageRoot, workspace, onChanged: notebookId => {
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(artifactsChannels.changed, notebookId)
+  } })
+  registerArtifactsHandlers(ipcMain, artifacts)
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot, scheduler,
     types: [...(devJobs ? [demoJobType] : []), createDeepDiveJobType({
-      database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request), audioEngine, voicesDirectory,
+      database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request), audioEngine, voicesDirectory, artifacts,
     })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
@@ -85,7 +94,6 @@ void app.whenReady().then(async () => {
   })
   registerSettingsHandlers(ipcMain, settings)
   registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
-  const workspace = createWorkspace(database, undefined, undefined, () => library)
   registerTagsHandlers(ipcMain, createTags(database))
   registerDuplicatesHandlers(ipcMain, createDuplicates(database))
   workspace.purgeExpired()
@@ -129,6 +137,7 @@ void app.whenReady().then(async () => {
   protocol.handle('citadex-media', async (request) => {
     const path = resolveFigureMediaPath(storageRoot, request.url, figureId => library.figureMediaPath?.(figureId) ?? null)
       ?? resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId))
+      ?? resolveArtifactMediaPath(request.url, id => artifacts.audioMediaPath(id))
       ?? resolveVoiceMediaPath(voicesDirectory, request.url)
     if (!path) return new Response(null, { status: 404, headers: mediaCorsHeaders(rendererOrigin) })
     try {

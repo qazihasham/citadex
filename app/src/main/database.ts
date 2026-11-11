@@ -363,6 +363,19 @@ const migrations = [
     ELSE voice_id
   END
   WHERE voice_id IN ('theo', 'maya', 'ethan', 'isla', 'jess', 'nora', 'oliver', 'sam');`,
+  `CREATE TABLE artifacts (
+    id TEXT PRIMARY KEY NOT NULL,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind = 'podcast'),
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    job_id TEXT NOT NULL UNIQUE,
+    duration_seconds REAL NOT NULL,
+    line_up TEXT NOT NULL,
+    source_ids TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX artifacts_notebook_id_idx ON artifacts(notebook_id);`,
 ]
 
 export interface AppDatabase {

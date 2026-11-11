@@ -9,6 +9,7 @@ import { createJobs } from './jobs'
 import { readMonoPcmWav, writeMonoPcmWav, type AudioCppEngine, type voiceHostTurns } from './higgs'
 import { createWorkspace } from './workspace'
 import type { LlamaServer } from './llama-server'
+import { createArtifacts } from './artifacts'
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -55,6 +56,7 @@ function setup(turnsOverride?: AudioTestTurn[]) {
     { slot: 2, voiceId: 'sam', voiceName: 'Sam' }, { slot: 1, voiceId: 'ada', voiceName: 'Ada' },
   ] } }
   const type = createDeepDiveJobType({ database, scheduler, engine, retrieve: async () => [],
+    artifacts: createArtifacts(database, { storageRoot: directory, workspace: createWorkspace(database) }),
     audioEngine, voicesDirectory: directory, voiceHostTurns: voice })
   const notebookId = createWorkspace(database).create('Research').id
   function start(assembly = false) {

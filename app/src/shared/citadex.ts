@@ -1,5 +1,6 @@
 import type { ChatMessage, ChatProgress } from './chat'
 import type { JobsApi } from './jobs'
+import type { Unit, VerificationReport } from '../main/grounding'
 
 export interface Role {
   id: string
@@ -7,6 +8,27 @@ export interface Role {
   instructions: string
   predefined: boolean
   matchesDefaults?: boolean
+}
+
+export interface PodcastLineUpSnapshot {
+  hosts: { slot: HostSlot; voiceId: string; voiceName: string; roleId: string; roleName: string; roleInstructions: string }[]
+}
+
+export interface Artifact {
+  id: string
+  notebookId: string
+  kind: 'podcast'
+  title: string
+  created: string
+  durationSeconds: number
+  sourceIds: string[]
+}
+
+export interface Podcast extends Artifact {
+  lineUp: PodcastLineUpSnapshot
+  audioUrl: string
+  lines: { slot: HostSlot; voiceName: string; start: number; end: number; units: Unit[] }[]
+  report: VerificationReport
 }
 
 export interface RoleInput {
@@ -231,6 +253,13 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  artifacts: {
+    list(notebookId: string): Promise<Artifact[]>
+    getPodcast(id: string): Promise<Podcast>
+    rename(id: string, title: string): Promise<void>
+    trash(id: string): Promise<void>
+    onChanged(listener: (notebookId: string) => void): () => void
+  }
   duplicates: { [Method in keyof Duplicates]: (...args: Parameters<Duplicates[Method]>) => Promise<ReturnType<Duplicates[Method]>> }
   jobs: JobsApi
   setup: SetupApi
@@ -353,6 +382,10 @@ export type ViewerSource =
   | { kind: 'pdf'; title: string; fileName: string; url: string }
   | { kind: 'text'; title: string; fileName: string; blocks: { location: string; text: string }[] }
   | { kind: 'missing'; title: string; fileName: string; message: string }
+
+export const artifactsChannels = {
+  list: 'artifacts:list', getPodcast: 'artifacts:get-podcast', rename: 'artifacts:rename', trash: 'artifacts:trash', changed: 'artifacts:changed',
+} as const
 
 export const settingsChannels = {
   get: 'settings:get',

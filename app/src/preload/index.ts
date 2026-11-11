@@ -2,9 +2,21 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
 import { jobsChannels } from '../shared/jobs'
 import { duplicatesChannels } from '../shared/citadex'
+import { artifactsChannels } from '../shared/citadex'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
+  artifacts: {
+    list: notebookId => ipcRenderer.invoke(artifactsChannels.list, notebookId),
+    getPodcast: id => ipcRenderer.invoke(artifactsChannels.getPodcast, id),
+    rename: (id, title) => ipcRenderer.invoke(artifactsChannels.rename, id, title),
+    trash: id => ipcRenderer.invoke(artifactsChannels.trash, id),
+    onChanged: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, notebookId: string) => listener(notebookId)
+      ipcRenderer.on(artifactsChannels.changed, handler)
+      return () => ipcRenderer.removeListener(artifactsChannels.changed, handler)
+    },
+  },
   duplicates: {
     forSource: sourceId => ipcRenderer.invoke(duplicatesChannels.forSource, sourceId),
     keepBoth: (newerId, olderId) => ipcRenderer.invoke(duplicatesChannels.keepBoth, newerId, olderId),
