@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithTooltipProvider as render } from './components/test-utils'
-import type { BibliographicDetails, Chat, DuplicatePair, Note, Notebook, NotebookSource, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
+import type { Artifact, BibliographicDetails, Chat, DuplicatePair, Note, Notebook, NotebookSource, Podcast, Source, SourceImportOutcome, SourceStateChange } from '../../shared/citadex'
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
@@ -275,6 +275,8 @@ let notebookJobs: Job[]
 let jobListener: ((job: Job) => void) | undefined
 let notebookNotes: Note[]
 let trashedNote: Note | undefined
+let notebookArtifacts: Artifact[]
+let artifactListener: ((notebookId: string) => void) | undefined
 
 const note = (overrides: Partial<Note> = {}): Note => ({ id: 'note-1', notebookId: notebook.id, title: 'Untitled note', customTitle: false, markdown: '', created: '2026-03-18T12:00:00.000Z', updated: '2026-03-18T12:00:00.000Z', ...overrides })
 
@@ -471,6 +473,8 @@ beforeEach(() => {
   askChat = vi.fn(async () => ({ id: 'answer-1', chatId: 'chat-1', role: 'assistant', text: 'Stored answer', created: '2026-03-18T12:00:00.000Z', units: [], cutUnits: [], report: null }))
   notebookJobs = []
   notebookNotes = []
+  notebookArtifacts = []
+  artifactListener = undefined
   trashedNote = undefined
   jobListener = undefined
   const defaultLineUp = { hostCount: 2 as const, effectiveHostCount: 2 as const, hosts: [
@@ -479,7 +483,13 @@ beforeEach(() => {
     { slot: 3 as const, voiceId: 'ryan', roleId: 'skeptic' },
     { slot: 4 as const, voiceId: 'lauren', roleId: 'practitioner' },
   ] }
-  vi.stubGlobal('citadex', { settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}) }, jobs: {
+  vi.stubGlobal('citadex', { artifacts: {
+    list: vi.fn(async () => notebookArtifacts),
+    getPodcast: vi.fn(async () => podcast()),
+    rename: vi.fn(async (id: string, title: string) => { notebookArtifacts = notebookArtifacts.map(item => item.id === id ? { ...item, title } : item); artifactListener?.(notebook.id) }),
+    trash: vi.fn(async (id: string) => { notebookArtifacts = notebookArtifacts.filter(item => item.id !== id); artifactListener?.(notebook.id) }),
+    onChanged: (listener: (notebookId: string) => void) => { artifactListener = listener; return () => { artifactListener = undefined } },
+  }, settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}) }, jobs: {
     startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
       const job = outputJob({ type: 'deep-dive', title: 'Deep Dive Audio', input })
       jobListener?.(job)
@@ -526,6 +536,224 @@ function outputJob(overrides: Partial<Job> = {}): Job {
   return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
+
+function podcast(): Podcast {
+  return { id: 'podcast-1', notebookId: notebook.id, kind: 'podcast', title: 'Methods podcast', created: '2026-11-11T12:00:00.000Z', durationSeconds: 360, sourceIds: ['source-1'],
+    lineUp: { hosts: [{ slot: 1, voiceId: 'maya', voiceName: 'Maya', roleId: 'lead', roleName: 'Lead', roleInstructions: 'Lead the conversation.' }] },
+    audioUrl: 'citadex-media://artifacts/podcast-1/audio.wav', lines: [], report: { units: [], cuts: [], passedAfterRepair: [] } }
+}
+
+test('a podcast opens in the centre with playback, active transcript lines, repeatable seeking and Back', async () => {
+  const user = userEvent.setup()
+  notebookArtifacts = [podcast()]
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  vi.mocked(window.citadex.artifacts.getPodcast).mockResolvedValue({ ...podcast(), lines: [
+    { slot: 1, voiceName: 'Maya', start: 0, end: 20, units: [{ id: 'intro', kind: 'connective', text: 'Welcome to the discussion.', citations: [] }] },
+    { slot: 2, voiceName: 'David', start: 20, end: 40, units: [{ id: 'next', kind: 'connective', text: 'Let us compare the methods.', citations: [] }] },
+  ] })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods podcast' }))
+  const player = await screen.findByRole('region', { name: 'Podcast player: Methods podcast' })
+  expect(window.citadex.artifacts.getPodcast).toHaveBeenCalledWith('podcast-1')
+  expect(screen.queryByRole('textbox', { name: 'Ask a question about your Sources' })).toBeNull()
+  const audio = player.querySelector('audio')!
+  expect(audio.getAttribute('src')).toBe('citadex-media://artifacts/podcast-1/audio.wav')
+  Object.defineProperty(audio, 'currentTime', { writable: true, value: 0 })
+  Object.defineProperty(audio, 'duration', { value: 360 })
+  fireEvent.loadedMetadata(audio)
+  await user.click(within(player).getByRole('button', { name: 'Play Methods podcast' }))
+  expect(audio.play).toHaveBeenCalled()
+  await user.click(within(player).getByRole('button', { name: 'Pause Methods podcast' }))
+  expect(audio.pause).toHaveBeenCalled()
+  const first = screen.getByRole('button', { name: 'Play from 0:00, Maya' }).closest('li')!
+  const secondButton = screen.getByRole('button', { name: 'Play from 0:20, David' })
+  audio.currentTime = 21
+  fireEvent.timeUpdate(audio)
+  expect(secondButton.closest('li')?.getAttribute('aria-current')).toBe('true')
+  expect(first.getAttribute('aria-current')).toBeNull()
+  await user.click(secondButton)
+  expect(audio.currentTime).toBe(20)
+  audio.currentTime = 25
+  fireEvent.timeUpdate(audio)
+  expect(audio.currentTime).toBe(25)
+  await user.click(secondButton)
+  expect(audio.currentTime).toBe(20)
+  audio.currentTime = 45
+  fireEvent.timeUpdate(audio)
+  expect(document.querySelectorAll('li[aria-current="true"]')).toHaveLength(0)
+  await user.click(screen.getByRole('button', { name: 'Back to the Chat' }))
+  expect(screen.queryByRole('region', { name: 'Podcast player: Methods podcast' })).toBeNull()
+  expect(await screen.findByRole('heading', { name: 'Latest Chat' })).toBeDefined()
+  vi.restoreAllMocks()
+})
+
+test('Artifacts lists podcasts with Notes newest first and replaces finished Deep Dive jobs, refreshing on changes', async () => {
+  notebookArtifacts = [podcast(), { ...podcast(), id: 'older-podcast', title: 'Earlier podcast', created: '2026-03-01T12:00:00.000Z' }]
+  notebookNotes = [note({ title: 'Research note' })]
+  notebookJobs = [outputJob({ type: 'deep-dive', state: 'done', title: 'Finished Deep Dive' }), outputJob({ id: 'running', type: 'deep-dive', state: 'running' })]
+  const view = render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = within(screen.getByRole('region', { name: 'Artifacts' }))
+  const row = await outputs.findByRole('group', { name: 'Methods podcast' })
+  expect(within(row).getByText('Nov 11, 2026 · 6 min')).toBeDefined()
+  expect(row.querySelector('.bg-cobalt svg.lucide-play')).not.toBeNull()
+  expect(outputs.getAllByRole('group').map(item => item.getAttribute('aria-label'))).toEqual(['Methods podcast', 'Research note', 'Earlier podcast', 'Research podcast'])
+  expect(outputs.queryByText('Ready')).toBeNull()
+  notebookArtifacts = [{ ...podcast(), id: 'new', title: 'New podcast', created: '2026-11-12T12:00:00.000Z' }, ...notebookArtifacts]
+  act(() => artifactListener?.('another-notebook'))
+  expect(outputs.queryByRole('group', { name: 'New podcast' })).toBeNull()
+  act(() => artifactListener?.(notebook.id))
+  await outputs.findByRole('group', { name: 'New podcast' })
+  expect(outputs.getAllByRole('group')[0].getAttribute('aria-label')).toBe('New podcast')
+  view.unmount()
+  expect(artifactListener).toBeUndefined()
+})
+
+test('transcript citations keep passage numbers and open the Source viewer at the saved quote', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ yourNote: true })]
+  notebookArtifacts = [podcast()]
+  const citation = { sourceId: 'source-1', passage: { page: 2, text: 'A cited passage from the Source.' }, quote: 'A cited passage' }
+  vi.mocked(window.citadex.artifacts.getPodcast).mockResolvedValue({ ...podcast(), lines: [
+    { slot: 1, voiceName: 'Maya', start: 0, end: 20, units: [{ id: 'one', kind: 'factual', text: 'First finding.', citations: [citation] }] },
+    { slot: 1, voiceName: 'Maya', start: 20, end: 40, units: [{ id: 'two', kind: 'factual', text: 'Another finding.', citations: [citation, { ...citation, passage: { ...citation.passage, page: 3 } }] }] },
+  ] })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods podcast' }))
+  const chips = await screen.findAllByRole('button', { name: 'Citation 1: Methods, p. 2, your note' })
+  expect(chips).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Citation 2: Methods, p. 3, your note' })).toBeDefined()
+  await user.click(chips[0])
+  expect(viewerSource).toHaveBeenCalledExactlyOnceWith('source-1')
+  const viewer = await screen.findByRole('region', { name: 'Source viewer' })
+  expect(within(viewer).getByLabelText('Cited passage').textContent).toBe('A cited passage')
+  await user.click(within(viewer).getByRole('button', { name: 'Back to podcast' }))
+  expect(await screen.findByRole('region', { name: 'Podcast player: Methods podcast' })).toBeDefined()
+})
+
+test('the podcast Verification report shows checked, repaired and cut units with reasons and evidence', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ yourNote: true })]
+  notebookArtifacts = [podcast()]
+  const evidence = { sourceId: 'source-1', passage: { page: 2, text: 'The sample had 12 people.' }, quote: '12 people', yourNote: true }
+  vi.mocked(window.citadex.artifacts.getPodcast).mockResolvedValue({ ...podcast(), report: {
+    passedAfterRepair: ['repaired'], cuts: ['cut'], units: [
+      { original: { id: 'passed', kind: 'factual', text: 'The sample had 12 people.', citations: [evidence] }, attempts: [{ text: 'The sample had 12 people.', checks: [{ check: 'semantic', passed: true, verdict: 'supported', reason: 'Supported by the quote.' }] }], outcome: 'shipped', repairs: [] },
+      { original: { id: 'cut', kind: 'factual', text: 'Everyone agreed.', citations: [evidence] }, attempts: [{ text: 'Everyone agreed.', checks: [{ check: 'semantic', passed: false, verdict: 'unsupported', reason: 'Agreement is not in the quote.' }] }], outcome: 'cut', repairs: [] },
+      { original: { id: 'repaired', kind: 'factual', text: 'The sample had 18 people.', citations: [evidence] }, attempts: [
+        { text: 'The sample had 18 people.', checks: [{ check: 'deterministic', passed: false, issues: ['18 is not in the quote.'] }] },
+        { text: 'The sample had 12 people.', checks: [{ check: 'semantic', passed: true, verdict: 'supported', reason: 'Supported by the quote.' }] },
+      ], outcome: 'shipped', repairs: [{ from: 'The sample had 18 people.', to: 'The sample had 12 people.' }] },
+    ],
+  } })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods podcast' }))
+  const report = within(await screen.findByRole('region', { name: 'Verification report' }))
+  const summary = report.getByRole('button', { name: '3 units · 3 factual, 3 checked · 1 repaired · 1 cut' })
+  expect(summary.getAttribute('aria-expanded')).toBe('false')
+  expect(report.queryByText('Everyone agreed.')).toBeNull()
+  await user.click(summary)
+  expect(report.getByText('The sample had 18 people.').tagName).toBe('DEL')
+  expect(report.getByText('The sample had 12 people.').tagName).toBe('INS')
+  expect(report.getByText('18 is not in the quote. · Number check')).toBeDefined()
+  expect(report.getByText('Agreement is not in the quote. · Meaning check')).toBeDefined()
+  expect(report.getAllByText('Your note · Methods')).toHaveLength(2)
+  expect(report.getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Verification report', 'Repaired', 'Cut'])
+})
+
+test('podcast Rename from the view and Artifacts row updates both titles', async () => {
+  const user = userEvent.setup()
+  notebookArtifacts = [podcast()]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods podcast' }))
+  const view = within(await screen.findByRole('region', { name: 'Podcast' }))
+  await user.click(view.getByRole('button', { name: 'More options for Methods podcast' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Rename podcast' }))
+  const title = dialog.getByRole('textbox', { name: 'Podcast title' })
+  await user.clear(title)
+  await user.type(title, 'Methods compared')
+  await user.click(dialog.getByRole('button', { name: 'Save' }))
+  expect(window.citadex.artifacts.rename).toHaveBeenCalledExactlyOnceWith('podcast-1', 'Methods compared')
+  expect(await screen.findByRole('button', { name: 'Open Methods compared' })).toBeDefined()
+  expect(view.getByRole('heading', { name: 'Methods compared' })).toBeDefined()
+  expect(view.getByRole('region', { name: 'Podcast player: Methods compared' })).toBeDefined()
+  const outputs = within(screen.getByRole('region', { name: 'Artifacts' }))
+  await user.click(outputs.getByRole('button', { name: 'More options for Methods compared' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  expect(within(await screen.findByRole('dialog', { name: 'Rename podcast' })).getByRole<HTMLInputElement>('textbox', { name: 'Podcast title' }).value).toBe('Methods compared')
+  await user.keyboard('{Escape}')
+})
+
+test('podcast Delete confirms Trash, removes the open view and row, and Undo restores the Artifact', async () => {
+  const user = userEvent.setup()
+  notebookArtifacts = [podcast()]
+  vi.mocked(window.citadex.workspace.restoreTrashItem).mockImplementation(async () => { notebookArtifacts = [podcast()]; return notebook })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods podcast' }))
+  const view = within(await screen.findByRole('region', { name: 'Podcast' }))
+  await user.click(view.getByRole('button', { name: 'More options for Methods podcast' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  let dialog = within(await screen.findByRole('dialog', { name: 'Move podcast to Trash' }))
+  expect(dialog.getByText('This podcast will stay in Trash for 30 days.')).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  expect(window.citadex.artifacts.trash).not.toHaveBeenCalled()
+  await user.click(view.getByRole('button', { name: 'More options for Methods podcast' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  dialog = within(await screen.findByRole('dialog', { name: 'Move podcast to Trash' }))
+  await user.click(dialog.getByRole('button', { name: 'Move to Trash' }))
+  expect(window.citadex.artifacts.trash).toHaveBeenCalledExactlyOnceWith('podcast-1')
+  expect(await screen.findByText('Podcast moved to Trash')).toBeDefined()
+  expect(screen.queryByRole('region', { name: 'Podcast' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Open Methods podcast' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Latest Chat' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByRole('button', { name: 'Open Methods podcast' })).toBeDefined()
+  expect(window.citadex.workspace.restoreTrashItem).toHaveBeenCalledExactlyOnceWith('podcast-1')
+})
+
+test('the transcript follows playback without moving focus and respects recent manual scrolling and reduced motion', async () => {
+  const user = userEvent.setup()
+  notebookArtifacts = [podcast()]
+  vi.mocked(window.citadex.artifacts.getPodcast).mockResolvedValue({ ...podcast(), lines: [
+    { slot: 1, voiceName: 'Maya', start: 0, end: 20, units: [] },
+    { slot: 2, voiceName: 'David', start: 20, end: 40, units: [] },
+  ] })
+  let now = 10000
+  const date = vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const scroll = vi.fn()
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scroll })
+  try {
+    render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: 'Open Methods podcast' }))
+    const transcript = await screen.findByRole('list', { name: 'Transcript' })
+    const audio = document.querySelector('audio')!
+    Object.defineProperty(audio, 'currentTime', { writable: true, value: 21 })
+    const back = screen.getByRole('button', { name: 'Back to the Chat' })
+    back.focus()
+    scroll.mockClear()
+    fireEvent.timeUpdate(audio)
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
+    expect(document.activeElement).toBe(back)
+    scroll.mockClear()
+    fireEvent.wheel(transcript)
+    fireEvent.scroll(transcript.parentElement!.parentElement!)
+    now += 1000
+    audio.currentTime = 1
+    fireEvent.timeUpdate(audio)
+    expect(scroll).not.toHaveBeenCalled()
+    now += 4001
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    audio.currentTime = 21
+    fireEvent.timeUpdate(audio)
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' })
+  } finally {
+    date.mockRestore()
+    if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original)
+    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  }
+})
 
 test('Notebook Copy to Notebook searches, skips existing membership, cancels and confirms with a Toast', async () => {
   const user = userEvent.setup()

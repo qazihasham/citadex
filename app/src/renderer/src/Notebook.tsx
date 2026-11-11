@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { Chat, LibrarySearchSource, Note, NoteCitation, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
+import type { Artifact, Chat, LibrarySearchSource, Note, NoteCitation, Notebook, Podcast, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
 import type { Job } from '../../shared/jobs'
 import { DeepDiveSheet } from './DeepDiveSheet'
+import { PodcastView } from './PodcastView'
 import { useSourceTagPicker } from './useSourceTagPicker'
 import { useNotebookTagPicker } from './useNotebookTagPicker'
 import { useBibliographicDetails } from './useBibliographicDetails'
@@ -47,6 +48,11 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [citationCache] = useState(() => new Map<string, Promise<NoteCitation | null>>())
   const [openedNoteCitations, setOpenedNoteCitations] = useState<{ id: string; data: NoteCitation | null }[]>([])
   const [notes, setNotes] = useState<Note[]>([])
+  const [artifacts, setArtifacts] = useState<Artifact[]>([])
+  const [openedPodcast, setOpenedPodcast] = useState<Podcast>()
+  const [podcastToRename, setPodcastToRename] = useState<Artifact>()
+  const [podcastTitle, setPodcastTitle] = useState('')
+  const [podcastToDelete, setPodcastToDelete] = useState<Artifact>()
   const [noteSources, setNoteSources] = useState<Record<string, Source | null | undefined>>({})
   const lastNote = useRef<Note>(undefined)
   const [chat, setChat] = useState<Chat>()
@@ -142,6 +148,20 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     return () => { active = false; unsubscribe() }
   }, [notebook.id])
 
+  useEffect(() => {
+    let active = true
+    let request = 0
+    const refresh = () => {
+      const current = ++request
+      void window.citadex.artifacts.list(notebook.id).then(items => {
+        if (active && request === current) setArtifacts(items)
+      }).catch(() => { if (active) showToast({ message: 'Could not load podcasts. Reopen this Notebook to try again.', tone: 'danger' }) })
+    }
+    const unsubscribe = window.citadex.artifacts.onChanged(id => { if (id === notebook.id) refresh() })
+    refresh()
+    return () => { active = false; unsubscribe() }
+  }, [notebook.id, showToast])
+
   async function changeJob(id: string, action: 'cancel' | 'retry') {
     try { await window.citadex.jobs[action](id) }
     catch { showToast({ message: action === 'cancel' ? 'Could not cancel this job. Try again.' : 'Could not retry this job. Try again.', tone: 'danger' }) }
@@ -153,6 +173,56 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       setNotes(items => [created, ...items])
       await openNote(created.id)
     } catch { showToast({ message: 'Could not create this Note. Try again.', tone: 'danger' }) }
+  }
+
+  async function openPodcast(id: string) {
+    try {
+      const loaded = await window.citadex.artifacts.getPodcast(id)
+      setOpenedSource(undefined)
+      setOpenedNote(undefined)
+      setOpenedPodcast(loaded)
+    } catch { showToast({ message: 'Could not open this podcast. Try again.', tone: 'danger' }) }
+  }
+
+  async function savePodcastTitle() {
+    if (!podcastToRename || !podcastTitle.trim()) { setError('Enter a podcast title'); return }
+    setSaving(true)
+    try {
+      const title = podcastTitle.trim()
+      await window.citadex.artifacts.rename(podcastToRename.id, title)
+      setArtifacts(items => items.map(item => item.id === podcastToRename.id ? { ...item, title } : item))
+      setOpenedPodcast(item => item?.id === podcastToRename.id ? { ...item, title } : item)
+      setPodcastToRename(undefined)
+      setError(undefined)
+    } catch { setError('Could not rename the podcast. Try again.') }
+    finally { setSaving(false) }
+  }
+
+  function podcastMenu(podcast: Artifact) {
+    return <Menu label={`Options for ${podcast.title}`} triggerIcon="more" triggerLabel={`More options for ${podcast.title}`} align="end" items={[
+      { label: 'Rename', onSelect: () => { setPodcastTitle(podcast.title); setPodcastToRename(podcast); setError(undefined) } },
+      { type: 'separator' },
+      { label: 'Delete', danger: true, onSelect: () => { setPodcastToDelete(podcast); setError(undefined) } },
+    ]} />
+  }
+
+  async function deletePodcast(podcast: Artifact) {
+    setSaving(true)
+    try {
+      await window.citadex.artifacts.trash(podcast.id)
+      setArtifacts(items => items.filter(item => item.id !== podcast.id))
+      setOpenedPodcast(item => item?.id === podcast.id ? undefined : item)
+      setPodcastToDelete(undefined)
+      showToast({ message: 'Podcast moved to Trash', action: 'Undo', onAction: () => { void restorePodcast(podcast.id) } })
+    } catch { setError('Could not move the podcast to Trash. Try again.') }
+    finally { setSaving(false) }
+  }
+
+  async function restorePodcast(id: string) {
+    try {
+      await window.citadex.workspace.restoreTrashItem(id)
+      setArtifacts(await window.citadex.artifacts.list(notebook.id))
+    } catch { showToast({ message: 'Could not restore the podcast. Try again.', tone: 'danger' }) }
   }
 
   async function loadNoteSource(noteId: string) {
@@ -209,6 +279,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       lastNote.current = loaded
       setOpenedSource(undefined)
       setOpenedNote(loaded)
+      setOpenedPodcast(undefined)
     } catch { showToast({ message: 'Could not open this Note. Try again.', tone: 'danger' }) }
   }
 
@@ -597,8 +668,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   }
 
   const conversation = (
-      <section className="flex h-full min-h-72 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg min-panel-stack:min-h-0" aria-label={openedSource ? 'Source viewer' : 'Chat'} data-area="conversation-panel">
-        {openedSource && viewerData ? <SourceViewer title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : <>
+      <section className="flex h-full min-h-72 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg min-panel-stack:min-h-0" aria-label={openedSource ? 'Source viewer' : openedPodcast ? 'Podcast' : 'Chat'} data-area="conversation-panel">
+        {openedSource && viewerData ? <SourceViewer backLabel={openedPodcast ? 'Back to podcast' : undefined} title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : openedPodcast ? <PodcastView key={openedPodcast.id} podcast={openedPodcast} actions={podcastMenu(openedPodcast)} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedPodcast(undefined)} /> : <>
         <PanelHeader headingId="chat-header-title" dataArea="chat-header" title={<TruncatedText className="block min-w-0" text={chat?.title ?? 'Chat'} />} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div ref={chatLog} role="log" aria-label="Chat messages" data-area="messages" className="min-h-0 flex-1 overflow-y-auto">
@@ -647,17 +718,18 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         </PanelSection>} />
       </Panel></div>
   )
+  const visibleJobs = jobs.filter(job => job.state !== 'cancelled' && !(job.type === 'deep-dive' && job.state === 'done'))
   const studioPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" area="studio-panel" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile label="Deep Dive Audio" description="A conversation between Hosts about your Sources." icon="play" color="cobalt" disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /></StudioGrid></PanelSection>
         <PanelSection area="artifacts-list" title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
-          {notes.length > 0 && <div className="-ml-3 flex flex-col">{notes.map(note => <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`Options for ${note.title}`} triggerIcon="more" triggerLabel={`More options for ${note.title}`} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
-          {jobs.length ? <div className="-ml-3 flex flex-col">{jobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
+          {(notes.length > 0 || artifacts.length > 0) && <div className="-ml-3 flex flex-col">{[...notes, ...artifacts].sort((a, b) => b.created.localeCompare(a.created)).map(note => 'kind' in note ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon="play" color="cobalt" job={{ state: 'done' }} onOpen={() => void openPodcast(note.id)} actions={podcastMenu(note)} /> : <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`Options for ${note.title}`} triggerIcon="more" triggerLabel={`More options for ${note.title}`} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
+          {visibleJobs.length ? <div className="-ml-3 flex flex-col">{visibleJobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={job.type === 'deep-dive' ? 'play' : 'doc'} color={job.type === 'deep-dive' ? 'cobalt' : 'slate'}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
             : job.state === 'waiting' ? { state: 'waiting', step: job.step } : { state: job.state }}
           onCancel={() => void changeJob(job.id, 'cancel')} onRetry={() => void changeJob(job.id, 'retry')} />)}</div>
-          : (!notes.length || jobsError) && <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
+          : ((!notes.length && !artifacts.length) || jobsError) && <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
       </Panel></div>
   )
 
@@ -757,6 +829,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <Button variant="ghost" disabled={saving} onClick={() => setNoteToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNoteTitle()}>Save</Button>
     </>}><TextField label="Note title" disabled={saving} error={error} value={noteTitle} onChange={event => setNoteTitle(event.currentTarget.value)} /></Dialog>}
+    {podcastToRename && <Dialog size="sm" open title="Rename podcast" onClose={saving ? undefined : () => setPodcastToRename(undefined)} footer={<>
+      <Button variant="ghost" disabled={saving} onClick={() => setPodcastToRename(undefined)}>Cancel</Button>
+      <Button variant="primary" loading={saving} onClick={() => void savePodcastTitle()}>Save</Button>
+    </>}><TextField label="Podcast title" disabled={saving} error={error} value={podcastTitle} onChange={event => setPodcastTitle(event.currentTarget.value)} /></Dialog>}
+    {podcastToDelete && <Dialog size="sm" open title="Move podcast to Trash" onClose={saving ? undefined : () => setPodcastToDelete(undefined)} footer={<>
+      <Button variant="ghost" disabled={saving} onClick={() => setPodcastToDelete(undefined)}>Cancel</Button>
+      <Button variant="danger" loading={saving} onClick={() => void deletePodcast(podcastToDelete)}>Move to Trash</Button>
+    </>}><p className="m-0 text-body">This podcast will stay in Trash for 30 days.</p>{error && <p role="alert" className="m-0 text-meta text-danger">{error}</p>}</Dialog>}
     {chatToDelete && <Dialog size="sm" open title="Move Chat to Trash" onClose={() => setChatToDelete(undefined)} footer={<><Button variant="ghost" onClick={() => setChatToDelete(undefined)}>Cancel</Button><Button variant="danger" onClick={() => void deleteChat(chatToDelete)}>Move to Trash</Button></>}><p className="m-0 text-body">This Chat will stay in Trash for 30 days.</p></Dialog>}
     {confirmDelete && <Dialog size="sm" open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </div>

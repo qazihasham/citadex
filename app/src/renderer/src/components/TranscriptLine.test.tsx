@@ -14,3 +14,8 @@ test('seeks to the line start and marks the active line accessibly', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Play from 0:12, Maya' }))
   expect(onSeek).toHaveBeenCalledWith(12)
 })
+
+test('renders a space between consecutive units', () => {
+  render(<ol><TranscriptLine host="Maya" units={[{ text: 'A.' }, { text: 'B.' }]} start={12} active={false} onSeek={() => {}} /></ol>)
+  expect(screen.getByRole('listitem').querySelector('p')?.textContent).toBe('A. B.')
+})
