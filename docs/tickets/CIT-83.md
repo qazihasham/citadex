@@ -1,11 +1,11 @@
 ---
 id: CIT-83
 title: "M1 · Save the podcast Artifact: audio, transcript, Line-up snapshot and verification report"
-status: Backlog
+status: Todo
 labels: [Feature, data, pipeline]
 milestone: M1
 parent: CIT-54
-blocked_by: [CIT-166]
+blocked_by: []
 blocks: [CIT-84]
 related: [CIT-43, CIT-118, CIT-165]
 duplicate_of: null
@@ -32,13 +32,38 @@ When a Deep Dive job finishes, keep its podcast as an Artifact in the Notebook, 
   - the job input's Line-up, with Role names and instructions.
 - **Voicing is split out:** it moved to CIT-165 (the Higgs adapter) and CIT-166 (the voicing and assembly stages) on 2026-11-11, because the old CIT-83 was too big for one run.
 
+## Decisions (Claude, 2026-11-11)
+
+- **A `save` stage** (step "Saving the podcast") runs after `assembly`, so a resumed job saves exactly once. The Artifact row carries `job_id` (unique), so a re-run of the stage reuses the row instead of making a second Artifact.
+- **Files** live in `<storageRoot>/Artifacts/<artifactId>/`: `audio.wav`, `transcript.json`, `report.json`. They are copied from the job folder (atomic temp-and-rename), and the job folder is left as it is.
+- **Title:** "Deep Dive · <first Source title>" for one Source, or "Deep Dive · N Sources". It can be renamed later (CIT-84).
+
+## What to build
+
+1. **Migration:** an `artifacts` table: `id`, `notebook_id`, `kind` ('podcast'), `title`, `created_at`, `job_id` (unique), `duration_seconds`, `line_up` (JSON snapshot of the job input's Hosts with Voice and Role names and instructions), `source_ids` (JSON), `deleted_at`.
+2. **`main/artifacts.ts`:**
+   - `listArtifacts(notebookId)` (not deleted, newest first);
+   - `getPodcast(id)`, returning title, created, duration, Line-up, `audioUrl` (`citadex-media://artifacts/<id>/audio.wav`), transcript lines and report;
+   - `renameArtifact(id, title)`;
+   - `trashArtifact(id)`.
+3. **Trash:** `workspace.trash()` lists trashed Artifacts (kind "Podcast", with their Notebook as parent). Restore, Delete forever and the 30-day purge handle them; Delete forever and purge remove the Artifact's folder.
+4. **Media:** the `citadex-media` handler serves `artifacts/<id>/audio.wav` from that folder, with range requests so the player can seek. Follow the existing `sources` branch.
+5. **Job:** the `save` stage writes the files and the row, and calls `recordActivity(notebookId)`.
+6. **IPC and bridge:** `artifacts.list`, `artifacts.getPodcast`, `artifacts.rename`, `artifacts.trash`, plus an `artifacts:changed` event fired when one is saved, renamed or trashed. Follow the existing channel pattern in `shared/citadex.ts`.
+
 ## Acceptance criteria
 
-To be written in full when CIT-166 is Done. Scope:
-- an Artifacts table and module;
-- the job's last step saves a podcast Artifact (title, created, audio, transcript, Line-up snapshot, verification report) and records Notebook activity;
-- the files move out of the job folder into the Notebook's storage;
-- tests.
+- [ ] Tests (temporary database and storage root):
+  - the `save` stage creates one Artifact with all three files and records activity, and running it again reuses the row;
+  - list, get, rename and trash work;
+  - Trash lists, restores and deletes forever (the folder is removed);
+  - the media handler serves the audio with a range.
+- [ ] `npm run check` passes.
+- [ ] (Reviewer) A real 5-minute Deep Dive in the dev app leaves one podcast Artifact. Its `audioUrl` plays through `citadex-media`, and the Notebook moves to the top of Recent.
+
+## Out of scope
+
+The Podcast view and the Outputs list UI (CIT-84). The Linked Chat. Video Artifacts.
 
 ## Comments
 
