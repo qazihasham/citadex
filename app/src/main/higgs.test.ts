@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -62,14 +62,32 @@ test('voices a successful batch with the first seed', async () => {
   expect(run.mock.calls[0]![1]).toContain('seed=11')
 })
 
+test('removes leftover text files from a reused attempt folder', async () => {
+  const directory = await workDir()
+  const textDir = join(directory, 'attempt-1', 'batch-text')
+  await mkdir(textDir, { recursive: true })
+  await writeFile(join(textDir, '005.txt'), 'Leftover text.')
+  const seenCounts: number[] = []
+  const run: HiggsRunner = async (_command, args) => {
+    const batchTextDir = args[args.indexOf('--batch-text-dir') + 1]!
+    seenCounts.push((await (await import('node:fs/promises')).readdir(batchTextDir)).length)
+    const samples = [24_000, 24_000]
+    await writeFile(args[args.indexOf('--batch-manifest-out') + 1]!, JSON.stringify({ requests: samples.map((n, index) => ({ id: String(index).padStart(3, '0'), samples: n })) }))
+    await writeFile(args[args.indexOf('--out') + 1]!, writeMonoPcmWav({ sampleRate: 24_000, samples: Int16Array.from({ length: 48_000 }, () => 100) }))
+    return { code: 0 }
+  }
+  await request(directory, new AbortController().signal, run)
+  expect(seenCounts).toEqual([2])
+})
+
 test('voices every turn in one batch and retries a failing process exit', async () => {
   const directory = await workDir()
   const run = outputRunner({ codes: [7, 0] })
   const clips = await request(directory, new AbortController().signal, run)
   expect(clips).toHaveLength(2)
   expect(readMonoPcmWav(clips[0]!).samples).toHaveLength(24_000)
-  expect((await readFile(join(directory, 'batch-text', '000.txt'), 'utf8'))).toBe('First turn.')
-  expect((await readFile(join(directory, 'batch-text', '001.txt'), 'utf8'))).toBe('Second turn.')
+  expect((await readFile(join(directory, 'attempt-2', 'batch-text', '000.txt'), 'utf8'))).toBe('First turn.')
+  expect((await readFile(join(directory, 'attempt-2', 'batch-text', '001.txt'), 'utf8'))).toBe('Second turn.')
 })
 
 test('fails when a successful retry writes no files after a failed seed wrote valid clips', async () => {
@@ -88,10 +106,60 @@ test('fails when a successful retry writes no files after a failed seed wrote va
 
 test('retries a run-on turn with the next seed', async () => {
   const directory = await workDir()
-  const run = vi.fn(outputRunner({ sampleSets: [[120_000, 24_000], [24_000, 24_000]] }))
+  const run = vi.fn(outputRunner({ sampleSets: [[120_000, 24_000], [24_000]] }))
   await request(directory, new AbortController().signal, run)
   expect(run).toHaveBeenCalledTimes(2)
   expect(run.mock.calls.map((call) => call[1][call[1].indexOf('--request-option') + 1])).toEqual(['seed=11', 'seed=23'])
+})
+
+test('retries only the rejected turn and keeps the first batch clips', async () => {
+  const directory = await workDir()
+  const texts = Array.from({ length: 15 }, (_, index) => `Turn ${index + 1}.`)
+  const run = vi.fn<HiggsRunner>(async (_command, args) => {
+    const textDir = args[args.indexOf('--batch-text-dir') + 1]!
+    const fs = await import('node:fs/promises')
+    const names = (await fs.readdir(textDir)).sort()
+    const batchTexts = await Promise.all(names.map((name) => readFile(join(textDir, name), 'utf8')))
+    const seed = args[args.indexOf('--request-option') + 1]
+    const samples = batchTexts.map((text) => text === 'Turn 8.' && seed === 'seed=11' ? 120_000 : seed === 'seed=23' ? 36_000 : 24_000)
+    await writeFile(args[args.indexOf('--batch-manifest-out') + 1]!, JSON.stringify({ requests: samples.map((n, index) => ({ id: String(index).padStart(3, '0'), samples: n })) }))
+    await writeFile(args[args.indexOf('--out') + 1]!, writeMonoPcmWav({ sampleRate: 24_000, samples: Int16Array.from({ length: samples.reduce((a, b) => a + b, 0) }, () => 100) }))
+    return { code: 0 }
+  })
+  const clips = await voiceHostTurns({ texts, voiceRef: { path: 'D:/voice.wav', text: 'Sample transcript.' }, workDir: directory, signal: new AbortController().signal, run, paths })
+  expect(run).toHaveBeenCalledTimes(2)
+  const batches = await Promise.all(run.mock.calls.map(async (call) => {
+    const textDir = call[1][call[1].indexOf('--batch-text-dir') + 1]!
+    return (await Promise.all((await (await import('node:fs/promises')).readdir(textDir)).sort().map((name) => readFile(join(textDir, name), 'utf8'))))
+  }))
+  expect(batches[0]).toHaveLength(15)
+  expect(batches[1]).toEqual(['Turn 8.'])
+  expect(clips).toHaveLength(15)
+  expect(clips.map((clip) => readMonoPcmWav(clip).samples.length)).toEqual([...Array(7).fill(24_000), 36_000, ...Array(7).fill(24_000)])
+})
+
+test('splits a text rejected by all seeds and joins its halves with silence', async () => {
+  const directory = await workDir()
+  const longText = 'One two three four five six seven eight nine ten. Eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.'
+  const seenBatches: string[][] = []
+  const run: HiggsRunner = async (_command, args) => {
+    const textDir = args[args.indexOf('--batch-text-dir') + 1]!
+    const names = (await (await import('node:fs/promises')).readdir(textDir)).sort()
+    const batchTexts = await Promise.all(names.map((name) => readFile(join(textDir, name), 'utf8')))
+    seenBatches.push(batchTexts)
+    const seconds = batchTexts.map((text) => text === longText ? 60 : 1)
+    const samples = seconds.map((value) => value * 24_000)
+    await writeFile(args[args.indexOf('--batch-manifest-out') + 1]!, JSON.stringify({ requests: samples.map((n, index) => ({ id: String(index).padStart(3, '0'), samples: n })) }))
+    await writeFile(args[args.indexOf('--out') + 1]!, writeMonoPcmWav({ sampleRate: 24_000, samples: Int16Array.from({ length: samples.reduce((a, b) => a + b, 0) }, () => 100) }))
+    return { code: 0 }
+  }
+  const clips = await voiceHostTurns({ texts: [longText], voiceRef: { path: 'D:/voice.wav', text: 'Sample transcript.', name: 'Siren' }, workDir: directory, signal: new AbortController().signal, run, paths })
+  expect(seenBatches.slice(0, 3)).toEqual([[longText], [longText], [longText]])
+  expect(seenBatches[3]).toHaveLength(2)
+  expect(seenBatches[3]!.join(' ')).toContain('ten.')
+  expect(clips).toHaveLength(1)
+  expect(readMonoPcmWav(clips[0]!).samples.length).toBe(51_600)
+  expect(readMonoPcmWav(clips[0]!).samples.slice(24_000, 27_600).every((sample) => sample === 0)).toBe(true)
 })
 
 test('names the Voice after all seeds fail', async () => {

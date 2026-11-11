@@ -74,34 +74,91 @@ export type HiggsRunner = (command: string, args: string[], signal: AbortSignal)
 
 export async function voiceHostTurns(options: { texts: string[]; voiceRef: VoiceRef; workDir: string; signal: AbortSignal; run: HiggsRunner; paths?: HiggsPaths }): Promise<Buffer[]> {
   const paths = options.paths ?? defaultHiggsPaths
-  const textDir = join(options.workDir, 'batch-text')
-  const manifestPath = join(options.workDir, 'manifest.json')
-  const outputPath = join(options.workDir, 'out.wav')
-  await mkdir(textDir, { recursive: true })
-  await Promise.all(options.texts.map((text, index) => writeFile(join(textDir, `${String(index).padStart(3, '0')}.txt`), text, 'utf8')))
   const seeds = [11, 23, 7]
   let lastFailure = 'all seeds failed'
-  for (const seed of seeds) {
-    options.signal.throwIfAborted()
-    await Promise.all([rm(outputPath, { force: true }), rm(manifestPath, { force: true })])
-    const result = await options.run(paths.executablePath, buildHiggsArgs({ modelPath: paths.modelPath, voiceRef: options.voiceRef.path, referenceText: options.voiceRef.text, textDir, manifestPath, outputPath, seed }), options.signal)
-    options.signal.throwIfAborted()
-    if (result.code !== 0) { lastFailure = result.stderr || `audio.cpp exited with code ${String(result.code)}`; continue }
-    try {
-      const [wav, manifestText] = await Promise.all([readFile(outputPath), readFile(manifestPath, 'utf8')])
-      const clips = splitMergedWav(wav, JSON.parse(manifestText) as HiggsManifest)
-      if (clips.length !== options.texts.length) throw new Error('Batch manifest request count does not match turn count')
-      const runOn = clips.findIndex((clip, index) => {
-        const { samples, sampleRate } = readMonoPcmWav(clip)
-        return samples.length / sampleRate > maxSpeechSeconds(options.texts[index]!)
-      })
-      if (runOn >= 0) { lastFailure = `turn ${runOn + 1} exceeded its speech allowance`; continue }
-      return clips
-    } catch (error) {
-      lastFailure = error instanceof Error ? error.message : String(error)
+  let batchNumber = 0
+  let nextKey = options.texts.length
+  const voiceBatch = async (entries: Array<{ text: string; originalIndex: number; key: number }>, allowSplit = true): Promise<Map<number, Buffer>> => {
+    const accepted = new Map<number, Buffer>()
+    let rejected = entries
+    for (const seed of seeds) {
+      if (rejected.length === 0) break
+      options.signal.throwIfAborted()
+      const attemptDir = join(options.workDir, `attempt-${++batchNumber}`)
+      const textDir = join(attemptDir, 'batch-text')
+      const manifestPath = join(attemptDir, 'manifest.json')
+      const outputPath = join(attemptDir, 'out.wav')
+      await rm(attemptDir, { recursive: true, force: true })
+      await mkdir(textDir, { recursive: true })
+      await Promise.all(rejected.map((entry, index) => writeFile(join(textDir, `${String(index).padStart(3, '0')}.txt`), entry.text, 'utf8')))
+      await Promise.all([rm(outputPath, { force: true }), rm(manifestPath, { force: true })])
+      const result = await options.run(paths.executablePath, buildHiggsArgs({ modelPath: paths.modelPath, voiceRef: options.voiceRef.path, referenceText: options.voiceRef.text, textDir, manifestPath, outputPath, seed }), options.signal)
+      options.signal.throwIfAborted()
+      if (result.code !== 0) {
+        lastFailure = result.stderr || `audio.cpp exited with code ${String(result.code)}`
+        continue
+      }
+      try {
+        const [wav, manifestText] = await Promise.all([readFile(outputPath), readFile(manifestPath, 'utf8')])
+        const clips = splitMergedWav(wav, JSON.parse(manifestText) as HiggsManifest)
+        if (clips.length !== rejected.length) throw new Error('Batch manifest request count does not match turn count')
+        const stillRejected: typeof rejected = []
+        clips.forEach((clip, index) => {
+          const entry = rejected[index]!
+          const { samples, sampleRate } = readMonoPcmWav(clip)
+          if (samples.length / sampleRate > maxSpeechSeconds(entry.text)) {
+            lastFailure = `turn ${entry.originalIndex + 1} exceeded its speech allowance`
+            stillRejected.push(entry)
+          } else accepted.set(entry.key, clip)
+        })
+        rejected = stillRejected
+      } catch (error) {
+        lastFailure = error instanceof Error ? error.message : String(error)
+      }
     }
+    if (rejected.length > 0) {
+      const unresolved: typeof rejected = []
+      for (const entry of rejected) {
+        if (!allowSplit || entry.text.trim().split(/\s+/u).filter(Boolean).length <= 12) {
+          unresolved.push(entry)
+          continue
+        }
+        const [first, second] = splitHostText(entry.text)
+        const firstKey = nextKey++, secondKey = nextKey++
+        const halves = await voiceBatch([{ text: first, originalIndex: entry.originalIndex, key: firstKey }, { text: second, originalIndex: entry.originalIndex, key: secondKey }], false)
+        const firstClip = halves.get(firstKey)
+        const secondClip = halves.get(secondKey)
+        if (!firstClip || !secondClip) unresolved.push(entry)
+        else accepted.set(entry.key, joinHostClips(firstClip, secondClip))
+      }
+      if (unresolved.length > 0) throw new Error(`Could not voice ${options.voiceRef.name ?? 'Host Voice'}: ${lastFailure}`)
+    }
+    return accepted
   }
-  throw new Error(`Could not voice ${options.voiceRef.name ?? 'Host Voice'}: ${lastFailure}`)
+  const clips = await voiceBatch(options.texts.map((text, originalIndex) => ({ text, originalIndex, key: originalIndex })))
+  return options.texts.map((_, index) => clips.get(index)!)
+}
+
+function splitHostText(text: string): [string, string] {
+  const midpoint = Math.floor(text.length / 2)
+  const boundaries = [
+    [...text.matchAll(/[.!?](?=\s|$)/gu)].map((match) => match.index! + 1),
+    [...text.matchAll(/,(?=\s|$)/gu)].map((match) => match.index! + 1),
+    [...text.matchAll(/\s+/gu)].map((match) => match.index! + match[0].length / 2),
+  ]
+  const boundary = boundaries.find((positions) => positions.length > 0)?.sort((a, b) => Math.abs(a - midpoint) - Math.abs(b - midpoint))[0]
+  const splitAt = Math.max(1, Math.min(text.length - 1, Math.round(boundary ?? midpoint)))
+  return [text.slice(0, splitAt).trim(), text.slice(splitAt).trim()]
+}
+
+function joinHostClips(first: Buffer, second: Buffer): Buffer {
+  const a = readMonoPcmWav(first), b = readMonoPcmWav(second)
+  if (a.sampleRate !== b.sampleRate) throw new Error('Cannot join voice clips with different sample rates')
+  const silence = new Int16Array(Math.round(a.sampleRate * 0.15))
+  const samples = new Int16Array(a.samples.length + silence.length + b.samples.length)
+  samples.set(a.samples)
+  samples.set(b.samples, a.samples.length + silence.length)
+  return writeMonoPcmWav({ sampleRate: a.sampleRate, samples })
 }
 
 interface AudioCppEngineOptions extends HiggsPaths { id?: string }
