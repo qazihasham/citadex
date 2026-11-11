@@ -13,11 +13,17 @@ import type { LlamaServer } from './llama-server'
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
 
+type AudioTestTurn = {
+  slot: number
+  voiceName: string
+  units: { id: string; kind: 'factual' | 'connective'; text: string; citations: { sourceId: string; passage: { page: number; text: string }; quote: string }[] }[]
+}
+
 function clip(samples: number, value: number) {
   return writeMonoPcmWav({ sampleRate: 10, samples: new Int16Array(samples).fill(value) })
 }
 
-function setup() {
+function setup(turnsOverride?: AudioTestTurn[]) {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-deep-dive-audio-'))
   const database = openDatabase(join(directory, 'citadex.db'))
   cleanups.push(() => rmSync(directory, { recursive: true, force: true }), () => database.close())
@@ -37,7 +43,7 @@ function setup() {
   }
   const voice = vi.fn<typeof voiceHostTurns>().mockImplementation(async options =>
     options.voiceRef.name === 'Ada' ? [clip(10, 11), clip(20, 33)] : [clip(5, 22)])
-  const turns = [
+  const turns = turnsOverride ?? [
     { slot: 1, voiceName: 'Ada', units: [
       { id: 'u1', kind: 'factual', text: 'The rate was 15%.', citations: [{ sourceId: 'source', passage: { page: 1, text: 'The rate was 15%.' }, quote: 'The rate was 15%.' }] },
       { id: 'u2', kind: 'connective', text: 'What does that mean?', citations: [] },
@@ -84,6 +90,49 @@ test('records each Host in slot order with their Voice through the GPU scheduler
     { slot: 1, clipFile: expect.any(String), duration: 2 },
   ])
   expect(voiced.turns.every((turn: { clipFile: string }) => existsSync(turn.clipFile))).toBe(true)
+})
+
+test('chunks a long Host turn at Unit boundaries and joins its clips with 0.15 second gaps', async () => {
+  const unitTexts = Array.from({ length: 9 }, (_, index) => `${`unit${index + 1} `.repeat(index === 8 ? 27 : 26).trim()}.`)
+  const turns: AudioTestTurn[] = [
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'start', kind: 'connective', text: 'Start.', citations: [] }] },
+    { slot: 2, voiceName: 'Sam', units: unitTexts.map((text, index) => ({ id: `u${index}`, kind: 'connective', text, citations: [] })) },
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'end', kind: 'connective', text: 'End.', citations: [] }] },
+  ]
+  const { start, input, notebookId, voice } = setup(turns)
+  voice.mockReset().mockImplementation(async ({ texts }) => texts.map((_, index) =>
+    writeMonoPcmWav({ sampleRate: 20, samples: new Int16Array(2).fill(index + 1) })))
+  const jobs = start()
+  jobs.enqueue({ notebookId, type: 'deep-dive', title: 'Podcast', input })
+  await jobs.idle()
+  const job = jobs.list(notebookId)[0]
+  const samTexts = voice.mock.calls.find(([options]) => options.voiceRef.name === 'Sam')![0].texts
+  expect(samTexts.map(text => text.split(/\s+/).length)).toEqual([52, 52, 52, 52, 27])
+  expect(samTexts).toEqual([
+    `${unitTexts[0]} ${unitTexts[1]}`, `${unitTexts[2]} ${unitTexts[3]}`,
+    `${unitTexts[4]} ${unitTexts[5]}`, `${unitTexts[6]} ${unitTexts[7]}`, unitTexts[8],
+  ])
+  const voiced = JSON.parse(readFileSync(job.stages[3].outputPath!, 'utf8'))
+  const joined = readMonoPcmWav(readFileSync(voiced.turns[1].clipFile))
+  expect([...joined.samples]).toEqual([1, 1, 0, 0, 0, 2, 2, 0, 0, 0, 3, 3, 0, 0, 0, 4, 4, 0, 0, 0, 5, 5])
+  expect(voiced.turns[1].duration).toBe(1.1)
+})
+
+test('splits an oversized Unit at sentence boundaries', async () => {
+  const sentences = Array.from({ length: 3 }, (_, index) => `${`sentence${index + 1} `.repeat(29).trim()} ${index + 1}.`)
+  const turns: AudioTestTurn[] = [
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'start', kind: 'connective', text: 'Start.', citations: [] }] },
+    { slot: 2, voiceName: 'Sam', units: [{ id: 'long', kind: 'connective', text: sentences.join(' '), citations: [] }] },
+    { slot: 1, voiceName: 'Ada', units: [{ id: 'end', kind: 'connective', text: 'End.', citations: [] }] },
+  ]
+  const { start, input, notebookId, voice } = setup(turns)
+  voice.mockReset().mockImplementation(async ({ texts }) => texts.map(() => clip(2, 4)))
+  const jobs = start()
+  jobs.enqueue({ notebookId, type: 'deep-dive', title: 'Podcast', input })
+  await jobs.idle()
+  const samTexts = voice.mock.calls.find(([options]) => options.voiceRef.name === 'Sam')![0].texts
+  expect(samTexts).toEqual([`${sentences[0]} ${sentences[1]}`, sentences[2]])
+  expect(samTexts.every(text => text.split(/\s+/).length <= 60)).toBe(true)
 })
 
 test('after a crash in Host 2, restart and Retry reuse Host 1 clips', async () => {

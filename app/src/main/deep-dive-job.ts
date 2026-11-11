@@ -63,6 +63,76 @@ function spokenWords(turns: DraftTurn[]): number {
   return turns.reduce((total, turn) => total + turn.units.reduce((words, unit) => words + (unit.text.match(/\S+/g)?.length ?? 0), 0), 0)
 }
 
+const MAX_VOICE_CHUNK_WORDS = 60
+
+function wordCount(text: string): number {
+  return text.match(/\S+/g)?.length ?? 0
+}
+
+function splitLongSentence(sentence: string): string[] {
+  const chunks: string[] = []
+  let remaining = sentence.trim()
+  while (wordCount(remaining) > MAX_VOICE_CHUNK_WORDS) {
+    const words = [...remaining.matchAll(/\S+/g)]
+    const limit = words[MAX_VOICE_CHUNK_WORDS - 1].index! + words[MAX_VOICE_CHUNK_WORDS - 1][0].length
+    const comma = remaining.lastIndexOf(',', limit)
+    const end = comma >= 0 ? comma + 1 : limit
+    chunks.push(remaining.slice(0, end).trim())
+    remaining = remaining.slice(end).trim()
+  }
+  if (remaining) chunks.push(remaining)
+  return chunks
+}
+
+function splitLongUnit(text: string): string[] {
+  const sentences = text.trim().split(/(?<=[.!?])\s+/)
+  const chunks: string[] = []
+  let current = ''
+  for (const sentence of sentences) {
+    const parts = wordCount(sentence) > MAX_VOICE_CHUNK_WORDS ? splitLongSentence(sentence) : [sentence]
+    for (const part of parts) {
+      if (current && wordCount(`${current} ${part}`) > MAX_VOICE_CHUNK_WORDS) {
+        chunks.push(current)
+        current = ''
+      }
+      if (wordCount(part) > MAX_VOICE_CHUNK_WORDS) {
+        chunks.push(part)
+      } else {
+        current = current ? `${current} ${part}` : part
+      }
+    }
+  }
+  if (current) chunks.push(current)
+  return chunks
+}
+
+function chunkTurn(units: Unit[]): string[] {
+  const chunks: string[] = []
+  let current: string[] = []
+  let currentWords = 0
+  const flush = () => {
+    if (current.length) chunks.push(current.join(' '))
+    current = []
+    currentWords = 0
+  }
+  for (const unit of units) {
+    const count = wordCount(unit.text)
+    if (count > MAX_VOICE_CHUNK_WORDS) {
+      flush()
+      chunks.push(...splitLongUnit(unit.text))
+    } else if (currentWords + count > MAX_VOICE_CHUNK_WORDS) {
+      flush()
+      current.push(unit.text)
+      currentWords = count
+    } else {
+      current.push(unit.text)
+      currentWords += count
+    }
+  }
+  flush()
+  return chunks
+}
+
 function parseTurns(value: unknown, hosts: DeepDiveJobInput['lineUp']['hosts']): DraftTurn[] {
   if (!value || typeof value !== 'object' || !('turns' in value) || !Array.isArray(value.turns)) {
     throw new Error('Deep Dive script returned invalid turns: turns must be an array')
@@ -378,7 +448,8 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           if (hostTurns.length) {
             const workDir = join(ctx.workDirectory, `host-${host.slot}`)
             mkdirSync(workDir, { recursive: true })
-            const texts = hostTurns.map(turn => turn.units.map(unit => unit.text).join(' '))
+            const turnChunks = hostTurns.map(turn => chunkTurn(turn.units))
+            const texts = turnChunks.flat()
             const savedPath = join(workDir, 'completed.json')
             const saved = existsSync(savedPath)
               ? JSON.parse(readFileSync(savedPath, 'utf8')) as { texts: string[]; turns: VoicedTurn[] } : undefined
@@ -393,11 +464,23 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
                 })
               } })
               ctx.signal.throwIfAborted()
-              if (clips.length !== hostTurns.length) throw new Error('Host clip count does not match turn count')
-              hostClips = clips.map((clip, index) => {
-                const { samples, sampleRate } = readMonoPcmWav(clip)
+              if (clips.length !== texts.length) throw new Error('Host clip count does not match chunk count')
+              let chunkOffset = 0
+              hostClips = turnChunks.map((chunks, index) => {
+                const decoded = clips.slice(chunkOffset, chunkOffset + chunks.length).map(clip => readMonoPcmWav(clip))
+                chunkOffset += chunks.length
+                const sampleRate = decoded[0].sampleRate
+                if (decoded.some(clip => clip.sampleRate !== sampleRate)) throw new Error('Host turn chunks have different sample rates')
+                const gap = Math.round(sampleRate * 0.15)
+                const samples = new Int16Array(decoded.reduce((total, clip) => total + clip.samples.length, 0) + gap * (decoded.length - 1))
+                let offset = 0
+                for (const [chunkIndex, chunk] of decoded.entries()) {
+                  samples.set(chunk.samples, offset)
+                  offset += chunk.samples.length
+                  if (chunkIndex < decoded.length - 1) offset += gap
+                }
                 const clipFile = join(workDir, `turn-${index}.wav`)
-                writeFileSync(clipFile, clip)
+                writeFileSync(clipFile, writeMonoPcmWav({ sampleRate, samples }))
                 return { slot: host.slot, clipFile, duration: samples.length / sampleRate }
               })
               // Publish only after every clip is saved; interrupted Hosts are recorded again.
