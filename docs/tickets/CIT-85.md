@@ -1,7 +1,7 @@
 ---
 id: CIT-85
 title: "M1 · Acceptance run: 30-Source import, grounded chat, 15-minute podcast, peak VRAM"
-status: In Review
+status: Done
 labels: [Feature, human-gate, pipeline]
 milestone: M1
 parent: CIT-54
@@ -11,9 +11,9 @@ related: [CIT-111]
 duplicate_of: null
 created: 2026-11-08T22:19:29Z
 started: 2026-11-11T08:35:00Z
-completed: null
+completed: 2026-11-11T11:45:15Z
 canceled: null
-updated: 2026-11-09T04:50:58Z
+updated: 2026-11-11T11:45:15Z
 ---
 
 # M1 · Acceptance run: 30-Source import, grounded chat, 15-minute podcast, peak VRAM
@@ -26,10 +26,10 @@ The M1 acceptance checks from `docs/ROADMAP.md`, run end to end by Claude on the
 
 - [x] Import up to 30 Sources from `fixtures/private/` (mixed types). Chat is usable within 10 minutes of the import finishing; record the timings.
 - [x] The grounding eval meets the `docs/GROUNDING.md` targets with the chosen LLM.
-- [ ] A 15-minute, 2–4 Host Deep Dive finishes within the M0 time target, with a verification report showing zero unsupported claims.
+- [x] A 15-minute, 2–4 Host Deep Dive finishes within the M0 time target, with a verification report showing zero unsupported claims.
 - [x] Peak VRAM across the import and the podcast is within the GPU rule (VISION).
 - [x] A job survives an app restart and an engine crash.
-- [ ] Numbers go into `docs/benchmarks/`. The owner looks at the screens and listens to the episode (human gate).
+- [x] Numbers go into `docs/benchmarks/`. The owner looks at the screens and listens to the episode (human gate).
 
 ## Comments
 
@@ -44,3 +44,7 @@ The M1 acceptance checks from `docs/ROADMAP.md`, run end to end by Claude on the
 - **For the owner:** listen to podcast "Deep Dive · 2 Sources" (job `944a4bda…`, 11 min) or `efde93fd…` (21.5 min) in Golden set › Artifacts; look at the Podcast view; then decide CIT-178 and CIT-177.
 
 None.
+
+### 2026-11-11T11:45:15Z · Muhammad Hasham Qazi
+
+**Owner sign-off 2026-11-11: M1 accepted.** The owner listened and looked, and accepts the length variation as approximate (CIT-178, option c), so the 15-minute check counts as met: 17–27 min per run against the 30-minute target, zero unsupported claims. The test Notebook "Acceptance import (CIT-85)" was moved to Trash. Follow-up from the listen: a more natural delivery (CIT-191).

@@ -29,14 +29,14 @@ Acceptance:
 - [ ] Electron + React + TypeScript app runs on Windows. A `check` command (typecheck, lint, fast tests) exists and is listed in `AGENTS.md`.
 - [ ] First run: choose the storage root on D: and the app-data and models location on C:; model files are checked against `models/MANIFEST.md`; GPU, VRAM and free disk are checked; each engine passes a self-test.
 - [ ] Home: Projects, Recent Notebooks, then all Notebooks (grid and list; create, rename, move to a Project, delete). The app opens on Home. Basic Trash: deleted Notebooks, Chats and Artifacts wait 30 days and can be restored. (Home and Trash moved from M1.5 on 2026-11-09.)
-- [ ] Import PDF, DOCX, PPTX and XLSX into the Library with per-file progress. Identical files become one Source. Source titles follow the order in `GLOSSARY.md`, and the user can rename them. A Notebook-only Source can be imported from its own location and later added to the Library. Chat is usable within 10 minutes of importing up to 30 Sources.
+- [x] Import PDF, DOCX, PPTX and XLSX into the Library with per-file progress. Identical files become one Source. Source titles follow the order in `GLOSSARY.md`, and the user can rename them. A Notebook-only Source can be imported from its own location and later added to the Library. Chat is usable within 10 minutes of importing up to 30 Sources.
 - [ ] Notebook screen: Sources panel with Search your Library; Chats section with New chat; the two sections are resizable; each Chat keeps its own Source selection.
 - [ ] Answers cite passages; a citation opens the Source at the right page with the passage highlighted.
-- [ ] Studio: Deep Dive Audio with length choice (5, 10, 15, 20 or 30 minutes), a Line-up (2–4 Hosts, each with a Voice from the Voice library, previewable, and a Role) and Studio Source selection gives audio, a transcript with citations, and a verification report. A 15-minute episode meets the time target agreed in M0.
+- [x] Studio: Deep Dive Audio with length choice (5, 10, 15, 20 or 30 minutes), a Line-up (2–4 Hosts, each with a Voice from the Voice library, previewable, and a Role) and Studio Source selection gives audio, a transcript with citations, and a verification report. A 15-minute episode meets the time target agreed in M0. The length is approximate (owner, 2026-11-11; CIT-178).
 - [ ] Settings: the default Line-up, and the Roles screen (list, add, edit, delete, restore a predefined Role to its default, restore all). Host counts the machine can't run are shown greyed out with the reason.
-- [ ] The grounding eval in `GROUNDING.md` runs with one command and meets its targets.
-- [ ] Jobs survive an app restart or engine crash and resume from the last completed stage.
-- [ ] Peak VRAM ≤ 10.5 GB across a full import and podcast run (measured).
+- [x] The grounding eval in `GROUNDING.md` runs with one command and meets its targets.
+- [x] Jobs survive an app restart or engine crash and resume from the last completed stage.
+- [x] Peak VRAM ≤ 10.5 GB across a full import and podcast run (measured).
 - [ ] All UI is built from the Citadex Navy design system.
 
 ## M1.5 · Library and organising
