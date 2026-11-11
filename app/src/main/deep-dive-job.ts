@@ -314,7 +314,6 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
               if (promptTokens + request.max_tokens! > 8192) throw new Error('Deep Dive grounding call exceeds the 8192-token context')
               const response = await engine.chat(request)
               ctx.signal.throwIfAborted()
-              if (response.finishReason === 'length') throw new Error('Deep Dive grounding response was truncated')
               return response
             },
           }

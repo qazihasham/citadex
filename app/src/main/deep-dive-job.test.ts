@@ -278,17 +278,47 @@ test.each(['verification', 'repair'])('rejects grounding %s calls that exceed th
   expect(engine.chat).toHaveBeenCalledTimes(phase === 'verification' ? 0 : 1)
 })
 
-test.each(['verification', 'repair'])('fails on a truncated grounding %s response', async phase => {
-  const { type, ctx, engine } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [factualUnit()] }])
-  const supported = reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Quoted.' })
-  vi.mocked(engine.chat).mockResolvedValue(supported)
-  if (phase === 'repair') {
-    vi.mocked(engine.chat).mockResolvedValueOnce(reply({ claims: [{ claim: 'The rate was 15%.', status: 'not stated' }], reason: 'Unsupported.' }))
-  }
-  vi.mocked(engine.chat).mockResolvedValueOnce({ ...supported, responseText: 'The rate was 15%.', finishReason: 'length' })
+test('treats a truncated verifier reply as unsupported and completes grounding', async () => {
+  const rejected = factualUnit('truncated', 'The rate was 15%, and the method was novel.')
+  const accepted = factualUnit('supported')
+  const { type, ctx, engine } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [rejected, accepted] }])
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce({ ...reply(undefined), finishReason: 'length' })
+    .mockResolvedValueOnce({ ...reply(undefined), responseText: 'Partial replacement', finishReason: 'length' })
+    .mockResolvedValueOnce(reply({ claims: [{ claim: rejected.text, status: 'stated' }], reason: 'Quoted.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Quoted.' }))
 
-  await expect(type.stages[2].run(ctx)).rejects.toThrow('Deep Dive grounding response was truncated')
-  expect(engine.chat).toHaveBeenCalledTimes(phase === 'verification' ? 1 : 2)
+  const result = await type.stages[2].run(ctx)
+
+  const report = ('json' in result ? result.json : null) as { report: VerificationReport }
+  expect(report.report.cuts).toEqual([])
+  expect(report.report.passedAfterRepair).toContain('truncated')
+  const verified = report.report.units.find(unit => unit.original.id === rejected.id)!
+  expect(verified).toMatchObject({ original: rejected, outcome: 'shipped', repairs: [{ from: rejected.text, to: rejected.text }] })
+  expect(verified.attempts[0].checks).toContainEqual({ check: 'semantic', passed: false, verdict: 'unsupported', reason: 'Verifier reply was not valid JSON' })
+  expect(verified.attempts[1].text).toBe(rejected.text)
+  expect(engine.chat).toHaveBeenCalledTimes(4)
+})
+
+test('re-verifies the original Unit after a truncated repair reply', async () => {
+  const rejected = factualUnit('truncated-repair', 'The rate was 15%, and the method was novel.')
+  const accepted = factualUnit('supported')
+  const { type, ctx, engine } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [rejected, accepted] }])
+  vi.mocked(engine.chat)
+    .mockResolvedValueOnce(reply({ claims: [{ claim: rejected.text, status: 'not stated' }], reason: 'Unsupported.' }))
+    .mockResolvedValueOnce({ ...reply(undefined), responseText: 'Partial replacement', finishReason: 'length' })
+    .mockResolvedValueOnce(reply({ claims: [{ claim: rejected.text, status: 'stated' }], reason: 'Quoted.' }))
+    .mockResolvedValueOnce(reply({ claims: [{ claim: 'The rate was 15%.', status: 'stated' }], reason: 'Quoted.' }))
+
+  const result = await type.stages[2].run(ctx)
+
+  const report = ('json' in result ? result.json : null) as { report: VerificationReport }
+  expect(report.report.cuts).toEqual([])
+  expect(report.report.passedAfterRepair).toContain('truncated-repair')
+  const verified = report.report.units.find(unit => unit.original.id === rejected.id)!
+  expect(verified).toMatchObject({ original: rejected, outcome: 'shipped', repairs: [{ from: rejected.text, to: rejected.text }] })
+  expect(verified.attempts.map(attempt => attempt.text)).toEqual([rejected.text, rejected.text])
+  expect(engine.chat).toHaveBeenCalledTimes(4)
 })
 
 test.each(['token counting', 'verification', 'repair', 'progress'])('aborting during grounding %s stops further calls', async phase => {

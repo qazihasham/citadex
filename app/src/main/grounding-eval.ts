@@ -101,7 +101,7 @@ export function createGroundingLlm(
           max_tokens: 512,
         }),
       })
-      return response.responseText
+      return response.finishReason === 'length' ? unit.text : response.responseText
     },
   }
 }

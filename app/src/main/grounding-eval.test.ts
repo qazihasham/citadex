@@ -162,7 +162,7 @@ test('treats a truncated verifier reply as unsupported and counts it in eval out
       requests.push(request)
       return { responseText: request.response_format ? '{"verdict":"supported","reason":"truncated' : 'repaired text', reasoningChars: 0,
       promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null,
-      finishReason: request.response_format ? 'length' : 'stop' }
+      finishReason: 'length' }
     },
   }
   const scheduler = { run: async ({ execute }: { execute: (server: typeof truncatedServer) => Promise<unknown> }) => execute(truncatedServer) }
@@ -170,7 +170,7 @@ test('treats a truncated verifier reply as unsupported and counts it in eval out
   const verdict = await llm.verify({ kind: 'factual', text: 'The study used 12 participants.' }, ['The study used 12 participants.'])
   expect(verdict).toEqual({ verdict: 'unsupported', reason: 'Verifier reply was not valid JSON' })
   expect(requests[0]).toMatchObject({ max_tokens: 1024, response_format: { type: 'json_schema' } })
-  expect(await llm.repair({ kind: 'factual', text: 'The study used 13 participants.' }, ['The study used 12 participants.'], ['Not in quoted evidence: 13', 'The count is unsupported.'])).toBe('repaired text')
+  expect(await llm.repair({ kind: 'factual', text: 'The study used 13 participants.' }, ['The study used 12 participants.'], ['Not in quoted evidence: 13', 'The count is unsupported.'])).toBe('The study used 13 participants.')
   expect(requests[1].max_tokens).toBe(512)
   expect(requests[1].messages?.[0].content).toContain('Not in quoted evidence: 13')
   expect(requests[1].messages?.[0].content).toContain('the study')
