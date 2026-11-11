@@ -4,7 +4,7 @@ import { DEFAULT_DEEP_DIVE_MINUTES, DEEP_DIVE_MINUTES } from '../../shared/deep-
 import type { DeepDiveInput } from '../../shared/deep-dive'
 import { lineUpFromDefault, resetHost, withHostCount, withHostRole, withHostVoice } from '../../shared/podcast-line-up'
 import type { PodcastLineUp } from '../../shared/podcast-line-up'
-import { Button, Dialog, HostRow, List, SegmentedControl, SourceRow, useToast } from './components'
+import { Button, Dialog, HostRow, List, SegmentedControl, SourceRow, TextField, useToast } from './components'
 import { useVoicePreview } from './useVoicePreview'
 
 type DeepDiveSheetProps = {
@@ -17,6 +17,7 @@ type DeepDiveSheetProps = {
 export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: DeepDiveSheetProps) {
   const preview = useVoicePreview()
   const [minutes, setMinutes] = useState<DeepDiveInput['minutes']>(DEFAULT_DEEP_DIVE_MINUTES)
+  const [focus, setFocus] = useState('')
   const [selectedSources, setSelectedSources] = useState<string[]>([])
   const [lineUp, setLineUp] = useState<PodcastLineUp>()
   const [defaultLineUp, setDefaultLineUp] = useState<DefaultLineUp>()
@@ -63,7 +64,8 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
   async function generate() {
     if (!readySourceIds.length || !lineUp) return
     try {
-      await window.citadex.jobs.startDeepDive(notebookId, { minutes, sourceIds: readySourceIds, lineUp })
+      const trimmedFocus = focus.trim()
+      await window.citadex.jobs.startDeepDive(notebookId, { minutes, sourceIds: readySourceIds, lineUp, ...(trimmedFocus ? { focus: trimmedFocus } : {}) })
       close()
     } catch { showToast({ message: 'Could not start the Deep Dive. Try again.', tone: 'danger' }) }
   }
@@ -75,6 +77,7 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
     <div className="flex min-w-0 flex-col gap-dialog-gap">
       <SegmentedControl label="Length (minutes)" options={DEEP_DIVE_MINUTES.map(value => ({ value: String(value), label: String(value) }))} value={String(minutes)} onChange={value => { const selected = DEEP_DIVE_MINUTES.find(minutes => String(minutes) === value); if (selected !== undefined) setMinutes(selected) }} />
     </div>
+    <TextField label="Focus (optional)" multiline recommendedLength={300} placeholder="What should the Hosts focus on? For example, the methods, or how the results compare." value={focus} onChange={event => setFocus(event.currentTarget.value)} />
     <fieldset className="m-0 flex min-w-0 flex-col gap-dialog-gap border-0 p-0">
       <legend className="field-label mb-field-label-gap">Line-up</legend>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}

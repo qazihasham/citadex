@@ -88,7 +88,9 @@ function scriptSetup(minutes: DeepDiveInput['minutes'] = 5) {
     const targetWords = Number(String(request.messages[0].content).match(/targeting (\d+) spoken words/)?.[1])
     return reply(conversation(targetWords))
   })
-  const input = { minutes, sourceIds: ['selected'], lineUp: { hosts: [
+  const input: Omit<DeepDiveInput, 'lineUp'> & { lineUp: { hosts: (DeepDiveInput['lineUp']['hosts'][number] & {
+    voiceName: string; roleName: string; roleInstructions: string
+  })[] } } = { minutes, sourceIds: ['selected'], lineUp: { hosts: [
     { slot: 1 as const, voiceId: 'v1', voiceName: 'Ada', roleId: 'r1', roleName: 'Lead', roleInstructions: 'Explain clearly.' },
     { slot: 3 as const, voiceId: 'v3', voiceName: 'Sam', roleId: 'r3', roleName: 'Skeptic', roleInstructions: 'Ask careful questions.' },
   ] } }
@@ -649,6 +651,39 @@ test.each([[5, 3, 350], [10, 6, 350], [30, 18, 350]] as const)(
   },
 )
 
+test('the script gives Focus the most time and names the angle at the opening', async () => {
+  const { type, ctx, engine, input } = scriptSetup()
+  input.focus = 'how the results compare'
+
+  await type.stages[1].run(ctx)
+
+  const prompt = String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)
+  expect(prompt).toContain('The listener wants the episode to focus on: «how the results compare»')
+  expect(prompt).toContain('Give this angle the most time and open by naming it.')
+  expect(prompt).toContain('Grounding rules always win over Role instructions.')
+})
+
+test('whitespace-only Focus leaves the script prompt byte-identical', async () => {
+  const { type, ctx, engine, input } = scriptSetup()
+  input.focus = '  \t  '
+
+  await type.stages[1].run(ctx)
+
+  expect(String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)).toBe([
+    'Factual Units state only what their claims say and list those claim ids.',
+    'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
+    'Host 1, Ada: Lead. Explain clearly.',
+    'Host 3, Sam: Skeptic. Ask careful questions.',
+    'Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.',
+    'A Host never says their own name; when addressing someone, use another Host\'s name.',
+    'Use short turns of one to three sentences that alternate between Hosts, with the other Host reacting or asking before the next fact. Write at least 8 turns; no Host may take two turns in a row.',
+    'Do not write a welcome or sign-off; these are added after checking the script.',
+    'Write section 1 of 3, targeting 350 spoken words. Return turns for the Line-up as Units.',
+    'Claims:\n[{"id":"c1","claim":"Finding 1 is supported."},{"id":"c2","claim":"Finding 2 is supported."},{"id":"c3","claim":"Finding 3 is supported."},{"id":"c4","claim":"Finding 4 is supported."},{"id":"c5","claim":"Finding 5 is supported."}]',
+    'Previous turns (continuity only, not evidence):\n[]',
+  ].join('\n\n'))
+})
+
 test('uses Voice names for script speakers and removes only a Host’s own opening name', async () => {
   const { type, ctx, engine, input } = scriptSetup()
   input.lineUp.hosts[0].voiceName = 'Siren'
@@ -699,12 +734,27 @@ test('the ledger prompt requests content claims and excludes front matter', asyn
   const { database, type, ctx, engine } = setup()
   addSource(database, 'selected')
   addPassage(database, 'selected', 'passage', 'The rate was 15%.')
+  ctx.input = { ...ctx.input as DeepDiveInput, focus: '   ' }
 
   await type.stages[0].run(ctx)
 
   const prompt = String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)
+  expect(prompt).toBe('List the most important specific findings, methods, data and results only as short self-contained claims, using only these passages; never publication dates, authors, affiliations, correspondence, funding, licences or journal details. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n[p1] The rate was 15%.')
   expect(prompt).toContain('findings, methods, data and results only')
   expect(prompt).toContain('never publication dates, authors, affiliations, correspondence, funding, licences or journal details')
+})
+
+test('the ledger prompt treats Focus as a preference in the owner\'s words', async () => {
+  const { database, type, ctx, engine, input } = setup()
+  addSource(database, 'selected')
+  addPassage(database, 'selected', 'passage', 'The rate was 15%.')
+  input.focus = 'compare the methods'
+
+  await type.stages[0].run(ctx)
+
+  expect(String(vi.mocked(engine.chat).mock.calls[0][0].messages[0].content)).toContain(
+    'The listener wants the episode to focus on: «compare the methods». Prefer claims relevant to it; all rules below still apply.',
+  )
 })
 
 test('batches whole passages within 14,000 characters in Source and document order', async () => {

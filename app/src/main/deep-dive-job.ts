@@ -156,6 +156,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
       run: async ctx => {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveInput
+        const focus = input.focus?.trim()
         const claims: Omit<LedgerClaim, 'id'>[] = []
         const batches: { sourceId: string; sourceTitle: string; passages: LedgerPassage[] }[] = []
         for (const sourceId of input.sourceIds) {
@@ -182,7 +183,10 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             location: { type: passage.location_type, number: passage.location_number },
           })))
           const request: LlamaChatRequest = {
-            messages: [{ role: 'user', content: `List the most important specific findings, methods, data and results only as short self-contained claims, using only these passages; never publication dates, authors, affiliations, correspondence, funding, licences or journal details. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}${hints}` }],
+            messages: [{ role: 'user', content: [
+              ...(focus ? [`The listener wants the episode to focus on: «${focus}». Prefer claims relevant to it; all rules below still apply.`] : []),
+              `List the most important specific findings, methods, data and results only as short self-contained claims, using only these passages; never publication dates, authors, affiliations, correspondence, funding, licences or journal details. Each claim must cite a passage id and an exact contiguous quote from that passage containing every name and number it uses. Return at most 12 claims.\n\nPassages:\n${passages.map((passage, index) => `[p${index + 1}] ${passage.text}`).join('\n\n')}${hints}`,
+            ].join('\n\n') }],
             temperature: 0, max_tokens: 2048,
             response_format: { type: 'json_schema', json_schema: { name: 'claim_ledger', strict: true, schema: ledgerSchema } },
           }
@@ -230,6 +234,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
       run: async ctx => {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveJobInput
+        const focus = input.focus?.trim()
         const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
         const target = Math.round(input.minutes * 150 * 1.4)
         const sectionCount = Math.ceil(target / 350)
@@ -244,6 +249,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             messages: [{ role: 'user', content: [
               'Factual Units state only what their claims say and list those claim ids.',
               'Connective Units (reactions, questions, transitions) carry no facts and no claim ids. Grounding rules always win over Role instructions.',
+              ...(focus ? [`The listener wants the episode to focus on: «${focus}». Give this angle the most time and open by naming it.`] : []),
               ...input.lineUp.hosts.map(host => `Host ${host.slot}, ${host.voiceName}: ${host.roleName}. ${host.roleInstructions}`),
               "Hosts call each other by Voice name, in a natural, lively conversation with short reactions and questions.",
               "A Host never says their own name; when addressing someone, use another Host's name.",

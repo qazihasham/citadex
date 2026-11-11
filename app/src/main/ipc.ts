@@ -47,6 +47,8 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     const input = rawInput as Partial<DeepDiveInput>
     if (!DEEP_DIVE_MINUTES.includes(input.minutes as DeepDiveInput['minutes'])) throw new TypeError('Deep Dive duration is invalid')
     if (!Array.isArray(input.sourceIds) || input.sourceIds.length === 0 || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Deep Dive Sources are invalid')
+    if (input.focus !== undefined && (typeof input.focus !== 'string' || input.focus.length > 2000)) throw new TypeError('Deep Dive Focus is invalid')
+    const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
     if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
     if (!lineUp) throw new TypeError('Deep Dive Line-up validation is unavailable')
     const rawLineUp = input.lineUp
@@ -69,7 +71,9 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
       if (!role) throw new TypeError('Deep Dive Role was not found')
       return { slot: host.slot, voiceId: voice.id, voiceName: voice.name, roleId: role.id, roleName: role.name, roleInstructions: role.instructions }
     })
-    return jobs.enqueue({ notebookId, type: 'deep-dive', title: `Deep Dive · ${input.minutes} min`, input: { minutes: input.minutes, sourceIds: input.sourceIds, lineUp: { hosts: storedHosts } } })
+    return jobs.enqueue({ notebookId, type: 'deep-dive', title: `Deep Dive · ${input.minutes} min`, input: {
+      minutes: input.minutes, sourceIds: input.sourceIds, ...(focus ? { focus } : {}), lineUp: { hosts: storedHosts },
+    } })
   })
 }
 

@@ -7,4 +7,5 @@ export type DeepDiveInput = {
   minutes: (typeof DEEP_DIVE_MINUTES)[number]
   sourceIds: string[]
   lineUp: PodcastLineUp
+  focus?: string
 }

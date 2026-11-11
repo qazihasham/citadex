@@ -167,10 +167,12 @@ test('Generate now sends the edited Line-up with the chosen Length and Sources',
   await user.click(screen.getByRole('option', { name: 'Practitioner' }))
   await user.click(within(screen.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: '3' }))
   await user.click(within(screen.getByRole('group', { name: 'Length (minutes)' })).getByRole('button', { name: '15' }))
+  const focus = screen.getByRole('textbox', { name: 'Focus (optional)' })
+  await user.type(focus, '  compare the methods  ')
   await user.click(screen.getByRole('checkbox', { name: 'Include Methods' }))
   await user.click(screen.getByRole('button', { name: 'Generate now' }))
   expect(window.citadex.jobs.startDeepDive).toHaveBeenCalledWith('notebook-1', {
-    minutes: 15, sourceIds: ['source-1'], lineUp: { hosts: [
+    minutes: 15, sourceIds: ['source-1'], focus: 'compare the methods', lineUp: { hosts: [
       { slot: 1, voiceId: 'lauren', roleId: 'practitioner' },
       { slot: 2, voiceId: 'david', roleId: 'lead' },
       { slot: 3, voiceId: 'ryan', roleId: 'curious-co-host' },
@@ -180,6 +182,20 @@ test('Generate now sends the edited Line-up with the chosen Length and Sources',
   expect(window.citadex.lineUp.setHost).not.toHaveBeenCalled()
   expect(window.citadex.lineUp.setHostCount).not.toHaveBeenCalled()
 })
+
+test('Focus shows its soft counter over 300 and sits under Length', async () => {
+  const user = userEvent.setup()
+  openSheet()
+  const length = screen.getByRole('group', { name: 'Length (minutes)' })
+  const focus = await screen.findByRole('textbox', { name: 'Focus (optional)' })
+  expect(length.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  await user.click(focus)
+  await user.type(focus, 'x'.repeat(301))
+
+  expect(screen.getByText('301 / 300')).toBeDefined()
+  expect(screen.getByText('Longer than recommended')).toBeDefined()
+}, 15000)
 
 test('clicking a Source title in the Deep Dive sheet selects it', async () => {
   const user = userEvent.setup()

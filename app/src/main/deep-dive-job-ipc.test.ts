@@ -56,17 +56,18 @@ test('starts a Deep Dive job with valid Notebook Sources and finishes after audi
   const start = handlers.get(jobsChannels.startDeepDive)!
 
   try {
-    const input = { minutes: 10, sourceIds: [sourceId], lineUp: { hosts: [
+    const input = { minutes: 10, sourceIds: [sourceId], focus: '  compare the methods  ', lineUp: { hosts: [
       { slot: 1, voiceId: 'david', roleId: 'lead' },
       { slot: 2, voiceId: 'siren', roleId: 'curious-co-host' },
     ] } }
     const queued = start({}, notebook.id, input) as Awaited<ReturnType<typeof jobs.enqueue>>
     expect(queued).toMatchObject({ type: 'deep-dive', title: 'Deep Dive · 10 min', state: 'queued', input: {
-      minutes: 10, sourceIds: [sourceId], lineUp: { hosts: [
+      minutes: 10, sourceIds: [sourceId], focus: 'compare the methods', lineUp: { hosts: [
         { slot: 1, voiceId: 'david', voiceName: 'David', roleId: 'lead', roleName: 'Lead', roleInstructions: 'Updated lead instructions' },
         { slot: 2, voiceId: 'siren', voiceName: 'Siren', roleId: 'curious-co-host', roleName: 'Curious co-host', roleInstructions: expect.any(String) },
       ] },
     } })
+    expect(() => start({}, notebook.id, { ...input, focus: 'x'.repeat(2001) })).toThrow(TypeError)
     await jobs.idle()
     expect(handlers.get(jobsChannels.list)!({}, notebook.id)).toMatchObject([{
       id: queued.id, state: 'done', error: null,
