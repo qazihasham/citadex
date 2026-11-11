@@ -70,7 +70,7 @@ export function DeepDiveSheet({ notebookId, sources, onClose, onRetrySource }: D
     } catch { showToast({ message: 'Could not start the Deep Dive. Try again.', tone: 'danger' }) }
   }
 
-  return <Dialog size="md" open title="Deep Dive Audio" icon="play" color="cobalt" area="deep-dive-sheet" onClose={close} footer={<>
+  return <Dialog size="lg" open title="Deep Dive Audio" icon="play" color="cobalt" area="deep-dive-sheet" onClose={close} footer={<>
     {!readySourceIds.length && <span id={reasonId} className="text-meta text-ink-muted">Tick at least one Source</span>}
     <Button variant="primary" size="md" className="max-compact:w-full" disabled={!readySourceIds.length || !lineUp} aria-describedby={!readySourceIds.length ? reasonId : undefined} onClick={() => void generate()}>Generate now</Button>
   </>}>

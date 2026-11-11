@@ -21,6 +21,9 @@ export function Dialog({ open, onClose, alert = false, size = 'md', area = 'dial
         if (autoFocused) {
           event.preventDefault()
           autoFocused.focus()
+        } else {
+          event.preventDefault()
+          dialog.focus()
         }
         return
       }

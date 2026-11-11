@@ -119,6 +119,14 @@ html body[data-scroll-locked] {
   padding-inline: var(--dialog-inset);
 }
 
+@utility dialog-height-limit {
+  max-height: calc(100dvh - var(--dialog-edge) - var(--dialog-edge));
+}
+
+@utility dialog-height-compact {
+  max-height: calc(100dvh - var(--dialog-edge));
+}
+
 @utility field-control {
   min-height: var(--field-h);
   padding-inline: var(--field-x);
@@ -483,6 +491,7 @@ html body[data-scroll-locked] {
   --dialog-w-md: 32rem;
   --dialog-w-lg: 40rem;
   --dialog-inset: var(--space-5);
+  --dialog-edge: var(--space-10);
   --dialog-gap: var(--space-4);
   --dialog-radius: var(--radius-2xl);
   --field-h: var(--control-md);
