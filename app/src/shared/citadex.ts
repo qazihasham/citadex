@@ -153,6 +153,7 @@ export interface BibliographicDetails {
 }
 export type NotebookSource = Source & { possibleDuplicate: boolean; yourNote: boolean }
 export type LibrarySource = NotebookSource & { notebookCount: number; tags: string[]; authorsShort: string; year: string }
+export type LibrarySearchSource = Source & { tags: string[] }
 export interface DuplicateSource { id: string; title: string; details: BibliographicDetails; notebooks: string[]; added: string }
 export interface DuplicatePair { newer: DuplicateSource; older: DuplicateSource }
 export interface Duplicates {
@@ -248,7 +249,8 @@ export interface Citadex {
     listNotebookSources(notebookId: string): Promise<NotebookSource[]>
     listLibrary(options: LibraryListOptions): Promise<LibrarySource[]>
     rename(sourceId: string, title: string): Promise<Source>
-    searchLibrary(notebookId: string, query: string): Promise<Source[]>
+    searchLibrary(notebookId: string, query: string): Promise<LibrarySearchSource[]>
+    recentLibrarySources(notebookId: string, limit: number): Promise<LibrarySearchSource[]>
     addToNotebook(notebookId: string, sourceId: string): Promise<Source>
     copyToNotebooks(sourceId: string, notebookIds: string[]): Promise<NotebookOnlyResult<{ sourceId: string; added: string[] }>>
     copyManyToNotebooks(sourceIds: string[], notebookIds: string[]): Promise<void>
@@ -373,6 +375,7 @@ export const libraryChannels = {
   listLibrary: 'library:list-library',
   rename: 'library:rename',
   searchLibrary: 'library:search-library',
+  recentLibrarySources: 'library:recent-library-sources',
   addToNotebook: 'library:add-to-notebook',
   copyToNotebooks: 'library:copy-to-notebooks',
   copyManyToNotebooks: 'library:copy-many-to-notebooks',

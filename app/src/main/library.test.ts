@@ -66,6 +66,44 @@ test('Library listing returns Library Sources with active Notebook counts, sorti
   } finally { db.close() }
 })
 
+test('Library search matches title words, bibliographic details and Source tags anywhere, with newest eligible Sources and tags', () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const insert = (id: string, title: string, created: string, notebookOnly = false) => db.run(
+      'INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created, notebook_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, `hash-${id}`, `${id}.pdf`, `${id}.pdf`, 'pdf', title, 'ready', created, notebookOnly ? 1 : 0,
+    )
+    insert('old', 'The old Source', '2026-01-01')
+    insert('middle', 'Neuroplasticity findings', '2026-03-01')
+    insert('tagged', 'Completely different title', '2026-04-01')
+    insert('linked', 'Linked title', '2026-05-01')
+    insert('private', 'Private title', '2026-06-01', true)
+    insert('trashed', 'Trashed title', '2026-07-01')
+    db.run("INSERT INTO trash_items (id, kind, title, deleted_at) VALUES (?, 'Source', ?, ?)", 'trashed', 'Trashed title', '2026-08-01')
+    db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, 'linked')
+    const tags = createTags(db, (() => { let id = 0; return () => `tag-${++id}` })())
+    const tag = tags.create('source', 'DeepLearning')
+    tags.setSourceTags('tagged', [tag.id])
+    tags.setSourceTags('old', [tag.id])
+    const library = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} } })
+
+    expect(library.searchLibrary(notebook.id, 'LEARN').map(source => source.id)).toEqual(['tagged', 'old'])
+    expect(library.searchLibrary(notebook.id, 'LEARN')[0].tags).toEqual(['DeepLearning'])
+    expect(library.searchLibrary(notebook.id, 'plastic')).toMatchObject([{ id: 'middle' }])
+    expect(library.searchLibrary(notebook.id, 'deep')).toHaveLength(2)
+    expect(library.searchLibrary(notebook.id, 'PRIVATE')).toEqual([])
+    expect(library.searchLibrary(notebook.id, 'LINKED')).toEqual([])
+    expect(library.searchLibrary(notebook.id, 'TRASHED')).toEqual([])
+    expect(library.recentLibrarySources(notebook.id, 2).map(source => source.id)).toEqual(['tagged', 'middle'])
+    expect(library.recentLibrarySources(notebook.id, 10)).toMatchObject([
+      { id: 'tagged', tags: ['DeepLearning'] }, { id: 'middle', tags: [] }, { id: 'old', tags: ['DeepLearning'] },
+    ])
+  } finally { db.close() }
+})
+
 test('Copy to Notebooks links one Library Source once and moves selection to the destination Notebook', () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))
@@ -952,7 +990,7 @@ test('Search your Library excludes linked Sources and removing one keeps it in t
     const candidateId = (await library.import(second.id, [secondFile]))[0].source!.id
 
     expect(library.searchLibrary(first.id, 'meth')).toMatchObject([{ id: candidateId, title: 'Methods in another study' }])
-    expect(library.searchLibrary(first.id, 'thod')).toEqual([])
+    expect(library.searchLibrary(first.id, 'thod')).toMatchObject([{ id: candidateId, title: 'Methods in another study' }])
     expect(library.searchLibrary(first.id, 'learning')).toEqual([])
     await library.addToNotebook(first.id, candidateId)
     expect(activity.at(-1)).toBe(first.id)

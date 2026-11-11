@@ -26,6 +26,7 @@ export interface Source {
   userTitle: string | null
   aiTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
 }
+export interface LibrarySearchSource extends Source { tags: string[] }
 export interface SourceImportOutcome {
   outcome: 'added' | 'duplicate' | 'skipped' | 'failed'; source?: Source; reason?: string; message?: string
 }
@@ -45,7 +46,8 @@ export interface Library {
   listNotebookSources(notebookId: string): (Source & { possibleDuplicate: boolean })[]
   listLibrary(options: LibraryListOptions): LibrarySource[]
   rename(sourceId: string, title: string): Source
-  searchLibrary(notebookId: string, query: string): Source[]
+  searchLibrary(notebookId: string, query: string): LibrarySearchSource[]
+  recentLibrarySources(notebookId: string, limit: number): LibrarySearchSource[]
   addToNotebook(notebookId: string, sourceId: string): Source
   copyToNotebooks(sourceId: string, notebookIds: string[]): { sourceId: string; added: string[] }
   copyManyToNotebooks(sourceIds: string[], notebookIds: string[]): void
@@ -116,6 +118,10 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     const row = database.get(`${select} WHERE id = ?`, id)
     if (!row) throw new Error('Source not found')
     return { ...mapSource(row), ...diskStates.get(id), enrichment: enrichmentState(id) }
+  }
+  function sourceTagNames(sourceId: string): string[] {
+    return database.all('SELECT tags.name FROM tags JOIN source_tags ON source_tags.tag_id = tags.id WHERE source_tags.source_id = ? ORDER BY lower(tags.name), tags.name', sourceId)
+      .map(row => row.name as string)
   }
   function enrichmentState(sourceId: string): SourceEnrichment | null {
     const row = database.get('SELECT state, step, done, total FROM source_enrichment WHERE source_id = ?', sourceId)
@@ -628,9 +634,18 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
       return database.all(`${select} WHERE sources.notebook_only = 0
         AND NOT EXISTS (SELECT 1 FROM trash_items WHERE id = sources.id AND kind = 'Source') AND NOT EXISTS (
         SELECT 1 FROM notebook_sources linked WHERE linked.notebook_id = ? AND linked.source_id = sources.id
-      ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\' OR lower(${titleExpression}) LIKE lower(?) ESCAPE '\\'
-        OR EXISTS (SELECT 1 FROM source_details sd WHERE sd.source_id = sources.id AND lower(sd.data) LIKE lower(?) ESCAPE '\\'))
-      ORDER BY sources.created, sources.id`, notebookId, `${term}%`, `% ${term}%`, `%${term}%`).map(mapSource)
+      ) AND (lower(${titleExpression}) LIKE lower(?) ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM source_details sd WHERE sd.source_id = sources.id AND lower(sd.data) LIKE lower(?) ESCAPE '\\')
+        OR EXISTS (SELECT 1 FROM source_tags st JOIN tags t ON t.id = st.tag_id WHERE st.source_id = sources.id AND lower(t.name) LIKE lower(?) ESCAPE '\\'))
+      ORDER BY sources.created DESC, sources.id DESC`, notebookId, `%${term}%`, `%${term}%`, `%${term}%`).map(row => ({ ...mapSource(row), tags: sourceTagNames(String(row.id)) }))
+    },
+    recentLibrarySources(notebookId, limit) {
+      const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0
+      return database.all(`${select} WHERE sources.notebook_only = 0
+        AND NOT EXISTS (SELECT 1 FROM trash_items WHERE id = sources.id AND kind = 'Source')
+        AND NOT EXISTS (SELECT 1 FROM notebook_sources linked WHERE linked.notebook_id = ? AND linked.source_id = sources.id)
+        ORDER BY sources.created DESC, sources.id DESC LIMIT ?`, notebookId, safeLimit)
+        .map(row => ({ ...mapSource(row), tags: sourceTagNames(String(row.id)) }))
     },
     addToNotebook(notebookId, sourceId) {
       link(notebookId, sourceId)

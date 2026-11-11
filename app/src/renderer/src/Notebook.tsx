@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { Chat, Note, NoteCitation, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
+import type { Chat, LibrarySearchSource, Note, NoteCitation, Notebook, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
 import type { Job } from '../../shared/jobs'
 import { DeepDiveSheet } from './DeepDiveSheet'
@@ -9,7 +9,7 @@ import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useDuplicateCompare } from './useDuplicateCompare'
-import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -82,7 +82,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [sourceTitle, setSourceTitle] = useState('')
   const [searchingLibrary, setSearchingLibrary] = useState(false)
   const [libraryQuery, setLibraryQuery] = useState('')
-  const [libraryResults, setLibraryResults] = useState<Source[]>([])
+  const [libraryResults, setLibraryResults] = useState<LibrarySearchSource[]>([])
   const [skippedFiles, setSkippedFiles] = useState<{ name: string; reason: string }[]>([])
   const [keepNotebookOnly, setKeepNotebookOnly] = useState(false)
   const [sourceToLocate, setSourceToLocate] = useState<Source>()
@@ -291,7 +291,12 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   useEffect(() => {
     if (!searchingLibrary) return
     let active = true
-    if (!libraryQuery.trim()) { setLibraryResults([]); return () => { active = false } }
+    if (!libraryQuery.trim()) {
+      void window.citadex.library.recentLibrarySources(notebook.id, 6).then(items => {
+        if (active) setLibraryResults(items)
+      }).catch(() => { if (active) setLibraryResults([]) })
+      return () => { active = false }
+    }
     void window.citadex.library.searchLibrary(notebook.id, libraryQuery).then(items => {
       if (active) setLibraryResults(items)
     }).catch(() => { if (active) setLibraryResults([]) })
@@ -726,7 +731,12 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     {deepDiveOpen && <DeepDiveSheet notebookId={notebook.id} sources={sources} onClose={() => setDeepDiveOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {searchingLibrary && <Dialog size="lg" open title="Search your Library" onClose={() => setSearchingLibrary(false)}>
       <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />
-      {libraryResults.length ? <List aria-label="Library Sources">{libraryResults.map(item => <ListRow key={item.id} title={item.title} trailing={<Button size="sm" onClick={() => void addLibrarySource(item)}>Add</Button>} />)}</List> : <p className="m-0 text-meta text-ink-muted">{libraryQuery.trim() ? 'No matching Sources.' : 'Search by Source title.'}</p>}
+      <p className="m-0 text-meta text-ink-muted">Search by title or tag.</p>
+      {!libraryQuery.trim() && <h3 className="m-0 field-label text-ink-muted">Recently added</h3>}
+      {libraryResults.length ? <div className="@container/library-row"><List aria-label="Library Sources">{libraryResults.map(item => <ListRow key={item.id} title={item.title} trailing={<>
+        <TagSummary tags={item.tags} />
+        <Button size="sm" onClick={() => void addLibrarySource(item)}>Add</Button>
+      </>} />)}</List></div> : <p className="m-0 text-meta text-ink-muted">{libraryQuery.trim() ? 'No matching Sources.' : 'Your Library has no other Sources yet.'}</p>}
     </Dialog>}
     {sourceToLocate && changedLocatePath && <Dialog size="sm" open alert title="This file has changed" onClose={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }} footer={<><Button variant="ghost" onClick={() => { setSourceToLocate(undefined); setChangedLocatePath(undefined) }}>Cancel</Button><Button variant="primary" onClick={() => void rereadLocatedFile()}>Re-read</Button></>}><p className="m-0 text-body">The selected file is different. Re-read it to update this Notebook-only Source.</p></Dialog>}
     {sourceToRename && <Dialog size="sm" open title="Rename Source" onClose={() => setSourceToRename(undefined)} footer={<>

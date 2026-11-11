@@ -261,6 +261,7 @@ let browseFiles: ReturnType<typeof vi.fn>
 let browseFolder: ReturnType<typeof vi.fn>
 let viewerSource: ReturnType<typeof vi.fn>
 let searchLibrary: ReturnType<typeof vi.fn>
+let recentLibrarySources: ReturnType<typeof vi.fn>
 let addToNotebook: ReturnType<typeof vi.fn>
 let renameSource: ReturnType<typeof vi.fn>
 let removeFromNotebook: ReturnType<typeof vi.fn>
@@ -459,6 +460,7 @@ beforeEach(() => {
   viewerResult = { kind: 'text', title: 'Methods', fileName: 'Methods.docx', blocks: [{ location: 'Page 2', text: 'A cited passage from the Source.' }] }
   viewerSource = vi.fn(async () => viewerResult)
   searchLibrary = vi.fn(async () => [] as Source[])
+  recentLibrarySources = vi.fn(async () => [] as (Source & { tags: string[] })[])
   addToNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = [...selectedSources, sourceId]; return source({ id: sourceId, title: 'Added Source' }) })
   renameSource = vi.fn(async (sourceId: string, title: string) => source({ id: sourceId, userTitle: title || null, title: title || 'Methods' }))
   removeFromNotebook = vi.fn(async (_notebookId: string, sourceId: string) => { selectedSources = selectedSources.filter(id => id !== sourceId); return { orphaned: false } })
@@ -494,7 +496,7 @@ beforeEach(() => {
     import: libraryImport, browseFiles, browseFolder,
     getPathForFile: (file: File) => `D:/dropped/${file.name}`,
     viewerSource,
-    searchLibrary, addToNotebook, rename: renameSource, sourceUsage: vi.fn(async () => ({ notebooks: [] })), deleteFromLibrary: vi.fn(), removeFromNotebook, reread: rereadSource, locate: locateSource, addToLibrary: addSourceToLibrary,
+    searchLibrary, recentLibrarySources, addToNotebook, rename: renameSource, sourceUsage: vi.fn(async () => ({ notebooks: [] })), deleteFromLibrary: vi.fn(), removeFromNotebook, reread: rereadSource, locate: locateSource, addToLibrary: addSourceToLibrary,
     listNotebookSources: vi.fn(async () => notebookSources), retry: vi.fn(async (id: string) => notebookSources.find(source => source.id === id)!),
     onStateChange: (listener: (source: SourceStateChange) => void) => { stateListener = listener; return () => { stateListener = undefined } },
   }, chat: {
@@ -1238,7 +1240,8 @@ const source = (overrides: Partial<Source> = {}): Source => ({ id: 'source-1', s
 
 test('Search your Library adds a matching Source to this Notebook', async () => {
   const user = userEvent.setup()
-  const result = source({ id: 'source-2', title: 'Methods in learning' })
+  const result = Object.assign(source({ id: 'source-2', title: 'Methods in learning' }), { tags: ['HCI', 'Reading list', 'Research'] })
+  recentLibrarySources.mockResolvedValue([Object.assign(source({ id: 'recent-1', title: 'Recently imported' }), { tags: ['AI'] })])
   searchLibrary.mockResolvedValue([result])
   addToNotebook.mockResolvedValue(result)
   notebookSources = []
@@ -1248,9 +1251,15 @@ test('Search your Library adds a matching Source to this Notebook', async () => 
   const dialog = screen.getByRole('dialog', { name: 'Search your Library' })
   const search = within(dialog).getByRole('searchbox', { name: 'Search your Library' })
   expect(document.activeElement).toBe(search)
+  expect(await within(dialog).findByText('Recently added')).toBeDefined()
+  expect(within(dialog).getByText('Recently imported')).toBeDefined()
+  expect(within(dialog).getByText('Search by title or tag.')).toBeDefined()
   await user.type(search, 'method')
 
   const resultRow = (await within(dialog).findByText('Methods in learning')).closest('[role="listitem"]') as HTMLElement
+  expect(within(resultRow).getByText('HCI')).toBeDefined()
+  expect(within(resultRow).getByText('Reading list')).toBeDefined()
+  expect(within(resultRow).getByText('+1')).toBeDefined()
   await user.click(within(resultRow).getByRole('button', { name: 'Add' }))
 
   expect(searchLibrary).toHaveBeenLastCalledWith(notebook.id, 'method')
@@ -1258,6 +1267,18 @@ test('Search your Library adds a matching Source to this Notebook', async () => 
   await user.click(within(dialog).getByRole('button', { name: 'Close' }))
   expect(await screen.findByRole('group', { name: 'Methods in learning' })).toBeDefined()
   expect(await screen.findByText('Added to this Notebook')).toBeDefined()
+})
+
+test('Search your Library explains when there are no other Library Sources', async () => {
+  const user = userEvent.setup()
+  recentLibrarySources.mockResolvedValue([])
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(within(screen.getByRole('region', { name: 'Sources' })).getByRole('button', { name: 'Search your Library' }))
+  const dialog = screen.getByRole('dialog', { name: 'Search your Library' })
+  expect(await within(dialog).findByText('Your Library has no other Sources yet.')).toBeDefined()
+  const search = within(dialog).getByRole('searchbox', { name: 'Search your Library' })
+  await user.type(search, 'absent')
+  expect(await within(dialog).findByText('No matching Sources.')).toBeDefined()
 })
 
 test('Add sources can keep a file Notebook-only and shows its mark and changed status with Re-read', async () => {

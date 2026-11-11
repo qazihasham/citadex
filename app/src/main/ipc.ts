@@ -165,6 +165,10 @@ export function registerLibraryHandlers(ipcMain: IpcMainLike, library: Library, 
     if (typeof notebookId !== 'string' || !notebookId.trim() || typeof query !== 'string') throw new TypeError('Notebook id and search query must be strings')
     return library.searchLibrary(notebookId, query)
   })
+  ipcMain.handle(libraryChannels.recentLibrarySources, (_event, notebookId, limit) => {
+    if (typeof notebookId !== 'string' || !notebookId.trim() || typeof limit !== 'number' || !Number.isFinite(limit)) throw new TypeError('Notebook id and limit must be valid')
+    return library.recentLibrarySources(notebookId, limit)
+  })
   ipcMain.handle(libraryChannels.addToNotebook, (_event, notebookId, sourceId) => {
     if (typeof notebookId !== 'string' || !notebookId.trim() || typeof sourceId !== 'string' || !sourceId.trim()) throw new TypeError('Notebook and Source ids must be strings')
     return library.addToNotebook(notebookId, sourceId)

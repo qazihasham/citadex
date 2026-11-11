@@ -2,7 +2,7 @@
 import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { Tag } from './Tag'
+import { Tag, TagSummary } from './Tag'
 import { Chip } from './Chip'
 import { renderWithTooltipProvider as render } from './test-utils'
 
@@ -15,6 +15,24 @@ test('a removable Tag names its action and calls onRemove', async () => {
   await userEvent.setup().click(screen.getByRole('button', { name: 'Remove tag Reading list' }))
   expect(onRemove).toHaveBeenCalledOnce()
   expect(screen.getAllByRole('button')).toHaveLength(1)
+})
+
+test('TagSummary renders no Tags for an empty list', () => {
+  const { container } = render(<TagSummary tags={[]} />)
+  expect(container.firstChild).toBeNull()
+})
+
+test('TagSummary renders up to two Tags and the remaining count', () => {
+  const { rerender, container } = render(<TagSummary tags={['Research', 'Coursework']} />)
+  expect(container.querySelectorAll('span.rounded-pill')).toHaveLength(2)
+  expect(screen.getByText('Research')).toBeDefined()
+  expect(screen.getByText('Coursework')).toBeDefined()
+
+  rerender(<TagSummary tags={['Research', 'Coursework', 'Reading list', 'Methods']} />)
+  expect(container.querySelectorAll('span.rounded-pill')).toHaveLength(3)
+  expect(screen.getByText('+2')).toBeDefined()
+  expect(screen.queryByText('Reading list')).toBeNull()
+  expect(screen.queryByText('Methods')).toBeNull()
 })
 
 test('a filter Chip exposes its controlled selection and count to keyboard users', async () => {

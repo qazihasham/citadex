@@ -47,6 +47,7 @@ const citadex: Citadex = {
     listLibrary: (options) => ipcRenderer.invoke(libraryChannels.listLibrary, options),
     rename: (sourceId, title) => ipcRenderer.invoke(libraryChannels.rename, sourceId, title),
     searchLibrary: (notebookId, query) => ipcRenderer.invoke(libraryChannels.searchLibrary, notebookId, query),
+    recentLibrarySources: (notebookId, limit) => ipcRenderer.invoke(libraryChannels.recentLibrarySources, notebookId, limit),
     addToNotebook: (notebookId, sourceId) => ipcRenderer.invoke(libraryChannels.addToNotebook, notebookId, sourceId),
     copyToNotebooks: (sourceId, notebookIds): Promise<NotebookOnlyResult<{ sourceId: string; added: string[] }>> => ipcRenderer.invoke(libraryChannels.copyToNotebooks, sourceId, notebookIds),
     copyManyToNotebooks: (sourceIds, notebookIds) => ipcRenderer.invoke(libraryChannels.copyManyToNotebooks, sourceIds, notebookIds),

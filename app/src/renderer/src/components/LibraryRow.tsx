@@ -1,5 +1,5 @@
 import { Icon } from './Icon'
-import { Tag } from './Tag'
+import { TagSummary } from './Tag'
 import { Checkbox } from './Checkbox'
 import { Menu, type MenuItem } from './Menu'
 import { Badge } from './Badge'
@@ -43,10 +43,7 @@ export function LibraryRow({ title, icon, authors, year, tags, notebookCount, ad
         : <Badge tone={badge === 'Possible duplicate' ? 'warning' : 'neutral'}>{badge}</Badge>}{' · '}</>}{meta}</p>
     </div>
     <div role="gridcell" className="flex min-w-0 items-center gap-2">
-      <div className="flex min-w-0 max-w-(--popover-w) items-center gap-2 library-narrow:hidden">
-        {tags.slice(0, 2).map(tag => <Tag key={tag}>{tag}</Tag>)}
-        {tags.length > 2 && <Tag>{`+${tags.length - 2}`}</Tag>}
-      </div>
+      <TagSummary tags={tags} />
       {actions && <div className="shrink-0" onClick={event => event.stopPropagation()}><Menu label={`Options for ${title}`} triggerIcon="more" items={actions} align="end" triggerRef={actionsTriggerRef} onCloseAutoFocus={onActionsCloseAutoFocus} /></div>}
     </div>
   </div>
