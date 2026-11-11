@@ -324,7 +324,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       <p className="cx-text-body">{`Delete the tag “${tagToDelete.name}”? It's on ${tagToDelete.usageCount} ${tagToDelete.kind === 'notebook' ? (tagToDelete.usageCount === 1 ? 'Notebook' : 'Notebooks') : (tagToDelete.usageCount === 1 ? 'Source' : 'Sources')}. The ${tagToDelete.kind === 'notebook' ? 'Notebooks' : 'Sources'} stay; only the tag goes.`}</p>
       {tagDeleteError && <p className="cx-text-meta" role="alert">{tagDeleteError}</p>}
     </Dialog>}
-    {editing && <Dialog open title={editing === 'new' ? 'Add role' : 'Edit role'} onClose={saving ? undefined : () => setEditing(null)} footer={<>
+    {editing && <Dialog size="md" open title={editing === 'new' ? 'Add role' : 'Edit role'} onClose={saving ? undefined : () => setEditing(null)} footer={<>
       <Button variant="ghost" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveRole()}>Save role</Button>
     </>}>

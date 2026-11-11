@@ -5,7 +5,7 @@ import { compile } from '@tailwindcss/node'
 import ts from 'typescript'
 import { expect, test } from 'vitest'
 
-test('Dialog callers use the named sizes without width overrides', async () => {
+test('Dialog callers use explicit named sizes without width overrides', async () => {
   const root = fileURLToPath(new URL('../renderer/src', import.meta.url))
   const violations: string[] = []
   let dialogs = 0
@@ -16,9 +16,9 @@ test('Dialog callers use the named sizes without width overrides', async () => {
     function visit(node: ts.Node) {
       if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(file) === 'Dialog') {
         dialogs++
-        if (node.attributes.properties.some(property => ts.isJsxAttribute(property) && property.name.getText(file) === 'width')) {
-          violations.push(relative(root, path))
-        }
+        const attributes = node.attributes.properties.filter(ts.isJsxAttribute)
+        if (attributes.some(property => property.name.getText(file) === 'width')) violations.push(`${relative(root, path)}: width override`)
+        if (!attributes.some(property => property.name.getText(file) === 'size')) violations.push(`${relative(root, path)}: missing size`)
       }
       ts.forEachChild(node, visit)
     }

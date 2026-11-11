@@ -478,7 +478,7 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
       <TextField label="Title" disabled={saving} error={titleError} value={title} onChange={(event) => setTitle(event.currentTarget.value)} />
       {saveError && <p role="alert" className="m-0 text-meta text-danger">{saveError}</p>}
     </Dialog>}
-    {projectEditor && <Dialog size="sm" open title={projectEditor === 'new' ? 'New project' : 'Edit project'} onClose={() => setProjectEditor(null)} footer={<><Button variant="ghost" onClick={() => setProjectEditor(null)}>Cancel</Button><Button variant="primary" onClick={() => void saveProject()}>{projectEditor === 'new' ? 'Create project' : 'Save project'}</Button></>}>
+    {projectEditor && <Dialog size="md" open title={projectEditor === 'new' ? 'New project' : 'Edit project'} onClose={() => setProjectEditor(null)} footer={<><Button variant="ghost" onClick={() => setProjectEditor(null)}>Cancel</Button><Button variant="primary" onClick={() => void saveProject()}>{projectEditor === 'new' ? 'Create project' : 'Save project'}</Button></>}>
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1"><TextField label="Name" value={projectName} onChange={event => setProjectName(event.currentTarget.value)} /></div>
         <div className="flex h-13 shrink-0 items-center"><ColorPicker label="Project colour" value={projectColor} onChange={setProjectColor} /></div>
