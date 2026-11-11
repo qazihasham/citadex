@@ -104,6 +104,71 @@ test('Library search matches title words, bibliographic details and Source tags 
   } finally { db.close() }
 })
 
+test('indexes Sources returned before a parser batch failure and fails only Sources without results', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const files = ['first.pdf', 'second.pdf', 'third.pdf'].map(name => join(root, name))
+    for (const file of files) writeFileSync(file, file)
+    const parser = {
+      readBatch: async (items: { id: string }[], onResult: (id: string, result: { parserTitle: string | null; propertyTitle: null; passages: { locationType: 'page'; locationNumber: number; text: string }[] }) => void) => {
+        for (const item of items.slice(0, 2)) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: `Text for ${item.id}` }] })
+        throw new Error('Docling exited with code 1')
+      },
+    }
+    const indexed: string[] = []
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, parser,
+      createId: (() => { let id = 0; return () => `source-${++id}` })(),
+      retriever: { indexSource: async id => { indexed.push(id) } },
+    })
+
+    const outcomes = await library.import(notebook.id, files)
+
+    expect(indexed).toEqual(['source-1', 'source-2'])
+    expect(outcomes).toMatchObject([
+      { outcome: 'added', source: { id: 'source-1', state: 'ready' } },
+      { outcome: 'added', source: { id: 'source-2', state: 'ready' } },
+      { outcome: 'failed', source: { id: 'source-3', state: 'failed', error: 'Docling exited with code 1' } },
+    ])
+  } finally { db.close() }
+})
+
+test('startup recovery reads interrupted Sources and reindexes Sources left indexing', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const files = ['reading.pdf', 'indexing.pdf'].map(name => join(root, name))
+    for (const file of files) writeFileSync(file, file)
+    const parser = {
+      readBatch: async (items: { id: string }[], onResult: (id: string, result: { parserTitle: null; propertyTitle: null; passages: { locationType: 'page'; locationNumber: number; text: string }[] }) => void) => {
+        for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: `Text for ${item.id}` }] })
+      },
+    }
+    const initialLibrary = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser, createId: (() => { let id = 0; return () => `source-${++id}` })() })
+    await initialLibrary.import(notebook.id, files)
+    db.run("UPDATE sources SET state = 'reading' WHERE id = ?", 'source-1')
+    db.run("UPDATE sources SET state = 'indexing' WHERE id = ?", 'source-2')
+    const reread: string[] = []
+    const reindexed: string[] = []
+    const startupLibrary = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      parser: { readBatch: async (items, onResult) => { reread.push(...items.map(item => item.id)); await parser.readBatch(items, onResult) } },
+      retriever: { indexSource: async id => { reindexed.push(id) } },
+    })
+
+    await startupLibrary.recover()
+
+    expect(reread).toEqual(['source-1'])
+    expect(reindexed).toEqual(['source-1', 'source-2'])
+    expect(startupLibrary.listNotebookSources(notebook.id).map(source => source.state)).toEqual(['ready', 'ready'])
+  } finally { db.close() }
+})
+
 test('Copy to Notebooks links one Library Source once and moves selection to the destination Notebook', () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))
@@ -431,6 +496,42 @@ test('imports supported files unchanged, skips other types and deduplicates by c
     expect(duplicate[0]).toMatchObject({ outcome: 'duplicate', message: 'Already in your Library · added to this Notebook' })
     expect(library.listNotebookSources(second.id)).toHaveLength(1)
     expect(activityCount).toBe(2)
+  } finally { db.close() }
+})
+
+test('splits oversized sheet passages into line-ended passages of at most 3000 characters', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Research')
+    const file = join(root, 'leads.xlsx')
+    writeFileSync(file, 'sheet bytes')
+    const longText = `${Array.from({ length: 7 }, () => 'x'.repeat(999)).join('\n')}x`
+    const shortText = 'This shorter sheet passage stays unchanged.'
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace,
+      createId: (() => { let id = 0; return () => `passage-${++id}` })(),
+      parser: { readBatch: async (items, onResult) => items.forEach(item => onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [
+        { locationType: 'sheet', locationNumber: 4, text: longText },
+        { locationType: 'sheet', locationNumber: 4, text: shortText },
+      ] })) },
+    })
+
+    const source = (await library.import(notebook.id, [file]))[0].source!
+    const passages = db.all('SELECT location_type, location_number, text FROM passages WHERE source_id = ? ORDER BY rowid', source.id)
+
+    expect(longText).toHaveLength(7000)
+    expect(passages).toHaveLength(4)
+    expect(passages.slice(0, 3)).toMatchObject([
+      { location_type: 'sheet', location_number: 4 },
+      { location_type: 'sheet', location_number: 4 },
+      { location_type: 'sheet', location_number: 4 },
+    ])
+    expect(passages.slice(0, 3).map(passage => passage.text).join('')).toBe(longText)
+    expect(passages.every(passage => (passage.text as string).length <= 3000)).toBe(true)
+    expect(passages.slice(0, 2).every(passage => (passage.text as string).endsWith('\n'))).toBe(true)
+    expect(passages[3]).toMatchObject({ location_type: 'sheet', location_number: 4, text: shortText })
   } finally { db.close() }
 })
 

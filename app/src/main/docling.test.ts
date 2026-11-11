@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { EventEmitter } from 'node:events'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
-import { buildDoclingCommand, parseDoclingResult } from './docling'
+import { expect, test, vi } from 'vitest'
+import { buildDoclingCommand, createDoclingParser, parseDoclingResult } from './docling'
 
 const fixtures = join(import.meta.dirname, 'fixtures')
 
@@ -35,4 +37,50 @@ test('uses a first-page title block and retains parser properties as the next ti
   }))
   expect(result.parserTitle).toBeNull()
   expect(result.propertyTitle).toBe('File properties title')
+})
+
+test('a locked temporary folder does not reject a successful Docling batch', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'citadex-docling-test-'))
+  try {
+    const input = join(root, 'source.pdf')
+    writeFileSync(input, 'pdf')
+    const removeDirectory = vi.fn(() => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }) })
+    const spawnProcess = (_command: string, args: string[]) => {
+      const child = new EventEmitter()
+      writeFileSync(join(args[5], 'source.pdf.json'), JSON.stringify({ blocks: [{ type: 'text', text: 'Parsed text', location: { type: 'page', number: 1 } }] }))
+      queueMicrotask(() => child.emit('close', 0))
+      return child as never
+    }
+    const parser = createDoclingParser('C:/parse', 'C:/artifacts', { removeDirectory, spawnProcess })
+
+    await expect(parser.readBatch([{ id: 'source', path: input, filename: 'source.pdf' }], () => {})).resolves.toBeUndefined()
+
+    expect(removeDirectory).toHaveBeenCalledTimes(3)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('retries an output file while the Docling child is still writing it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'citadex-docling-test-'))
+  try {
+    const input = join(root, 'source.pdf')
+    writeFileSync(input, 'pdf')
+    const fullOutput = JSON.stringify({ blocks: [{ type: 'text', text: 'Complete parsed text', location: { type: 'page', number: 1 } }] })
+    const spawnProcess = (_command: string, args: string[]) => {
+      const child = new EventEmitter()
+      const outputPath = join(args[5], 'source.pdf.json')
+      writeFileSync(outputPath, '{"blocks":[')
+      setTimeout(() => {
+        writeFileSync(outputPath, fullOutput)
+        child.emit('close', 0)
+      }, 120)
+      return child as never
+    }
+    const parser = createDoclingParser('C:/parse', 'C:/artifacts', { spawnProcess })
+    const results: unknown[] = []
+
+    await parser.readBatch([{ id: 'source', path: input, filename: 'source.pdf' }], (_id, result) => results.push(result))
+
+    expect(results).toHaveLength(1)
+    expect(results[0]).toMatchObject({ passages: [{ text: 'Complete parsed text' }] })
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })

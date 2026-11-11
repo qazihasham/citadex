@@ -72,6 +72,7 @@ export interface Library {
   sourceMediaPath(sourceId: string): string | null
   figureMediaPath?(figureId: string): string | null
   backfill(): Promise<void>
+  recover(): Promise<void>
   backfillBibliographicDetails(): Promise<void>
 }
 export interface BibtexImportReport { matched: number; imported: number; skipped: { key: string; title: string; reason: string }[] }
@@ -162,10 +163,33 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   function savePassages(sourceId: string, result: DoclingResult): Source {
     const prior = get(sourceId)
     const title = prior.userTitle?.trim() || result.parserTitle?.trim() || result.propertyTitle?.trim() || basename(prior.originalFilename, extname(prior.originalFilename))
+    const splitPassage = (passage: ParsedPassage): ParsedPassage[] => {
+      const pieces: ParsedPassage[] = []
+      let remaining = passage.text
+      while (remaining.length > 3000) {
+        const limit = 3000
+        const lineBreak = remaining.lastIndexOf('\n', limit - 1)
+        let boundary = lineBreak >= 0 ? lineBreak + 1 : 0
+        if (boundary === 0) {
+          const sentenceEnds = [...remaining.slice(0, limit).matchAll(/[.!?]["')\]]*\s+/g)]
+          boundary = sentenceEnds.at(-1)?.index !== undefined
+            ? sentenceEnds.at(-1)!.index! + sentenceEnds.at(-1)![0].length
+            : 0
+        }
+        if (boundary === 0) {
+          const space = remaining.lastIndexOf(' ', limit - 1)
+          boundary = space >= 0 ? space + 1 : limit
+        }
+        pieces.push({ ...passage, text: remaining.slice(0, boundary) })
+        remaining = remaining.slice(boundary)
+      }
+      if (remaining.length > 0 || pieces.length === 0) pieces.push({ ...passage, text: remaining })
+      return pieces
+    }
     database.transaction(() => {
       database.run('DELETE FROM passages WHERE source_id = ?', sourceId)
       database.run('UPDATE sources SET ai_title = NULL, parser_title = ?, property_title = ?, title = ? WHERE id = ?', result.parserTitle, result.propertyTitle, title, sourceId)
-      for (const passage of result.passages) insertPassage(sourceId, passage)
+      for (const passage of result.passages) for (const piece of splitPassage(passage)) insertPassage(sourceId, piece)
     })
     return get(sourceId)
   }
@@ -345,32 +369,32 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     if (sources.length === 0) return
     const results = new Set<string>()
     for (const source of sources) changeState(source.id, 'reading')
+    let readError: string | null = null
     try {
       await options.parser.readBatch(sources.map(source => ({ id: source.id, path: source.storedPath, filename: source.originalFilename })), (id, result) => {
         if (!sources.some(source => source.id === id)) throw new Error('Parser returned an unknown Source')
         savePassages(id, result)
         results.add(id)
       })
-      for (const source of sources) {
-        if (!results.has(source.id)) { changeState(source.id, 'failed', 'Docling did not return a result for this Source'); continue }
-        if (source.notebookOnly) {
-          const stats = statSync(source.storedPath)
-          const sha256 = createHash('sha256').update(readFileSync(source.storedPath)).digest('hex')
-          database.run('UPDATE sources SET sha256 = ?, file_size = ?, modified_time = ? WHERE id = ?', sha256, stats.size, stats.mtimeMs, source.id)
-          diskStates.delete(source.id)
-        }
-        if (!options.retriever) { changeState(source.id, 'ready'); continue }
-        try {
-          changeState(source.id, 'indexing')
-          await options.retriever.indexSource(source.id)
-          changeState(source.id, 'ready')
-        } catch (error) {
-          changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))
-        }
-      }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      for (const source of sources) if (!results.has(source.id)) changeState(source.id, 'failed', reason)
+      readError = error instanceof Error ? error.message : String(error)
+    }
+    for (const source of sources) {
+      if (!results.has(source.id)) { changeState(source.id, 'failed', readError ?? 'Docling did not return a result for this Source'); continue }
+      if (source.notebookOnly) {
+        const stats = statSync(source.storedPath)
+        const sha256 = createHash('sha256').update(readFileSync(source.storedPath)).digest('hex')
+        database.run('UPDATE sources SET sha256 = ?, file_size = ?, modified_time = ? WHERE id = ?', sha256, stats.size, stats.mtimeMs, source.id)
+        diskStates.delete(source.id)
+      }
+      if (!options.retriever) { changeState(source.id, 'ready'); continue }
+      try {
+        changeState(source.id, 'indexing')
+        await options.retriever.indexSource(source.id)
+        changeState(source.id, 'ready')
+      } catch (error) {
+        changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))
+      }
     }
     const readySources = sources.filter(source => get(source.id).state === 'ready')
     for (const source of readySources) if (source.type === 'pdf') {
@@ -832,6 +856,23 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
         try {
           changeState(source.id, 'indexing')
           await options.retriever.indexSource(source.id)
+          changeState(source.id, 'ready')
+        } catch (error) {
+          changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))
+        }
+      }
+    },
+    async recover() {
+      const interrupted = database.all("SELECT id, state FROM sources WHERE state IN ('reading', 'indexing') ORDER BY created, id")
+      const reading = interrupted.filter(row => row.state === 'reading').map(row => get(row.id as string))
+      const indexing = interrupted.filter(row => row.state === 'indexing').map(row => get(row.id as string))
+      await read(reading)
+      for (const source of indexing) {
+        try {
+          if (options.retriever) {
+            changeState(source.id, 'indexing')
+            await options.retriever.indexSource(source.id)
+          }
           changeState(source.id, 'ready')
         } catch (error) {
           changeState(source.id, 'failed', error instanceof Error ? error.message : String(error))

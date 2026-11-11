@@ -124,7 +124,10 @@ export function buildDoclingCommand(projectDirectory: string, inputDirectory: st
 
 export function outputFilename(originalFilename: string): string { return `${basename(originalFilename)}.json` }
 
-export function createDoclingParser(projectDirectory: string, artifactsPath: string): LibraryParser {
+export function createDoclingParser(projectDirectory: string, artifactsPath: string, options: {
+  spawnProcess?: (command: string, args: string[], options: SpawnOptions) => ChildProcess
+  removeDirectory?: typeof rmSync
+} = {}): LibraryParser {
   return {
     async readBatch(items, onResult) {
       if (!items.length) return
@@ -142,7 +145,7 @@ export function createDoclingParser(projectDirectory: string, artifactsPath: str
           staged.set(item.id, outputFilename(filename))
         }
         const spec = buildDoclingCommand(projectDirectory, inputDirectory, outputDirectory, artifactsPath)
-        const child = spawn(spec.command, spec.args, { env: { ...process.env, ...spec.env }, windowsHide: true, stdio: 'ignore' })
+        const child = (options.spawnProcess ?? spawn)(spec.command, spec.args, { env: { ...process.env, ...spec.env }, windowsHide: true, stdio: 'ignore' })
         let running = true
         let spawnError: Error | null = null
         let exitCode: number | null = null
@@ -153,7 +156,13 @@ export function createDoclingParser(projectDirectory: string, artifactsPath: str
           for (const [id, filename] of staged) {
             const outputPath = join(outputDirectory, filename)
             if (emitted.has(id) || !existsSync(outputPath)) continue
-            onResult(id, parseDoclingResult(readFileSync(outputPath, 'utf8')))
+            let result: DoclingResult
+            try {
+              result = parseDoclingResult(readFileSync(outputPath, 'utf8'))
+            } catch {
+              continue
+            }
+            onResult(id, result)
             emitted.add(id)
           }
           if (running) await new Promise(resolve => setTimeout(resolve, 100))
@@ -169,7 +178,14 @@ export function createDoclingParser(projectDirectory: string, artifactsPath: str
         }
         if (exitCode !== 0) throw new Error(`Docling exited with code ${String(exitCode)}`)
       } finally {
-        rmSync(directory, { recursive: true, force: true })
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            (options.removeDirectory ?? rmSync)(directory, { recursive: true, force: true })
+            break
+          } catch {
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 50))
+          }
+        }
       }
     },
   }
