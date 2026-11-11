@@ -22,8 +22,9 @@ test('builds one measured audio.cpp batch request', () => {
 })
 
 test('uses the measured run-on speech allowance', () => {
-  expect(maxSpeechSeconds('One two three four.')).toBe(4)
-  expect(maxSpeechSeconds('')).toBe(2)
+  expect(maxSpeechSeconds('One two three four.')).toBe(4 / 1.4 + 3)
+  expect(maxSpeechSeconds('')).toBe(3)
+  expect(maxSpeechSeconds(Array(42).fill('word').join(' '))).toBe(33)
 })
 
 test('round-trips mono 16-bit PCM WAV and splits by manifest sample counts', () => {
@@ -87,7 +88,7 @@ test('fails when a successful retry writes no files after a failed seed wrote va
 
 test('retries a run-on turn with the next seed', async () => {
   const directory = await workDir()
-  const run = vi.fn(outputRunner({ sampleSets: [[100_000, 24_000], [24_000, 24_000]] }))
+  const run = vi.fn(outputRunner({ sampleSets: [[120_000, 24_000], [24_000, 24_000]] }))
   await request(directory, new AbortController().signal, run)
   expect(run).toHaveBeenCalledTimes(2)
   expect(run.mock.calls.map((call) => call[1][call[1].indexOf('--request-option') + 1])).toEqual(['seed=11', 'seed=23'])

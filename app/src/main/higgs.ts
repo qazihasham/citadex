@@ -18,7 +18,7 @@ export function buildHiggsArgs(options: { modelPath: string; voiceRef: string; r
 
 export function maxSpeechSeconds(text: string): number {
   const words = text.trim().split(/\s+/u).filter(Boolean).length
-  return words / 2 + 2
+  return words / 1.4 + 3
 }
 
 export function writeMonoPcmWav({ sampleRate, samples }: MonoPcmWav): Buffer {
