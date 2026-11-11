@@ -19,6 +19,14 @@ test('renders button variants, sizes, icon and invokes click by keyboard', async
   expect(screen.getByRole('button', { name: 'Add source' }).getAttribute('data-variant')).toBe('primary')
 })
 
+test('warning buttons use the quiet warning treatment without a hover fill', () => {
+  render(<Button variant="warning">Keep Notebooks</Button>)
+  const button = screen.getByRole('button', { name: 'Keep Notebooks' })
+  expect(button.classList.contains('bg-warning-soft')).toBe(true)
+  expect(button.classList.contains('text-warning')).toBe(true)
+  expect(button.classList.contains('hover:bg-warning-soft')).toBe(false)
+})
+
 test('loading buttons are busy and disabled', () => {
   render(<Button loading>Save</Button>)
   expect(screen.getByRole('button', { name: /Save/ }).getAttribute('aria-busy')).toBe('true')

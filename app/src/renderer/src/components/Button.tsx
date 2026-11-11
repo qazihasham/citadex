@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon'
 import { Spinner } from './Spinner'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'tonal' | 'ghost' | 'danger'
+  variant?: 'primary' | 'tonal' | 'ghost' | 'danger' | 'warning'
   size?: 'sm' | 'md' | 'lg'
   icon?: IconName
   iconRight?: IconName

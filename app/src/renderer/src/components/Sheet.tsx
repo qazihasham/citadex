@@ -15,6 +15,6 @@ export function Sheet({ title, icon, color, children, footer, onClose, modal }: 
       {onClose && <DialogClose asChild><IconButton icon="close" label="Close" className="-mr-2 size-control-sm min-h-0 p-0" onClick={onClose} /></DialogClose>}
     </header>
     <div className="flex min-h-0 flex-1 flex-col gap-dialog-gap overflow-auto px-4 pt-1 pb-4 compact:dialog-inset compact:pb-dialog-inset">{children}</div>
-    {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-sheet-foot px-4 py-3 compact:dialog-inset">{footer}</footer>}
+    {footer && <footer className="flex items-center justify-end gap-2 border-t border-line bg-sheet-foot px-4 py-3 compact:dialog-inset max-compact:flex-col max-compact:items-stretch">{footer}</footer>}
   </section>
 }

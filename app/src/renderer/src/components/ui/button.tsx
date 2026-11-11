@@ -12,6 +12,7 @@ const buttonVariants = cva(
         tonal: 'bg-surface-2 text-ink hover:bg-surface-3',
         ghost: 'bg-transparent text-ink hover:bg-hover',
         danger: 'bg-danger-fill text-on-primary',
+        warning: 'bg-warning-soft text-warning',
       },
       size: {
         sm: 'min-h-9 px-3 text-meta',
