@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 import type { LibraryParser } from './library'
+import { killWindowsTree } from './engine-process'
+import { deferred } from './engine-deferred'
 
 export type PassageLocationType = 'page' | 'slide' | 'sheet' | 'document'
 export interface ParsedPassage { locationType: PassageLocationType; locationNumber: number; text: string }
@@ -22,6 +24,7 @@ interface EnrichOptions {
   projectDirectory?: string
   artifactsPath?: string
   spawnProcess?: (command: string, args: string[], options: SpawnOptions) => ChildProcess
+  killTree?: (pid: number) => Promise<void>
 }
 
 export function enrichPdf(pdfPath: string, outDir: string, options: EnrichOptions = {}): Promise<EnrichmentResult> {
@@ -36,6 +39,9 @@ export function enrichPdf(pdfPath: string, outDir: string, options: EnrichOption
     const decoder = new StringDecoder('utf8')
     let buffer = ''
     let settled = false
+    let terminating = false
+    let closed = false
+    const exit = deferred<void>()
     const finish = (error?: unknown, result?: EnrichmentResult) => {
       if (settled) return
       settled = true
@@ -44,7 +50,23 @@ export function enrichPdf(pdfPath: string, outDir: string, options: EnrichOption
       if (error) reject(error)
       else resolve(result!)
     }
-    const abort = () => { finish(abortError()); child.kill() }
+    const terminate = (error: unknown) => {
+      if (settled || terminating) return
+      terminating = true
+      child.stdout?.off('data', onData)
+      void (async () => {
+        try {
+          if (child.pid && process.platform === 'win32') await (options.killTree ?? killWindowsTree)(child.pid)
+          else if (!child.kill('SIGKILL')) throw new Error('Could not kill Docling enrichment')
+          if (!closed) await new Promise<void>((done, fail) => {
+            const timer = setTimeout(() => fail(new Error('Docling enrichment did not exit after stop')), 10_000)
+            void exit.promise.then(() => { clearTimeout(timer); done() })
+          })
+          finish(error)
+        } catch (stopError) { finish(new AggregateError([error, stopError], 'Could not stop Docling enrichment')) }
+      })()
+    }
+    const abort = () => terminate(abortError())
     const progress = (line: string) => {
       if (!line.trim()) return
       const event = JSON.parse(line) as EnrichmentProgress
@@ -54,17 +76,19 @@ export function enrichPdf(pdfPath: string, outDir: string, options: EnrichOption
       try {
         buffer += decoder.write(chunk)
         let newline: number
-        while (!settled && (newline = buffer.indexOf('\n')) !== -1) {
+        while (!settled && !terminating && (newline = buffer.indexOf('\n')) !== -1) {
           const line = buffer.slice(0, newline)
           buffer = buffer.slice(newline + 1)
           progress(line)
         }
-      } catch (error) { finish(error); child.kill() }
+      } catch (error) { terminate(error) }
     }
     child.stdout?.on('data', onData)
     child.once('error', error => finish(error))
     child.once('close', code => {
-      if (settled) return
+      closed = true
+      exit.resolve()
+      if (settled || terminating) return
       try {
         progress(buffer + decoder.end())
         if (code !== 0) throw new Error(`Docling enrichment exited with code ${String(code)}`)

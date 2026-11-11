@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { enrichPdf } from './docling'
+import { deferred } from './engine-deferred'
 
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })
@@ -40,17 +41,28 @@ test('enrichPdf reads split UTF-8 progress lines and resolves the completed enri
   }))
 })
 
-test('enrichPdf aborts promptly by killing only the direct child and ignores later output', async () => {
+test('enrichPdf aborts the Windows process tree, waits for termination and ignores later output', async () => {
   const { outDir, child, stdout, kill, spawnProcess } = fixture()
+  Object.defineProperty(child, 'pid', { value: 42 })
+  const terminated = deferred<void>()
+  const killTree = vi.fn(() => terminated.promise)
   const controller = new AbortController()
   const onProgress = vi.fn()
-  const pending = enrichPdf('source.pdf', outDir, { signal: controller.signal, onProgress, spawnProcess })
-  const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  const pending = enrichPdf('source.pdf', outDir, { signal: controller.signal, onProgress, spawnProcess, killTree })
+  let finished = false
+  void pending.catch(() => { finished = true })
+  const outcome = pending.catch(error => error as Error)
   controller.abort()
   stdout.write('{"step":"done"}\n')
+  await Promise.resolve()
+  expect(killTree).toHaveBeenCalledExactlyOnceWith(42)
+  expect(finished).toBe(false)
   child.emit('close', null)
-  await rejected
-  expect(kill).toHaveBeenCalledExactlyOnceWith()
+  await Promise.resolve()
+  expect(finished).toBe(false)
+  terminated.resolve()
+  expect(await outcome).toMatchObject({ name: 'AbortError' })
+  expect(kill).not.toHaveBeenCalled()
   expect(onProgress).not.toHaveBeenCalled()
 })
 

@@ -14,11 +14,13 @@ export type EngineEvent =
 
 export interface ModelWork<E extends Engine, T> {
   engine: E
+  label?: string
   execute(engine: E, progress: (message: string, fraction?: number) => void): Promise<T>
   onEvent?(event: EngineEvent): void
 }
 
 export class EngineScheduler {
+  constructor(private readonly log?: (line: string) => void) {}
   isIdle(): boolean { return this.tails.size === 0 }
   private busyListeners = new Set<() => void>()
   onBusy(listener: () => void): () => void { this.busyListeners.add(listener); return () => { this.busyListeners.delete(listener) } }
@@ -27,13 +29,30 @@ export class EngineScheduler {
   private cpuEngines = new Set<Engine>()
   private failedEngines = new Set<Engine>()
   private stopping = false
+  private sequence = 0
 
   run<E extends Engine, T>(work: ModelWork<E, T>): Promise<T> {
     if (this.stopping) return Promise.reject(new Error('Engine scheduler is stopping'))
     const lane = work.engine.device === 'gpu' ? 'gpu' : work.engine
+    const requestId = ++this.sequence
+    const requestedAt = Date.now()
+    const trace = (event: string) => this.log?.(JSON.stringify({
+      timestamp: new Date().toISOString(), component: 'scheduler', event, requestId,
+      lane: work.engine.device === 'gpu' ? 'gpu' : `cpu:${work.engine.id}`,
+      engineId: work.engine.id, label: work.label, elapsedMs: Date.now() - requestedAt,
+    }))
+    trace('requested')
     const previous = this.tails.get(lane)
-    if (previous) work.onEvent?.({ type: 'waiting', engineId: work.engine.id })
-    const result = (previous ?? Promise.resolve()).then(() => this.perform(work))
+    if (previous) { trace('waiting'); work.onEvent?.({ type: 'waiting', engineId: work.engine.id }) }
+    const result = (previous ?? Promise.resolve()).then(async () => {
+      trace('acquired')
+      try {
+        return await this.perform({ ...work, onEvent: event => {
+          if (event.type !== 'progress') trace(event.type)
+          work.onEvent?.(event)
+        } })
+      } finally { trace('released') }
+    })
     const tail = result.then(() => {}, () => {}).finally(() => {
       if (this.tails.get(lane) === tail) this.tails.delete(lane)
     })

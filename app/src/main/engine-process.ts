@@ -17,7 +17,7 @@ interface ProcessOptions {
   stopTimeoutMs?: number
 }
 
-function killWindowsTree(pid: number): Promise<void> {
+export function killWindowsTree(pid: number): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile('taskkill', ['/T', '/F', '/PID', String(pid)], { timeout: 30_000, windowsHide: true }, (error) => {
       // These codes can mean the process exited between the check and taskkill.

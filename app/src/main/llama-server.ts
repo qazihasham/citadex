@@ -180,8 +180,8 @@ export class LlamaServer implements Engine {
     return count
   }
 
-  async chat(request: LlamaChatRequest): Promise<LlamaChatResponse> {
-    const parsed = record(await this.post('/v1/chat/completions', { ...request, stream: false }))
+  async chat(request: LlamaChatRequest, options: { signal?: AbortSignal } = {}): Promise<LlamaChatResponse> {
+    const parsed = record(await this.post('/v1/chat/completions', { ...request, stream: false }, options.signal))
     if (!Array.isArray(parsed.choices)) throw new Error('llama chat response has no choices array')
     const message = record(record(parsed.choices[0]).message)
     if (typeof message.content !== 'string') throw new Error('llama chat response has no text content')
@@ -217,7 +217,8 @@ export class LlamaServer implements Engine {
     return ordered.map((item) => item.embedding as number[])
   }
 
-  private async post(path: string, body: unknown): Promise<unknown> {
+  private async post(path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+    signal?.throwIfAborted()
     const process = this.process
     if (!process || !this.isRunning()) throw new Error('llama-server is not ready')
     const controller = new AbortController()
@@ -226,7 +227,7 @@ export class LlamaServer implements Engine {
         (async () => {
           const response = await this.runtime.fetch(`${this.baseUrl}${path}`, {
             method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(body), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300_000)]),
+            body: JSON.stringify(body), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300_000), ...(signal ? [signal] : [])]),
           })
           if (!response.ok) throw new Error(`llama-server request failed with HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`)
           return response.json()

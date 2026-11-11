@@ -230,6 +230,38 @@ test('rejects an in-flight request promptly on engine exit and cancels its HTTP 
   await engine.stop()
 })
 
+test('caller cancellation of a Figure description reaches the in-flight HTTP request', async () => {
+  const entered = deferred<void>()
+  const release = deferred<Response>()
+  let requestSignal: AbortSignal | undefined
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response('{}'))
+    .mockImplementationOnce(async (_url, init) => {
+      requestSignal = init?.signal ?? undefined
+      entered.resolve()
+      return Promise.race([release.promise, new Promise<Response>((_resolve, reject) => {
+        requestSignal?.addEventListener('abort', () => reject(requestSignal!.reason), { once: true })
+      })])
+    })
+  const engine = new LlamaServer(chatOptions, { createProcess: () => new FakeProcess(), freePort: async () => 43123, fetch: request })
+  await engine.start()
+  try {
+    const controller = new AbortController()
+    const result = engine.chat({ messages: [] }, { signal: controller.signal })
+    const outcome = result.catch(error => error as Error)
+    await entered.promise
+    controller.abort()
+    expect(requestSignal?.aborted).toBe(true)
+    expect(await outcome).toMatchObject({ name: 'AbortError' })
+    const calls = request.mock.calls.length
+    await expect(engine.chat({ messages: [] }, { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(request).toHaveBeenCalledTimes(calls)
+  } finally {
+    release.resolve(new Response(fixture('chat-completion')))
+    await engine.stop()
+  }
+})
+
 test('coalesces simultaneous starts and reuses a healthy process', async () => {
   const createProcess = vi.fn(() => new FakeProcess())
   const engine = new LlamaServer(chatOptions, {

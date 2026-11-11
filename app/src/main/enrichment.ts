@@ -18,6 +18,7 @@ interface EnrichmentDeps {
   retriever: Pick<Retriever, 'indexSource'>
   enrichPdf: typeof enrichPdf
   idleDelayMs?: number
+  log?(line: string): void
   onStateChange?(sourceId: string): void
 }
 
@@ -30,6 +31,10 @@ export function createEnrichment(deps: EnrichmentDeps) {
   let idleSince: number | undefined
   const idleDelay = deps.idleDelayMs ?? 10_000
   let active: AbortController | undefined
+  let activity: { sourceId: string; step: string; figureId?: string } | undefined
+  function trace(event: string) {
+    deps.log?.(JSON.stringify({ timestamp: new Date().toISOString(), component: 'enrichment', event, ...activity }))
+  }
   let submitting = false
   let unsubscribe: (() => void)[] = []
   const lastPush = new Map<string, number>()
@@ -53,7 +58,12 @@ export function createEnrichment(deps: EnrichmentDeps) {
       pendingPush.set(sourceId, { timer: setTimeout(() => push(sourceId), delay), flushed, resolve })
     }
   }
-  function yieldToForeground() { idleSince = undefined; active?.abort() }
+  async function yieldToForeground() {
+    idleSince = undefined
+    if (active) trace('yield-requested')
+    active?.abort()
+    await worker
+  }
 
   function state(sourceId: string) {
     const row = database.get('SELECT * FROM source_enrichment WHERE source_id = ?', sourceId)
@@ -92,11 +102,14 @@ export function createEnrichment(deps: EnrichmentDeps) {
       active = controller
       database.run("UPDATE source_enrichment SET state = 'running', updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
       changed(sourceId)
+      const beginStep = (step: string, figureId?: string) => { activity = { sourceId, step, figureId }; trace('started') }
       try {
         if (database.get('SELECT sidecar_saved FROM source_enrichment WHERE source_id = ?', sourceId)?.sidecar_saved !== 1) {
+          beginStep('pdf')
           const result = await deps.enrichPdf(String(source.stored_path), outDir, { signal: controller.signal, onProgress: progress => {
             // The sidecar's done marker must not overwrite its final progress before it is pushed.
             if (controller.signal.aborted || progress.step === 'done') return
+            if (activity?.step !== `pdf:${progress.step}`) beginStep(`pdf:${progress.step}`)
             database.run('UPDATE source_enrichment SET step = ?, done = ?, total = ?, updated = ? WHERE source_id = ?', progress.step, progress.done ?? null, progress.total ?? null, new Date().toISOString(), sourceId)
             changed(sourceId)
           } })
@@ -147,16 +160,18 @@ export function createEnrichment(deps: EnrichmentDeps) {
           if (!started || !deps.jobs.isIdle() || !deps.scheduler.isIdle()) controller.abort()
           controller.signal.throwIfAborted()
           active = controller
+          beginStep('figure-description', String(figure.id))
           submitting = true
-          const request = deps.scheduler.run({ engine: deps.engine, execute: engine => engine.chat({
+          const request = deps.scheduler.run({ engine: deps.engine, label: 'Figure description', execute: engine => engine.chat({
             messages: [{ role: 'user', content: [
               { type: 'text', text: `This is a figure from page ${figure.page} of a research paper. Its caption: "${figure.caption || '(no caption)'}". Describe in at most 3 short factual sentences what the figure shows (type of chart or diagram, labelled parts, axes, visible values). Do not interpret beyond what is visible.` },
               { type: 'image_url', image_url: { url: `data:image/png;base64,${readFileSync(String(figure.image_path)).toString('base64')}` } },
             ] }], temperature: 0.2, max_tokens: 220,
-          }) })
+          }, { signal: controller.signal }) })
           submitting = false
           // Wait for the scheduler's lane cleanup before checking for other work.
           const response = await request.finally(() => {})
+          controller.signal.throwIfAborted()
           const description = response.responseText.trim()
           if (!description || response.finishReason === 'length') throw new Error('Figure description is empty or truncated')
           database.transaction(() => {
@@ -168,6 +183,7 @@ export function createEnrichment(deps: EnrichmentDeps) {
           changed(sourceId)
         }
         active = undefined
+        beginStep('indexing')
         await deps.retriever.indexSource(sourceId)
         await pendingPush.get(sourceId)?.flushed
         database.run("UPDATE source_enrichment SET state = 'done', step = 'done', updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
@@ -175,8 +191,12 @@ export function createEnrichment(deps: EnrichmentDeps) {
         if (controller.signal.aborted) {
           queue.unshift(sourceId)
           database.run("UPDATE source_enrichment SET state = 'queued', error = NULL, updated = ? WHERE source_id = ?", new Date().toISOString(), sourceId)
+          trace('requeued')
+          return 0
         } else database.run("UPDATE source_enrichment SET state = 'failed', error = ?, updated = ? WHERE source_id = ?", error instanceof Error ? error.message : String(error), new Date().toISOString(), sourceId)
       } finally {
+        trace('finished')
+        activity = undefined
         if (!saved) for (const path of copiedImages) rmSync(path, { force: true })
         changed(sourceId)
         active = undefined
@@ -192,6 +212,7 @@ export function createEnrichment(deps: EnrichmentDeps) {
     }).finally(() => { worker = undefined })
   }
   return {
+    yieldToForeground,
     enqueue: (sourceId: string) => enqueue(sourceId),
     enrichNow: (sourceId: string) => enqueue(sourceId, true),
     state,

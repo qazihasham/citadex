@@ -8,6 +8,7 @@ import { groundUnits, type VerificationReport } from './grounding'
 import { createGroundingLlm } from './grounding-eval'
 import { findQuote } from '../shared/quote-matching'
 import { prepareFigurePassages } from './figure-passages'
+import type { Enrichment } from './enrichment'
 
 const writerSchema = {
   type: 'object', additionalProperties: false, required: ['units'], properties: {
@@ -38,6 +39,8 @@ interface ChatOptions {
   scheduler: EngineScheduler
   engine: Engine & Pick<LlamaServer, 'chat'>
   retrieve: Retriever['retrieve']
+  enrichment?: Pick<Enrichment, 'yieldToForeground'>
+  log?(line: string): void
   onProgress?(event: ChatProgress): void
 }
 
@@ -71,10 +74,15 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
   return {
     messages,
     async ask(chatId, question) {
+      const began = Date.now()
+      const trace = (event: string) => options.log?.(JSON.stringify({ timestamp: new Date().toISOString(), component: 'chat', chatId, event, elapsedMs: Date.now() - began }))
       try {
         const { notebookId } = getChat(chatId)
         const text = question.trim()
         if (!text) throw new Error('Enter a question')
+        trace('asked')
+        await options.enrichment?.yieldToForeground()
+        trace('foreground-ready')
         options.onProgress?.({ chatId, type: 'finding' })
         const sourceIds = database.all(`SELECT s.id FROM chat_sources cs JOIN sources s ON s.id = cs.source_id
           JOIN notebook_sources ns ON ns.source_id = s.id AND ns.notebook_id = ?
@@ -86,9 +94,11 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
           if (event.type === 'waiting') options.onProgress?.({ chatId, type: 'waiting', message: 'Waiting for the podcast to finish its current step' })
         }
         if (sourceIds.length) {
+          trace('retrieval-started')
           const { passages, hints } = prepareFigurePassages(database, await options.retrieve({ notebookId, sourceIds, query: text, limit: 10 }))
+          trace('retrieval-completed')
           await options.scheduler.run({
-            engine: options.engine, onEvent: onEngineEvent,
+            engine: options.engine, label: 'Chat answer', onEvent: onEngineEvent,
             execute: async engine => {
               options.onProgress?.({ chatId, type: 'writing' })
               const response = await engine.chat({
@@ -139,8 +149,10 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
           options.workspace.recordActivity(notebookId)
         })
         options.onProgress?.({ chatId, type: 'done' })
+        trace('done')
         return messages(chatId).find(message => message.id === answerId)!
       } catch (error) {
+        trace('failed')
         options.onProgress?.({ chatId, type: 'failed', message: error instanceof Error ? error.message : String(error) })
         throw error
       }

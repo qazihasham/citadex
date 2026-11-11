@@ -17,23 +17,23 @@ import { deferred } from './engine-deferred'
 import type { JobType } from './jobs'
 import { createSettings } from './settings'
 import { createChat } from './chat'
-import type { LlamaChatRequest, LlamaChatResponse } from './llama-server'
+import type { LlamaChatRequest, LlamaServer } from './llama-server'
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => { vi.useRealTimers(); for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
 
-function setup(sidecar: typeof enrichPdf, types: JobType[] = []) {
+function setup(sidecar: typeof enrichPdf, types: JobType[] = [], log?: (line: string) => void) {
   const root = mkdtempSync(join(tmpdir(), 'citadex-enrichment-'))
   const database = openDatabase(join(root, 'citadex.db'))
   const workspace = createWorkspace(database)
   const notebook = workspace.create('Research')
-  const scheduler = new EngineScheduler()
+  const scheduler = new EngineScheduler(log)
   const jobs = createJobs(database, { storageRoot: root, scheduler, types })
   const retriever = createRetriever(database, { embed: async texts => texts.map(() => [1, ...Array<number>(767).fill(0)]) })
   const chatEngine = { id: 'figure-chat', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {},
-    chat: vi.fn<(request: LlamaChatRequest) => Promise<LlamaChatResponse>>().mockResolvedValue({ responseText: 'A diagram with labelled parts.', reasoningChars: 0,
+    chat: vi.fn<LlamaServer['chat']>().mockResolvedValue({ responseText: 'A diagram with labelled parts.', reasoningChars: 0,
       promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }) }
-  const runner = createEnrichment({ database, storageRoot: root, jobs, scheduler, retriever, engine: chatEngine, enrichPdf: sidecar, idleDelayMs: 10 })
+  const runner = createEnrichment({ database, storageRoot: root, jobs, scheduler, retriever, engine: chatEngine, enrichPdf: sidecar, idleDelayMs: 10, log })
   const library = createLibrary(database, { storageRoot: root, workspace, parser: { readBatch: async (items, onResult) => {
     for (const item of items) onResult(item.id, { parserTitle: null, propertyTitle: null, passages: [{ locationType: 'page', locationNumber: 1, text: 'Original passage.' }] })
   } }, enrichment: runner, pdfMetadataReader: async () => ({ pageTexts: [] }) })
@@ -46,6 +46,96 @@ function setup(sidecar: typeof enrichPdf, types: JobType[] = []) {
   }
   return { root, database, workspace, notebook, scheduler, jobs, retriever, runner, library, importPdf, engine: chatEngine }
 }
+
+test('asking in Chat cancels a running Figure description before retrieval and requeues the Source within one second', async () => {
+  const lines: string[] = []
+  const log = (line: string) => lines.push(line)
+  const app = setup(async (_pdf, outDir) => {
+    writeFileSync(join(outDir, 'figure.png'), 'pixels')
+    return { equations: [], tableRows: [], figures: [{ page: 1, bbox: [1, 2, 3, 4], caption: 'A chart.', image: 'figure.png' }] }
+  }, [], log)
+  const sourceId = await app.importPdf()
+  const conversation = app.workspace.createChat(app.notebook.id)
+  app.workspace.setChatSourceSelection(conversation.id, [sourceId])
+  const release = deferred<void>()
+  cleanups.push(async () => { release.resolve() })
+  let signal: AbortSignal | undefined
+  let abortedBeforeRetrieval: boolean | undefined
+  app.engine.chat.mockImplementation(async (request, options) => {
+    if (typeof request.messages[0].content !== 'string') {
+      signal = options?.signal
+      await Promise.race([release.promise, new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal!.reason), { once: true })
+      })])
+    }
+    return { responseText: 'A chart.', json: { units: [] }, reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
+  })
+  const chat = createChat(app.database, { ...app, enrichment: app.runner, log, retrieve: async request => {
+    // Retrieval is Chat's first scheduler caller (query embedding in production).
+    abortedBeforeRetrieval = signal?.aborted
+    return app.retriever.retrieve(request)
+  } })
+  vi.useFakeTimers()
+  app.runner.start()
+  await vi.advanceTimersByTimeAsync(10)
+  expect(app.runner.state(sourceId)?.state).toBe('running')
+  expect(app.engine.chat).toHaveBeenCalledTimes(1)
+  const began = Date.now()
+  let outcome: unknown
+  const answer = chat.ask(conversation.id, 'What does the chart show?').then(value => { outcome = { value } }, error => { outcome = { error } })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(outcome).toMatchObject({ value: { role: 'assistant' } })
+  await answer
+  expect(abortedBeforeRetrieval).toBe(true)
+  expect(Date.now() - began).toBeLessThan(1000)
+  expect(app.runner.state(sourceId)).toMatchObject({ state: 'queued', step: 'figures', done: 0, total: 1, error: null })
+  expect(app.library.figures(sourceId)[0].description).toBeNull()
+  const traces = lines.map(line => JSON.parse(line) as Record<string, unknown>)
+  expect(traces).toEqual(expect.arrayContaining([
+    expect.objectContaining({ component: 'enrichment', sourceId, event: 'yield-requested', step: 'figure-description' }),
+    expect.objectContaining({ component: 'enrichment', sourceId, event: 'requeued', step: 'figure-description' }),
+    expect.objectContaining({ component: 'chat', chatId: conversation.id, event: 'asked' }),
+    expect.objectContaining({ component: 'chat', event: 'foreground-ready', elapsedMs: 0 }),
+    expect.objectContaining({ component: 'scheduler', label: 'Chat answer', event: 'running' }),
+  ]))
+  for (const trace of traces) expect(trace.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+})
+
+test.each(['Chat', 'quit'])('%s stops the PDF Enrichment process tree before continuing and requeues the Source', async kind => {
+  const child = new ChildProcess()
+  Object.defineProperty(child, 'pid', { value: 42 })
+  child.stdout = new PassThrough()
+  const release = deferred<void>()
+  const killTree = vi.fn(async () => { await release.promise; child.emit('close', null) })
+  const app = setup((pdf, outDir, options) => enrichPdf(pdf, outDir, { ...options, spawnProcess: () => child, killTree }))
+  cleanups.push(async () => { release.resolve() })
+  const sourceId = await app.importPdf()
+  const conversation = app.workspace.createChat(app.notebook.id)
+  app.workspace.setChatSourceSelection(conversation.id, [sourceId])
+  app.engine.chat.mockResolvedValue({ responseText: '', json: { units: [] }, reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null })
+  const chat = createChat(app.database, { ...app, enrichment: app.runner, retrieve: async request => {
+    expect(killTree).toHaveResolved()
+    return app.retriever.retrieve(request)
+  } })
+  vi.useFakeTimers()
+  app.runner.start()
+  await vi.advanceTimersByTimeAsync(10)
+  expect(app.runner.state(sourceId)?.state).toBe('running')
+  const began = Date.now()
+  let finished = false
+  const action = kind === 'Chat' ? chat.ask(conversation.id, 'What does the Source say?') : app.runner.stop()
+  const outcome = action.then(value => { finished = true; return { value } }, error => ({ error }))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(killTree).toHaveBeenCalledExactlyOnceWith(42)
+  expect(finished).toBe(false)
+  expect(app.engine.chat).not.toHaveBeenCalled()
+  release.resolve()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(await outcome).not.toHaveProperty('error')
+  expect(finished).toBe(true)
+  expect(Date.now() - began).toBeLessThan(1000)
+  expect(app.runner.state(sourceId)).toMatchObject({ state: 'queued', error: null })
+})
 
 test('Enrichment describes stored figures once in order, reports figures progress and replaces figure passages on re-enrichment', async () => {
   const app = setup(async (_pdf, outDir) => {
@@ -96,20 +186,20 @@ test.each(['Chat', 'Job'])('%s queued between figures preserves descriptions and
   cleanups.push(async () => { first.resolve(); foreground.resolve() })
   const id = await app.importPdf()
   app.engine.chat.mockImplementation(async () => {
-    if (app.engine.chat.mock.calls.length === 1) await first.promise
+    if (app.engine.chat.mock.calls.length === 2) await first.promise
     return { responseText: 'A labelled chart.', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
   })
   vi.useFakeTimers()
   app.runner.start()
   await vi.advanceTimersByTimeAsync(10)
-  expect(app.engine.chat).toHaveBeenCalledTimes(1)
+  expect(app.engine.chat).toHaveBeenCalledTimes(2)
   const chat = kind === 'Chat' ? app.scheduler.run({ engine, execute: () => foreground.promise }) : undefined
   if (kind === 'Job') app.jobs.enqueue({ notebookId: app.notebook.id, type: 'foreground', title: 'Foreground', input: {} })
   first.resolve()
   await vi.advanceTimersByTimeAsync(0)
   expect(app.runner.state(id)).toMatchObject({ state: 'queued', step: 'figures', done: 1, total: 3 })
   expect(app.library.figures(id)).toMatchObject([{ description: 'A labelled chart.' }, { description: null }, { description: null }])
-  expect(app.engine.chat).toHaveBeenCalledTimes(1)
+  expect(app.engine.chat).toHaveBeenCalledTimes(2)
   await app.runner.stop()
   foreground.resolve()
   await chat
@@ -117,7 +207,7 @@ test.each(['Chat', 'Job'])('%s queued between figures preserves descriptions and
   app.runner.start()
   await vi.advanceTimersByTimeAsync(1010)
   expect(app.runner.state(id)).toMatchObject({ state: 'done', done: 3, total: 3 })
-  expect(app.engine.chat).toHaveBeenCalledTimes(3)
+  expect(app.engine.chat).toHaveBeenCalledTimes(4)
   expect(sidecarRuns).toBe(1)
 })
 

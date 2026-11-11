@@ -64,7 +64,7 @@ void app.whenReady().then(async () => {
   const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
-  const scheduler = new EngineScheduler()
+  const scheduler = new EngineScheduler(console.info)
   const retriever = createRetriever(database, {
     embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
   })
@@ -100,12 +100,15 @@ void app.whenReady().then(async () => {
   registerWorkspaceHandlers(ipcMain, workspace)
   registerChatHandlers(ipcMain, createChat(database, {
     workspace, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request),
+    enrichment: { yieldToForeground: () => enrichment.yieldToForeground() },
+    log: console.info,
     onProgress: event => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(chatChannels.progress, event)
     },
   }))
   const enrichment = createEnrichment({
     database, storageRoot, jobs, scheduler, retriever, engine: chatEngine,
+    log: console.info,
     enrichPdf: (pdfPath, outDir, options) => enrichPdf(pdfPath, outDir, { ...options, projectDirectory: join(app.getAppPath(), '../spikes/parse'), artifactsPath: 'C:/Citadex/docling-models' }),
     onStateChange: sourceId => {
       const row = database.get('SELECT * FROM sources WHERE id = ?', sourceId)

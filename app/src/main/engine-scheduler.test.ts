@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { deferred } from './engine-deferred'
 import { EngineScheduler, type Engine, type EngineEvent } from './engine-scheduler'
 
@@ -13,6 +13,36 @@ class FakeEngine implements Engine {
   async start(): Promise<void> { this.running = true; this.starts++ }
   async stop(): Promise<void> { this.running = false; this.stops++ }
 }
+
+test('timestamped lane traces distinguish waiting behind a Figure description from running a Chat answer', async () => {
+  vi.useFakeTimers()
+  const lines: string[] = []
+  const scheduler = new EngineScheduler(line => lines.push(line))
+  const engine = new FakeEngine('chat')
+  const release = deferred<void>()
+  const entered = deferred<void>()
+  try {
+    const figure = scheduler.run({ engine, label: 'Figure description', execute: async () => { entered.resolve(); await release.promise } })
+    await entered.promise
+    const answer = scheduler.run({ engine, label: 'Chat answer', execute: async () => 'answer' })
+    await vi.advanceTimersByTimeAsync(250)
+    release.resolve()
+    await figure
+    expect(await answer).toBe('answer')
+    const traces = lines.map(line => JSON.parse(line) as Record<string, unknown>)
+    expect(traces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ component: 'scheduler', event: 'requested', lane: 'gpu', engineId: 'chat', label: 'Figure description' }),
+      expect.objectContaining({ event: 'waiting', lane: 'gpu', label: 'Chat answer' }),
+      expect.objectContaining({ event: 'acquired', lane: 'gpu', label: 'Chat answer', elapsedMs: 250 }),
+      expect.objectContaining({ event: 'running', label: 'Chat answer' }),
+    ]))
+    for (const trace of traces) expect(trace.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  } finally {
+    release.resolve()
+    await scheduler.stop()
+    vi.useRealTimers()
+  }
+})
 
 test('runs work with a ready model and reports lifecycle and stage progress', async () => {
   const scheduler = new EngineScheduler()
