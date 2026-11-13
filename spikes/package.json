@@ -26,7 +26,8 @@
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts",
     "embed:bakeoff": "tsx scripts/embed-bakeoff.ts",
-    "grounding:check": "tsx scripts/grounding-check.ts"
+    "grounding:check": "tsx scripts/grounding-check.ts",
+    "presenter:sheet": "tsx scripts/presenter-sheet.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -35,5 +36,3 @@
     "vitest": "^5.1.0"
   }
 }
-
-
