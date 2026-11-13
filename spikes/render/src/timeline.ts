@@ -3,8 +3,12 @@ export type TransitionType = "crossfade" | "push" | "wipe";
 export type CueTarget = "illustration" | "figure";
 export type Timing = { index: number; startSeconds: number; endSeconds: number };
 export type Bullet = { text: string; at: number; strong?: string[]; highlight?: string };
+export type LaserCue = { at: number; type: "laser" | "cursor"; target: CueTarget } & (
+  | { point: [number, number]; box?: [number, number, number, number] }
+  | { point?: [number, number]; box: [number, number, number, number] }
+);
 export type Cue =
-  | { at: number; type: "cursor"; target: CueTarget; point: [number, number] }
+  | LaserCue
   | { at: number; type: "reveal"; target: "illustration" };
 export type Slide = {
   id: string;
@@ -16,33 +20,43 @@ export type Slide = {
   figure?: { src: string; alt: string; credit: string };
   cues: Cue[];
 };
-export type SceneList = { audio?: string; timings?: string; slides: Slide[] };
-export type CursorState = {
+export type SceneList = { audio?: string; timings?: string; sentences?: { first: number; last: number }; slides: Slide[] };
+export type LaserState = {
   x: number; y: number; target: CueTarget; progress: number;
-  opacity: number; emphasisProgress: number;
+  origin: [number, number]; point: [number, number];
+  opacity: number; emphasisProgress: number; emphasisOpacity: number;
+  box?: [number, number, number, number];
 };
 export type SceneState = {
   time: number;
   aspect: Aspect;
   slide: Slide | null;
   bullets: Array<Bullet & { progress: number; highlightProgress: number }>;
-  cursor: CursorState | null;
+  laser: LaserState | null;
   transition: null | { type: TransitionType; progress: number; fromSlide: Slide | null; direction: "left-to-right" | "top-to-bottom" };
   reveal: null | { progress: number; target: "illustration" };
 };
 
 const defaultMotion = {
-  bulletSeconds: 0.42,
+  bulletSeconds: 0.28,
   bulletStaggerSeconds: 0.06,
-  crossfadeSeconds: 0.48,
-  pushSeconds: 0.56,
-  wipeSeconds: 0.56,
-  cursorMoveSeconds: 0.7,
-  cursorFadeSeconds: 0.2,
-  emphasisSeconds: 0.36,
+  crossfadeSeconds: 0.3,
+  pushSeconds: 0.34,
+  wipeSeconds: 0.34,
+  laserMoveSeconds: 0.45,
+  laserFadeSeconds: 0.15,
+  emphasisSeconds: 0.26,
+  emphasisHoldSeconds: 0.9,
+  emphasisOutSeconds: 0.18,
   highlightSeconds: 0.4,
-  revealSeconds: 1.6,
+  revealSeconds: 0.9,
 };
+
+function laserPoint(cue: LaserCue): [number, number] {
+  if (cue.point) return cue.point;
+  const box = cue.box!;
+  return [box[0] + box[2] / 2, box[1] + box[3] / 2];
+}
 
 function progressAt(time: number, start: number, duration: number): number {
   if (duration === 0) return time >= start ? 1 : 0;
@@ -67,7 +81,7 @@ export function createTimeline(
     stateAt(time: number): SceneState {
       if (!Number.isFinite(time)) throw new Error("Timeline time must be finite");
       if (scenes.slides.length === 0) {
-        return { time, aspect, slide: null, bullets: [], cursor: null, transition: null, reveal: null };
+        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null };
       }
 
       let activeIndex = 0;
@@ -86,23 +100,30 @@ export function createTimeline(
           highlightProgress: bullet.highlight ? progressAt(time, sentenceTime(bullet.at, timings), motion.highlightSeconds) : 0,
         }));
 
-      const cursorCues = slide.cues.filter((cue) => cue.type === "cursor");
-      const cursorCue = [...cursorCues].reverse().find((cue) => sentenceTime(cue.at, timings) <= time);
-      let cursor: CursorState | null = null;
-      if (cursorCue?.type === "cursor") {
-        const cueStart = sentenceTime(cursorCue.at, timings);
-        const progress = progressAt(time, cueStart, motion.cursorMoveSeconds);
-        const cueIndex = cursorCues.indexOf(cursorCue);
-        const previous = cueIndex > 0 ? cursorCues[cueIndex - 1] : null;
-        const origin = previous?.type === "cursor" ? previous.point : [0, 0];
-        cursor = {
-          x: origin[0] + (cursorCue.point[0] - origin[0]) * progress,
-          y: origin[1] + (cursorCue.point[1] - origin[1]) * progress,
-          target: cursorCue.target,
+      const laserCues = slide.cues.filter((cue): cue is LaserCue => cue.type === "laser" || cue.type === "cursor");
+      const laserCue = [...laserCues].reverse().find((cue) => sentenceTime(cue.at, timings) <= time);
+      let laser: LaserState | null = null;
+      if (laserCue) {
+        const cueStart = sentenceTime(laserCue.at, timings);
+        const emphasisStart = cueStart + motion.laserMoveSeconds;
+        const fadeStart = cueStart + (motion.laserMoveSeconds + motion.emphasisSeconds + motion.emphasisHoldSeconds);
+        const cueEnd = cueStart + (motion.laserMoveSeconds + motion.emphasisSeconds + motion.emphasisHoldSeconds + motion.emphasisOutSeconds);
+        const fade = 1 - progressAt(time, fadeStart, motion.emphasisOutSeconds);
+        const progress = progressAt(time, cueStart, motion.laserMoveSeconds);
+        const cueIndex = laserCues.indexOf(laserCue);
+        const origin: [number, number] = cueIndex > 0 ? laserPoint(laserCues[cueIndex - 1]) : [0, 0];
+        const point = laserPoint(laserCue);
+        laser = time < cueEnd ? {
+          x: origin[0] + (point[0] - origin[0]) * progress,
+          y: origin[1] + (point[1] - origin[1]) * progress,
+          target: laserCue.target,
+          origin, point,
           progress,
-          opacity: progressAt(time, cueStart, motion.cursorFadeSeconds),
-          emphasisProgress: progressAt(time, cueStart + motion.cursorMoveSeconds, motion.emphasisSeconds),
-        };
+          opacity: progressAt(time, cueStart, motion.laserFadeSeconds) * fade,
+          emphasisProgress: progressAt(time, emphasisStart, motion.emphasisSeconds),
+          emphasisOpacity: time >= emphasisStart ? fade : 0,
+          box: laserCue.box,
+        } : null;
       }
 
       const revealCue = [...slide.cues].reverse().find((cue) => cue.type === "reveal" && sentenceTime(cue.at, timings) <= time);
@@ -122,7 +143,7 @@ export function createTimeline(
         aspect,
         slide,
         bullets: orderedBullets,
-        cursor,
+        laser,
         transition,
         reveal: revealCue ? { progress: progressAt(time, revealStart, motion.revealSeconds), target: "illustration" as const } : null,
       };

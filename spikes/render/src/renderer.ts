@@ -1,26 +1,38 @@
 import { createTimeline, type Aspect, type Bullet, type SceneList, type SceneState, type Timing, type TransitionType, type Slide } from "./timeline.js";
-import { canvasSize, columnWidths, fitImage, mapImagePoint, type Size } from "./layout.js";
+import { canvasSize, columnWidths, emphasisRingGeometry, fitImage, mapImagePoint, type Size } from "./layout.js";
+import { audioFrameCount, chooseAudioEncoderConfig, chooseVideoEncoderConfig, frameTime, trimmedRange } from "./render.js";
+import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output } from "mediabunny";
 
 declare global {
   interface Window {
-    renderBridge: { load: () => Promise<{ scenes: SceneList; timings: Timing[]; aspect: Aspect; transition: TransitionType; sound: "whoosh" | "pause" }> };
+    renderBridge: {
+      load: () => Promise<{ scenes: SceneList; timings: Timing[]; aspect: Aspect; transition: TransitionType; sound: "whoosh" | "pause"; mode: "play" | "render"; outputPath?: string }>;
+      start: () => Promise<boolean>;
+      captureFrame: (time: number) => Promise<Uint8Array>;
+      readAudio: () => Promise<Uint8Array>;
+      complete: (video: ArrayBuffer, details: { videoLengthSeconds: number; videoEncoderPath: string; audioEncoderPath: string }) => Promise<unknown>;
+      fail: (message: string) => Promise<unknown>;
+    };
+    renderSpike: { renderAt: (time: number) => Promise<void> };
   }
 }
 
 async function initialize() {
   const stage = document.querySelector<HTMLElement>("#stage")!;
   const audio = document.querySelector<HTMLAudioElement>("#presenter")!;
-  const { scenes, timings, aspect, transition, sound } = await window.renderBridge.load();
+  const { scenes, timings, aspect, transition, sound, mode } = await window.renderBridge.load();
   document.body.dataset.aspect = aspect;
   const styles = getComputedStyle(document.body);
   const token = (name: string) => styles.getPropertyValue(name).trim();
   const value = (name: string) => parseFloat(token(name));
   const seconds = (name: string) => value(name) / 1000;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const range = trimmedRange(timings, scenes.sentences, seconds("--at-gap-pause"));
+  const reducedMotion = mode === "play" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const timeline = createTimeline(scenes, timings, aspect, reducedMotion ? "crossfade" : transition, {
     bulletSeconds: seconds("--at-dur-bullet"), bulletStaggerSeconds: seconds("--at-stagger"),
-    cursorMoveSeconds: reducedMotion ? 0 : seconds("--at-dur-cursor-move"),
-    cursorFadeSeconds: seconds("--at-dur-cursor-fade"), emphasisSeconds: seconds("--at-dur-emphasis"),
+    laserMoveSeconds: reducedMotion ? 0 : seconds("--at-dur-laser-move"),
+    laserFadeSeconds: seconds("--at-dur-laser-fade"), emphasisSeconds: seconds("--at-dur-emphasis"),
+    emphasisHoldSeconds: seconds("--at-dur-emphasis-hold"), emphasisOutSeconds: seconds("--at-dur-emphasis-out"),
     highlightSeconds: seconds("--at-dur-highlight"), crossfadeSeconds: seconds("--at-dur-crossfade"),
     pushSeconds: seconds("--at-dur-push"), wipeSeconds: seconds("--at-dur-wipe"), revealSeconds: seconds("--at-dur-reveal"),
   });
@@ -31,7 +43,8 @@ async function initialize() {
   stage.style.width = `${canvas.width}px`;
   stage.style.height = `${canvas.height}px`;
   function fitCanvas() {
-    const box = fitImage(canvas, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight });
+    const box = mode === "render" ? { x: 0, y: 0, ...canvas }
+      : fitImage(canvas, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight });
     stage.style.left = `${box.x}px`;
     stage.style.top = `${box.y}px`;
     stage.style.transform = `scale(${box.width / canvas.width})`;
@@ -145,34 +158,44 @@ async function initialize() {
         imageBox.style.width = `${fitted.width}px`;
         imageBox.style.height = `${fitted.height}px`;
       }
-      if (state.cursor && state.cursor.target === (slide.figure ? "figure" : "illustration")) {
-        const point = mapImagePoint([state.cursor.x, state.cursor.y], naturalSize, { x: 0, y: 0, width: fitted.width, height: fitted.height });
-        const emphasis = easeProgress(state.cursor.emphasisProgress, token("--at-ease-enter"));
+      if (state.laser && state.laser.target === (slide.figure ? "figure" : "illustration")) {
+        const laser = state.laser;
+        const travel = easeProgress(laser.progress, token("--at-ease-move"));
+        const viewport = { x: 0, y: 0, width: fitted.width, height: fitted.height };
+        const point = mapImagePoint([
+          laser.origin[0] + (laser.point[0] - laser.origin[0]) * travel,
+          laser.origin[1] + (laser.point[1] - laser.origin[1]) * travel,
+        ], naturalSize, viewport);
+        const geometry = emphasisRingGeometry(laser.box ?? [laser.point[0], laser.point[1], 0, 0], naturalSize, viewport,
+          value("--at-emphasis-size"), value("--at-emphasis-clearance"), value("--at-stroke"));
+        const emphasis = easeProgress(laser.emphasisProgress, token("--at-ease-enter"));
         const ring = svgElement("svg");
         ring.classList.add("emphasis-ring");
-        ring.setAttribute("viewBox", "0 0 120 84");
+        ring.setAttribute("viewBox", "-1 -1 2 2");
+        ring.setAttribute("preserveAspectRatio", "none");
         ring.setAttribute("aria-hidden", "true");
-        ring.style.left = `${point.x}px`;
-        ring.style.top = `${point.y}px`;
-        ring.style.opacity = emphasis > 0 ? "1" : "0";
+        ring.style.left = `${geometry.x}px`;
+        ring.style.top = `${geometry.y}px`;
+        ring.style.width = `${geometry.width}px`;
+        ring.style.height = `${geometry.height}px`;
+        ring.style.opacity = String(laser.emphasisOpacity);
         ring.style.transform = `translate(-50%, -50%) scale(${0.9 + emphasis * 0.1})`;
         const ellipse = svgElement("path");
-        ellipse.setAttribute("d", "M 60 5 C 88 2 115 18 115 41 C 117 62 88 79 59 78 C 27 81 5 63 5 42 C 3 21 27 4 60 5 Z");
+        // Slightly uneven outward control points keep the hand-drawn line outside
+        // the circumscribed ellipse used by the geometry calculation.
+        ellipse.setAttribute("d", "M 0 -1 C .58 -1 1 -.56 1 0 C 1 .57 .59 1 0 1 C -.56 1 -1 .58 -1 0 C -1 -.59 -.57 -1 0 -1 Z");
+        ellipse.setAttribute("vector-effect", "non-scaling-stroke");
         ellipse.setAttribute("pathLength", "1");
         ellipse.style.strokeDasharray = "1";
         ellipse.style.strokeDashoffset = String(1 - emphasis);
         ring.append(ellipse);
-        const cursor = svgElement("svg");
-        cursor.classList.add("cursor");
-        cursor.setAttribute("viewBox", "0 0 32 44");
-        cursor.setAttribute("aria-hidden", "true");
-        cursor.style.transform = `translate(${point.x}px, ${point.y}px)`;
-        cursor.style.opacity = String(state.cursor.opacity);
-        const arrow = svgElement("path");
-        // The tip starts at the SVG origin, exactly at the mapped image point.
-        arrow.setAttribute("d", "M 0 0 L 0 32 L 9 24 L 18 42 L 25 38 L 16 21 L 31 21 Z");
-        cursor.append(arrow);
-        imageBox.append(ring, cursor);
+        const pointer = document.createElement("span");
+        pointer.className = "laser-pointer";
+        pointer.setAttribute("aria-hidden", "true");
+        pointer.style.left = `${point.x}px`;
+        pointer.style.top = `${point.y}px`;
+        pointer.style.opacity = String(laser.opacity);
+        imageBox.append(ring, pointer);
       }
     }
   }
@@ -201,8 +224,8 @@ async function initialize() {
     source.start();
   }
 
-  function frame() {
-    const state = timeline.stateAt(audio.currentTime);
+  function renderAt(time: number, playTransitionSound = false) {
+    const state = timeline.stateAt(time);
     stage.replaceChildren();
     if (state.slide) {
       if (state.transition) {
@@ -212,16 +235,19 @@ async function initialize() {
           ...state, slide: from,
           bullets: from.bullets.filter((bullet) => timings.find((timing) => timing.index === bullet.at)!.startSeconds <= state.time)
             .map((bullet) => ({ ...bullet, progress: 1, highlightProgress: 1 })),
-          cursor: null, reveal: null,
+          laser: null, reveal: null,
         }, 1 - progress, false);
         renderSlide(state.slide, state, progress, true);
-        if (state.slide.id !== previousTransitionSlide) {
+        if (playTransitionSound && state.slide.id !== previousTransitionSlide) {
           previousTransitionSlide = state.slide.id;
           if (sound === "whoosh") playWhoosh();
           else if (!pausedForTransition) {
             pausedForTransition = true;
             audio.pause();
-            window.setTimeout(() => { void audio.play(); pausedForTransition = false; }, value("--at-gap-pause"));
+            window.setTimeout(() => {
+              if (audio.currentTime < range.endSeconds) void audio.play();
+              pausedForTransition = false;
+            }, value("--at-gap-pause"));
           }
         }
       } else {
@@ -229,12 +255,138 @@ async function initialize() {
         renderSlide(state.slide, state, 1, false);
       }
     }
-    if (!audio.ended) requestAnimationFrame(frame);
   }
 
-  audio.addEventListener("ended", frame, { once: true });
-  audio.addEventListener("canplay", () => { void audio.play(); requestAnimationFrame(frame); }, { once: true });
+  window.renderSpike = { renderAt: async (time) => {
+    renderAt(time);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  } };
   audio.src = scenes.audio ?? "";
+  if (mode === "render") {
+    try { await renderVideo(aspect, timings, scenes, transition, sound, canvas, range, value("--at-whoosh-gain"), seconds("--at-dur-whoosh"), seconds("--at-gap-pause")); }
+    catch (error) { await window.renderBridge.fail(error instanceof Error ? error.stack ?? error.message : String(error)); }
+    return;
+  }
+  function frame() {
+    renderAt(Math.min(audio.currentTime, range.endSeconds), true);
+    if (!audio.ended && audio.currentTime < range.endSeconds) requestAnimationFrame(frame);
+    else if (audio.currentTime >= range.endSeconds) audio.pause();
+  }
+  audio.addEventListener("ended", frame, { once: true });
+  audio.addEventListener("canplay", () => {
+    audio.currentTime = range.startSeconds;
+    void audio.play();
+    requestAnimationFrame(frame);
+  }, { once: true });
+}
+
+async function renderVideo(
+  aspect: Aspect,
+  timings: Timing[],
+  scenes: SceneList,
+  transition: TransitionType,
+  sound: "whoosh" | "pause",
+  dimensions: { width: number; height: number },
+  range: { startSeconds: number; endSeconds: number; durationSeconds: number },
+  whooshGainDb: number,
+  whooshSeconds: number,
+  pauseSeconds: number,
+) {
+  if (!scenes.audio) throw new Error("Render needs a Presenter WAV");
+  const sampleRate = 48_000;
+  const decodedContext = new AudioContext({ sampleRate });
+  const audioBytes = await window.renderBridge.readAudio();
+  const decoded = await decodedContext.decodeAudioData(audioBytes.buffer.slice(audioBytes.byteOffset, audioBytes.byteOffset + audioBytes.byteLength));
+  await decodedContext.close();
+  const sampleCount = audioFrameCount(range.durationSeconds, sampleRate);
+  const videoLengthSeconds = sampleCount / sampleRate;
+  const offline = new OfflineAudioContext(2, sampleCount, sampleRate);
+  const voice = offline.createBufferSource();
+  voice.buffer = decoded;
+  const voiceGain = offline.createGain();
+  voice.connect(voiceGain).connect(offline.destination);
+  if (range.startSeconds < decoded.duration) {
+    voice.start(0, range.startSeconds, Math.min(decoded.duration - range.startSeconds, videoLengthSeconds));
+  }
+  for (const slide of scenes.slides.slice(1)) {
+    const absoluteAt = timings.find((timing) => timing.index === slide.enterAt)?.startSeconds;
+    if (absoluteAt === undefined || absoluteAt < range.startSeconds || absoluteAt >= range.endSeconds) continue;
+    const at = absoluteAt - range.startSeconds;
+    if (sound === "pause") {
+      voiceGain.gain.setValueAtTime(1, at);
+      voiceGain.gain.setValueAtTime(0, at + pauseSeconds);
+      voiceGain.gain.setValueAtTime(1, at + pauseSeconds + 0.001);
+    } else addWhoosh(offline, at, whooshSeconds, whooshGainDb);
+  }
+  const mixedAudio = await offline.startRendering();
+
+  const videoChoice = await chooseVideoEncoderConfig((config) => VideoEncoder.isConfigSupported(config), dimensions.width, dimensions.height);
+  const audioChoice = await chooseAudioEncoderConfig((config) => AudioEncoder.isConfigSupported(config));
+  let audioEncoderPath: string = audioChoice.path;
+  if (audioChoice.path === "fallback") {
+    const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
+    registerAacEncoder();
+    audioEncoderPath = "aac-encoder (libavcodec LGPL)";
+  }
+  const target = new BufferTarget();
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target });
+  const canvas = document.createElement("canvas");
+  canvas.width = dimensions.width;
+  canvas.height = dimensions.height;
+  const video = new CanvasSource(canvas, {
+    codec: "avc",
+    fullCodecString: videoChoice.config.codec,
+    bitrate: videoChoice.config.bitrate,
+    hardwareAcceleration: videoChoice.config.hardwareAcceleration,
+    transform: { frameRate: 30 },
+  });
+  const audioSource = new AudioBufferSource({ codec: "aac", bitrate: 192_000, transform: { sampleRate, numberOfChannels: 2 } });
+  output.addVideoTrack(video);
+  output.addAudioTrack(audioSource);
+  await output.start();
+  await window.renderBridge.start();
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the video canvas context");
+  const frameCount = Math.round(videoLengthSeconds * 30);
+  for (let frame = 0; frame < frameCount; frame += 1) {
+    const time = frameTime(frame);
+    const png = await window.renderBridge.captureFrame(range.startSeconds + time);
+    const bitmap = await createImageBitmap(new Blob([png], { type: "image/png" }));
+    if (bitmap.width * dimensions.height !== bitmap.height * dimensions.width) {
+      const captured = `${bitmap.width}x${bitmap.height}`;
+      bitmap.close();
+      throw new Error(`Capture ${captured} does not match output aspect ${dimensions.width}x${dimensions.height}`);
+    }
+    context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
+    bitmap.close();
+    await video.add(time, 1 / 30);
+  }
+  await audioSource.add(mixedAudio);
+  await output.finalize();
+  if (!target.buffer) throw new Error("Mediabunny produced no MP4 buffer");
+  await window.renderBridge.complete(target.buffer, {
+    videoLengthSeconds,
+    videoEncoderPath: videoChoice.path,
+    audioEncoderPath,
+  });
+}
+
+function addWhoosh(context: OfflineAudioContext, start: number, duration: number, gainDb: number) {
+  const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let index = 0; index < channel.length; index += 1) channel[index] = Math.random() * 2 - 1;
+  const source = context.createBufferSource();
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(450, start);
+  filter.frequency.exponentialRampToValueAtTime(2800, start + duration);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(10 ** (gainDb / 20), start + duration * 0.45);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  source.buffer = buffer;
+  source.connect(filter).connect(gain).connect(context.destination);
+  source.start(start);
 }
 
 function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {

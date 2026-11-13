@@ -22,21 +22,37 @@ const sceneList: SceneList = {
 };
 
 describe("stateAt", () => {
+  it.each(["laser", "cursor"] as const)("accepts %s cues and uses the box centre when no point is given", (type) => {
+    const timeline = createTimeline({ slides: [{
+      id: "target", enterAt: 0, title: "Target", bullets: [],
+      cues: [{ at: 0, type, target: "figure", box: [0.2, 0.3, 0.4, 0.2] }],
+    }] }, timings, "landscape", "crossfade");
+    expect(timeline.stateAt(1).laser).toMatchObject({ x: 0.4, y: 0.4, box: [0.2, 0.3, 0.4, 0.2], emphasisProgress: 1 });
+  });
+
+  it("places the laser on an explicit point while retaining the ring's target box", () => {
+    const timeline = createTimeline({ slides: [{
+      id: "target", enterAt: 0, title: "Target", bullets: [],
+      cues: [{ at: 0, type: "laser", target: "figure", point: [0.25, 0.35], box: [0.2, 0.3, 0.4, 0.2] }],
+    }] }, timings, "landscape", "crossfade");
+    expect(timeline.stateAt(1).laser).toMatchObject({ x: 0.25, y: 0.35, box: [0.2, 0.3, 0.4, 0.2] });
+  });
+
   it("reveals bullets at their sentence boundaries", () => {
     const timeline = createTimeline(sceneList, timings, "landscape", "crossfade");
     expect(timeline.stateAt(3.99).bullets.map((bullet) => bullet.text)).toEqual(["B"]);
     expect(timeline.stateAt(4).bullets.map((bullet) => bullet.text)).toEqual(["B", "C"]);
   });
 
-  it("reports transition, moving cursor and reveal progress from absolute time", () => {
+  it("reports transition, moving laser and reveal progress from absolute time", () => {
     const timeline = createTimeline(sceneList, timings, "landscape", "crossfade");
     const state = timeline.stateAt(2.24);
     expect(state.slide?.id).toBe("second");
-    expect(state.transition?.progress).toBeCloseTo(0.5);
-    expect(state.cursor?.x).toBeCloseTo(0.085714);
-    expect(state.cursor?.y).toBeCloseTo(0.257143);
-    expect(state.cursor?.progress).toBeCloseTo(0.342857);
-    expect(timeline.stateAt(4.8).reveal?.progress).toBeCloseTo(0.5);
+    expect(state.transition?.progress).toBeCloseTo(0.8);
+    expect(state.laser?.x).toBeCloseTo(0.133333);
+    expect(state.laser?.y).toBeCloseTo(0.4);
+    expect(state.laser?.progress).toBeCloseTo(0.533333);
+    expect(timeline.stateAt(4.8).reveal?.progress).toBeCloseTo(0.888889);
   });
 
   it("uses portrait layout and portrait wipe direction", () => {
@@ -45,12 +61,12 @@ describe("stateAt", () => {
     expect(state.aspect).toBe("portrait");
     expect(state.transition?.type).toBe("wipe");
     expect(state.transition?.direction).toBe("top-to-bottom");
-    expect(state.cursor?.x).toBeCloseTo(0.085714);
+    expect(state.laser?.x).toBeCloseTo(0.133333);
   });
 
   it("returns an inert state for an empty slide list", () => {
     const timeline = createTimeline({ slides: [] }, timings, "landscape", "push");
-    expect(timeline.stateAt(1)).toMatchObject({ slide: null, bullets: [], cursor: null, transition: null, reveal: null });
+    expect(timeline.stateAt(1)).toMatchObject({ slide: null, bullets: [], laser: null, transition: null, reveal: null });
   });
 
   it("sweeps a highlighted phrase from its sentence boundary", () => {
@@ -64,21 +80,46 @@ describe("stateAt", () => {
     expect(timeline.stateAt(2.4).bullets[0].highlightProgress).toBeCloseTo(1);
   });
 
-  it("fades the cursor in, then draws the EmphasisRing after travel finishes", () => {
+  it("fades the laser in, then draws the EmphasisRing after travel finishes", () => {
     const timeline = createTimeline(sceneList, timings, "landscape", "crossfade");
-    expect(timeline.stateAt(2.1).cursor?.opacity).toBeCloseTo(0.5);
-    expect(timeline.stateAt(2.69).cursor?.emphasisProgress).toBe(0);
-    expect(timeline.stateAt(2.7).cursor?.emphasisProgress).toBe(0);
-    expect(timeline.stateAt(2.88).cursor?.emphasisProgress).toBeCloseTo(0.5);
-    expect(timeline.stateAt(3.06).cursor?.emphasisProgress).toBeCloseTo(1);
-    const later = timeline.stateAt(3.06);
+    expect(timeline.stateAt(2.075).laser?.opacity).toBeCloseTo(0.5);
+    expect(timeline.stateAt(2.44).laser?.emphasisProgress).toBe(0);
+    expect(timeline.stateAt(2.45).laser?.emphasisProgress).toBe(0);
+    expect(timeline.stateAt(2.58).laser?.emphasisProgress).toBeCloseTo(0.5);
+    expect(timeline.stateAt(2.71).laser?.emphasisProgress).toBeCloseTo(1);
+    const later = timeline.stateAt(2.71);
     timeline.stateAt(2);
-    expect(timeline.stateAt(3.06)).toEqual(later);
+    expect(timeline.stateAt(2.71)).toEqual(later);
+  });
+
+  it("sequences laser travel, ring drawing, hold and a shared fade without a gap", () => {
+    const timeline = createTimeline(sceneList, timings, "landscape", "crossfade");
+    expect(timeline.stateAt(1.999).laser).toBeNull();
+    expect(timeline.stateAt(2).laser).toMatchObject({ progress: 0, opacity: 0, emphasisProgress: 0, emphasisOpacity: 0 });
+    expect(timeline.stateAt(2.075).laser?.opacity).toBeCloseTo(0.5);
+    expect(timeline.stateAt(2.15).laser?.opacity).toBeCloseTo(1);
+    expect(timeline.stateAt(2.449).laser).toMatchObject({ emphasisProgress: 0, emphasisOpacity: 0 });
+    expect(timeline.stateAt(2.45).laser).toMatchObject({ progress: 1, opacity: 1, emphasisProgress: 0, emphasisOpacity: 1 });
+    expect(timeline.stateAt(2.451).laser!.emphasisProgress).toBeGreaterThan(0);
+    expect(timeline.stateAt(2.58).laser?.emphasisProgress).toBeCloseTo(0.5);
+    for (const time of [2.71, 3.609, 3.61]) {
+      const laser = timeline.stateAt(time).laser!;
+      expect(laser.emphasisProgress).toBeCloseTo(1);
+      expect(laser.opacity).toBeCloseTo(1);
+      expect(laser.emphasisOpacity).toBeCloseTo(1);
+    }
+    const fading = timeline.stateAt(3.7).laser!;
+    expect(fading.opacity).toBeCloseTo(0.5);
+    expect(fading.emphasisOpacity).toBeCloseTo(0.5);
+    expect(timeline.stateAt(3.79).laser).toBeNull();
+    expect(timeline.stateAt(5).laser).toBeNull();
+    // Seeking backwards reconstructs the gesture without playback timers.
+    expect(timeline.stateAt(2.58).laser?.emphasisProgress).toBeCloseTo(0.5);
   });
 });
 
 
   it("returns an empty bullet state for a slide with no bullets", () => {
     const timeline = createTimeline({ slides: [{ id: "empty", enterAt: 0, title: "Empty", bullets: [], cues: [] }] }, timings, "portrait", "crossfade");
-    expect(timeline.stateAt(0)).toMatchObject({ slide: { id: "empty" }, bullets: [], cursor: null, reveal: null });
+    expect(timeline.stateAt(0)).toMatchObject({ slide: { id: "empty" }, bullets: [], laser: null, reveal: null });
   });
