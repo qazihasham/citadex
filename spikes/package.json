@@ -18,6 +18,7 @@
     "voices:sheet": "tsx scripts/voices-sheet.ts",
     "bakeoff:moss": "tsx scripts/bakeoff-moss.ts",
     "bakeoff:vibevoice": "tsx scripts/bakeoff-vibevoice.ts",
+    "bakeoff:presenter": "tsx scripts/bakeoff-presenter.ts",
     "hosts:test": "tsx scripts/hosts-test.ts",
     "voices:stability": "tsx scripts/voices-stability.ts",
     "bakeoff:sheet": "tsx scripts/bakeoff-sheet.ts",
