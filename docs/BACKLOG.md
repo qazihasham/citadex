@@ -21,7 +21,7 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Sound effects for clicks and other UI actions.** Short, quiet sounds, with a Settings switch to turn them off. Added 2026-11-11.
 - **Resource optimisation across the app.** Memory, CPU and GPU use: idle LLM servers holding about 8 GB of VRAM, the dev app sharing the GPU with renders, startup and typing responsiveness. The owner felt typing lag in Settings › Add role on 2026-11-11; a measurement that day (41 keystrokes, no long tasks, no input event over 16ms) didn't reproduce it, and the GPU was busy with voice renders at the time. Added 2026-11-11.
 - **BibTeX import check with a real Zotero export (CIT-108).** The code passed review; the owner's check with their own `.bib` export is deferred. Added 2026-11-11.
-- **OpenRouter support.** Use OpenRouter as an LLM provider. It is a cloud service, so it clashes with the fully-offline rule and needs an owner decision first (opt-in only, off by default). Added 2026-11-11.
+- **Cloud AI providers (opt-in).** API support for OpenRouter and other AI model providers for script generation, Chat and the other LLM work, including sending all of a Notebook's Source text to them; and API support for ElevenLabs and other voice generators for podcasts and the Presenter. All are cloud services, so they clash with the fully-offline rule and need an owner decision first (opt-in only, off by default). Added 2026-11-11, widened 2026-11-13.
 
 ## Phase 2 (carried over from the planning kit)
 

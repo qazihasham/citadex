@@ -175,6 +175,14 @@ _Avoid_: narrator, host
 A picture the AI draws for a video or slide deck. It is a concept sketch only (objects, metaphors, scenes) and never shows data, charts, numbers or words. Facts on screen come from cited text or a Source's own figures.
 _Avoid_: image, figure, generated figure
 
+**Illustration style**:
+How Illustrations are drawn, such as watercolour, manga or whiteboard marker.
+_Avoid_: theme, look
+
+**Artifact theme**:
+A named set of colours, fonts and motion that videos and slide decks are drawn in. One Artifact theme drives both. The user picks one when generating and can edit them in Settings. Whiteboard is the first. Not the app's own Theme.
+_Avoid_: generation theme, style, template
+
 ### Screens and areas
 
 Names for the parts of the interface. Use them in tickets, specs and UI talk. Each area's root element carries the name in brackets as `data-area` in code, so an area can be found by searching for it.
