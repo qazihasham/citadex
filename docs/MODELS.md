@@ -31,7 +31,7 @@ Licences follow the rule in `docs/VISION.md`. Docling's MPL-2.0 and PSF dependen
 
 ## Rejected
 
-- Presenter voice candidates (owner, 2026-11-14, CIT-199): VoxCPM2 ("a lot of artifacts"), Qwen3-TTS 1.7B CustomVoice and Chatterbox Turbo ("bad"; neither can clone the owner's Voices in audio.cpp). Ming-3.0-TTS-0.5B was "fine" but not picked.
+- Presenter voice candidates (owner, 2026-11-14, CIT-199): VoxCPM2 ("a lot of artifacts"), Qwen3-TTS 1.7B CustomVoice and Chatterbox Turbo ("bad"; neither can clone the owner's Voices in audio.cpp). Ming-3.0-TTS-0.5B was "fine" but not picked. Files of the three rejected models deleted 2026-11-14; Ming's are kept for now.
 
 - MOSS-TTSD: 11.6 GB peak on a 2-minute script, over the VRAM rule; a 10-minute script didn't finish in 60 minutes; the owner preferred VibeVoice blind (CIT-21, CIT-23). Files deleted 2026-11-11.
 - VibeVoice 7B Q8_0: the official audio.cpp build is a 10.6 GB file and peaks at about 13.3 GB (its model card, RTX 5090), over the card. A lower quantization made with audio.cpp's own `audiocpp_gguf` (Q6_K or Q5_K, sensitive parts kept higher) is untested; see the 7B spike.

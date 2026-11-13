@@ -5,6 +5,7 @@ Generated 2026-11-06 21:53. Paths are relative to `D:\Desktop\Local NotebookLM\m
 - Files: 20 · Total size: 51.23 GB (51,226,946,766 bytes) at download (before the FLUX.2 files below).
 - 2026-11-11: models not needed for the coming spikes were deleted from D:. The rows below are what is left. The app's own models (Qwen3.5-9B, EmbeddingGemma 2, Higgs Audio v3 4B Q8_0, VibeVoice 1.5B) live in `C:\Citadex\models`. Deleted: Gemma 4 12B, Qwen3-Embedding-0.6B, MOSS-TTSD, Qwen3-TTS VoiceDesign, and the D: copies of the app's models. Their sources and revisions are in git history (`git log -p models/MANIFEST.md`).
 - 2026-11-13 (CIT-200): FLUX.2 klein 4B Q8_0 and its image decoder added for the M2 Illustration comparison, 4.47 GB. Size and SHA-256 computed from the downloaded files. FLUX.2 klein works with the Qwen3-4B-Instruct-2507 text encoder already used by Z-Image, so no second encoder was downloaded.
+- 2026-11-14: the rejected Presenter voice candidates were sent to the Recycle Bin with the owner's OK (CIT-199): VoxCPM2, Qwen3-TTS 1.7B CustomVoice and Chatterbox Turbo, 6.1 GB. Their revisions are in git history.
 - Free space on D: after download: 656.3 GB
 - D: is an HDD (Seagate ST2000DM008, SATA).
 - Verification: on-disk size equals the repo listing size for every file. HF files: the cache metadata commit equals
@@ -20,11 +21,8 @@ Generated 2026-11-06 21:53. Paths are relative to `D:\Desktop\Local NotebookLM\m
 | Image diffusion | `image/z-image-turbo/z_image_turbo-Q8_0.gguf` | 6.58 GB | [leejet/Z-Image-Turbo-GGUF](https://huggingface.co/leejet/Z-Image-Turbo-GGUF) | `c61c0e422dc8` | apache-2.0 | keep | OK |
 | Image text encoder | `image/qwen3-4b-text-encoder/Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | 2.50 GB | [unsloth/Qwen3-4B-Instruct-2507-GGUF](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) | `a06e946bb6b6` | apache-2.0 | keep | OK |
 | Image VAE | `image/vae/split_files/vae/ae.safetensors` | 0.34 GB | [Comfy-Org/z_image_turbo](https://huggingface.co/Comfy-Org/z_image_turbo) | `6fc90a3b1b65` | apache-2.0 | keep | OK |
-| Presenter TTS (candidate) [chatterbox_turbo_q8_0] | `audio/Chatterbox-Turbo-GGUF/chatterbox-turbo-q8_0.gguf` | 0.70 GB | [audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf) | `fd2fe4c3195b` | MIT (repo card: other) | keep | OK |
 | Presenter TTS (candidate) [ming_3_0_tts_0_5b_q8_0] | `audio/Ming-3.0-TTS-0.5B-GGUF/ming-3.0-tts-0.5b-q8_0.gguf` | 1.74 GB | [audio-cpp/Ming-3.0-TTS-0.5B-GGUF](https://huggingface.co/audio-cpp/Ming-3.0-TTS-0.5B-GGUF) | `2eb8d37c7f10` | mit | keep | OK |
 | Forced aligner [qwen3_forced_aligner_0_6b_q8_0] | `audio/Qwen3-ForcedAligner-0.6B-GGUF/qwen3-forced-aligner-0.6b-q8_0.gguf` | 1.13 GB | [audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf) | `fd2fe4c3195b` | Apache-2.0 (repo card: other) | keep | OK |
-| Presenter TTS (candidate) [qwen3_tts_1_7b_customvoice_q8_0] | `audio/Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` | 2.82 GB | [audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf) | `fd2fe4c3195b` | Apache-2.0 (repo card: other) | keep | OK |
-| Presenter TTS (candidate) [voxcpm2_q8_0] | `audio/VoxCPM2-GGUF/voxcpm2-q8_0.gguf` | 2.96 GB | [audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf) | `fd2fe4c3195b` | Apache-2.0 (repo card: other) | keep | OK |
 | Presenter TTS (CPU fallback) [gradium_phonon_31m_en_q8_0] | `audio/phonon-31m-en/phonon-31m-en-q8_0.gguf` | 85.2 MB | [gradium/phonon-31m-en-audiocpp](https://huggingface.co/gradium/phonon-31m-en-audiocpp) | `2431a0781d54` | apache-2.0 | keep | OK |
 | Presenter TTS (CPU fallback) [gradium_phonon_31m_en_q8_0] | `audio/phonon-31m-en/default-voice.safetensors` | 0.3 MB | [gradium/phonon-31m-en-audiocpp](https://huggingface.co/gradium/phonon-31m-en-audiocpp) | `2431a0781d54` | apache-2.0 | keep | OK |
 
