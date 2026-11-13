@@ -2,7 +2,7 @@
 
 One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A video is an ordered list of Scenes played on a single timeline; a deck is the same Scenes without motion.
 
-- Provide `slide` (`{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`whiteboard`), and `state`: what the timeline says is visible at this moment (bullets shown, cursor position, emphasis, highlight, transition and reveal progress).
+- Provide `slide` (`{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`whiteboard`), and `state`: what the timeline says is visible at this moment (bullets shown, laser position, emphasis, highlight, transition and reveal progress).
 - A Scene is a pure function of `state`. It never starts its own timers or CSS animations, so any moment can be drawn exactly, for the MP4 renderer as much as for live playback.
 - One idea per Scene; at most five bullets. Either an Illustration or a Source figure, not both.
 
@@ -17,8 +17,8 @@ One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A
 | IllustrationFrame | The Illustration image, `at-radius-frame`, `at-frame-shadow`, no caption (Illustrations carry no facts). |
 | FigureFrame | A Source figure on an `at-paper-shade` matte with a 1px `at-line` edge, `at-radius-frame`, `at-frame-shadow`, and a caption strip below: the credit `Figure 3 · Author, Year` in `at-text-caption`, `at-ink-muted`. Never cropped; letterboxed on the matte. |
 | Highlight | A highlighter sweep (`at-highlight`) behind one phrase in a bullet. |
-| Cursor | A pointer `at-cursor-size` tall, `at-cursor` fill, 2px `at-cursor-outline`. Hidden unless the timeline is emphasising something. |
-| EmphasisRing | A hand-drawn ellipse, `at-emphasis-size` across, `at-stroke` in `at-accent`, drawn around the point the cursor stops on. |
+| LaserPointer | A red laser dot, `at-laser-size` across in `at-laser`, with a translucent `at-laser-halo` twice its size. It sits on the point being discussed; the halo never hides what is under it. Hidden unless the timeline is emphasising something. (Replaced the mouse cursor, owner 2026-11-14.) |
+| EmphasisRing | A hand-drawn ellipse in `at-stroke` `at-accent`, no fill, drawn around the target the laser stops on. It encloses the target with `at-emphasis-clearance` to spare (never smaller than `at-emphasis-size`), so its stroke never crosses the text, number or figure part it marks. Other marks (underlines, arrows) follow the same rule. |
 | Reveal | Optional, at most once per video: the Illustration is uncovered behind a moving marker tip. |
 
 ## Layout
@@ -32,9 +32,9 @@ One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A
 - **Markup:** a `section` per Scene with `data-artifact-theme`, `data-aspect` and an `aria-label` of the title; the title is an `h2`; bullets are a `ul`; images have `alt` text (Illustration: its concept; figure: its caption).
 - **States driven by the timeline** (values are progress 0–1 computed from time, applied as inline `transform`, `opacity` or `clip-path`; never CSS transitions):
   * Bullet entering: opacity 0→1 and `translateY(16px)`→0 over `at-dur-bullet` with `at-ease-enter`; bullets on the same sentence stagger by `at-stagger`.
-  * Cursor: fades over `at-dur-cursor-fade`; travels over `at-dur-cursor-move` with `at-ease-move`; then the EmphasisRing draws over `at-dur-emphasis` (`at-ease-enter`, from 90% scale, with its stroke drawn on).
+  * Laser: fades over `at-dur-laser-fade`; travels over `at-dur-laser-move` with `at-ease-move`; then the EmphasisRing draws over `at-dur-emphasis` (`at-ease-enter`, from 90% scale, with its stroke drawn on). A cue may give a target box (`[x, y, w, h]`, fractions of the image) instead of a point; the ring then encloses that box plus `at-emphasis-clearance`.
   * Highlight: `clip-path` sweep from the left over `at-dur-highlight`, `at-ease-enter`.
   * Transition between Scenes: crossfade (`at-dur-crossfade`, `at-ease-fade`); gentle push (the incoming Scene moves 8% of the canvas width while both fade, `at-dur-push`, `at-ease-move`); soft wipe (`clip-path` with a feathered edge, left to right, top to bottom in portrait, `at-dur-wipe`, `at-ease-move`).
   * Reveal: `clip-path` following the marker tip over `at-dur-reveal`, `at-ease-move`.
 - **Sound at a transition:** a generated whoosh (filtered noise sweep, `at-dur-whoosh`, peak `at-whoosh-gain`) or a pause of `at-gap-pause` in the voice track.
-- **Reduced motion** (live playback only): transitions become crossfades, the cursor jumps instead of travelling, the reveal is skipped. The MP4 always uses the full motion.
+- **Reduced motion** (live playback only): transitions become crossfades, the laser jumps instead of travelling, the reveal is skipped. The MP4 always uses the full motion.
