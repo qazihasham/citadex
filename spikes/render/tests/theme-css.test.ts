@@ -10,7 +10,8 @@ describe("Artifact theme CSS", () => {
     const spec = readFileSync(path.join(root, "design-system/artifact-themes/tokens.css.md"), "utf8");
     const renderCss = readFileSync(path.join(root, "spikes/render/src/style.css"), "utf8");
     const tokenCss = spec.match(/```css\r?\n([\s\S]*?)\r?\n```/)?.[1];
+    const renderTokenCss = renderCss.match(/\/\* Artifact themes:[\s\S]*?(?=\r?\n\* \{ box-sizing)/)?.[0];
     expect(tokenCss).toBeDefined();
-    expect(renderCss).toContain(tokenCss);
+    expect(renderTokenCss).toBe(tokenCss);
   });
 });
