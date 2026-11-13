@@ -20,7 +20,7 @@ Dark (the navy palette here) is the only theme and is always on. Tokens are writ
 
 ## Artifact themes
 
-An **Artifact theme** is how videos and slide decks look. It is separate from the app's own Theme: the navy UI never appears inside a video or slide, and Artifact theme tokens never appear in the app UI. Whiteboard is the first; each further Artifact theme is just another value set.
+An **Artifact theme** is how videos and slide decks look. It is separate from the app's own Theme: the navy UI never appears inside a video or slide, and Artifact theme tokens never appear in the app UI. There are eight (owner, 2026-11-14): **Paper** (the first, calm warm paper; called Whiteboard until 2026-11-14), **Vivid**, **Bold**, **Calm**, **Whiteboard** (a real marker-on-board look), **Cozy**, **Academic** and **Night**. Each is one value set over shared tokens: its colours, fonts, title size and frame shape. Each also names a default Illustration style and a palette phrase that is added to every Illustration prompt, so pictures always match the slides; the user may still pick another Illustration style when generating. Layout, motion, the laser, the ring and the highlighter are the same in every theme.
 
 - Tokens are named `--at-*` and set under `[data-artifact-theme="<id>"]`, with portrait overrides under `[data-aspect="portrait"]` (`reference/tokens.css.md`, `tokens.json.md` › `artifactThemes`). Scene components use only `--at-*` names, so swapping the attribute swaps the whole look.
 - One Artifact theme drives both videos and slides, so a deck and a video made from the same Notebook in the same theme match.

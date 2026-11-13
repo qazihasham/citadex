@@ -2,7 +2,7 @@
 
 One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A video is an ordered list of Scenes played on a single timeline; a deck is the same Scenes without motion.
 
-- Provide `slide` (`{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`whiteboard`), and `state`: what the timeline says is visible at this moment (bullets shown, laser position, emphasis, highlight, transition and reveal progress).
+- Provide `slide` (`{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`paper`, `vivid`, `bold`, `calm`, `whiteboard`, `cozy`, `academic` or `night`), and `state`: what the timeline says is visible at this moment (bullets shown, laser position, emphasis, highlight, transition and reveal progress).
 - A Scene is a pure function of `state`. It never starts its own timers or CSS animations, so any moment can be drawn exactly, for the MP4 renderer as much as for live playback.
 - One idea per Scene; at most five bullets. Either an Illustration or a Source figure, not both.
 

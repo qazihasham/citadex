@@ -176,11 +176,11 @@ A picture the AI draws for a video or slide deck. It is a concept sketch only (o
 _Avoid_: image, figure, generated figure
 
 **Illustration style**:
-How Illustrations are drawn, such as watercolour, manga or whiteboard marker.
+How Illustrations are drawn, such as manga, soft 3D clay or marker outline. Each Artifact theme suggests one; the user can choose another.
 _Avoid_: theme, look
 
 **Artifact theme**:
-A named set of colours, fonts and motion that videos and slide decks are drawn in. One Artifact theme drives both. The user picks one when generating and can edit them in Settings. Whiteboard is the first. Not the app's own Theme.
+A named look for videos and slide decks: colours, fonts and shapes, plus a default Illustration style and the colours every Illustration is drawn in, so pictures match the slides. One Artifact theme drives both videos and slides. The user picks one when generating and can edit them in Settings. There are eight: Paper, Vivid, Bold, Calm, Whiteboard, Cozy, Academic and Night. Not the app's own Theme.
 _Avoid_: generation theme, style, template
 
 ### Screens and areas
