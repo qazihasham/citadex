@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, TagKind, TagWithUsage, Voice } from '../../shared/citadex'
-import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, Switch, TextField } from './components'
+import { Button, Dialog, EmptyState, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, Switch, Tabs, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
 
 function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string }[] {
@@ -15,6 +15,7 @@ function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string
 
 export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetup?: () => void }) {
   const preview = useVoicePreview()
+  const [activeTab, setActiveTab] = useState('general')
   const [roles, setRoles] = useState<Role[]>([])
   const [voices, setVoices] = useState<Voice[]>([])
   const [defaultLineUp, setDefaultLineUp] = useState<DefaultLineUp>()
@@ -230,10 +231,51 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       <IconButton className="-ml-2" icon="arrow-left" label="Back" onClick={onBack} />
       <h1 className="cx-text-page-title m-0 min-w-0 flex-1 wrap-anywhere">Settings</h1>
     </header>
+    <div className="mb-8">
+      <Tabs label="Settings" value={activeTab} onChange={setActiveTab} items={[
+        { value: 'general', label: 'General' },
+        { value: 'voices', label: 'Voices' },
+        { value: 'video', label: 'Video' },
+        { value: 'slides', label: 'Slides' },
+        { value: 'artifact-themes', label: 'Artifact themes' },
+      ]} />
+    </div>
+    {activeTab === 'general' && <>
     <section className="mb-8 flex flex-wrap items-center justify-between gap-4" aria-labelledby="setup-title">
       <div><h2 className="cx-text-sheet-title m-0" id="setup-title">Setup</h2><p className="m-0 mt-2 text-meta text-ink-subtle">Check your folders, computer and local models again.</p></div>
       <Button variant="tonal" onClick={onRunSetup}>Run Setup again</Button>
     </section>
+    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="tags-title">
+      <h2 className="cx-text-sheet-title m-0" id="tags-title">Tags</h2>
+      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="source-tags-title">
+        <h3 className="m-0 text-panel-title font-semibold" id="source-tags-title">Source tags</h3>
+        {tagsError && <p className="cx-text-meta" role="alert">{tagsError}</p>}
+        {!tagsLoaded && !tagsError && <p className="cx-text-meta">Loading Source tags</p>}
+        {tagsLoaded && (sourceTags.length ? <List>{sourceTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Source' : 'Sources'}`} trailing={<Menu label={`More options for ${tag.name}`} triggerIcon="more" triggerContext={tag.name} align="end" items={[
+          { label: 'Rename', onSelect: () => { setTagToRename({ ...tag, kind: 'source' }); setTagName(tag.name); setTagNameError(undefined) } },
+          { type: 'separator' },
+          { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'source') },
+        ]} />} />)}</List> : <p className="cx-text-meta">No Source tags yet.</p>)}
+      </section>
+      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="notebook-tags-title">
+        <h3 className="m-0 text-panel-title font-semibold" id="notebook-tags-title">Notebook tags</h3>
+        {notebookTagsError && <p className="cx-text-meta" role="alert">{notebookTagsError}</p>}
+        {!notebookTagsLoaded && !notebookTagsError && <p className="cx-text-meta">Loading Notebook tags</p>}
+        {notebookTagsLoaded && (notebookTags.length ? <List>{notebookTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Notebook' : 'Notebooks'}`} trailing={<Menu label={`More options for ${tag.name}`} triggerIcon="more" triggerContext={tag.name} align="end" items={[
+          { label: 'Rename', onSelect: () => { setTagToRename({ ...tag, kind: 'notebook' }); setTagName(tag.name); setTagNameError(undefined) } },
+          { type: 'separator' },
+          { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'notebook') },
+        ]} />} />)}</List> : <p className="cx-text-meta">No Notebook tags yet.</p>)}
+      </section>
+    </section>
+    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="library-settings-title">
+      <h2 className="cx-text-sheet-title m-0" id="library-settings-title">Library</h2>
+      <Switch label="Ask about Sources left in no Notebook" checked={askAboutOrphans} disabled={!libraryLoaded} onChange={checked => void changeAskAboutOrphans(checked)} />
+      <Switch label="Enrich new Sources automatically" description="Finds equations, tables and figures in new PDFs. Runs only when Citadex is idle." checked={autoEnrichment} disabled={!enrichmentLoaded} onChange={checked => void changeAutoEnrichment(checked)} />
+      {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
+    </section>
+    </>}
+    {activeTab === 'voices' && <>
     <section className="flex flex-col items-stretch gap-6" aria-labelledby="line-up-title">
       <h2 className="cx-text-sheet-title m-0" id="line-up-title">Default Line-up</h2>
       {lineUpError && <p className="cx-text-meta" role="alert">{lineUpError}</p>}
@@ -282,35 +324,8 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
         <Button variant="ghost" disabled={!loaded} onClick={() => { setActionError(undefined); setRestoringAll(true) }}>Restore all defaults</Button>
       </div>
     </section>
-    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="tags-title">
-      <h2 className="cx-text-sheet-title m-0" id="tags-title">Tags</h2>
-      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="source-tags-title">
-        <h3 className="m-0 text-panel-title font-semibold" id="source-tags-title">Source tags</h3>
-        {tagsError && <p className="cx-text-meta" role="alert">{tagsError}</p>}
-        {!tagsLoaded && !tagsError && <p className="cx-text-meta">Loading Source tags</p>}
-        {tagsLoaded && (sourceTags.length ? <List>{sourceTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Source' : 'Sources'}`} trailing={<Menu label={`More options for ${tag.name}`} triggerIcon="more" triggerContext={tag.name} align="end" items={[
-          { label: 'Rename', onSelect: () => { setTagToRename({ ...tag, kind: 'source' }); setTagName(tag.name); setTagNameError(undefined) } },
-          { type: 'separator' },
-          { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'source') },
-        ]} />} />)}</List> : <p className="cx-text-meta">No Source tags yet.</p>)}
-      </section>
-      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="notebook-tags-title">
-        <h3 className="m-0 text-panel-title font-semibold" id="notebook-tags-title">Notebook tags</h3>
-        {notebookTagsError && <p className="cx-text-meta" role="alert">{notebookTagsError}</p>}
-        {!notebookTagsLoaded && !notebookTagsError && <p className="cx-text-meta">Loading Notebook tags</p>}
-        {notebookTagsLoaded && (notebookTags.length ? <List>{notebookTags.map(tag => <ListRow key={tag.id} title={tag.name} meta={`Used by ${tag.usageCount} ${tag.usageCount === 1 ? 'Notebook' : 'Notebooks'}`} trailing={<Menu label={`More options for ${tag.name}`} triggerIcon="more" triggerContext={tag.name} align="end" items={[
-          { label: 'Rename', onSelect: () => { setTagToRename({ ...tag, kind: 'notebook' }); setTagName(tag.name); setTagNameError(undefined) } },
-          { type: 'separator' },
-          { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'notebook') },
-        ]} />} />)}</List> : <p className="cx-text-meta">No Notebook tags yet.</p>)}
-      </section>
-    </section>
-    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="library-settings-title">
-      <h2 className="cx-text-sheet-title m-0" id="library-settings-title">Library</h2>
-      <Switch label="Ask about Sources left in no Notebook" checked={askAboutOrphans} disabled={!libraryLoaded} onChange={checked => void changeAskAboutOrphans(checked)} />
-      <Switch label="Enrich new Sources automatically" description="Finds equations, tables and figures in new PDFs. Runs only when Citadex is idle." checked={autoEnrichment} disabled={!enrichmentLoaded} onChange={checked => void changeAutoEnrichment(checked)} />
-      {libraryError && <p role="alert" className="m-0 text-meta text-danger">{libraryError}</p>}
-    </section>
+    </>}
+    {(activeTab === 'video' || activeTab === 'slides' || activeTab === 'artifact-themes') && <EmptyState icon="settings" title={activeTab === 'video' ? 'Video' : activeTab === 'slides' ? 'Slides' : 'Artifact themes'} action={null}>Settings to be added</EmptyState>}
     {tagToRename && <Dialog size="sm" open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={savingTag} onClick={() => setTagToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={savingTag} onClick={() => void renameTag()}>Save tag</Button>

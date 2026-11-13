@@ -82,6 +82,12 @@ beforeEach(() => {
   } satisfies Citadex)
 })
 
+async function renderSettingsOnVoices() {
+  const view = render(<Settings onBack={() => {}} />)
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Voices' }))
+  return view
+}
+
 test('names the Home tabs, Notebook screen areas and Settings screen', async () => {
   const user = userEvent.setup()
   const notebook = { id: 'area-notebook', title: 'Research', projectId: null, created: '2026-03-18T12:00:00.000Z', lastOpened: null, lastActivity: '2026-03-18T12:00:00.000Z', sourceCount: 0, tags: [] }
@@ -237,7 +243,7 @@ test('deleting a Source tag confirms current usage, supports Cancel and leaves a
 
 test('deleting a used Role names the affected Host and fallback, and Cancel leaves both sections unchanged', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const roles = within(screen.getByRole('region', { name: 'Roles' }))
   await screen.findByRole('group', { name: 'Host 1' })
   await user.click(roles.getByRole('button', { name: 'More options for Lead' }))
@@ -253,7 +259,7 @@ test('deleting a used Role names the affected Host and fallback, and Cancel leav
 
 test('confirming a used Role refreshes the Default Line-up and Roles list', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const roles = within(screen.getByRole('region', { name: 'Roles' }))
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(roles.getByRole('button', { name: 'More options for Lead' }))
@@ -274,7 +280,7 @@ test('delete confirmation names each affected Host when their fallback Roles dif
     { slot: 3, fallbackRole: { id: 'skeptic', name: 'Skeptic' } },
   ]
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   await screen.findByRole('group', { name: 'Host 1' })
   await user.click(within(screen.getByRole('region', { name: 'Roles' })).getByRole('button', { name: 'More options for Lead' }))
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
@@ -286,7 +292,7 @@ test('delete confirmation names each affected Host when their fallback Roles dif
 test('a refused delete shows the minimum Role message in the confirmation', async () => {
   const user = userEvent.setup()
   vi.mocked(window.citadex.roles.delete).mockRejectedValueOnce(new Error('Keep at least one Role: Hosts need one.'))
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   await screen.findByRole('group', { name: 'Host 1' })
   await user.click(within(screen.getByRole('region', { name: 'Roles' })).getByRole('button', { name: 'More options for Lead' }))
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
@@ -305,9 +311,21 @@ test('Settings opens Setup again from its Setup section', async () => {
   expect(onRunSetup).toHaveBeenCalledOnce()
 })
 
-test('Settings shows Default Line-up and Roles without a Voice library section', async () => {
+test('Settings opens on General with Setup, Tags and Library', async () => {
   render(<Settings onBack={() => {}} />)
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Default Line-up', 'Roles', 'Tags', 'Library'])
+  expect(screen.getByRole('navigation', { name: 'Settings' }).textContent).toBe('GeneralVoicesVideoSlidesArtifact themes')
+  expect(screen.getByRole('button', { name: 'General' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Tags', 'Library'])
+  expect(screen.queryByRole('region', { name: 'Default Line-up' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Roles' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Voice library' })).toBeNull()
+})
+
+test('Voices holds the Default Line-up and Roles', async () => {
+  const user = userEvent.setup()
+  await renderSettingsOnVoices()
+  await user.click(screen.getByRole('button', { name: 'Voices' }))
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Default Line-up', 'Roles'])
   await screen.findByRole('group', { name: 'Host 1' })
   const lineUp = within(screen.getByRole('region', { name: 'Default Line-up' }))
   const hosts = lineUp.getByRole('group', { name: 'Hosts' })
@@ -320,9 +338,28 @@ test('Settings shows Default Line-up and Roles without a Voice library section',
   expect(screen.queryByRole('region', { name: 'Voice library' })).toBeNull()
 })
 
-test('changing Hosts saves immediately and displays exactly two, three or four HostRows', async () => {
+test.each(['Video', 'Slides', 'Artifact themes'])('%s shows the settings placeholder', async (tab) => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
+  await user.click(screen.getByRole('button', { name: tab }))
+  expect(screen.getByText('Settings to be added')).toBeDefined()
+  expect(screen.getByText('Settings to be added').parentElement?.querySelector('svg')?.classList.contains('lucide-settings')).toBe(true)
+  expect(screen.queryByRole('heading', { name: 'Setup' })).toBeNull()
+})
+
+test('Settings tabs switch with the keyboard', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  const voicesTab = screen.getByRole('button', { name: 'Voices' })
+  voicesTab.focus()
+  await user.keyboard('{Enter}')
+  expect(voicesTab.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('heading', { name: 'Default Line-up' })).toBeDefined()
+})
+
+test('changing Hosts saves immediately and displays exactly two, three or four HostRows', async () => {
+  const user = userEvent.setup()
+  await renderSettingsOnVoices()
   await screen.findByRole('group', { name: 'Host 1' })
   for (const count of [4, 3, 2]) {
     await user.click(within(screen.getByRole('group', { name: 'Hosts' })).getByRole('button', { name: String(count) }))
@@ -333,7 +370,7 @@ test('changing Hosts saves immediately and displays exactly two, three or four H
 
 test('a Default Line-up load failure explains how to retry without mentioning the Voice library', async () => {
   vi.mocked(window.citadex.lineUp.getDefault).mockRejectedValueOnce(new Error('Unavailable'))
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Could not load the Default Line-up. Go Back and open Settings to try again.')
 })
 
@@ -345,7 +382,7 @@ test('unavailable Host counts stay visible with a Tooltip and hint, while HostRo
     { hosts: 3, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
     { hosts: 4, allowed: false, reason: 'Needs about 10.0 GB of GPU memory; this GPU has 7.0 GB usable.' },
   ]
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   await screen.findByRole('group', { name: 'Host 1' })
   const lineUpRegion = screen.getByRole('region', { name: 'Default Line-up' })
   const lineUp = within(lineUpRegion)
@@ -362,7 +399,7 @@ test('unavailable Host counts stay visible with a Tooltip and hint, while HostRo
 
 test('Voices used by another visible Host remain choosable with the Host number', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   expect(screen.getByRole('option', { name: /Siren.*used by Host 2/ }).getAttribute('aria-disabled')).toBeNull()
@@ -375,7 +412,7 @@ test('Voices used by another visible Host remain choosable with the Host number'
 
 test('choosing a hidden Host Voice saves the swap, and Roles may repeat', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   await user.click(screen.getByRole('option', { name: /Ryan.*Warm and steady/ }))
@@ -391,7 +428,7 @@ test('choosing a hidden Host Voice saves the swap, and Roles may repeat', async 
 
 test('choosing a used Voice refreshes both Hosts and announces the swap', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const first = within(await screen.findByRole('group', { name: 'Host 1' }))
   const second = within(screen.getByRole('group', { name: 'Host 2' }))
   await user.click(first.getByRole('button', { name: 'Voice' }))
@@ -405,7 +442,7 @@ test('choosing a used Voice refreshes both Hosts and announces the swap', async 
 
 test.each(['Escape', 'Tab', 'outside', 'choose'])('closing the Voice picker with %s stops its preview', async (method) => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
@@ -429,7 +466,7 @@ test.each(['Escape', 'Tab', 'outside', 'choose'])('closing the Voice picker with
 
 test.each(['Escape', 'Tab', 'outside'])('closing the Voice picker with %s preserves a beside-button preview when no list preview was played', async (method) => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Play preview of David' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
@@ -446,7 +483,7 @@ test.each(['Escape', 'Tab', 'outside'])('closing the Voice picker with %s preser
 
 test('one player previews any Voice from each Host picker without changing the chosen Voice', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Play preview of David' }))
   expect(FakeAudio.instances).toHaveLength(1)
@@ -473,7 +510,7 @@ test('one player previews any Voice from each Host picker without changing the c
 
 test('ending a clip resets its control, toggling stops it, and leaving Settings stops playback', async () => {
   const user = userEvent.setup()
-  const view = render(<Settings onBack={() => {}} />)
+  const view = await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
@@ -492,7 +529,7 @@ test('ending a clip resets its control, toggling stops it, and leaving Settings 
 
 test('a failed preview resets the control and allows retrying', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
@@ -508,7 +545,7 @@ test('a failed preview resets the control and allows retrying', async () => {
 
 test('an interrupted play request cannot stop a newer preview', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
@@ -525,7 +562,7 @@ test('an interrupted play request cannot stop a newer preview', async () => {
 
 test('a media decoding error stops the preview and resets its control', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))
   const list = within(screen.getByRole('listbox', { name: 'Voice' }))
@@ -538,7 +575,7 @@ test('a media decoding error stops the preview and resets its control', async ()
 
 test('changing a previewing Host Voice or hiding its slot stops the old preview', async () => {
   const user = userEvent.setup()
-  render(<Settings onBack={() => {}} />)
+  await renderSettingsOnVoices()
   const host = within(await screen.findByRole('group', { name: 'Host 1' }))
   await user.click(host.getByRole('button', { name: 'Play preview of David' }))
   await user.click(host.getByRole('button', { name: 'Voice' }))

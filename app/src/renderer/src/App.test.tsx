@@ -119,6 +119,11 @@ function rolesSection() {
   return within(screen.getByRole('region', { name: 'Roles' }))
 }
 
+async function openSettingsVoices(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await user.click(screen.getByRole('button', { name: 'Voices' }))
+}
+
 test('shows Citadex Notebook as the page title', () => {
   render(<App />)
 
@@ -307,7 +312,7 @@ test('opens the component gallery from its development query view', async () => 
 test('Settings lists Roles in bridge order with the first line of Role instructions and goes Back', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeDefined()
   expect(screen.getByRole('heading', { name: 'Roles' })).toBeDefined()
   await rolesSection().findByText('Lead')
@@ -324,7 +329,7 @@ test('Settings lists Roles in bridge order with the first line of Role instructi
 test('Add role opens a Dialog with a soft counter and Save adds the Role after the existing Roles', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'Add role' }))
   const dialog = within(screen.getByRole('dialog', { name: 'Add role' }))
@@ -345,7 +350,7 @@ test('Add role opens a Dialog with a soft counter and Save adds the Role after t
 test('Edit role from a row saves its name and instructions in place', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   const row = rolesSection().getAllByRole('listitem')[0]
   await user.click(within(row).getByRole('button', { name: 'More options for Lead' }))
@@ -367,7 +372,7 @@ test('Edit role from a row saves its name and instructions in place', async () =
 test('Cancel discards both added and edited Role drafts', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'Add role' }))
   await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Discard me')
@@ -392,7 +397,7 @@ test('Cancel discards both added and edited Role drafts', async () => {
 test('Save rejects a whitespace-only Role name and leaves the draft open for correction', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'Add role' }))
   await user.type(screen.getByRole('textbox', { name: 'Name' }), '   ')
@@ -409,7 +414,7 @@ test('a failed save keeps the Role draft and allows retrying', async () => {
   const user = userEvent.setup()
   vi.mocked(window.citadex.roles.add).mockRejectedValueOnce(new Error('Disk full'))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'Add role' }))
   await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Historian')
@@ -426,7 +431,7 @@ test('Roles wait for loading before adding and report a failed list request', as
   let rejectList!: (reason: Error) => void
   vi.mocked(window.citadex.roles.list).mockReturnValueOnce(new Promise((_resolve, reject) => { rejectList = reject }))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add role' }).disabled).toBe(true)
   await act(async () => { rejectList(new Error('Could not read database')) })
   expect(await screen.findByText('Could not load Roles. Go Back and open Settings to try again.')).toBeDefined()
@@ -438,7 +443,7 @@ test('a pending save prevents cancelling or changing the Role draft until it fin
   let finishSave!: (role: Awaited<ReturnType<Citadex['roles']['add']>>) => void
   vi.mocked(window.citadex.roles.add).mockReturnValueOnce(new Promise((resolve) => { finishSave = resolve }))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'Add role' }))
   await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Historian')
@@ -455,7 +460,7 @@ test('a pending save prevents cancelling or changing the Role draft until it fin
 test('Role menus show actions for their type and disable Restore default when unchanged', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   const leadRow = rolesSection().getAllByRole('listitem')[0]
   await user.click(within(leadRow).getByRole('button', { name: 'More options for Lead' }))
@@ -469,7 +474,7 @@ test('Role menus show actions for their type and disable Restore default when un
     { id: 'my-role', name: 'Historian', instructions: 'Explain the context.', predefined: false },
   ])
   await user.click(screen.getByRole('button', { name: 'Back' }))
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Historian')
   await user.click(screen.getByRole('button', { name: 'More options for Historian' }))
   const userMenu = screen.getByRole('menu', { name: 'More options for Historian' })
@@ -481,7 +486,7 @@ test('Role menus show actions for their type and disable Restore default when un
 test('Delete asks for confirmation and Cancel keeps the Role', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'More options for Lead' }))
   await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
@@ -496,7 +501,7 @@ test('Delete asks for confirmation and Cancel keeps the Role', async () => {
 test('Restore all asks for confirmation and refreshes Roles after restoring', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  await openSettingsVoices(user)
   await rolesSection().findByText('Lead')
   await user.click(screen.getByRole('button', { name: 'Restore all defaults' }))
   const dialog = screen.getByRole('alertdialog', { name: 'Restore all defaults?' })
