@@ -47,7 +47,7 @@ There are eight (owner, 2026-11-14). Each sets its own colours, fonts, title siz
   - A red laser dot, not a mouse cursor, together with a generous hand-drawn ring, is one quick point: it appears, holds briefly, then fades out fast.
   - Circles, underlines and highlights never stay over the text, numbers or figure part they mark.
   - The yellow highlighter is the main way to mark a key phrase.
-  - Pointing at Illustrations is dropped. Pointing into Source figures waits on the owner's call on a vision-model spike.
+  - Pointing is used only on slide text, where positions are exact. Not on Illustrations, and not into Source figures (skipped for later; see `docs/BACKLOG.md`).
 - **Colour roles:**
   - `at-paper` is the background, `at-ink` the text, and `at-ink-muted` captions and credits.
   - `at-accent` to `at-accent-4` are marker strokes.
