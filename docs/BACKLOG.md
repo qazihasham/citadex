@@ -18,16 +18,8 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **Clone a Voice from a recording.** The user imports a short clip and gets a new Voice from it. Added 2026-11-08.
 - **More themes.** Named themes beyond the dark default (a light theme and others), chosen in Settings. The token layer is ready for it (ADR 0006). Added 2026-11-09.
 - **Export a whole Notebook** as one archive that another Citadex user can import. For the open-source release. Added 2026-11-08.
-- **Scripts to Podcasts in bulk.** Upload one or more ready-written scripts, choose the podcast settings once, and the app queues them and renders them one after another with those settings. Added 2026-11-11.
-- **MCP server.** Citadex exposes an MCP server, so MCP clients such as the Claude and ChatGPT desktop apps can make one podcast or a batch of them through the app (starting with Scripts to Podcasts). Added 2026-11-11.
-- **Skill files for the Claude and ChatGPT desktop apps.** Skills that teach these apps to write scripts in the format Citadex expects and to connect to and send them through the Citadex MCP server. Goes with the MCP server and Scripts to Podcasts in bulk. Added 2026-11-11.
-- **Bulk export Sources.** Select several Sources and export them as one zip file. A Windows save dialog asks where to write it each time. Added 2026-11-11.
-- **"Open in Windows Explorer" for Sources and Artifacts.** An item in the More options (⋯) menu that opens Explorer with the file selected. Added 2026-11-11.
 - **Sound effects for clicks and other UI actions.** Short, quiet sounds, with a Settings switch to turn them off. Added 2026-11-11.
 - **Resource optimisation across the app.** Memory, CPU and GPU use: idle LLM servers holding about 8 GB of VRAM, the dev app sharing the GPU with renders, startup and typing responsiveness. The owner felt typing lag in Settings › Add role on 2026-11-11; a measurement that day (41 keystrokes, no long tasks, no input event over 16ms) didn't reproduce it, and the GPU was busy with voice renders at the time. Added 2026-11-11.
-- **Harness for the Chat and Studio agents.** One shared harness for the LLM work in Chat and the Studio tools: prompts, tool calls, retries and tracing. Related to the agentic harness above. Added 2026-11-11.
-- **Prompt editing for audio and video generation.** Before generating, view and edit the whole prompt for that one generation. Wider than the per-podcast Focus. Added 2026-11-11.
-- **Default prompts screen.** A Settings screen to edit the default prompt of every generation type (audio, video and the rest), with Restore default. Added 2026-11-11.
 - **BibTeX import check with a real Zotero export (CIT-108).** The code passed review; the owner's check with their own `.bib` export is deferred. Added 2026-11-11.
 - **OpenRouter support.** Use OpenRouter as an LLM provider. It is a cloud service, so it clashes with the fully-offline rule and needs an owner decision first (opt-in only, off by default). Added 2026-11-11.
 

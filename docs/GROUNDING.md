@@ -16,7 +16,8 @@ Binding. It says what must be true of everything Citadex generates, not how to b
 7. **Analogies** must be marked as analogies and may not add facts, causes or results the Sources don't state.
 8. **Claims of absence** ("the paper doesn't report X") need a retrieval check across the cited Source that confirms the absence.
 9. **Verification report.** Every generated Artifact keeps a machine-readable report and a readable view: units, citations, checks run, repairs, cuts, and units that passed only after repair.
-10. **Citations resolve.** Every citation opens the right page with the passage highlighted. If the Source has since changed or been purged, the citation still shows its stored quote (see `GLOSSARY.md`, Trash).
+10. **Illustrations carry no facts.** An Illustration is a decorative concept sketch. It never shows data, charts, numbers or text; every fact on screen comes from cited text or a Source's own figure. Words on a video or slide are drawn by the app, never by the image model. (Owner, 2026-11-13.)
+11. **Citations resolve.** Every citation opens the right page with the passage highlighted. If the Source has since changed or been purged, the citation still shows its stored quote (see `GLOSSARY.md`, Trash).
 
 What the user writes themselves (Notes, cards they add to a Board) is not checked.
 

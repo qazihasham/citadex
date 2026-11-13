@@ -10,10 +10,10 @@ The current pick for each slot. Every pick is a **Hypothesis** until M0 (or the 
 | Embeddings | EmbeddingGemma 2 Q8_0 (text and images in one index) | Qwen3-Embedding-0.6B Q8_0 | llama.cpp, CPU | Accepted, M0: recall@5 0.71 vs 0.25 on the 24 golden questions, and 2× faster on CPU (about 54 passages/s, 1.3 s per paper). Qwen's low score may be a setup issue (hypothesis); its files were deleted 2026-11-11 after CIT-77 confirmed retrieval | `docs/benchmarks/M0.md` (CIT-12) |
 | Reranker | Qwen3-Reranker-0.6B, or rerank with the LLM | — | llama.cpp | Hypothesis, M1. Not downloaded | — |
 | Podcast voices | Higgs Audio v3 4B Q8_0 (5.1 GB file) | VibeVoice 1.5B Q8_0 (3.2 GB), lighter and faster fallback | audio.cpp | Accepted, M0, 2026-11-11: the owner judged Higgs better "hands down" over VibeVoice 1.5B (same Voices and scripts, 2 and 4 Hosts), then preferred Q8_0 over BF16 slightly in a blind A/B on both casts. Peak 7.0 GB; RTF 0.37–0.45 on a free card. One Host per request (15 s reference plus its transcript), turns joined in script order. Higgs can run away (hit `max_tokens`, or keep talking past the text), so each request needs a length guard and a seed retry. Non-commercial model licence, allowed since 2026-11-10 | `docs/benchmarks/M0.md` (CIT-118, owner's new Voices) |
-| Presenter voice | Bake-off: Qwen3-TTS 1.7B, Ming-3.0-TTS-0.5B, VoxCPM2, Chatterbox Turbo | Phonon-31M (CPU fallback) | audio.cpp | Hypothesis, M2 spike | — |
+| Presenter voice | Bake-off: Higgs Audio v3 4B Q8_0 (baseline), Qwen3-TTS 1.7B, Ming-3.0-TTS-0.5B, VoxCPM2, Chatterbox Turbo | Phonon-31M (CPU fallback, tested separately) | audio.cpp | Hypothesis, M2 spike: same 3-minute script, shortlist by measurements, owner listens blind to at most three | — |
 | Voice design (one-time) | Qwen3-TTS 1.7B VoiceDesign: make original voices, keep the clips | — | audio.cpp | Accepted, M0: owner picked two designed voices (design-A-1, design-B-2) over the nine presets. The clips are kept; the model was deleted 2026-11-11 (download it again to design more) | `docs/benchmarks/M0.md` (CIT-9, CIT-20) |
 | Script-to-audio timing | Qwen3-ForcedAligner-0.6B Q8_0 | — | audio.cpp | Hypothesis, M3 | — |
-| Illustrations | Z-Image Turbo Q8_0 + Qwen3-4B text encoder + VAE | FLUX.2 klein 4B (not downloaded) | stable-diffusion.cpp | Hypothesis, M2 spike | — |
+| Illustrations | Z-Image Turbo Q8_0 + Qwen3-4B text encoder + VAE | FLUX.2 klein 4B (to download for the M2 side-by-side) | stable-diffusion.cpp | Hypothesis, M2 spike: both models draw the same prompts in many styles for the owner to compare | — |
 | Document parsing | Docling, CPU-only PyTorch, with pypdfium2 for figures | — | Python sidecar (uv) | Hypothesis, M0 | — |
 
 Licences follow the rule in `docs/VISION.md`. Docling's MPL-2.0 and PSF dependencies pass it (full list: `spikes/results/parse-licences-2026-11-08.tsv`), and so does Pocket TTS (CC-BY-4.0, credit required).
@@ -26,7 +26,7 @@ Licences follow the rule in `docs/VISION.md`. Docling's MPL-2.0 and PSF dependen
 | audio.cpp, Windows CUDA | v0.9.4 | — |
 | stable-diffusion.cpp, Windows CUDA | Pinned in M0 | — |
 | Search store | SQLite + sqlite-vec + FTS5 (hybrid) | Hypothesis, M1 |
-| Video render | Remotion + ffmpeg (NVENC) | Hypothesis, M2 |
+| Video render | HTML scenes in Electron, encoded with WebCodecs (GPU) and written to MP4 with Mediabunny (MPL-2.0, unmodified) | Hypothesis, M2 spike. Remotion dropped: its licence isn't open source. Fallback if WebCodecs fails: an unmodified LGPL ffmpeg run as a separate process, allowed by the owner 2026-11-13 on condition that the installer bundles it |
 | Slides | PptxGenJS, HTML, PDF | Hypothesis, M2 |
 
 ## Rejected

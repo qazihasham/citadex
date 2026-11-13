@@ -65,9 +65,16 @@ Acceptance:
 
 Scope: presenter voice, illustration and render spikes first; whiteboard video in 16:9, 9:16 or both, as MP4 and an interactive HTML player; slides as PPTX, PDF and HTML; the AI chooses Source figures for slides and video and can say why; Export.
 
+Moved in from the Backlog and M3 on 2026-11-13 (owner). Each group gets its own grilling before it is ticketed:
+- Prompt editing for audio and video generation, and a Default prompts screen.
+- "Open in Windows Explorer" for Sources and Artifacts; bulk export of Sources as a zip.
+- A shared harness for the Chat and Studio agents.
+- Scripts to Podcasts in bulk, the Citadex MCP server and skill files for the Claude and ChatGPT desktop apps and Codex, as one group: the MCP server gives those apps the Host names and script format, they write the script and send it back to be rendered.
+- Forced alignment (from M3), only if the render spike shows segment-level timing is not enough to keep the cursor and highlights in sync with the Presenter.
+
 ## M3 · Formats and study tools
 
-Scope: the other podcast formats (Brief, Critique, Debate, Lecture, Interview); forced alignment and pause-and-ask through each podcast's linked Chat; quiz and flashcards; Interactive Board (blank or made by the AI). Strong candidate: Data Table.
+Scope: the other podcast formats (Brief, Critique, Debate, Lecture, Interview); forced alignment (unless M2 takes it) and pause-and-ask through each podcast's linked Chat; quiz and flashcards; Interactive Board (blank or made by the AI). Strong candidate: Data Table.
 
 ## M4 · Workspace and release
 
