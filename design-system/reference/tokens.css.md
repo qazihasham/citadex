@@ -290,6 +290,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --at-dur-laser-move: 450ms;
   --at-dur-laser-fade: 150ms;
   --at-dur-emphasis: 260ms;
+  --at-dur-emphasis-hold: 900ms;
+  --at-dur-emphasis-out: 180ms;
   --at-dur-highlight: 400ms;
   --at-dur-reveal: 900ms;
   --at-dur-whoosh: 450ms;

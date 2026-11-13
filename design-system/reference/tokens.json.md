@@ -1344,6 +1344,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
           {"name": "at-dur-laser-move", "group": "motion", "value": "450ms", "usage": "Laser dot travel between two points."},
           {"name": "at-dur-laser-fade", "group": "motion", "value": "150ms", "usage": "Laser dot appears and disappears. It is hidden whenever nothing is being emphasised."},
           {"name": "at-dur-emphasis", "group": "motion", "value": "260ms", "usage": "The emphasis ring draws itself (from 90% scale, never from 0) once the cursor arrives."},
+          {"name": "at-dur-emphasis-hold", "group": "motion", "value": "900ms", "usage": "How long the laser dot and emphasis ring stay fully visible once drawn: a quick point to grab attention (owner, 2026-11-14)."},
+          {"name": "at-dur-emphasis-out", "group": "motion", "value": "180ms", "usage": "Laser dot and emphasis ring fade out together, fast, so what they marked is clear again."},
           {"name": "at-dur-highlight", "group": "motion", "value": "400ms", "usage": "Highlighter sweep across a phrase."},
           {"name": "at-dur-reveal", "group": "motion", "value": "900ms", "usage": "Optional reveal: a marker uncovers an Illustration. At most once per video. (shortened by the owner, 2026-11-14: transitions felt too slow)."},
           {"name": "at-dur-whoosh", "group": "audio", "value": "450ms", "usage": "Length of the generated whoosh under a slide change."},
