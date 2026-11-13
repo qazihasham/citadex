@@ -72,6 +72,11 @@ Moved in from the Backlog and M3 on 2026-11-13 (owner). Each group gets its own 
 - Scripts to Podcasts in bulk, the Citadex MCP server and skill files for the Claude and ChatGPT desktop apps and Codex, as one group: the MCP server gives those apps the Host names and script format, they write the script and send it back to be rendered.
 - Forced alignment (from M3), only if the render spike shows segment-level timing is not enough to keep the cursor and highlights in sync with the Presenter.
 
+Added 2026-11-14 (owner), each grilled with video:
+- **Slides to video:** the user uploads slides (PPTX or PDF) and chooses the lecture length and teaching style. The Presenter explains each slide, using the Notebook's other Sources to explain further, with the same laser pointer, circles and highlights as other videos.
+- **Illustration model setting:** FLUX.2 klein is the default and Z-Image Turbo an optional download, chosen in Settings › General (both videos and slides use Illustrations, so it isn't a Video-only setting).
+- **Illustration style list** when making a video: realistic, manga, anime, vector, flat 2D and tech hard-outline so far, plus any corporate-presentation styles the owner picks from the next sample round.
+
 ## M3 · Formats and study tools
 
 Scope: the other podcast formats (Brief, Critique, Debate, Lecture, Interview); forced alignment (unless M2 takes it) and pause-and-ask through each podcast's linked Chat; quiz and flashcards; Interactive Board (blank or made by the AI). Strong candidate: Data Table.
