@@ -443,16 +443,16 @@ html body[data-scroll-locked] {
   --on-saturated: #ffffff;
 
   /* Project hues. */
-  --project-ruby: #8d1828;
-  --project-copper: #7e390b;
-  --project-bronze: #6e540a;
-  --project-moss: #3e5e0e;
-  --project-pine: #0a553d;
-  --project-ocean: #005675;
-  --project-violet: #58307f;
-  --project-plum: #7f3e7a;
-  --project-wine: #662542;
-  --project-cocoa: #583a32;
+  --project-ruby: #960f27;
+  --project-copper: #863906;
+  --project-bronze: #715405;
+  --project-moss: #3d6007;
+  --project-pine: #05593f;
+  --project-ocean: #005677;
+  --project-violet: #5d3088;
+  --project-plum: #843b7e;
+  --project-wine: #6d2545;
+  --project-cocoa: #5d3c34;
   --project-none: #525048;
 
   /* Spacing, shape and depth. */

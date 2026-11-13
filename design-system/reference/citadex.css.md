@@ -58,16 +58,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --gold: #9C7A12;
   --slate: #4A5A7A;
   --on-saturated: #FFFFFF;
-  --project-ruby: #8D1828;
-  --project-copper: #7E390B;
-  --project-bronze: #6E540A;
-  --project-moss: #3E5E0E;
-  --project-pine: #0A553D;
-  --project-ocean: #005675;
-  --project-violet: #58307F;
-  --project-plum: #7F3E7A;
-  --project-wine: #662542;
-  --project-cocoa: #583A32;
+  --project-ruby: #960F27;
+  --project-copper: #863906;
+  --project-bronze: #715405;
+  --project-moss: #3D6007;
+  --project-pine: #05593F;
+  --project-ocean: #005677;
+  --project-violet: #5D3088;
+  --project-plum: #843B7E;
+  --project-wine: #6D2545;
+  --project-cocoa: #5D3C34;
   --project-none: #525048;
   /* Spacing (4px grid) */
   --space-1: 4px;

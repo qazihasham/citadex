@@ -268,52 +268,52 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
       },
       {
         "name": "project-ruby",
-        "value": "#8D1828",
+        "value": "#960F27",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-copper",
-        "value": "#7E390B",
+        "value": "#863906",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-bronze",
-        "value": "#6E540A",
+        "value": "#715405",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-moss",
-        "value": "#3E5E0E",
+        "value": "#3D6007",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-pine",
-        "value": "#0A553D",
+        "value": "#05593F",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-ocean",
-        "value": "#005675",
+        "value": "#005677",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-violet",
-        "value": "#58307F",
+        "value": "#5D3088",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-plum",
-        "value": "#7F3E7A",
+        "value": "#843B7E",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-wine",
-        "value": "#662542",
+        "value": "#6D2545",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {
         "name": "project-cocoa",
-        "value": "#583A32",
+        "value": "#5D3C34",
         "usage": "Project hue: the project card’s cover and the AppIcon of every notebook in that project. Never used for tools or interface states. White text and icons pass 7:1."
       },
       {

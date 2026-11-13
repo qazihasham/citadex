@@ -27,6 +27,8 @@ The palette has four layers. Keep them apart; no colour belongs to more than one
 3. **Tool hues** — `cobalt`, `indigo`, `berry`, `teal`, `brick`, `forest`, `amber`, `gold`, `slate` — one per Studio tool. A tool's hue fills its tile icon, its sheet header and every output it makes. They are part of the interface and are never given to a project or notebook.
 4. **Project hues** — `project-ruby`, `project-copper`, `project-bronze`, `project-moss`, `project-pine`, `project-ocean`, `project-violet`, `project-plum`, `project-wine`, `project-cocoa`, plus the neutral `project-none`. They belong to people's content: a project's cover and the AppIcon of every notebook in it. They are deeper and quieter than the tool hues and sit at least a clearly visible step (an OKLab distance of at least 0.06) from every tool hue, `primary`, `accent` and status colour, so a notebook never reads as a tool or a state.
 
+Keep the Project hues subtly richer with a gentle increase in saturation, preserving their existing hue identities and deep lightness. White text and icons on every Project hue retain at least 7:1 contrast; `project-none` stays a warm neutral.
+
 Colour flows down from projects:
 
 - You give a project one project hue. Every notebook inside it uses that same token for its AppIcon (`color: project.color`). Notebooks in one project are told apart by their icon, not by shade.
