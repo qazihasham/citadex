@@ -23,6 +23,7 @@
     "voices:stability": "tsx scripts/voices-stability.ts",
     "bakeoff:sheet": "tsx scripts/bakeoff-sheet.ts",
     "smoke:image": "tsx scripts/smoke-image.ts",
+    "illustrations:compare": "tsx scripts/illustrations-compare.ts",
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts",
     "embed:bakeoff": "tsx scripts/embed-bakeoff.ts",

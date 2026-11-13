@@ -29,6 +29,15 @@ describe('buildImageArgs', () => {
     expect(args).toContain('--steps');
     expect(args[args.indexOf('--steps') + 1]).toBe('4');
   });
+
+  it('uses requested image dimensions', () => {
+    const args = buildImageArgs({
+      diffusionModel: 'flux.gguf', vae: 'vae.safetensors', llm: 'qwen.gguf',
+      prompt: 'test image', outputPath: 'image.png', seed: 42, width: 1280, height: 720,
+    });
+
+    expect(args.slice(args.indexOf('-H'), args.indexOf('--seed'))).toEqual(['-H', '720', '-W', '1280']);
+  });
 });
 
 describe('readPngSize', () => {
