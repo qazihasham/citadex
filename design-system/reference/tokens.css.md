@@ -240,4 +240,71 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
 .cx-text-overline{font-family:var(--font-sans);font-size:0.75rem;line-height:1.3;font-weight:600;letter-spacing:0.06em;text-transform:uppercase}
 .cx-text-badge{font-family:var(--font-sans);font-size:0.6875rem;line-height:1;font-weight:600;letter-spacing:0.02em}
 
+/* Artifact themes: how videos and slide decks look. Not the app UI's Theme.
+   Each Artifact theme is one value set under [data-artifact-theme]; components use only --at-* names.
+   Canvas units: 1920x1080 landscape, 1080x1920 portrait. */
+[data-artifact-theme="whiteboard"] {
+  --at-paper: #FBFAF7;
+  --at-paper-shade: #F2F0EA;
+  --at-ink: #1F2430;
+  --at-ink-muted: #5B6272;
+  --at-line: #D9D5CB;
+  --at-accent: #2F6FDB;
+  --at-accent-2: #D9483B;
+  --at-accent-3: #2E9E6A;
+  --at-accent-4: #E3A21A;
+  --at-highlight: rgba(255,214,64,0.45);
+  --at-cursor: #1F2430;
+  --at-cursor-outline: #FFFFFF;
+  --at-frame-shadow: 0 8px 24px rgba(31,36,48,0.08);
+  --at-font-display: "Kalam", "Atkinson Hyperlegible Next", sans-serif;
+  --at-font-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --at-text-title: 72px;
+  --at-text-bullet: 40px;
+  --at-text-caption: 26px;
+  --at-text-kicker: 28px;
+  --at-leading-title: 1.1;
+  --at-leading-body: 1.35;
+  --at-weight-title: 700;
+  --at-weight-body: 400;
+  --at-weight-strong: 700;
+  --at-safe-x: 112px;
+  --at-safe-y: 96px;
+  --at-gap-title: 48px;
+  --at-gap-bullet: 28px;
+  --at-gap-column: 64px;
+  --at-bullet-indent: 44px;
+  --at-radius-frame: 20px;
+  --at-stroke: 6px;
+  --at-cursor-size: 44px;
+  --at-emphasis-size: 120px;
+  --at-ease-enter: cubic-bezier(.23,1,.32,1);
+  --at-ease-move: cubic-bezier(.65,0,.35,1);
+  --at-ease-fade: ease;
+  --at-dur-bullet: 420ms;
+  --at-stagger: 60ms;
+  --at-dur-crossfade: 480ms;
+  --at-dur-push: 560ms;
+  --at-dur-wipe: 560ms;
+  --at-dur-cursor-move: 700ms;
+  --at-dur-cursor-fade: 200ms;
+  --at-dur-emphasis: 360ms;
+  --at-dur-highlight: 400ms;
+  --at-dur-reveal: 1600ms;
+  --at-dur-whoosh: 450ms;
+  --at-whoosh-gain: -24dB;
+  --at-gap-pause: 300ms;
+}
+[data-artifact-theme="whiteboard"][data-aspect="portrait"] {
+  --at-text-title: 60px;
+  --at-text-bullet: 40px;
+  --at-text-caption: 26px;
+  --at-text-kicker: 28px;
+  --at-safe-x: 80px;
+  --at-safe-y: 128px;
+  --at-gap-title: 40px;
+  --at-gap-bullet: 24px;
+  --at-gap-column: 48px;
+}
+
 ```

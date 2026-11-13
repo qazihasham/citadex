@@ -1289,6 +1289,68 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Dialog scrim and sheet. Below z-menu, so anything that floats from inside a Dialog shows on top."
       }
     ]
+  },
+  "artifactThemes": {
+    "note": "How videos and slide decks look. Separate from the app UI's Theme. One Artifact theme drives both videos and slides. Canvas units: 1920x1080 landscape, 1080x1920 portrait.",
+    "themes": [
+      {
+        "id": "whiteboard",
+        "name": "Whiteboard",
+        "description": "Clean, calm whiteboard: warm paper, dark marker ink and four restrained marker accents.",
+        "tokens": [
+          {"name": "at-paper", "group": "colour", "value": "#FBFAF7", "usage": "Scene background: the whiteboard. Every slide fills with it."},
+          {"name": "at-paper-shade", "group": "colour", "value": "#F2F0EA", "usage": "Quiet panels on the paper: the matte behind a Source figure, the caption strip."},
+          {"name": "at-ink", "group": "colour", "value": "#1F2430", "usage": "Titles, bullets and the cursor body. 14.9:1 on at-paper."},
+          {"name": "at-ink-muted", "group": "colour", "value": "#5B6272", "usage": "Captions, figure credits and secondary text. 5.9:1 on at-paper."},
+          {"name": "at-line", "group": "colour", "value": "#D9D5CB", "usage": "Hairlines: figure frame edge, dividers."},
+          {"name": "at-accent", "group": "colour", "value": "#2F6FDB", "usage": "Main marker colour: bullet marks, underlines, the emphasis ring. Text only at at-text-bullet size or larger (4.5:1 on at-paper; at-accent-2 is 4.1:1, large text only)."},
+          {"name": "at-accent-2", "group": "colour", "value": "#D9483B", "usage": "Second marker colour for contrast pairs (before/after, problem/result). Strokes and large text only."},
+          {"name": "at-accent-3", "group": "colour", "value": "#2E9E6A", "usage": "Third marker colour. Strokes and fills only, never text."},
+          {"name": "at-accent-4", "group": "colour", "value": "#E3A21A", "usage": "Fourth marker colour. Strokes and fills only, never text."},
+          {"name": "at-highlight", "group": "colour", "value": "rgba(255,214,64,0.45)", "usage": "Highlighter sweep behind a key phrase. Never behind more than one phrase at a time."},
+          {"name": "at-cursor", "group": "colour", "value": "#1F2430", "usage": "Cursor fill."},
+          {"name": "at-cursor-outline", "group": "colour", "value": "#FFFFFF", "usage": "Cursor outline, so it reads on figures as well as paper."},
+          {"name": "at-frame-shadow", "group": "shadow", "value": "0 8px 24px rgba(31,36,48,0.08)", "usage": "The one shadow in a scene: under an Illustration or figure frame. Nothing else casts a shadow."},
+          {"name": "at-font-display", "group": "type", "value": "\"Kalam\", \"Atkinson Hyperlegible Next\", sans-serif", "usage": "Slide titles and the occasional hand-written note. Kalam (OFL), bundled, never loaded from the network."},
+          {"name": "at-font-body", "group": "type", "value": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif", "usage": "Bullets, captions and credits. Atkinson Hyperlegible Next (OFL), bundled."},
+          {"name": "at-text-title", "group": "type", "value": "72px", "portrait": "60px", "usage": "Slide title. Canvas units: the canvas is 1920×1080 (landscape) or 1080×1920 (portrait)."},
+          {"name": "at-text-bullet", "group": "type", "value": "40px", "portrait": "40px", "usage": "Bullet text."},
+          {"name": "at-text-caption", "group": "type", "value": "26px", "portrait": "26px", "usage": "Figure caption and Source credit."},
+          {"name": "at-text-kicker", "group": "type", "value": "28px", "portrait": "28px", "usage": "Small label above a title, such as the section name."},
+          {"name": "at-leading-title", "group": "type", "value": "1.1", "usage": "Title line height."},
+          {"name": "at-leading-body", "group": "type", "value": "1.35", "usage": "Bullet and caption line height."},
+          {"name": "at-weight-title", "group": "type", "value": "700", "usage": "Title weight."},
+          {"name": "at-weight-body", "group": "type", "value": "400", "usage": "Bullet and caption weight."},
+          {"name": "at-weight-strong", "group": "type", "value": "700", "usage": "An emphasised word inside a bullet."},
+          {"name": "at-safe-x", "group": "space", "value": "112px", "portrait": "80px", "usage": "Left and right safe margin of the canvas. Nothing but full-bleed paper sits outside it."},
+          {"name": "at-safe-y", "group": "space", "value": "96px", "portrait": "128px", "usage": "Top and bottom safe margin of the canvas."},
+          {"name": "at-gap-title", "group": "space", "value": "48px", "portrait": "40px", "usage": "Space below a title, before the body."},
+          {"name": "at-gap-bullet", "group": "space", "value": "28px", "portrait": "24px", "usage": "Space between bullets."},
+          {"name": "at-gap-column", "group": "space", "value": "64px", "portrait": "48px", "usage": "Gap between the text column and an Illustration or figure (side by side in landscape, stacked in portrait)."},
+          {"name": "at-bullet-indent", "group": "space", "value": "44px", "usage": "Indent of bullet text after its marker."},
+          {"name": "at-radius-frame", "group": "shape", "value": "20px", "usage": "Corner radius of Illustration and figure frames."},
+          {"name": "at-stroke", "group": "shape", "value": "6px", "usage": "Marker stroke width: underlines, bullet marks, the emphasis ring."},
+          {"name": "at-cursor-size", "group": "size", "value": "44px", "usage": "Cursor height."},
+          {"name": "at-emphasis-size", "group": "size", "value": "120px", "usage": "Diameter of the emphasis ring drawn around the point the cursor stops on."},
+          {"name": "at-ease-enter", "group": "motion", "value": "cubic-bezier(.23,1,.32,1)", "usage": "Things arriving: bullets, the cursor, the emphasis ring, the highlighter."},
+          {"name": "at-ease-move", "group": "motion", "value": "cubic-bezier(.65,0,.35,1)", "usage": "Things moving across the canvas: cursor travel, push and wipe transitions. Calm, never snappy."},
+          {"name": "at-ease-fade", "group": "motion", "value": "ease", "usage": "Crossfades."},
+          {"name": "at-dur-bullet", "group": "motion", "value": "420ms", "usage": "A bullet fades in and rises 16px. Videos are explanatory, so entrances are slower than in the app UI."},
+          {"name": "at-stagger", "group": "motion", "value": "60ms", "usage": "Delay between bullets that arrive on the same sentence."},
+          {"name": "at-dur-crossfade", "group": "motion", "value": "480ms", "usage": "Crossfade between slides."},
+          {"name": "at-dur-push", "group": "motion", "value": "560ms", "usage": "Gentle push: the new slide slides in 8% of the canvas width while the old one fades; nothing travels the full width."},
+          {"name": "at-dur-wipe", "group": "motion", "value": "560ms", "usage": "Soft wipe: a clip-path wipe with a feathered edge, left to right (top to bottom in portrait)."},
+          {"name": "at-dur-cursor-move", "group": "motion", "value": "700ms", "usage": "Cursor travel between two points."},
+          {"name": "at-dur-cursor-fade", "group": "motion", "value": "200ms", "usage": "Cursor appears and disappears. It is hidden whenever nothing is being emphasised."},
+          {"name": "at-dur-emphasis", "group": "motion", "value": "360ms", "usage": "The emphasis ring draws itself (from 90% scale, never from 0) once the cursor arrives."},
+          {"name": "at-dur-highlight", "group": "motion", "value": "400ms", "usage": "Highlighter sweep across a phrase."},
+          {"name": "at-dur-reveal", "group": "motion", "value": "1600ms", "usage": "Optional reveal: a marker uncovers an Illustration. At most once per video."},
+          {"name": "at-dur-whoosh", "group": "audio", "value": "450ms", "usage": "Length of the generated whoosh under a slide change."},
+          {"name": "at-whoosh-gain", "group": "audio", "value": "-24dB", "usage": "Peak level of the whoosh, well under the voice."},
+          {"name": "at-gap-pause", "group": "audio", "value": "300ms", "usage": "Silence added between sentences at a slide change when the sound is 'pause only'."}
+        ]
+      }
+    ]
   }
 }
 ```

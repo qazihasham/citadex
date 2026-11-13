@@ -18,6 +18,20 @@ Dark (the navy palette here) is the only theme and is always on. Tokens are writ
 
 **Tokens only.** Nothing in the app is a literal value: every colour, font, text size, weight, spacing, size, radius, shadow, duration, easing, breakpoint and z-index comes from a design-system token. If a needed value is missing, add the token to the design system first (`design-system/reference/tokens.css.md` and `tokens.json.md`, plus its usage rule in BRAND.md), then reference it. This keeps a theme changer possible. It applies to the shadcn/ui primitives the app is built on (ADR 0006) as much as to Citadex's own components.
 
+## Artifact themes
+
+An **Artifact theme** is how videos and slide decks look. It is separate from the app's own Theme: the navy UI never appears inside a video or slide, and Artifact theme tokens never appear in the app UI. Whiteboard is the first; each further Artifact theme is just another value set.
+
+- Tokens are named `--at-*` and set under `[data-artifact-theme="<id>"]`, with portrait overrides under `[data-aspect="portrait"]` (`reference/tokens.css.md`, `tokens.json.md` › `artifactThemes`). Scene components use only `--at-*` names, so swapping the attribute swaps the whole look.
+- One Artifact theme drives both videos and slides, so a deck and a video made from the same Notebook in the same theme match.
+- Canvas units: 1920×1080 landscape and 1080×1920 portrait. Sizes are written in those pixels and scaled with the canvas.
+- Fonts are OFL and bundled with the app. They are never fetched at runtime.
+- **Calm, never busy** (owner, 2026-11-13: clean and non-chaotic, in the spirit of NotebookLM's video overviews). One idea per slide; at most five bullets; one accent colour per slide plus ink, a second accent only for a contrast pair; one highlighter phrase at a time; the cursor appears only to point at something the Presenter is talking about, then fades.
+- Colour roles: `at-paper` background, `at-ink` text, `at-ink-muted` captions and credits, `at-accent…at-accent-4` marker strokes. Accents are text only at bullet size or larger (`at-accent`, `at-accent-2`); `at-accent-3` and `at-accent-4` are never text.
+- Motion: entrances use `at-ease-enter`, travel uses `at-ease-move`, crossfades `at-ease-fade`. Nothing enters from scale 0. Slide transitions are crossfade, gentle push or soft wipe, about half a second; the sound under them is a quiet generated whoosh or a short pause.
+- Grounding: an Illustration never carries text, numbers or charts (`docs/GROUNDING.md` rule 10). A Source figure always shows its caption credit (`Figure 3 · Author, Year`) in `at-text-caption`.
+- The scene parts are specified in `components/Scene.md`.
+
 ## Colour
 
 The palette has four layers. Keep them apart; no colour belongs to more than one.
@@ -154,7 +168,7 @@ Each component has a spec in `components/<Name>.md`. The app builds every compon
 - Notebook: left Panel with a ResizableSplit: Sources (SearchField "Search your Library", PanelSection of SourceRows, footer "Add sources") above Chats (a list of Chats and "New chat") · centre view: the Chat (ChatMessages with CitationChips, then the Composer), or the SourceViewer with Back, or the podcast view · Panel "Studio" (PanelSection with a StudioGrid, PanelSection "Artifacts" of OutputRows, including running jobs).
 - Podcast view (centre): PodcastPlayer → an ordered list of TranscriptLines → VerificationReport, closed.
 - Setup (first run): page title → a List of SetupChecks in run order → one primary "Continue" Button, enabled when every required check has passed.
-- Settings: page title → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
+- Settings: page title → Tabs (General, Voices, Video, Slides, Artifact themes; tabs with nothing in them yet show an EmptyState, "Settings to be added") → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
 - Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer with one primary Button, "Generate now" (no "Generate later", no estimate; owner, 2026-11-10). Confirm with a Toast.
 
 **Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.
