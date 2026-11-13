@@ -29,6 +29,8 @@ If `design-system/` is ever moved, update the paths in `AGENTS.md`, `CLAUDE.md` 
 
 The app (Electron + React + TypeScript, in `app/`) builds its components on shadcn/ui: Radix primitives, Tailwind v4 and lucide-react icons (ADR 0006).
 
+- **Not part of the app UI:** `artifact-themes/` holds the looks of rendered videos and slide decks (Artifact themes, their `--at-*` tokens and the `Scene` spec). It is used only by the video and slide renderer, never imported into the app's interface styles.
+
 1. Tokens: `reference/tokens.css.md` becomes the app's token stylesheet with the same custom-property names. The tokens are mapped onto shadcn's theme variables (`background`, `card`, `popover`, `primary`, `accent`, `border`, `ring`, `radius`…) and Tailwind's theme, so components use names like `bg-surface-1` and `p-4`. Dark is the only theme for now; more named themes come later as extra sets of token values.
 2. Base and text styles: the base and the `cx-text-*` text styles from `reference/citadex.css.md`.
 3. Components: shadcn primitives in `app/src/renderer/src/components/ui/`, the Citadex components built from them in `app/src/renderer/src/components/`. Screens import only from `components/index.ts`.

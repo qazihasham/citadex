@@ -20,17 +20,7 @@ Dark (the navy palette here) is the only theme and is always on. Tokens are writ
 
 ## Artifact themes
 
-An **Artifact theme** is how videos and slide decks look. It is separate from the app's own Theme: the navy UI never appears inside a video or slide, and Artifact theme tokens never appear in the app UI. There are eight (owner, 2026-11-14): **Paper** (the first, calm warm paper; called Whiteboard until 2026-11-14), **Vivid**, **Bold**, **Calm**, **Whiteboard** (a real marker-on-board look), **Cozy**, **Academic** and **Night**. Each is one value set over shared tokens: its colours, fonts, title size and frame shape. Each also names a default Illustration style and a palette phrase that is added to every Illustration prompt, so pictures always match the slides; the user may still pick another Illustration style when generating. Layout, motion, the laser, the ring and the highlighter are the same in every theme.
-
-- Tokens are named `--at-*` and set under `[data-artifact-theme="<id>"]`, with portrait overrides under `[data-aspect="portrait"]` (`reference/tokens.css.md`, `tokens.json.md` › `artifactThemes`). Scene components use only `--at-*` names, so swapping the attribute swaps the whole look.
-- One Artifact theme drives both videos and slides, so a deck and a video made from the same Notebook in the same theme match.
-- Canvas units: 1920×1080 landscape and 1080×1920 portrait. Sizes are written in those pixels and scaled with the canvas.
-- Fonts are OFL and bundled with the app. They are never fetched at runtime.
-- **Calm, never busy** (owner, 2026-11-13: clean and non-chaotic, in the spirit of NotebookLM's video overviews). One idea per slide; at most five bullets; one accent colour per slide plus ink, a second accent only for a contrast pair; one highlighter phrase at a time; a red laser pointer (not a mouse cursor) appears only to point at something the Presenter is talking about, then fades. Circles, underlines and highlights may mark things, but never cover the text, numbers or figure part they mark (owner, 2026-11-14).
-- Colour roles: `at-paper` background, `at-ink` text, `at-ink-muted` captions and credits, `at-accent…at-accent-4` marker strokes. Accents are text only at bullet size or larger (`at-accent`, `at-accent-2`); `at-accent-3` and `at-accent-4` are never text.
-- Motion: entrances use `at-ease-enter`, travel uses `at-ease-move`, crossfades `at-ease-fade`. Nothing enters from scale 0. Slide transitions are crossfade, gentle push or soft wipe, about a third of a second (shortened by the owner, 2026-11-14). **Default: gentle push with a pause** (owner, 2026-11-14, CIT-204). The yellow highlighter is the main way to mark a key phrase; the sound under them is a quiet generated whoosh or a short pause.
-- Grounding: an Illustration never carries text, numbers or charts (`docs/GROUNDING.md` rule 10). A Source figure always shows its caption credit (`Figure 3 · Author, Year`) in `at-text-caption`.
-- The scene parts are specified in `components/Scene.md`.
+The looks of videos and slide decks live in `artifact-themes/` (`README.md`, its tokens and the `Scene` spec). They are only for those rendered Artifacts, never for the app UI, and nothing in this file's palette, type or components is used inside a video or slide.
 
 ## Colour
 

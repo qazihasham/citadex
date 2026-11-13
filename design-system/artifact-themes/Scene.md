@@ -1,5 +1,7 @@
 # Scene
 
+**Only for videos and slide decks** (see `README.md` in this folder); never used in the app UI.
+
 One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A video is an ordered list of Scenes played on a single timeline; a deck is the same Scenes without motion.
 
 - Provide `slide` (`{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`paper`, `vivid`, `bold`, `calm`, `whiteboard`, `cozy`, `academic` or `night`), and `state`: what the timeline says is visible at this moment (bullets shown, laser position, emphasis, highlight, transition and reveal progress).
@@ -28,7 +30,7 @@ One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A
 
 ## Reference
 
-- **Built on:** plain HTML and CSS in the render workspace (not shadcn: Scenes are output, not app UI). Styles come only from `--at-*` tokens under `[data-artifact-theme]` and `[data-aspect]` (`reference/tokens.css.md`).
+- **Built on:** plain HTML and CSS in the render workspace (not shadcn: Scenes are output, not app UI). Styles come only from `--at-*` tokens under `[data-artifact-theme]` and `[data-aspect]` (`tokens.css.md` in this folder).
 - **Markup:** a `section` per Scene with `data-artifact-theme`, `data-aspect` and an `aria-label` of the title; the title is an `h2`; bullets are a `ul`; images have `alt` text (Illustration: its concept; figure: its caption).
 - **States driven by the timeline** (values are progress 0–1 computed from time, applied as inline `transform`, `opacity` or `clip-path`; never CSS transitions):
   * Bullet entering: opacity 0→1 and `translateY(16px)`→0 over `at-dur-bullet` with `at-ease-enter`; bullets on the same sentence stagger by `at-stagger`.
