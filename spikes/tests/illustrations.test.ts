@@ -7,6 +7,7 @@ import {
   waitForIllustrationServer,
   assertIllustrationImageCount,
 } from '../src/illustrations';
+import { buildConsistencyPage, buildConsistencyPrompt, planIllustrationConsistencyJobs } from '../src/illustration-consistency';
 
 describe('buildIllustrationPrompt', () => {
   it('combines a subject, the Illustration style phrase, and the required no-text ending', () => {
@@ -15,6 +16,44 @@ describe('buildIllustrationPrompt', () => {
       'watercolour, gentle washes',
       'clean composition, no text, no letters, no numbers, no charts',
     )).toBe('a researcher at a desk, watercolour, gentle washes, clean composition, no text, no letters, no numbers, no charts');
+  });
+});
+
+describe('illustration consistency planning', () => {
+  it('places the style sheet between the subject and suffix', () => {
+    expect(buildConsistencyPrompt('a researcher', 'ink, screentone', 'no text'))
+      .toBe('a researcher, ink, screentone, no text');
+  });
+
+  it('uses one seed for all subjects in each final Illustration style', () => {
+    const jobs = planIllustrationConsistencyJobs({
+      subjects: [{ id: 'one', text: 'one' }, { id: 'two', text: 'two' }, { id: 'three', text: 'three' }],
+      styles: [{ id: 'manga', phrase: 'manga', sheet: 'ink' }, { id: 'vector', phrase: 'vector', sheet: 'shapes' }],
+      finalStyles: ['manga', 'vector'], suffix: 'no text', seedBase: 4242,
+    });
+    expect(jobs.filter(({ method }) => method === 'sheet').map(({ style, subject, seed }) => [style.id, subject.id, seed])).toEqual([
+      ['manga', 'one', 4242], ['manga', 'two', 4242], ['manga', 'three', 4242],
+      ['vector', 'one', 4243], ['vector', 'two', 4243], ['vector', 'three', 4243],
+    ]);
+  });
+});
+
+describe('buildConsistencyPage', () => {
+  it('shows three subjects in A, B, C groups for each Illustration style with image times', () => {
+    const items = (['A', 'B', 'C'] as const).flatMap((method) => ['sensor', 'heart', 'activity'].map((subjectId, index) => ({
+      styleId: 'manga', styleName: 'Manga', subjectId, subjectName: subjectId,
+      method, imagePath: `${method}/${subjectId}.png`, seconds: index + 1,
+    })));
+    const html = buildConsistencyPage(items, { width: 1280, height: 720 });
+    expect(html.match(/<th scope="colgroup" colspan="3">A<\/th>/g)).toHaveLength(1);
+    expect(html.match(/<th scope="colgroup" colspan="3">B<\/th>/g)).toHaveLength(1);
+    expect(html.match(/<th scope="colgroup" colspan="3">C<\/th>/g)).toHaveLength(1);
+    expect(html).toContain('<th scope="row">Manga</th>');
+    expect(html).toContain('A/sensor.png');
+    expect(html).toContain('B/heart.png');
+    expect(html).toContain('C/activity.png');
+    expect(html).toContain('1.0 s');
+    expect(html).toContain('3.0 s');
   });
 });
 
