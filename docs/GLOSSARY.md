@@ -164,7 +164,7 @@ The Line-up kept in Settings that every new podcast starts from: a Host count (2
 _Avoid_: default hosts, preset
 
 **Focus**:
-An optional note, written for one podcast, about what the Hosts should concentrate on, such as the methods or how two papers compare. It steers which findings are picked and how the script is written, but never overrides grounding. The podcast Artifact keeps it. About 300 characters is recommended, not enforced.
+An optional note, written for one podcast, video or slide deck, about what it should concentrate on, such as the methods or how two papers compare. It steers which findings are picked and how the script, slides and narration are written, but never overrides grounding. The Artifact keeps it. About 300 characters is recommended, not enforced.
 _Avoid_: prompt, custom instructions, topic
 
 **Presenter**:

@@ -75,7 +75,8 @@ Moved in from the Backlog and M3 on 2026-11-13 (owner). Each group gets its own 
 Added 2026-11-14 (owner), each grilled with video:
 - **Slides to video:** the user uploads slides (PPTX or PDF) and chooses the lecture length and teaching style. The Presenter explains each slide, using the Notebook's other Sources to explain further, with the same laser pointer, circles and highlights as other videos.
 - **Illustration model setting:** FLUX.2 klein is the default and Z-Image Turbo an optional download, chosen in Settings › General (both videos and slides use Illustrations, so it isn't a Video-only setting).
-- **Illustration style list** when making a video: realistic, manga, anime, vector, flat 2D and tech hard-outline so far, plus any corporate-presentation styles the owner picks from the next sample round.
+- **Illustration style list** when making a video (owner, 2026-11-14): realistic, manga, anime, vector, flat 2D, tech hard-outline, cartoon, flat design illustration, monoline with one spot colour, soft 3D clay, gradient geometric. Each style's prompt must be specific enough that every Illustration in one video looks like the same set.
+- **Focus for videos and slide decks:** when generating, the user can write a Focus (`GLOSSARY.md`) for what the script, slides and narration should concentrate on, as podcasts already allow.
 
 ## M3 · Formats and study tools
 
