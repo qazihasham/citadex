@@ -25,6 +25,7 @@
     "smoke:image": "tsx scripts/smoke-image.ts",
     "illustrations:compare": "tsx scripts/illustrations-compare.ts",
     "illustrations:consistency": "tsx scripts/illustrations-consistency.ts",
+    "themes:illustrations": "tsx scripts/themes-illustrations.ts",
     "bench:llm": "tsx scripts/bench-llm.ts",
     "bench:disk": "tsx scripts/bench-disk.ts",
     "embed:bakeoff": "tsx scripts/embed-bakeoff.ts",

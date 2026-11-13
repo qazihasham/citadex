@@ -6,7 +6,7 @@ import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output 
 declare global {
   interface Window {
     renderBridge: {
-      load: () => Promise<{ scenes: SceneList; timings: Timing[]; aspect: Aspect; transition: TransitionType; sound: "whoosh" | "pause"; mode: "play" | "render"; outputPath?: string }>;
+      load: () => Promise<{ scenes: SceneList; timings: Timing[]; aspect: Aspect; transition: TransitionType; sound: "whoosh" | "pause"; mode: "play" | "render" | "still"; outputPath?: string; theme: string }>;
       start: () => Promise<boolean>;
       captureFrame: (time: number) => Promise<Uint8Array>;
       readAudio: () => Promise<Uint8Array>;
@@ -20,7 +20,8 @@ declare global {
 async function initialize() {
   const stage = document.querySelector<HTMLElement>("#stage")!;
   const audio = document.querySelector<HTMLAudioElement>("#presenter")!;
-  const { scenes, timings, aspect, transition, sound, mode } = await window.renderBridge.load();
+  const { scenes, timings, aspect, transition, sound, mode, theme } = await window.renderBridge.load();
+  document.body.dataset.artifactTheme = theme;
   document.body.dataset.aspect = aspect;
   const styles = getComputedStyle(document.body);
   const token = (name: string) => styles.getPropertyValue(name).trim();
@@ -71,7 +72,7 @@ async function initialize() {
     const section = document.createElement("section");
     const media = slide.illustration ?? slide.figure;
     section.className = `scene${media ? " has-media" : ""}`;
-    section.dataset.artifactTheme = "whiteboard";
+    section.dataset.artifactTheme = theme;
     section.dataset.aspect = aspect;
     section.setAttribute("aria-label", slide.title);
     section.style.opacity = String(opacity);
@@ -261,6 +262,7 @@ async function initialize() {
     renderAt(time);
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   } };
+  if (mode === "still") return;
   audio.src = scenes.audio ?? "";
   if (mode === "render") {
     try { await renderVideo(aspect, timings, scenes, transition, sound, canvas, range, value("--at-whoosh-gain"), seconds("--at-dur-whoosh"), seconds("--at-gap-pause")); }

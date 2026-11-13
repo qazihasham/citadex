@@ -6,12 +6,24 @@
     "scripts": {
         "play": "node src/cli.mjs",
         "render": "node src/cli.mjs --mode render",
+        "themes:render": "node src/themes-render.mjs",
         "test": "vitest run --reporter=dot",
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
         "@fontsource/atkinson-hyperlegible-next": "5.3.0",
         "@fontsource/kalam": "5.3.0",
+        "@fontsource/fredoka": "5.3.0",
+        "@fontsource/nunito": "5.3.0",
+        "@fontsource/space-grotesk": "5.3.0",
+        "@fontsource/inter": "5.3.0",
+        "@fontsource/plus-jakarta-sans": "5.3.0",
+        "@fontsource/permanent-marker": "5.3.0",
+        "@fontsource/patrick-hand": "5.3.0",
+        "@fontsource/quicksand": "5.3.0",
+        "@fontsource/source-serif-4": "5.3.1",
+        "@fontsource/source-sans-3": "5.3.1",
+        "@fontsource/ibm-plex-sans": "5.3.0",
         "@mediabunny/aac-encoder": "1.65.1",
         "esbuild": "0.25.12",
         "mediabunny": "1.65.1"
