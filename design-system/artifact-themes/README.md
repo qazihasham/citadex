@@ -25,7 +25,7 @@ There are eight (owner, 2026-11-14). Each sets its own colours, fonts, title siz
 | Vivid | Fredoka / Nunito | Sky-tinted background, saturated friendly accents | cartoon |
 | Bold | Space Grotesk / Inter | Energetic: big geometric titles, violet and pink | gradient geometric |
 | Calm | Plus Jakarta Sans / Inter | Clean explainer look, soft cool grey, muted accents | flat design illustration |
-| Whiteboard | Permanent Marker / Patrick Hand | A real whiteboard: white board, marker lettering | marker outline |
+| Whiteboard | Shantell Sans / Lexend | A real whiteboard: white board, plain informal lettering (the marker fonts were too stylised, owner 2026-11-14) | marker outline |
 | Cozy | Quicksand / Nunito | Warm cream, terracotta and sage, soft and rounded | soft 3D clay |
 | Academic | Source Serif 4 / Source Sans 3 | Ivory, serif titles, navy and burgundy, for talks | monoline with one spot colour |
 | Night | IBM Plex Sans | Dark charcoal, cyan and lime | tech hard-outline |
@@ -33,10 +33,12 @@ There are eight (owner, 2026-11-14). Each sets its own colours, fonts, title siz
 ## Rules
 
 - **One theme drives both** videos and slide decks, so a deck and a video from the same Notebook in the same theme match.
+- **Customisable:** the user can change each theme's colours, fonts and default Illustration style in Settings › Artifact themes (owner, 2026-11-14), with Restore default.
+- **One seed per video:** every Illustration in one video uses the same seed with the style's form-only sheet (CIT-206 method B), and each new video gets a new seed, so pictures match within a video and vary between videos.
 - **Illustrations match the theme.** The theme names a default Illustration style, which the user can change when generating. The theme's `illustrationPalette` is always added to every Illustration prompt, so pictures use the slide colours whatever the style.
 - **Tokens:** named `--at-*`. Shared values sit on `[data-artifact-theme]`, theme values on `[data-artifact-theme="<id>"]`, and portrait overrides on `[data-aspect="portrait"]`. Scene code uses only `--at-*` names, so changing the attribute changes the whole look.
 - **Canvas units:** 1920×1080 landscape and 1080×1920 portrait. Sizes are written in those pixels and scale with the canvas.
-- **Fonts** are OFL, or Apache-2.0 for Permanent Marker. They are bundled with the app and never fetched at runtime.
+- **Fonts** are OFL. They are bundled with the app and never fetched at runtime.
 - **Calm, never busy** (owner, 2026-11-13: clean and uncluttered, in the spirit of NotebookLM's video overviews).
   - One idea per slide, and at most five bullets.
   - One accent colour per slide plus ink; a second accent only for a contrast pair.

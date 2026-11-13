@@ -19,8 +19,8 @@ The same tokens as `tokens.css.md`, with a usage note for each, and for each the
       {"name": "at-accent-4", "usage": "Fourth marker colour. Strokes and fills only, never text."},
       {"name": "at-highlight", "usage": "Highlighter sweep behind a key phrase. Never behind more than one phrase at a time."},
       {"name": "at-frame-shadow", "usage": "The one shadow in a scene: under an Illustration or figure frame. Nothing else casts a shadow."},
-      {"name": "at-font-display", "usage": "Slide titles and the occasional hand-written note. Kalam (OFL), bundled, never loaded from the network."},
-      {"name": "at-font-body", "usage": "Bullets, captions and credits. Atkinson Hyperlegible Next (OFL), bundled."},
+      {"name": "at-font-display", "usage": "Slide titles. Each theme sets its own display font (OFL), bundled, never loaded from the network."},
+      {"name": "at-font-body", "usage": "Bullets, captions and credits. Each theme sets its own body font (OFL), bundled."},
       {"name": "at-text-title", "usage": "Slide title. Canvas units: the canvas is 1920×1080 (landscape) or 1080×1920 (portrait)."},
       {"name": "at-weight-title", "usage": "Title weight."},
       {"name": "at-radius-frame", "usage": "Corner radius of Illustration and figure frames."}
@@ -168,7 +168,7 @@ The same tokens as `tokens.css.md`, with a usage note for each, and for each the
       {
         "id": "whiteboard",
         "name": "Whiteboard",
-        "description": "A real whiteboard: bright white board, marker lettering, hand-drawn underlines and arrows.",
+        "description": "A real whiteboard: bright white board, plain informal lettering, hand-drawn underlines and arrows.",
         "defaultIllustrationStyle": "marker-outline",
         "illustrationPalette": "pure white background, black marker lines, a few blue, red and green marker accents",
         "tokens": [
@@ -183,10 +183,10 @@ The same tokens as `tokens.css.md`, with a usage note for each, and for each the
           {"name": "at-accent-4", "value": "#EA580C"},
           {"name": "at-highlight", "value": "rgba(255,224,64,0.5)"},
           {"name": "at-frame-shadow", "value": "0 0 0 rgba(0,0,0,0)"},
-          {"name": "at-font-display", "value": "\"Permanent Marker\", \"Patrick Hand\", sans-serif"},
-          {"name": "at-font-body", "value": "\"Patrick Hand\", system-ui, sans-serif"},
+          {"name": "at-font-display", "value": "\"Shantell Sans\", \"Lexend\", sans-serif"},
+          {"name": "at-font-body", "value": "\"Lexend\", system-ui, sans-serif"},
           {"name": "at-text-title", "value": "72px", "portrait": "60px"},
-          {"name": "at-weight-title", "value": "400"},
+          {"name": "at-weight-title", "value": "700"},
           {"name": "at-radius-frame", "value": "6px"}
         ]
       },

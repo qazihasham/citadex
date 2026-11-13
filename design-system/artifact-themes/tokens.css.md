@@ -145,7 +145,7 @@ Shared `--at-*` values sit on `[data-artifact-theme]`; each theme block sets its
 [data-artifact-theme="calm"][data-aspect="portrait"] {
   --at-text-title: 60px;
 }
-/* Whiteboard: A real whiteboard: bright white board, marker lettering, hand-drawn underlines and arrows. */
+/* Whiteboard: A real whiteboard: bright white board, plain informal lettering, hand-drawn underlines and arrows. */
 [data-artifact-theme="whiteboard"] {
   --at-paper: #FFFFFF;
   --at-paper-shade: #F3F4F6;
@@ -158,10 +158,10 @@ Shared `--at-*` values sit on `[data-artifact-theme]`; each theme block sets its
   --at-accent-4: #EA580C;
   --at-highlight: rgba(255,224,64,0.5);
   --at-frame-shadow: 0 0 0 rgba(0,0,0,0);
-  --at-font-display: "Permanent Marker", "Patrick Hand", sans-serif;
-  --at-font-body: "Patrick Hand", system-ui, sans-serif;
+  --at-font-display: "Shantell Sans", "Lexend", sans-serif;
+  --at-font-body: "Lexend", system-ui, sans-serif;
   --at-text-title: 72px;
-  --at-weight-title: 400;
+  --at-weight-title: 700;
   --at-radius-frame: 6px;
 }
 [data-artifact-theme="whiteboard"][data-aspect="portrait"] {
