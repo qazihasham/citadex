@@ -85,6 +85,7 @@ export type HttpWaitResult = { ok: true; status: number } | { ok: false; error: 
 export interface WaitForHttpOptions {
   /** Milliseconds to wait between attempts. Default 250. */
   intervalMs?: number;
+  signal?: AbortSignal;
 }
 
 /**
@@ -101,9 +102,12 @@ export async function waitForHttp(
   let lastError = 'no attempt made';
 
   for (;;) {
+    if (opts.signal?.aborted) return { ok: false, error: `server at ${url} readiness wait was cancelled` };
     const remaining = deadline - Date.now();
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(Math.max(1, Math.min(1000, remaining))) });
+      const timeoutSignal = AbortSignal.timeout(Math.max(1, Math.min(1000, remaining)));
+      const signal = opts.signal ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+      const response = await fetch(url, { signal });
       return { ok: true, status: response.status };
     } catch (error) {
       lastError = (error as Error).message;
