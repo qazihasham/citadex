@@ -26,7 +26,7 @@ Licences follow the rule in `docs/VISION.md`. Docling's MPL-2.0 and PSF dependen
 | audio.cpp, Windows CUDA | v0.9.4 | — |
 | stable-diffusion.cpp, Windows CUDA | Pinned in M0 | — |
 | Search store | SQLite + sqlite-vec + FTS5 (hybrid) | Hypothesis, M1 |
-| Video render | HTML scenes in Electron, encoded with WebCodecs (GPU) and written to MP4 with Mediabunny (MPL-2.0, unmodified) | Hypothesis, M2 spike. Remotion dropped: its licence isn't open source. Fallback if WebCodecs fails: an unmodified LGPL ffmpeg run as a separate process, allowed by the owner 2026-11-13 on condition that the installer bundles it |
+| Video render | HTML scenes in Electron, encoded with WebCodecs (GPU) and written to MP4 with Mediabunny (MPL-2.0, unmodified) | Hypothesis, M2 spike. Remotion dropped: its licence isn't open source. Fallbacks, used only if Chromium's own encoders fail or sound worse (LGPL is a last resort, owner 2026-11-13): `@mediabunny/aac-encoder` (built on libavcodec) for AAC, or an unmodified LGPL ffmpeg run as a separate process, which the installer must then bundle |
 | Slides | PptxGenJS, HTML, PDF | Hypothesis, M2 |
 
 ## Rejected

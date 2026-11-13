@@ -28,7 +28,7 @@ One PhD student on one Windows PC, from year 1 to the defense. They need one pri
 | Memory | 32 GB RAM, about 16 GB of it used by other apps |
 | Storage | Models, engines, app, database and index on C: within about 50 GB. Sources, Artifacts and Trash on D: (`adr/0003`) |
 | Sources | Source files are never modified |
-| Licences | Citadex is open source. Code dependencies: permissive (Apache-2.0, MIT, BSD, ISC, Zlib, BSL-1.0, 0BSD, PSF-2.0, CNRI-Python), public domain or CC0, OFL for fonts, and MPL-2.0 for libraries used unmodified. Model weights and voice clips may also be CC-BY-4.0 or under non-commercial, research or revenue-capped model licences (owner, 2026-11-10), each credited with its terms in the app and README. Code dependencies: no GPL, AGPL or LGPL |
+| Licences | Citadex is open source. Code dependencies: permissive (Apache-2.0, MIT, BSD, ISC, Zlib, BSL-1.0, 0BSD, PSF-2.0, CNRI-Python), public domain or CC0, OFL for fonts, and MPL-2.0 for libraries used unmodified. Model weights and voice clips may also be CC-BY-4.0 or under non-commercial, research or revenue-capped model licences (owner, 2026-11-10), each credited with its terms in the app and README. Code dependencies: no GPL or AGPL. LGPL is allowed only as a last resort, when no permissive option works as well (owner, 2026-11-13) |
 | Language | English only |
 | Speed | 10–20 min to make a 10-min podcast is fine. One click gives a final output; no draft step in v1 |
 
