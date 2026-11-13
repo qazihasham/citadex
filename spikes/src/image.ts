@@ -5,6 +5,7 @@ export interface ImageArgsOptions {
   prompt: string;
   outputPath: string;
   seed: number;
+  steps?: number;
 }
 
 export function buildImageArgs(options: ImageArgsOptions): string[] {
@@ -14,7 +15,7 @@ export function buildImageArgs(options: ImageArgsOptions): string[] {
     '--llm', options.llm,
     '-p', options.prompt,
     '--cfg-scale', '1.0',
-    '--steps', '8',
+    '--steps', String(options.steps ?? 8),
     '-H', '512',
     '-W', '512',
     '--seed', String(options.seed),

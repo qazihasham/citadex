@@ -19,6 +19,16 @@ describe('buildImageArgs', () => {
       '--seed', '42', '-o', 'C:\\Citadex\\spike-work\\smoke\\z-image.png',
     ]);
   });
+
+  it('uses the requested diffusion step count', () => {
+    const args = buildImageArgs({
+      diffusionModel: 'flux.gguf', vae: 'vae.safetensors', llm: 'qwen.gguf',
+      prompt: 'test image', outputPath: 'image.png', seed: 42, steps: 4,
+    });
+
+    expect(args).toContain('--steps');
+    expect(args[args.indexOf('--steps') + 1]).toBe('4');
+  });
 });
 
 describe('readPngSize', () => {
@@ -36,3 +46,4 @@ describe('readPngSize', () => {
     expect(() => readPngSize(Buffer.alloc(24))).toThrow('not a PNG');
   });
 });
+
