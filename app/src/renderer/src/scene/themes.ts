@@ -32,6 +32,7 @@ export const artifactThemeCss = `/* Artifact themes: how videos and slide decks 
   --at-gap-column: 64px;
   --at-bullet-indent: 44px;
   --at-stroke: 6px;
+  --at-radius-round: 9999px;
   --at-laser-size: 20px;
   --at-emphasis-size: 120px;
   --at-emphasis-clearance: 16px;

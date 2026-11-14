@@ -56,6 +56,7 @@ The same tokens as `tokens.css.md`, with a usage note for each, and for each the
       {"name": "at-gap-column", "group": "space", "value": "64px", "portrait": "48px", "usage": "Gap between the text column and an Illustration or figure (side by side in landscape, stacked in portrait)."},
       {"name": "at-bullet-indent", "group": "space", "value": "44px", "usage": "Indent of bullet text after its marker."},
       {"name": "at-stroke", "group": "shape", "value": "6px", "usage": "Marker stroke width: underlines, bullet marks, the emphasis ring."},
+      {"name": "at-radius-round", "group": "shape", "value": "9999px", "usage": "Fully round shapes: Steps number circles and Timeline dots. Every theme."},
       {"name": "at-laser-size", "group": "size", "value": "20px", "usage": "Diameter of the laser dot. The halo is twice this."},
       {"name": "at-emphasis-size", "group": "size", "value": "120px", "usage": "Smallest diameter of the emphasis ring. The ring always encloses its target with at-emphasis-clearance to spare, so its stroke never crosses what it marks."},
       {"name": "at-emphasis-clearance", "group": "size", "value": "16px", "usage": "Gap between the emphasis ring and the thing it circles. Rings, underlines and highlights never cover text, numbers or the part of a figure being discussed (owner, 2026-11-14)."},

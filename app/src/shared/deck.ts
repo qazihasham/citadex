@@ -26,7 +26,7 @@ export type DeckCitation = {
 export type DeckPicture =
   | { kind: "source-figure"; src: string; alt: string; credit: string; reason?: string }
   | { kind: "illustration"; src: string; alt: string };
-export type SlideLayout = 'Title' | 'Agenda' | 'Section divider' | 'Bullets' | 'Two columns' | 'Statement' | 'Quote' | 'Definition' | 'Question' | 'Big number' | 'Number row' | 'Recap' | 'Sources' | 'Closing';
+export type SlideLayout = 'Title' | 'Agenda' | 'Section divider' | 'Bullets' | 'Two columns' | 'Statement' | 'Quote' | 'Definition' | 'Question' | 'Big number' | 'Number row' | 'Text and picture' | 'Picture and text' | 'Full picture' | 'Picture with caption' | 'Two pictures' | 'Picture grid' | 'Comparison' | 'Pros and cons' | 'Steps' | 'Timeline' | 'Cards' | 'Cause and effect' | 'Recap' | 'Sources' | 'Closing';
 type SlideBase = { title: string; kicker?: string; bullets: DeckBullet[]; citations: DeckCitation[]; picture?: DeckPicture; notes: string; kind?: 'title' | 'content' | 'recap' | 'Sources' };
 type LayoutSlide<L extends SlideLayout, F = Record<never, never>> = SlideBase & { layout: L } & F;
 export type LayoutDeckSlide =
@@ -41,6 +41,20 @@ export type LayoutDeckSlide =
   | LayoutSlide<'Question', { question: string }>
   | LayoutSlide<'Big number', { figure: string; label: string; context: string }>
   | LayoutSlide<'Number row', { numbers: Array<{ value: string; label: string; citationMarkers?: string[] }> }>
+  | LayoutSlide<'Text and picture' | 'Picture and text', { picture: DeckPicture }>
+  | LayoutSlide<'Full picture', { picture: DeckPicture }>
+  | LayoutSlide<'Picture with caption', { picture: DeckPicture; caption?: string }>
+  | LayoutSlide<'Two pictures' | 'Picture grid', {
+      pictures: Array<{ picture: DeckPicture; label: string }>;
+      /** Original grid labels keep caption measurements consistent across continuation pages. */
+      pictureGridLabels?: string[];
+    }>
+  | LayoutSlide<'Comparison', { sides: [{ heading: string; points: string[] }, { heading: string; points: string[] }] }>
+  | LayoutSlide<'Pros and cons', { pros: string[]; cons: string[] }>
+  | LayoutSlide<'Steps', { steps: string[] }>
+  | LayoutSlide<'Timeline', { points: Array<{ date: string; text: string }> }>
+  | LayoutSlide<'Cards', { cards: Array<{ heading: string; text: string }> }>
+  | LayoutSlide<'Cause and effect', { cause: string; effects: string[] }>
   | LayoutSlide<'Recap'>
   | LayoutSlide<'Sources'>
   | LayoutSlide<'Closing', { takeaway: string; notebookName?: string }>;

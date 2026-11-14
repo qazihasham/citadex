@@ -39,6 +39,7 @@ Shared `--at-*` values sit on `[data-artifact-theme]`; each theme block sets its
   --at-gap-column: 64px;
   --at-bullet-indent: 44px;
   --at-stroke: 6px;
+  --at-radius-round: 9999px;
   --at-laser-size: 20px;
   --at-emphasis-size: 120px;
   --at-emphasis-clearance: 16px;

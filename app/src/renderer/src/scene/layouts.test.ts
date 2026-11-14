@@ -2,9 +2,10 @@
 import { afterEach, expect, it } from 'vitest'
 import { within } from '@testing-library/react'
 import type { Deck, DeckSlide, SlideLayout } from '../../../shared/deck'
-import { renderDeckPage } from './renderer'
+import { prepareScene, renderDeckPage } from './renderer'
 import { columnWidths } from './layout'
 import { artifactThemes } from './themes'
+import { fixtureDeck } from './fixture'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -21,6 +22,18 @@ const layouts: Array<{ layout: SlideLayout; fields: Record<string, unknown>; exp
   { layout: 'Question', fields: { question: 'What changed?' }, expected: 'What changed?' },
   { layout: 'Big number', fields: { figure: '42%', label: 'Observed change', context: 'Across the study' }, expected: '42%' },
   { layout: 'Number row', fields: { numbers: [{ value: '3', label: 'Sources' }, { value: '8', label: 'Studies' }] }, expected: '8' },
+  { layout: 'Text and picture', fields: { bullets: [{ id: 'picture-text', text: 'Evidence beside text', subBullets: [] }], picture: { kind: 'illustration', src: 'data:image/svg+xml,fixture', alt: 'A concept' } }, expected: 'Evidence beside text' },
+  { layout: 'Picture and text', fields: { bullets: [{ id: 'text-picture', text: 'Text beside evidence', subBullets: [] }], picture: { kind: 'illustration', src: 'data:image/svg+xml,fixture', alt: 'A concept' } }, expected: 'Text beside evidence' },
+  { layout: 'Full picture', fields: { picture: { kind: 'illustration', src: 'data:image/svg+xml,fixture', alt: 'A concept' } }, expected: 'A concept' },
+  { layout: 'Picture with caption', fields: { caption: 'A short caption', picture: { kind: 'illustration', src: 'data:image/svg+xml,fixture', alt: 'A concept' } }, expected: 'A short caption' },
+  { layout: 'Two pictures', fields: { pictures: [{ picture: { kind: 'illustration', src: 'data:image/svg+xml,one', alt: 'First concept' }, label: 'First' }, { picture: { kind: 'illustration', src: 'data:image/svg+xml,two', alt: 'Second concept' }, label: 'Second' }] }, expected: 'Second' },
+  { layout: 'Picture grid', fields: { pictures: [{ picture: { kind: 'illustration', src: 'data:image/svg+xml,one', alt: 'First concept' }, label: 'First' }, { picture: { kind: 'illustration', src: 'data:image/svg+xml,two', alt: 'Second concept' }, label: 'Second' }, { picture: { kind: 'illustration', src: 'data:image/svg+xml,three', alt: 'Third concept' }, label: 'Third' }] }, expected: 'Third' },
+  { layout: 'Comparison', fields: { sides: [{ heading: 'Before', points: ['Old state'] }, { heading: 'After', points: ['New state'] }] }, expected: 'New state' },
+  { layout: 'Pros and cons', fields: { pros: ['Clear benefit'], cons: ['Real drawback'] }, expected: 'Real drawback' },
+  { layout: 'Steps', fields: { steps: ['Gather sources', 'Compare findings', 'Share results'] }, expected: 'Share results' },
+  { layout: 'Timeline', fields: { points: [{ date: '2024', text: 'First event' }, { date: '2026', text: 'Next event' }] }, expected: 'Next event' },
+  { layout: 'Cards', fields: { cards: [{ heading: 'Evidence', text: 'Keep claims grounded' }, { heading: 'Clarity', text: 'Make the idea clear' }, { heading: 'Review', text: 'Check the result' }] }, expected: 'Check the result' },
+  { layout: 'Cause and effect', fields: { cause: 'More evidence', effects: ['Clearer claims', 'Better decisions'] }, expected: 'Better decisions' },
   { layout: 'Recap', fields: { bullets: [{ id: 'r', text: 'Key point', subBullets: [] }] }, expected: 'Key point' },
   { layout: 'Sources', fields: { bullets: [{ id: 's', text: 'Source entry', subBullets: [] }] }, expected: 'Source entry' },
   { layout: 'Closing', fields: { takeaway: 'Keep the key idea' }, expected: 'Keep the key idea' },
@@ -36,7 +49,8 @@ it.each(layouts.flatMap(entry => artifactThemes.flatMap(theme => (['landscape', 
     expect(page.dataset.layout).toBe(layout)
     expect(page.dataset.artifactTheme).toBe(theme)
     expect(page.dataset.aspect).toBe(aspect)
-    expect(within(page).getAllByText(expected).length).toBeGreaterThan(0)
+    const found = layout === 'Full picture' ? within(page).getByAltText(expected) : within(page).getAllByText(expected)
+    expect(Array.isArray(found) ? found.length : found).toBeTruthy()
   },
 )
 
@@ -47,11 +61,109 @@ it('maps a saved kind deck to its current layout renderer', () => {
   expect(within(page).getByText('Saved finding')).toBeTruthy()
 })
 
+it('uses Picture with caption when a Source figure is supplied to a cropping layout', () => {
+  for (const layout of ['Full picture', 'Picture grid'] as const) {
+    const figure = { kind: 'source-figure' as const, src: 'data:image/svg+xml,figure', alt: 'A chart', credit: 'Figure 2 · Author, 2026' }
+    const fields = layout === 'Full picture' ? { picture: figure } : { pictures: [{ picture: figure, label: 'Chart' }] }
+    const page = renderDeckPage(deck({ ...base, layout, ...fields } as DeckSlide), 0, { aspect: 'landscape' })
+    expect(page.dataset.layout).toBe('Picture with caption')
+    expect(within(page).getByText('Figure 2 · Author, 2026')).toBeTruthy()
+    expect(page.querySelector<HTMLElement>('.scene-figure img')?.style.objectFit).toBe('contain')
+  }
+})
+
+it('letterboxes Source figures in non-cropping picture layouts and keeps their credit', () => {
+  const figure = { kind: 'source-figure' as const, src: 'data:image/svg+xml,figure', alt: 'A chart', credit: 'Figure 4 · Author, 2026' }
+  const page = renderDeckPage(deck({ ...base, layout: 'Two pictures', pictures: [{ picture: figure, label: 'Results' }, { picture: { kind: 'illustration', src: 'data:image/svg+xml,concept', alt: 'A concept' }, label: 'Concept' }] } as DeckSlide), 0, { aspect: 'landscape' })
+  const image = page.querySelector<HTMLElement>('.scene-source-picture-item img')!
+  expect(image.style.objectFit).toBe('contain')
+  expect(within(page).getByText(figure.credit)).toBeTruthy()
+})
+
+it('places a Picture with caption label after its frame so portrait sizing can reserve the label space', () => {
+  const picture = { kind: 'illustration' as const, src: 'data:image/svg+xml,concept', alt: 'A concept' }
+  const page = renderDeckPage(deck({ ...base, layout: 'Picture with caption', picture, caption: 'A useful caption' } as DeckSlide), 0, { aspect: 'portrait' })
+  const frame = page.querySelector('.scene-media')!
+  const caption = page.querySelector('.scene-picture-caption')!
+  expect(Boolean(frame.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+})
+
+it.each(['landscape', 'portrait'] as const)('anchors the Full picture title band within the safe area in %s', aspect => {
+  const picture = { kind: 'illustration' as const, src: 'data:image/svg+xml,concept', alt: 'A concept' }
+  const page = renderDeckPage(deck({ ...base, layout: 'Full picture', picture } as DeckSlide), 0, { aspect })
+  document.body.append(page)
+  const pageStyle = getComputedStyle(page)
+  const copyStyle = getComputedStyle(page.querySelector('.scene-copy')!)
+  expect(copyStyle.display).toBe('flex')
+  expect(copyStyle.bottom).toBe(pageStyle.getPropertyValue('--at-safe-y').trim())
+  expect(copyStyle.left).toBe(pageStyle.getPropertyValue('--at-safe-x').trim())
+  expect(copyStyle.right).toBe(pageStyle.getPropertyValue('--at-safe-x').trim())
+  const band = page.querySelector('.scene-full-picture-band')!
+  expect(band.closest('.scene-copy')).toBe(page.querySelector('.scene-copy'))
+  expect(page.querySelector('.scene-copy')?.lastElementChild).toBe(band.parentElement)
+})
+
+it('stacks Picture and text as title, media and bullets in portrait', () => {
+  const picture = { kind: 'illustration' as const, src: 'data:image/svg+xml,concept', alt: 'A concept' }
+  const page = renderDeckPage(deck({
+    ...base, layout: 'Picture and text', picture,
+    bullets: [{ id: 'point', text: 'A supporting point', subBullets: [] }],
+  } as DeckSlide), 0, { aspect: 'portrait' })
+  document.body.append(page)
+  expect(getComputedStyle(page.querySelector('.scene-heading')!).gridRow).toBe('1')
+  expect(getComputedStyle(page.querySelector('.scene-media')!).gridRow).toBe('2')
+  expect(getComputedStyle(page.querySelector('.scene-bullets')!).gridRow).toBe('3')
+})
+
+it('gives every portrait Card its own column and keeps Cause and effect text at the bullet size', () => {
+  const fixture = fixtureDeck('', '')
+  const cards = renderDeckPage(fixture, fixture.slides.findIndex(slide => slide.layout === 'Cards'), { aspect: 'portrait' })
+  document.body.append(cards)
+  for (const card of cards.querySelectorAll('.scene-info-card')) expect(getComputedStyle(card).gridColumn).toBe('auto')
+  const causes = renderDeckPage(fixture, fixture.slides.findIndex(slide => slide.layout === 'Cause and effect'), { aspect: 'portrait' })
+  document.body.append(causes)
+  for (const card of causes.querySelectorAll('.scene-cause, .scene-effect')) expect(getComputedStyle(card).fontSize).toBe('40px')
+  const connectors = getComputedStyle(causes.querySelector('.scene-cause-connector')!)
+  expect(connectors.height).toBe('48px')
+})
+
+it('reserves fractional heading heights, labels, credits and borders when preparing two portrait Source figures', async () => {
+  const picture = { kind: 'source-figure' as const, src: 'data:image/svg+xml,figure', alt: 'A chart', credit: 'Figure 1 · Source' }
+  const page = renderDeckPage(deck({ ...base, layout: 'Two pictures', pictures: [{ picture, label: 'First' }, { picture, label: 'Second' }] } as DeckSlide), 0, { aspect: 'portrait' })
+  document.body.append(page)
+  const measure = (selector: string, height: number) => {
+    for (const element of page.querySelectorAll(selector)) element.getBoundingClientRect = () => new DOMRect(0, 0, 920, height)
+  }
+  measure('.scene-heading', 66.25)
+  measure('figcaption', 82)
+  measure('.scene-picture-credit', 58)
+  for (const image of page.querySelectorAll('img')) {
+    image.decode = async () => undefined
+    Object.defineProperty(image, 'naturalWidth', { value: 800 })
+    Object.defineProperty(image, 'naturalHeight', { value: 500 })
+  }
+  const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [], ready: Promise.resolve() } })
+  try {
+    await prepareScene(page)
+    for (const image of page.querySelectorAll('img')) expect(parseFloat(image.style.height)).toBeCloseTo(624.875)
+  } finally {
+    if (originalFonts) Object.defineProperty(document, 'fonts', originalFonts)
+    else Reflect.deleteProperty(document, 'fonts')
+  }
+})
+
 it.each([
   'Statement', 'Question', 'Quote', 'Closing', 'Section divider',
   'Two columns', 'Definition', 'Big number', 'Number row',
+  'Full picture', 'Picture with caption', 'Two pictures', 'Picture grid',
+  'Comparison', 'Pros and cons', 'Steps', 'Timeline', 'Cards', 'Cause and effect',
 ] as const)('%s uses the full safe width in landscape', layout => {
   expect(columnWidths(1000, 24, false, layout).text).toBe(1000)
+})
+
+it.each(['Text and picture', 'Picture and text'] as const)('%s reserves 55% for copy beside media', layout => {
+  expect(columnWidths(1000, 24, true, layout)).toEqual({ text: 550, media: 426, gap: 24 })
 })
 
 it('keeps Bullets at 70% of the safe width in landscape', () => {

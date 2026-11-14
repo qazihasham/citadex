@@ -10,10 +10,13 @@ export function canvasSize(aspect: Aspect): Size {
 const fullWidthLayouts = new Set([
   'Statement', 'Question', 'Quote', 'Closing', 'Section divider',
   'Two columns', 'Definition', 'Big number', 'Number row',
+  'Full picture', 'Picture with caption', 'Two pictures', 'Picture grid',
+  'Comparison', 'Pros and cons', 'Steps', 'Timeline', 'Cards', 'Cause and effect',
 ])
+const splitMediaLayouts = new Set(['Text and picture', 'Picture and text'])
 
 export function columnWidths(safeWidth: number, gap: number, hasMedia: boolean, layout?: string) {
-  const text = safeWidth * (hasMedia ? 0.55 : fullWidthLayouts.has(layout ?? '') ? 1 : 0.7)
+  const text = safeWidth * (splitMediaLayouts.has(layout ?? '') ? 0.55 : fullWidthLayouts.has(layout ?? '') ? 1 : hasMedia ? 0.55 : 0.7)
   return { text, media: hasMedia ? safeWidth - text - gap : 0, gap: hasMedia ? gap : 0 };
 }
 

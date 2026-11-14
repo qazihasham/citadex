@@ -33,6 +33,33 @@ export function splitOverflow<T extends DeckSlide>(slide: T, measure: (candidate
     if (current.length) pages.push(candidate(current))
     return pages
   }
+  const repeatedField = slide.layout === 'Picture grid' || slide.layout === 'Cards' || slide.layout === 'Steps' || slide.layout === 'Timeline'
+    ? slide.layout === 'Picture grid' ? 'pictures' : slide.layout === 'Cards' ? 'cards' : slide.layout === 'Steps' ? 'steps' : 'points'
+    : undefined
+  if (repeatedField) {
+    const values = (slide as T & Record<string, unknown>)[repeatedField] as unknown[]
+    const landscapeLimit = slide.layout === 'Picture grid' ? 4 : slide.layout === 'Steps' ? 5 : 6
+    const itemLimit = options.aspect === 'portrait' ? 3 : landscapeLimit
+    const pages: T[] = []
+    let current: unknown[] = []
+    const candidate = (items: unknown[]) => ({ ...slide, [repeatedField]: items,
+      ...(slide.layout === 'Picture grid' ? { pictureGridLabels: slide.pictureGridLabels ?? slide.pictures.map(item => item.label) } : {}),
+    } as T)
+    if (measure(candidate([])) > maxHeight) throw new Error(`Slide title cannot fit: ${slide.title}`)
+    for (const item of values) {
+      const next = [...current, item]
+      if (next.length > itemLimit || measure(candidate(next)) > maxHeight) {
+        if (!current.length) throw new Error('Slide item cannot fit')
+        pages.push(candidate(current))
+        current = [item]
+        if (measure(candidate(current)) > maxHeight) throw new Error('Slide item cannot fit')
+      } else current = next
+    }
+    if (current.length) pages.push(candidate(current))
+    return pages
+  }
+  if (slide.layout === 'Full picture' || slide.layout === 'Picture with caption' || slide.layout === 'Two pictures'
+    || slide.layout === 'Comparison' || slide.layout === 'Pros and cons' || slide.layout === 'Cause and effect') return [slide]
   const fits = (bullets: DeckBullet[]) => bullets.length <= limit && measure({ ...slide, bullets }) <= maxHeight
   if (!fits([])) throw new Error(`Slide title cannot fit: ${slide.title}`)
   if (fits(slide.bullets)) return [slide]

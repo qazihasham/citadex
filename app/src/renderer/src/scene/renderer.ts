@@ -1,4 +1,4 @@
-import type { Deck, DeckSlide, ThemeValues } from '../../../shared/deck'
+import type { Deck, DeckPicture, DeckSlide, ThemeValues } from '../../../shared/deck'
 import type { Aspect, Bullet, SceneState, Slide } from './timeline'
 import { canvasSize, columnWidths, fitImage, type Size } from './layout'
 import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
@@ -38,14 +38,24 @@ export function renderSceneState(host: HTMLElement, state: SceneState, theme: Th
 }
 
 function deckScene(slide: DeckSlide, index: number): Slide {
-  const layout = slide.layout ?? (slide.kind === 'title' ? 'Title' : slide.kind === 'recap' ? 'Recap' : slide.kind === 'Sources' ? 'Sources' : 'Bullets')
+  let layout = slide.layout ?? (slide.kind === 'title' ? 'Title' : slide.kind === 'recap' ? 'Recap' : slide.kind === 'Sources' ? 'Sources' : 'Bullets')
+  let layoutSlide: DeckSlide = slide
+  if (layout === 'Full picture' && slide.picture?.kind === 'source-figure') {
+    layout = 'Picture with caption'
+    layoutSlide = { ...slide, layout, picture: slide.picture, caption: slide.picture.credit } as DeckSlide
+  } else if (layout === 'Picture grid' && (slide as DeckSlide & { pictures?: Array<{ picture: DeckPicture; label: string }> }).pictures?.some(item => item.picture.kind === 'source-figure')) {
+    const pictures = (slide as DeckSlide & { pictures: Array<{ picture: DeckPicture; label: string }> }).pictures
+    const figure = pictures.find((item): item is { picture: Extract<DeckPicture, { kind: 'source-figure' }>; label: string } => item.picture.kind === 'source-figure')!.picture
+    layout = 'Picture with caption'
+    layoutSlide = { ...slide, layout, picture: figure, caption: figure.credit } as DeckSlide
+  }
   const mappedBullets = layout === 'Agenda' || layout === 'Two columns' ? []
-    : layout === 'Recap' || layout === 'Sources' || layout === 'Bullets' ? slide.bullets : []
+    : layout === 'Recap' || layout === 'Sources' || layout === 'Bullets' || layout === 'Text and picture' || layout === 'Picture and text' ? slide.bullets : []
   return {
-    id: `page-${index}`, title: slide.title, kicker: slide.kicker, enterAt: 0, cues: [], citations: slide.citations, layoutData: slide,
+    id: `page-${index}`, title: slide.title, kicker: slide.kicker, enterAt: 0, cues: [], citations: slide.citations, layoutData: layoutSlide,
     bullets: mappedBullets.map(bullet => ({ ...bullet, at: 0 })),
-    ...(slide.picture?.kind === 'source-figure' ? { figure: slide.picture } : {}),
-    ...(slide.picture?.kind === 'illustration' ? { illustration: slide.picture } : {}),
+    ...(layoutSlide.picture?.kind === 'source-figure' ? { figure: layoutSlide.picture } : {}),
+    ...(layoutSlide.picture?.kind === 'illustration' ? { illustration: layoutSlide.picture } : {}),
   }
 }
 
@@ -85,7 +95,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
     heading.append(kicker)
   }
   const fields = slide.layoutData as (DeckSlide & Record<string, unknown>) | undefined
-  const titleDrawn = layout !== 'Statement' && layout !== 'Question'
+  const titleDrawn = layout !== 'Statement' && layout !== 'Question' && layout !== 'Full picture'
   if (titleDrawn) {
     const title = documentRef.createElement('h2')
     title.className = 'scene-title'
@@ -150,6 +160,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
     const image = documentRef.createElement('img')
     image.src = media.src
     image.alt = slide.figure?.credit ?? media.alt
+    image.style.objectFit = slide.figure ? 'contain' : layout === 'Full picture' ? 'cover' : 'contain'
     box.append(image)
     frame.append(box)
     if (slide.figure) {
@@ -159,6 +170,12 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
       frame.append(credit)
     }
     section.append(frame)
+  }
+  if (layout === 'Picture with caption' && !slide.figure && typeof fields?.caption === 'string') {
+    const caption = documentRef.createElement('p')
+    caption.className = 'scene-picture-caption'
+    caption.textContent = fields.caption
+    section.append(caption)
   }
   paintState(section, state)
   return section
@@ -200,6 +217,73 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
     const numbers = (slide.numbers as Array<{ value: string; label: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? numbers.slice(0, 3) : numbers
     for (const number of visible) { const item = documentRef.createElement('div'); item.className = 'scene-number-item'; const value = documentRef.createElement('p'); value.className = 'scene-number-row-value'; value.textContent = number.value; const label = documentRef.createElement('p'); label.className = 'scene-label'; label.textContent = number.label; item.append(value, label); content.append(item) }
+  } else if (layout === 'Text and picture' || layout === 'Picture and text') {
+    content.classList.add(`scene-media-copy-${aspect}`)
+  } else if (layout === 'Full picture') {
+    add('p', 'scene-full-picture-band', String(slide.title ?? ''))
+  } else if (layout === 'Picture with caption') {
+    // Caption is a Scene sibling after its frame so portrait layout can measure it.
+  } else if (layout === 'Two pictures' || layout === 'Picture grid') {
+    const pictures = (slide.pictures as Array<{ picture: DeckPicture; label: string }> | undefined) ?? []
+    const visible = aspect === 'portrait' ? pictures.slice(0, 3) : pictures
+    content.classList.add(`scene-pictures-${aspect}`)
+    for (const item of visible) {
+      const frame = documentRef.createElement('figure'); frame.className = `scene-picture-item${item.picture.kind === 'source-figure' ? ' scene-source-picture-item' : ''}`
+      const image = documentRef.createElement('img'); image.src = item.picture.src; image.alt = item.picture.alt
+      image.style.objectFit = item.picture.kind === 'source-figure' ? 'contain' : 'cover'
+      const label = documentRef.createElement('figcaption'); label.textContent = item.label
+      frame.append(image, label)
+      if (item.picture.kind === 'source-figure') { const credit = documentRef.createElement('p'); credit.className = 'scene-picture-credit'; credit.textContent = item.picture.credit; frame.append(credit) }
+      content.append(frame)
+    }
+    if (layout === 'Picture grid' && aspect === 'portrait') {
+      const labels = (slide.pictureGridLabels as string[] | undefined) ?? pictures.map(item => item.label)
+      for (const text of labels) {
+        const label = documentRef.createElement('p')
+        label.className = 'scene-grid-size-label'
+        label.setAttribute('aria-hidden', 'true')
+        label.textContent = text
+        content.append(label)
+      }
+    }
+  } else if (layout === 'Comparison') {
+    const sides = (slide.sides as Array<{ heading: string; points: string[] }> | undefined) ?? []
+    content.classList.add(`scene-comparison-${aspect}`)
+    sides.forEach((side, index) => { const card = documentRef.createElement('section'); card.className = `scene-relation-card${index === 0 ? ' scene-comparison-first' : ' scene-comparison-second'}`; const heading = documentRef.createElement('h3'); heading.textContent = side.heading; card.append(heading); side.points.forEach(point => { const p = documentRef.createElement('p'); p.textContent = point; card.append(p) }); content.append(card) })
+  } else if (layout === 'Pros and cons') {
+    content.classList.add(`scene-pros-cons-${aspect}`)
+    for (const [name, mark, values] of [['pros', '+', slide.pros], ['cons', '−', slide.cons]] as const) { const card = documentRef.createElement('section'); card.className = `scene-relation-card scene-${name}`; const heading = documentRef.createElement('h3'); const symbol = documentRef.createElement('span'); symbol.className = 'scene-pros-cons-mark'; symbol.textContent = mark; heading.append(symbol, documentRef.createTextNode(name === 'pros' ? 'Pros' : 'Cons')); card.append(heading); for (const value of (values as string[] | undefined) ?? []) { const p = documentRef.createElement('p'); p.textContent = value; card.append(p) } content.append(card) }
+  } else if (layout === 'Steps') {
+    const steps = (slide.steps as string[] | undefined) ?? []
+    const visible = aspect === 'portrait' ? steps.slice(0, 3) : steps
+    content.classList.add(`scene-steps-${aspect}`)
+    visible.forEach((step, index) => { const item = documentRef.createElement('div'); item.className = 'scene-step'; const number = documentRef.createElement('span'); number.className = 'scene-step-number'; number.textContent = String(index + 1); const text = documentRef.createElement('p'); text.textContent = step; item.append(number, text); if (index < visible.length - 1) { const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-step-connector'; arrow.setAttribute('aria-hidden', 'true'); item.append(arrow) } content.append(item) })
+  } else if (layout === 'Timeline') {
+    const points = (slide.points as Array<{ date: string; text: string }> | undefined) ?? []
+    const visible = aspect === 'portrait' ? points.slice(0, 3) : points
+    content.classList.add(`scene-timeline-${aspect}`)
+    if (aspect === 'landscape') content.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`
+    visible.forEach((point, index) => { const item = documentRef.createElement('div'); item.className = 'scene-timeline-point'; if (aspect === 'landscape') item.style.gridColumn = String(index + 1); const dot = documentRef.createElement('span'); dot.className = 'scene-timeline-dot'; const date = documentRef.createElement('p'); date.className = 'scene-timeline-date'; date.textContent = point.date; const text = documentRef.createElement('p'); text.textContent = point.text; item.append(dot, date, text); content.append(item) })
+  } else if (layout === 'Cards') {
+    const cards = (slide.cards as Array<{ heading: string; text: string }> | undefined) ?? []
+    const visible = aspect === 'portrait' ? cards.slice(0, 3) : cards
+    content.classList.add(`scene-cards-${aspect}`)
+    visible.forEach(cardData => { const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-info-card'; const heading = documentRef.createElement('h3'); heading.textContent = cardData.heading; const text = documentRef.createElement('p'); text.textContent = cardData.text; card.append(heading, text); content.append(card) })
+  } else if (layout === 'Cause and effect') {
+    const effects = (slide.effects as string[] | undefined) ?? []
+    const visible = aspect === 'portrait' ? effects.slice(0, 3) : effects
+    content.classList.add(`scene-cause-effect-${aspect}`)
+    const cause = documentRef.createElement('section'); cause.className = 'scene-relation-card scene-cause'; cause.textContent = String(slide.cause ?? '')
+    const connector = documentRef.createElement('span'); connector.className = aspect === 'portrait' ? 'scene-connector scene-cause-connector' : 'scene-cause-connector'; connector.setAttribute('aria-hidden', 'true')
+    const result = documentRef.createElement('div'); result.className = 'scene-effects'
+    for (const effect of visible) {
+      const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-effect-connector'; arrow.setAttribute('aria-hidden', 'true')
+      const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-effect'; card.textContent = effect
+      if (aspect === 'portrait') {
+        const row = documentRef.createElement('div'); row.className = 'scene-effect-row'; row.append(arrow, card); result.append(row)
+      } else { connector.append(arrow); result.append(card) }
+    }
+    content.append(cause, connector, result)
   } else if (layout === 'Closing') { add('p', 'scene-closing-takeaway', String(slide.takeaway ?? '')); if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName)) }
   else if (layout === 'Two columns') {
     content.classList.add('scene-columns-wide')
@@ -270,12 +354,21 @@ function layoutScene(section: HTMLElement): void {
   const frame = section.querySelector<HTMLElement>('.scene-media')
   const columns = columnWidths(safeWidth, value('--at-gap-column'), Boolean(frame), section.dataset.layout)
   if (!portrait) section.style.gridTemplateColumns = frame ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
+  layoutPictureTiles(section, safeWidth, safeHeight, value)
   const image = frame?.querySelector('img')
   if (!frame || !image) return
+  if (section.dataset.layout === 'Full picture') {
+    frame.style.width = `${canvas.width}px`
+    frame.style.height = `${canvas.height}px`
+    const box = frame.querySelector<HTMLElement>('.scene-image-box')!
+    box.style.width = `${canvas.width}px`
+    box.style.height = `${canvas.height}px`
+    return
+  }
   const natural = imageSizes.get(image.src)
   if (!natural) return
   const availableHeight = portrait ? safeHeight - copyHeight(section) - value('--at-gap-column') : safeHeight
-  const maxWidth = portrait ? safeWidth : columns.media
+  const maxWidth = portrait ? safeWidth : columns.media || safeWidth
   const credit = frame.querySelector<HTMLElement>('.scene-credit')
   const box = frame.querySelector<HTMLElement>('.scene-image-box')!
   frame.style.width = `${maxWidth}px`
@@ -288,6 +381,45 @@ function layoutScene(section: HTMLElement): void {
   }
 }
 
+function layoutPictureTiles(section: HTMLElement, safeWidth: number, safeHeight: number, value: (name: string) => number): void {
+  const layout = section.dataset.layout
+  if (layout !== 'Two pictures' && layout !== 'Picture grid') return
+  const items = Array.from(section.querySelectorAll<HTMLElement>('.scene-picture-item'))
+  if (!items.length) return
+  const portrait = section.dataset.aspect === 'portrait'
+  const columns = portrait ? 1 : layout === 'Two pictures' ? 2 : items.length === 4 ? 2 : 3
+  const rows = portrait && layout === 'Picture grid' ? 3 : Math.ceil(items.length / columns)
+  const content = section.querySelector<HTMLElement>('.scene-layout')!
+  const sizingLabels = Array.from(content.querySelectorAll<HTMLElement>('.scene-grid-size-label'))
+  const heading = section.querySelector<HTMLElement>('.scene-heading')
+  const headingHeight = heading?.getBoundingClientRect().height ?? 0
+  const titleGap = headingHeight ? value('--at-gap-title') : 0
+  const columnGap = value('--at-gap-item')
+  const rowGap = value('--at-gap-item')
+  const cellWidth = (safeWidth - (columns - 1) * columnGap) / columns
+  const measureLabels = () => Array.from({ length: rows }, (_, row) => sizingLabels.length
+    ? Math.max(0, ...sizingLabels.map(label => label.getBoundingClientRect().height))
+    : Math.max(0, ...items.slice(row * columns, (row + 1) * columns).map(item =>
+      Array.from(item.querySelectorAll<HTMLElement>('figcaption, .scene-picture-credit')).reduce((height, label) => height + label.getBoundingClientRect().height, 0))))
+  for (const label of sizingLabels) label.style.width = `${cellWidth}px`
+  let labels = measureLabels()
+  for (let pass = 0; pass < 3; pass++) {
+    const availableHeight = Math.max(0, safeHeight - headingHeight - titleGap - (rows - 1) * rowGap - labels.reduce((sum, height) => sum + height, 0))
+    const square = Math.max(0, Math.min(cellWidth, availableHeight / rows))
+    content.style.gridTemplateColumns = `repeat(${columns}, ${square}px)`
+    for (const label of sizingLabels) label.style.width = `${square}px`
+    for (const item of items) {
+      item.style.width = `${square}px`
+      item.style.justifySelf = 'center'
+      const image = item.querySelector<HTMLElement>('img')
+      const frameStyle = section.ownerDocument.defaultView!.getComputedStyle(item)
+      const borderHeight = (parseFloat(frameStyle.borderTopWidth) || 0) + (parseFloat(frameStyle.borderBottomWidth) || 0)
+      if (image) image.style.height = `${Math.max(0, square - borderHeight)}px`
+    }
+    labels = measureLabels()
+  }
+}
+
 function copyHeight(section: HTMLElement): number {
   const title = section.querySelector<HTMLElement>('.scene-title')
   const kicker = section.querySelector<HTMLElement>('.scene-kicker')
@@ -296,8 +428,11 @@ function copyHeight(section: HTMLElement): number {
   const titleHeight = title?.offsetHeight ?? 0
   const headingHeight = titleHeight + (kicker ? kicker.offsetHeight + parseFloat(token(section, '--at-gap-bullet')) : 0)
   const contentHeight = list.offsetHeight + (layout?.offsetHeight ?? 0)
-  const titleGap = headingHeight && contentHeight ? parseFloat(token(section, '--at-gap-title')) : 0
-  return headingHeight + titleGap + contentHeight
+  const caption = section.querySelector<HTMLElement>(':scope > .scene-picture-caption')
+  const captionHeight = caption ? caption.offsetHeight + parseFloat(token(section, '--at-gap-item')) : 0
+  const hasFollowingContent = contentHeight > 0 || Boolean(section.querySelector('.scene-media, .scene-picture-caption'))
+  const titleGap = headingHeight && hasFollowingContent ? parseFloat(token(section, '--at-gap-title')) : 0
+  return headingHeight + titleGap + contentHeight + captionHeight
 }
 
 /** Browser adapter around the pure splitter; every candidate is measured at its final font size. */

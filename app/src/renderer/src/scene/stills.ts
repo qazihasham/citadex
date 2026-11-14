@@ -4,6 +4,32 @@ import { artifactThemes } from './themes'
 import type { Deck } from '../../../shared/deck'
 import type { Aspect } from './timeline'
 
+const safeAreaParts = [
+  'h2', '.scene-title-rule', '.scene-kicker', '.scene-bullet', '.scene-media', '.scene-credit',
+  '.scene-agenda-item', '.scene-divider-number', '.scene-column', '.scene-column h3', '.scene-column p',
+  '.scene-statement', '.scene-quote-mark', '.scene-quote', '.scene-quote-credit',
+  '.scene-definition-term', '.scene-definition', '.scene-question-mark', '.scene-question',
+  '.scene-number', '.scene-number-row-value', '.scene-number-item', '.scene-label', '.scene-context',
+  '.scene-closing-takeaway', '.scene-hero-subtitle',
+  '.scene-picture-caption', '.scene-picture-item', '.scene-picture-item img', '.scene-picture-item figcaption', '.scene-picture-credit',
+  '.scene-relation-card', '.scene-relation-card h3', '.scene-relation-card p', '.scene-step', '.scene-step-number',
+  '.scene-timeline-point', '.scene-timeline-date', '.scene-timeline-dot', '.scene-connector', '.scene-full-picture-band',
+].join(', ')
+
+export function assertSceneSafeArea(page: HTMLElement, theme: string, aspect: Aspect, pageNumber: number): void {
+  const styles = getComputedStyle(page)
+  const safeX = parseFloat(styles.getPropertyValue('--at-safe-x'))
+  const safeY = parseFloat(styles.getPropertyValue('--at-safe-y'))
+  for (const element of page.querySelectorAll<HTMLElement>(safeAreaParts)) {
+    if (page.dataset.layout === 'Full picture' && element.matches('.scene-media.scene-illustration')) continue
+    const box = element.getBoundingClientRect()
+    if (!box.width && !box.height) continue
+    if (box.x < safeX - 1 || box.y < safeY - 1 || box.right > page.clientWidth - safeX + 1 || box.bottom > page.clientHeight - safeY + 1) {
+      throw new Error(`Scene overflows its safe area: ${theme}/${aspect}/${pageNumber}: ${element.className}`)
+    }
+  }
+}
+
 let deck: Deck
 let aspect: Aspect
 const host = document.createElement('main')
@@ -38,24 +64,7 @@ window.sceneStills = {
     const page = renderDeckPage(deck, index, { aspect })
     host.replaceChildren(page)
     await prepareScene(page)
-    const styles = getComputedStyle(page)
-    const safeX = parseFloat(styles.getPropertyValue('--at-safe-x'))
-    const safeY = parseFloat(styles.getPropertyValue('--at-safe-y'))
-    const drawnParts = page.querySelectorAll<HTMLElement>([
-      'h2', '.scene-title-rule', '.scene-kicker', '.scene-bullet', '.scene-media', '.scene-credit',
-      '.scene-agenda-item', '.scene-divider-number', '.scene-column', '.scene-column h3', '.scene-column p',
-      '.scene-statement', '.scene-quote-mark', '.scene-quote', '.scene-quote-credit',
-      '.scene-definition-term', '.scene-definition', '.scene-question-mark', '.scene-question',
-      '.scene-number', '.scene-number-row-value', '.scene-number-item', '.scene-label', '.scene-context',
-      '.scene-closing-takeaway', '.scene-hero-subtitle',
-    ].join(', '))
-    for (const element of drawnParts) {
-      const box = element.getBoundingClientRect()
-      if (!box.width && !box.height) continue
-      if (box.x < safeX - 1 || box.y < safeY - 1 || box.right > page.clientWidth - safeX + 1 || box.bottom > page.clientHeight - safeY + 1) {
-        throw new Error(`Scene overflows its safe area: ${deck.theme.id}/${aspect}/${index + 1}: ${element.className}`)
-      }
-    }
+    assertSceneSafeArea(page, deck.theme.id ?? 'custom', aspect, index + 1)
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
   },
 }

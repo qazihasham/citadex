@@ -52,6 +52,53 @@ it('moves excess Agenda and Number row items to following portrait slides', () =
   expect(splitOverflow(numbers, candidate => candidate.numbers.length * 10, 100, { aspect: 'portrait' }).map(page => page.numbers.length)).toEqual([3, 1])
 })
 
+it('caps picture grids, steps, timelines and cards at three portrait items and paginates excess', () => {
+  const items = [1, 2, 3, 4].map(value => value)
+  const repeated: DeckSlide[] = [
+    { layout: 'Picture grid', title: 'Pictures', pictures: items.map(value => ({ picture: { kind: 'illustration', src: String(value), alt: `Picture ${value}` }, label: `Picture ${value}` })), bullets: [], citations: [], notes: '' },
+    { layout: 'Steps', title: 'Steps', steps: items.map(value => `Step ${value}`), bullets: [], citations: [], notes: '' },
+    { layout: 'Timeline', title: 'Timeline', points: items.map(value => ({ date: String(value), text: `Event ${value}` })), bullets: [], citations: [], notes: '' },
+    { layout: 'Cards', title: 'Cards', cards: items.map(value => ({ heading: `Card ${value}`, text: `Point ${value}` })), bullets: [], citations: [], notes: '' },
+  ]
+  const lengths = (slide: DeckSlide) => slide.layout === 'Picture grid' ? slide.pictures.length
+    : slide.layout === 'Steps' ? slide.steps.length : slide.layout === 'Timeline' ? slide.points.length
+      : slide.layout === 'Cards' ? slide.cards.length : 0
+  for (const slide of repeated) {
+    const pages = splitOverflow(slide, candidate => lengths(candidate) * 10, 100, { aspect: 'portrait' })
+    expect(pages.map(lengths)).toEqual([3, 1])
+  }
+})
+
+it('does not treat the fixed Two pictures frames as overflowing title content', () => {
+  const twoPictures: DeckSlide = {
+    layout: 'Two pictures', title: 'Two concepts',
+    pictures: [1, 2].map(value => ({ picture: { kind: 'illustration', src: String(value), alt: `Picture ${value}` }, label: `Picture ${value}` })),
+    bullets: [], citations: [], notes: '',
+  }
+  const pages = splitOverflow(twoPictures, candidate => candidate.pictures.length * 200, 300, { aspect: 'portrait' })
+  expect(pages).toEqual([twoPictures])
+})
+
+it('checks every CIT-247 fixture layout in landscape and portrait without parts breaking title fit', () => {
+  const layouts = new Set(['Text and picture', 'Picture and text', 'Full picture', 'Picture with caption', 'Two pictures', 'Picture grid', 'Comparison', 'Pros and cons', 'Steps', 'Timeline', 'Cards', 'Cause and effect'])
+  const slides = fixtureDeck('', '').slides.filter(slide => layouts.has(slide.layout ?? ''))
+  expect(slides).toHaveLength(12)
+  for (const aspect of ['landscape', 'portrait'] as const) {
+    for (const slide of slides) {
+      const measure = (candidate: DeckSlide) => {
+        const title = isDeckSlideTitleDrawn(candidate) ? 40 : 0
+        if (candidate.layout === 'Two pictures') return title + candidate.pictures.length * 200
+        if (candidate.layout === 'Picture grid') return title + candidate.pictures.length * 80
+        if (candidate.layout === 'Cards') return title + candidate.cards.length * 80
+        if (candidate.layout === 'Steps') return title + candidate.steps.length * 80
+        if (candidate.layout === 'Timeline') return title + candidate.points.length * 80
+        return title + 80
+      }
+      expect(() => splitOverflow(slide, measure, 320, { aspect }), `${slide.layout} in ${aspect}`).not.toThrow()
+    }
+  }
+})
+
 it('paginates every fixture layout for all Artifact themes and aspects with zero-height undrawn titles', () => {
   const fixture = fixtureDeck('', '')
   for (const theme of artifactThemes) {
