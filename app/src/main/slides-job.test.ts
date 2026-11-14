@@ -76,8 +76,8 @@ test('a Slides Job saves a grounded deck with Sources, speaker notes, settings a
   const artifact = await run()
   expect(artifact).toMatchObject({ kind: 'slides', notebookId: notebook.id, sourceIds: ['selected'], settings: input,
     deck: { theme: input.snapshot.theme, style: { bulletLimit: 5 }, slides: [
-      { kind: 'title' }, ...Array.from({ length: 5 }, () => ({ kind: 'content' })), { kind: 'recap' },
-      { kind: 'Sources', title: 'Sources', bullets: [{ text: '[1] Ada Smith · 2024 · A controlled trial · Trial Journal · 10.1234/trial' }] },
+      { layout: 'Title' }, ...Array.from({ length: 5 }, () => ({ layout: 'Bullets' })), { layout: 'Recap' },
+      { layout: 'Sources', title: 'Sources', bullets: [{ text: '[1] Ada Smith · 2024 · A controlled trial · Trial Journal · 10.1234/trial' }] },
     ] }, report: { cuts: [] } })
   const content = artifact.deck.slides[1]
   expect(content.bullets[0]).toMatchObject({ id: expect.any(String), spanId: expect.any(String), text: facts[0], citationMarkers: ['1'] })
@@ -101,7 +101,7 @@ test.each(['Methodology and Performance Evaluation', 'Deep Learning Classificati
     ? reply({ unsupportedFacts: [], reason: 'A topic heading, with no factual assertion.' }) : chat(request)
   const artifact = await run()
   expect(artifact.deck.title).toBe(heading)
-  expect(artifact.deck.slides.filter(slide => slide.kind !== 'Sources').every(slide => slide.title === heading)).toBe(true)
+  expect(artifact.deck.slides.filter(slide => slide.layout !== 'Sources').every(slide => slide.title === heading)).toBe(true)
   expect(artifact.report.units.filter(unit => unit.original.text === heading)).toEqual(
     Array.from({ length: 7 }, () => expect.objectContaining({ original: expect.objectContaining({ kind: 'heading' }), outcome: 'shipped', repairs: [] })),
   )
@@ -215,7 +215,7 @@ test('drops a content slide when its heading remains cut and reports its checked
   engine.chat = async request => !request.response_format && String(request.messages[0].content).includes(`Unit:\n${cutHeading}\n`)
     ? { ...reply(undefined), responseText: cutHeading } : chat(request)
   const artifact = await run()
-  expect(artifact.deck.slides.filter(slide => slide.kind === 'content')).toHaveLength(4)
+  expect(artifact.deck.slides.filter(slide => slide.layout === 'Bullets')).toHaveLength(4)
   expect(artifact.report.units).toEqual(expect.arrayContaining([
     expect.objectContaining({ original: expect.objectContaining({ kind: 'heading', text: cutHeading }), outcome: 'cut' }),
   ]))
@@ -241,7 +241,7 @@ test('uses the Notebook title when the title slide heading remains cut', async (
     ? { ...reply(undefined), responseText: cutHeading } : chat(request)
   const artifact = await run()
   expect(artifact.deck.title).toBe(notebook.title)
-  expect(artifact.deck.slides[0]).toMatchObject({ kind: 'title', title: notebook.title })
+  expect(artifact.deck.slides[0]).toMatchObject({ layout: 'Title', title: notebook.title })
   const heading = artifact.report.units.find(unit => unit.original.kind === 'heading' && unit.original.text === cutHeading)!
   expect(artifact.report.cuts).toContain(heading.original.id)
 })
@@ -260,7 +260,7 @@ test('uses Key points when the recap heading remains cut', async () => {
   engine.chat = async request => !request.response_format && String(request.messages[0].content).includes(`Unit:\n${cutHeading}\n`)
     ? { ...reply(undefined), responseText: cutHeading } : chat(request)
   const artifact = await run()
-  expect(artifact.deck.slides.find(slide => slide.kind === 'recap')?.title).toBe('Key points')
+  expect(artifact.deck.slides.find(slide => slide.layout === 'Recap')?.title).toBe('Key points')
   const heading = artifact.report.units.find(unit => unit.original.kind === 'heading' && unit.original.text === cutHeading)!
   expect(artifact.report.cuts).toContain(heading.original.id)
 })
@@ -294,7 +294,7 @@ test('a 12-slide target asks for nine content slides plus title, recap and Sourc
       talkingPoints: [points[0], points[1] ?? points[0]] }
   })
   const artifact = await run()
-  expect(artifact.deck.slides.map(slide => slide.kind)).toEqual(['title', ...Array<string>(9).fill('content'), 'recap', 'Sources'])
+  expect(artifact.deck.slides.map(slide => slide.layout)).toEqual(['Title', ...Array<string>(9).fill('Bullets'), 'Recap', 'Sources'])
   expect(artifact.deck.slides.at(-1)?.bullets).toHaveLength(2)
   const contentRequests = requests.filter(request => request.response_format?.json_schema.name === 'slides_script' && String(request.messages[0].content).includes('Slide kind: content'))
   expect(contentRequests).toHaveLength(9)
@@ -313,7 +313,7 @@ test.each(['', 'Use detailed bullets with sub-bullets.'])('splits overflow into 
       talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
   })
   const { deck } = await run()
-  const content = deck.slides.filter(slide => slide.kind === 'content')
+  const content = deck.slides.filter(slide => slide.layout === 'Bullets')
   expect(deck.slides.length).toBeGreaterThan(8)
   expect(deck.style.bulletLimit).toBe(slideInstructions ? 8 : 5)
   expect(content.flatMap(slide => slide.bullets).length).toBe(slideInstructions ? 50 : 55)
@@ -349,7 +349,7 @@ test('checks titles, bullets, sub-bullets and notes; removes failed claims and r
   for (const slide of artifact.deck.slides) {
     expect(slide.notes.split('\n').filter(line => line.startsWith('- ')).length).toBeGreaterThanOrEqual(2)
   }
-  const content = artifact.deck.slides.find(slide => slide.kind === 'content')!
+  const content = artifact.deck.slides.find(slide => slide.layout === 'Bullets')!
   expect(content.bullets[0].subBullets).toEqual([{ id: expect.any(String), spanId: expect.any(String), text: facts[1], citationMarkers: ['1'] }])
   expect(artifact.report.cuts.length).toBeGreaterThan(0)
   expect(artifact.report.units.filter(unit => unit.original.kind !== 'heading' && unit.original.text.includes('99%')).every(unit => unit.outcome === 'cut' && unit.repairs.length === 2)).toBe(true)
@@ -405,8 +405,8 @@ test('a long closing Sources list also splits instead of exceeding the calm bull
     input.sourceIds.push(id)
   }
   const { deck } = await run()
-  const sources = deck.slides.filter(slide => slide.kind === 'Sources')
+  const sources = deck.slides.filter(slide => slide.layout === 'Sources')
   expect(sources.map(slide => slide.bullets.length)).toEqual([5, 1])
   expect(sources[1].bullets[0].text).toBe('[6] Additional Source 6')
-  expect(deck.slides.at(-1)?.kind).toBe('Sources')
+  expect(deck.slides.at(-1)?.layout).toBe('Sources')
 })

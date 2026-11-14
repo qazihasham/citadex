@@ -80,7 +80,7 @@ test('the dev command runs the real stages with a fake LLM and prints timings an
     const output = log.mock.calls.map(args => args.join(' ')).join('\n')
     for (const stage of ['ledger', 'script', 'grounding', 'save']) expect(output).toMatch(new RegExp(`${stage}: \\d+\\.\\d+s`))
     expect(output).toContain('Slides: 12')
-    expect(output).toContain('2. content · Overview · bullets: 3 · citation markers: 3')
+    expect(output).toContain('2. Bullets · Overview · bullets: 3 · citation markers: 3')
     expect(output).toContain('Verification report: 63 kept / 0 cut')
     expect(stop).toHaveBeenCalled()
     const reopened = openDatabase(path)

@@ -3,10 +3,36 @@ import type { Aspect } from './timeline'
 
 export type SplitOptions = { aspect?: Aspect; bulletLimit?: 5 | 8 }
 
+export function isDeckSlideTitleDrawn(slide: Pick<DeckSlide, 'layout'>): boolean {
+  return slide.layout !== 'Statement' && slide.layout !== 'Question'
+}
+
 /** Pure pagination. The adapter measures each candidate in its final browser window. */
 export function splitOverflow<T extends DeckSlide>(slide: T, measure: (candidate: T) => number, maxHeight: number, options: SplitOptions = {}): T[] {
   const limit = options.aspect === 'portrait' ? 3 : options.bulletLimit ?? 5
   if (!Number.isFinite(maxHeight) || maxHeight <= 0) throw new Error('Available slide height must be positive')
+  if (slide.layout === 'Agenda' || slide.layout === 'Number row') {
+    const agenda = slide.layout === 'Agenda'
+    const items = agenda ? slide.sections : slide.numbers
+    const itemLimit = options.aspect === 'portrait' ? 3 : agenda ? 6 : 4
+    const candidate = (selected: typeof items) => agenda
+      ? { ...slide, sections: selected } as T
+      : { ...slide, numbers: selected } as T
+    if (measure(candidate([] as unknown as typeof items)) > maxHeight) throw new Error(`Slide title cannot fit: ${slide.title}`)
+    const pages: T[] = []
+    let current: typeof items = [] as unknown as typeof items
+    for (const item of items) {
+      const next = [...current, item] as typeof items
+      if (next.length > itemLimit || measure(candidate(next)) > maxHeight) {
+        if (!current.length) throw new Error('Slide item cannot fit')
+        pages.push(candidate(current))
+        current = [item] as unknown as typeof items
+        if (measure(candidate(current)) > maxHeight) throw new Error('Slide item cannot fit')
+      } else current = next
+    }
+    if (current.length) pages.push(candidate(current))
+    return pages
+  }
   const fits = (bullets: DeckBullet[]) => bullets.length <= limit && measure({ ...slide, bullets }) <= maxHeight
   if (!fits([])) throw new Error(`Slide title cannot fit: ${slide.title}`)
   if (fits(slide.bullets)) return [slide]

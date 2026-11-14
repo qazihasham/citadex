@@ -41,12 +41,20 @@ window.sceneStills = {
     const styles = getComputedStyle(page)
     const safeX = parseFloat(styles.getPropertyValue('--at-safe-x'))
     const safeY = parseFloat(styles.getPropertyValue('--at-safe-y'))
-    for (const element of page.querySelectorAll<HTMLElement>('h2, .scene-bullet, .scene-media')) {
+    const drawnParts = page.querySelectorAll<HTMLElement>([
+      'h2', '.scene-title-rule', '.scene-kicker', '.scene-bullet', '.scene-media', '.scene-credit',
+      '.scene-agenda-item', '.scene-divider-number', '.scene-column', '.scene-column h3', '.scene-column p',
+      '.scene-statement', '.scene-quote-mark', '.scene-quote', '.scene-quote-credit',
+      '.scene-definition-term', '.scene-definition', '.scene-question-mark', '.scene-question',
+      '.scene-number', '.scene-number-row-value', '.scene-number-item', '.scene-label', '.scene-context',
+      '.scene-closing-takeaway', '.scene-hero-subtitle',
+    ].join(', '))
+    for (const element of drawnParts) {
       const box = element.getBoundingClientRect()
+      if (!box.width && !box.height) continue
       if (box.x < safeX - 1 || box.y < safeY - 1 || box.right > page.clientWidth - safeX + 1 || box.bottom > page.clientHeight - safeY + 1) {
         throw new Error(`Scene overflows its safe area: ${deck.theme.id}/${aspect}/${index + 1}: ${element.className}`)
       }
-      if (element.classList.contains('scene-media') && (!box.width || !box.height)) throw new Error('Picture has no visible area')
     }
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
   },

@@ -64,6 +64,15 @@ describe("stateAt", () => {
     expect(state.laser?.x).toBeCloseTo(0.133333);
   });
 
+  it("reveals number layouts from 96% scale without changing the displayed value", () => {
+    const timeline = createTimeline({ slides: [{ id: "number", enterAt: 0, title: "Measure", bullets: [], cues: [],
+      layoutData: { layout: 'Big number', title: 'Measure', figure: '42%', label: 'Observed', context: 'Study result', bullets: [], citations: [], notes: '' },
+    }] }, timings, "landscape", "crossfade");
+    expect(timeline.stateAt(0).numberProgress).toBe(0);
+    expect(timeline.stateAt(0.26).numberProgress).toBe(1);
+    expect(timeline.stateAt(0.26).slide?.layoutData).toMatchObject({ figure: '42%' });
+  });
+
   it("returns an inert state for an empty slide list", () => {
     const timeline = createTimeline({ slides: [] }, timings, "landscape", "push");
     expect(timeline.stateAt(1)).toMatchObject({ slide: null, bullets: [], laser: null, transition: null, reveal: null });

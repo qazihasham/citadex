@@ -1,7 +1,7 @@
 import type { Deck, DeckSlide, ThemeValues } from '../../../shared/deck'
 import type { Aspect, Bullet, SceneState, Slide } from './timeline'
 import { canvasSize, columnWidths, fitImage, type Size } from './layout'
-import { splitOverflow } from './overflow'
+import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
 import { installSceneStyles } from './styles'
 
 const imageSizes = new Map<string, Size>()
@@ -38,16 +38,19 @@ export function renderSceneState(host: HTMLElement, state: SceneState, theme: Th
 }
 
 function deckScene(slide: DeckSlide, index: number): Slide {
+  const layout = slide.layout ?? (slide.kind === 'title' ? 'Title' : slide.kind === 'recap' ? 'Recap' : slide.kind === 'Sources' ? 'Sources' : 'Bullets')
+  const mappedBullets = layout === 'Agenda' || layout === 'Two columns' ? []
+    : layout === 'Recap' || layout === 'Sources' || layout === 'Bullets' ? slide.bullets : []
   return {
-    id: `page-${index}`, title: slide.title, kicker: slide.kicker, enterAt: 0, cues: [], citations: slide.citations,
-    bullets: slide.bullets.map(bullet => ({ ...bullet, at: 0 })),
+    id: `page-${index}`, title: slide.title, kicker: slide.kicker, enterAt: 0, cues: [], citations: slide.citations, layoutData: slide,
+    bullets: mappedBullets.map(bullet => ({ ...bullet, at: 0 })),
     ...(slide.picture?.kind === 'source-figure' ? { figure: slide.picture } : {}),
     ...(slide.picture?.kind === 'illustration' ? { illustration: slide.picture } : {}),
   }
 }
 
 function stillState(slide: Slide, aspect: Aspect): SceneState {
-  return { time: 0, aspect, slide, bullets: slide.bullets.map(bullet => ({ ...bullet, progress: 1, highlightProgress: 1 })), laser: null, reveal: null, transition: null }
+  return { time: 0, aspect, slide, bullets: slide.bullets.map(bullet => ({ ...bullet, progress: 1, highlightProgress: 1 })), laser: null, reveal: null, transition: null, numberProgress: 1 }
 }
 
 function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documentRef: Document): HTMLElement {
@@ -56,13 +59,21 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
   const section = documentRef.createElement('section')
   const media = slide.illustration ?? slide.figure
   section.className = `scene${media ? ' has-media' : ''}`
+  const layout = slide.layoutData?.layout ?? (slide.layoutData?.kind === 'title' ? 'Title' : slide.layoutData?.kind === 'recap' ? 'Recap' : slide.layoutData?.kind === 'Sources' ? 'Sources' : 'Bullets')
+  const centredLayout = layout === 'Statement' || layout === 'Question' || layout === 'Quote' || layout === 'Closing'
+  section.dataset.layout = layout
   section.dataset.artifactTheme = theme.id ?? 'custom'
   section.dataset.aspect = state.aspect
+  if (layout === 'Title' && state.aspect === 'portrait') section.classList.add('scene-title-top-third')
   section.setAttribute('aria-label', slide.title)
   section.style.width = `${canvas.width}px`
   section.style.height = `${canvas.height}px`
   for (const [name, value] of Object.entries({ ...theme.tokens, ...(state.aspect === 'portrait' ? theme.portraitTokens : {}) })) section.style.setProperty(`--${name}`, value)
-  if (state.aspect === 'landscape') section.style.gridTemplateColumns = media ? '55% minmax(0, 1fr)' : '70%'
+  if (state.aspect === 'landscape') {
+    const safeWidth = canvas.width - parseFloat(token(section, '--at-safe-x')) * 2
+    const columns = columnWidths(safeWidth, parseFloat(token(section, '--at-gap-column')), Boolean(media), layout)
+    section.style.gridTemplateColumns = media ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
+  }
   const copy = documentRef.createElement('div')
   copy.className = 'scene-copy'
   const heading = documentRef.createElement('header')
@@ -73,11 +84,22 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
     kicker.textContent = slide.kicker
     heading.append(kicker)
   }
-  const title = documentRef.createElement('h2')
-  title.className = 'scene-title'
-  title.textContent = slide.title
-  heading.append(title)
-  copy.append(heading)
+  const fields = slide.layoutData as (DeckSlide & Record<string, unknown>) | undefined
+  const titleDrawn = layout !== 'Statement' && layout !== 'Question'
+  if (titleDrawn) {
+    const title = documentRef.createElement('h2')
+    title.className = 'scene-title'
+    title.textContent = layout === 'Section divider' ? String(fields?.sectionTitle ?? slide.title) : slide.title
+    title.classList.add(`scene-title-${layout.toLowerCase().replaceAll(' ', '-')}`)
+    if (layout === 'Title') {
+      const rule = documentRef.createElement('div')
+      rule.className = 'scene-title-rule'
+      rule.setAttribute('aria-hidden', 'true')
+      heading.append(rule)
+    }
+    heading.append(title)
+  }
+  if (heading.childElementCount) copy.append(heading)
   const list = documentRef.createElement('ul')
   list.className = 'scene-bullets'
   // Reserve every row, including not-yet-visible bullets, so seeking never
@@ -109,6 +131,16 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
     list.append(item)
   }
   copy.append(list)
+  if (fields && layout !== 'Bullets' && layout !== 'Recap' && layout !== 'Sources') {
+    const layoutContent = renderLayoutContent(fields, documentRef, state.aspect)
+    if (layout === 'Section divider' && state.aspect === 'portrait') copy.insertBefore(layoutContent, heading)
+    else copy.append(layoutContent)
+  }
+  if (centredLayout) {
+    copy.classList.add('scene-centered-copy')
+    copy.style.width = '100%'
+    copy.style.height = '100%'
+  }
   section.append(copy)
   if (media) {
     const frame = documentRef.createElement('figure')
@@ -132,8 +164,59 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
   return section
 }
 
+function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documentRef: Document, aspect: Aspect): HTMLElement {
+  const layout = slide.layout
+  const content = documentRef.createElement('div')
+  content.className = `scene-layout scene-layout-${String(layout).toLowerCase().replaceAll(' ', '-')}`
+  const add = (tag: string, className: string, text: string) => { const node = documentRef.createElement(tag); node.className = className; node.textContent = text; content.append(node); return node }
+  if (layout === 'Title') {
+    add('p', 'scene-hero-subtitle', String(slide.subtitle ?? ''))
+    if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName))
+  } else if (layout === 'Agenda') {
+    for (const item of (slide.sections as Array<{ number: number | string; title: string }> | undefined) ?? []) { const row = documentRef.createElement('p'); row.className = 'scene-agenda-item'; const number = documentRef.createElement('span'); number.textContent = String(item.number); const text = documentRef.createElement('span'); text.textContent = item.title; row.append(number, text); content.append(row) }
+  } else if (layout === 'Section divider') {
+    add('p', 'scene-divider-number', String(slide.sectionNumber ?? ''))
+  } else if (layout === 'Statement') add('p', 'scene-statement', String(slide.statement ?? ''))
+  else if (layout === 'Quote') { add('p', 'scene-quote-mark', '“'); add('blockquote', 'scene-quote', String(slide.quote ?? '')); add('p', 'scene-quote-credit', String(slide.credit ?? '')) }
+  else if (layout === 'Definition') { add('p', 'scene-definition-term', String(slide.term ?? '')); add('p', 'scene-definition', String(slide.definition ?? '')) }
+  else if (layout === 'Question') { add('p', 'scene-question-mark', '?'); add('p', 'scene-question', String(slide.question ?? '')) }
+  else if (layout === 'Big number') {
+    content.classList.add(`scene-big-number-${aspect}`)
+    const primary = documentRef.createElement('div')
+    primary.className = 'scene-big-number-primary'
+    const figure = documentRef.createElement('p')
+    figure.className = 'scene-number'
+    figure.textContent = String(slide.figure ?? '')
+    const label = documentRef.createElement('p')
+    label.className = 'scene-label'
+    label.textContent = String(slide.label ?? '')
+    primary.append(figure, label)
+    const context = documentRef.createElement('p')
+    context.className = 'scene-context scene-big-number-context'
+    context.textContent = String(slide.context ?? '')
+    content.append(primary, context)
+  }
+  else if (layout === 'Number row') {
+    const numbers = (slide.numbers as Array<{ value: string; label: string }> | undefined) ?? []
+    const visible = aspect === 'portrait' ? numbers.slice(0, 3) : numbers
+    for (const number of visible) { const item = documentRef.createElement('div'); item.className = 'scene-number-item'; const value = documentRef.createElement('p'); value.className = 'scene-number-row-value'; value.textContent = number.value; const label = documentRef.createElement('p'); label.className = 'scene-label'; label.textContent = number.label; item.append(value, label); content.append(item) }
+  } else if (layout === 'Closing') { add('p', 'scene-closing-takeaway', String(slide.takeaway ?? '')); if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName)) }
+  else if (layout === 'Two columns') {
+    content.classList.add('scene-columns-wide')
+    const columns = (slide.columns as Array<{ heading: string; bullets: string[] }> | undefined) ?? []
+    for (const column of columns) { const box = documentRef.createElement('section'); box.className = 'scene-column'; const heading = documentRef.createElement('h3'); heading.textContent = column.heading; box.append(heading); for (const text of column.bullets) { const p = documentRef.createElement('p'); p.textContent = text; box.append(p) } content.append(box) }
+  }
+  if (layout === 'Statement' || layout === 'Question' || layout === 'Quote' || layout === 'Closing') content.classList.add('scene-centered-layout')
+  return content
+}
+
 function paintState(section: HTMLElement, state: SceneState): void {
   const enterEase = token(section, '--at-ease-enter')
+  const numberProgress = eased(state.numberProgress ?? 1, enterEase)
+  for (const number of section.querySelectorAll<HTMLElement>('.scene-number, .scene-number-row-value')) {
+    number.style.opacity = String(numberProgress)
+    number.style.transform = `scale(${0.96 + 0.04 * numberProgress})`
+  }
   const items = section.querySelectorAll<HTMLElement>('.scene-copy > .scene-bullets > li')
   state.slide?.bullets.forEach((bullet, index) => {
     const visible = state.bullets.find(entry => bullet.id ? entry.id === bullet.id : entry.text === bullet.text && entry.at === bullet.at)
@@ -185,7 +268,7 @@ function layoutScene(section: HTMLElement): void {
   const safeHeight = canvas.height - value('--at-safe-y') * 2
   const portrait = section.dataset.aspect === 'portrait'
   const frame = section.querySelector<HTMLElement>('.scene-media')
-  const columns = columnWidths(safeWidth, value('--at-gap-column'), Boolean(frame))
+  const columns = columnWidths(safeWidth, value('--at-gap-column'), Boolean(frame), section.dataset.layout)
   if (!portrait) section.style.gridTemplateColumns = frame ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
   const image = frame?.querySelector('img')
   if (!frame || !image) return
@@ -206,10 +289,15 @@ function layoutScene(section: HTMLElement): void {
 }
 
 function copyHeight(section: HTMLElement): number {
-  const title = section.querySelector<HTMLElement>('.scene-title')!
+  const title = section.querySelector<HTMLElement>('.scene-title')
   const kicker = section.querySelector<HTMLElement>('.scene-kicker')
   const list = section.querySelector<HTMLElement>('.scene-copy > .scene-bullets')!
-  return title.offsetHeight + (kicker ? kicker.offsetHeight + parseFloat(token(section, '--at-gap-bullet')) : 0) + (list.childElementCount ? parseFloat(token(section, '--at-gap-title')) + list.offsetHeight : 0)
+  const layout = section.querySelector<HTMLElement>('.scene-layout')
+  const titleHeight = title?.offsetHeight ?? 0
+  const headingHeight = titleHeight + (kicker ? kicker.offsetHeight + parseFloat(token(section, '--at-gap-bullet')) : 0)
+  const contentHeight = list.offsetHeight + (layout?.offsetHeight ?? 0)
+  const titleGap = headingHeight && contentHeight ? parseFloat(token(section, '--at-gap-title')) : 0
+  return headingHeight + titleGap + contentHeight
 }
 
 /** Browser adapter around the pure splitter; every candidate is measured at its final font size. */
@@ -226,9 +314,11 @@ export async function paginateDeck(deck: Deck, aspect: Aspect, host: HTMLElement
         const section = renderDeckPage({ ...candidate, slides: [page] }, 0, { aspect }, host.ownerDocument)
         host.replaceChildren(section)
         layoutScene(section)
-        const title = section.querySelector<HTMLElement>('.scene-title')!
-        const titleStyle = section.ownerDocument.defaultView!.getComputedStyle(title)
-        if (title.offsetHeight > parseFloat(titleStyle.lineHeight) * 2 + 1) return Infinity
+        const title = section.querySelector<HTMLElement>('.scene-title')
+        if (title && isDeckSlideTitleDrawn(page)) {
+          const titleStyle = section.ownerDocument.defaultView!.getComputedStyle(title)
+          if (title.offsetHeight > parseFloat(titleStyle.lineHeight) * 2 + 1) return Infinity
+        }
         const frame = section.querySelector<HTMLElement>('.scene-media')
         const credit = section.querySelector<HTMLElement>('.scene-credit')
         return copyHeight(section) + (aspect === 'portrait' && frame ? parseFloat(token(section, '--at-gap-column')) + (credit?.offsetHeight ?? 0) + 1 : 0)

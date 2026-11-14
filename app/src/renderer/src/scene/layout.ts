@@ -7,8 +7,13 @@ export function canvasSize(aspect: Aspect): Size {
   return aspect === "landscape" ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
 }
 
-export function columnWidths(safeWidth: number, gap: number, hasMedia: boolean) {
-  const text = safeWidth * (hasMedia ? 0.55 : 0.7);
+const fullWidthLayouts = new Set([
+  'Statement', 'Question', 'Quote', 'Closing', 'Section divider',
+  'Two columns', 'Definition', 'Big number', 'Number row',
+])
+
+export function columnWidths(safeWidth: number, gap: number, hasMedia: boolean, layout?: string) {
+  const text = safeWidth * (hasMedia ? 0.55 : fullWidthLayouts.has(layout ?? '') ? 1 : 0.7)
   return { text, media: hasMedia ? safeWidth - text - gap : 0, gap: hasMedia ? gap : 0 };
 }
 

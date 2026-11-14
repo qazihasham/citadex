@@ -109,7 +109,7 @@ export async function runDevSlides(arguments_: string[]): Promise<void> {
     for (const [index, slide] of artifact.deck.slides.entries()) {
       const markers = slide.bullets.reduce((count, bullet) => count + (bullet.citationMarkers?.length ?? 0)
         + bullet.subBullets.reduce((count, sub) => count + (sub.citationMarkers?.length ?? 0), 0), 0)
-      console.log(`${index + 1}. ${slide.kind} · ${slide.title} · bullets: ${slide.bullets.length} · citation markers: ${markers}`)
+      console.log(`${index + 1}. ${slide.layout ?? slide.kind} · ${slide.title} · bullets: ${slide.bullets.length} · citation markers: ${markers}`)
     }
     console.log(`Verification report: ${artifact.report.units.filter(unit => unit.outcome === 'shipped').length} kept / ${artifact.report.cuts.length} cut`)
   } finally {

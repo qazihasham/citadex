@@ -218,14 +218,15 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         })
         const points = slide.talkingPoints.flatMap(point => kept.has(point.id) ? [kept.get(point.id)!] : [])
         if (kept.has(slide.title.id)) cite(kept.get(slide.title.id)!, citations)
-        const checkedSlide: DeckSlide = { kind: slide.kind, title, bullets, citations, notes: '' }
+        const layout = slide.kind === 'title' ? 'Title' : slide.kind === 'recap' ? 'Recap' : 'Bullets'
+        const checkedSlide: DeckSlide = { layout, title, bullets, citations, notes: '' }
         const built = slide.kind === 'content' ? splitContentSlide(checkedSlide, bulletLimit) : [checkedSlide]
         deckSlides.push(...built)
         pendingNotes.push({ slides: built, points })
       }
       if (!deckSlides.some(slide => slide.bullets.length)) throw new Error('Every claim was cut by the checks. Try more Sources.')
-      const recap = deckSlides.find(slide => slide.kind === 'recap')!
-      const contentBullets = deckSlides.filter(slide => slide.kind === 'content').flatMap(slide => slide.bullets)
+      const recap = deckSlides.find(slide => slide.layout === 'Recap')!
+      const contentBullets = deckSlides.filter(slide => slide.layout === 'Bullets').flatMap(slide => slide.bullets)
       for (const bullet of contentBullets) {
         if (recap.bullets.length >= 3) break
         if (recap.bullets.some(existing => existing.text === bullet.text)) continue
@@ -250,7 +251,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         slide.notes = [...notes, '', ...quotes].join('\n')
       }
       const bibliography = createBibliography(deps.database)
-      const sourcesSlide: DeckSlide = { kind: 'Sources', title: 'Sources', citations: [], notes: '- Review the cited Sources.\n- Consult the cited passages.',
+      const sourcesSlide: DeckSlide = { layout: 'Sources', title: 'Sources', citations: [], notes: '- Review the cited Sources.\n- Consult the cited passages.',
         bullets: input.sourceIds.map(sourceId => {
           const source = deps.database.get('SELECT title, type FROM sources WHERE id = ?', sourceId)!
           const fields = bibliography.details(sourceId).fields

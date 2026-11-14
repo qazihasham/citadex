@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
-import type { DeckSlide } from '../../../shared/deck'
-import { splitOverflow } from './overflow'
+import type { Deck, DeckSlide } from '../../../shared/deck'
+import { fixtureDeck } from './fixture'
+import { artifactThemes } from './themes'
+import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
 
 const slide: DeckSlide = {
   kind: 'content', title: 'One idea', citations: [], notes: 'Presenter notes',
@@ -40,4 +42,37 @@ it('reports a title or unbreakable span that cannot fit even on an empty page', 
   expect(() => splitOverflow({ ...slide, bullets: [] }, () => 200, 100)).toThrow('cannot fit')
   expect(() => splitOverflow({ ...slide, bullets: [{ id: 'word', text: 'unbreakable', subBullets: [] }] }, page => page.bullets.length ? 200 : 0, 100)).toThrow('cannot fit')
   expect(() => splitOverflow(slide, () => 0, 0)).toThrow('positive')
+})
+
+
+it('moves excess Agenda and Number row items to following portrait slides', () => {
+  const agenda: DeckSlide = { layout: 'Agenda', title: 'Plan', sections: Array.from({ length: 4 }, (_, index) => ({ number: index + 1, title: `Section ${index + 1}` })), bullets: [], citations: [], notes: '' }
+  const numbers: DeckSlide = { layout: 'Number row', title: 'Measures', numbers: Array.from({ length: 4 }, (_, index) => ({ value: String(index + 1), label: `Measure ${index + 1}` })), bullets: [], citations: [], notes: '' }
+  expect(splitOverflow(agenda, candidate => candidate.sections.length * 10, 100, { aspect: 'portrait' }).map(page => page.sections.length)).toEqual([3, 1])
+  expect(splitOverflow(numbers, candidate => candidate.numbers.length * 10, 100, { aspect: 'portrait' }).map(page => page.numbers.length)).toEqual([3, 1])
+})
+
+it('paginates every fixture layout for all Artifact themes and aspects with zero-height undrawn titles', () => {
+  const fixture = fixtureDeck('', '')
+  for (const theme of artifactThemes) {
+    for (const aspect of ['landscape', 'portrait'] as const) {
+      const deck: Deck = { ...fixture, theme: { id: theme, tokens: {} } }
+      const paginated: DeckSlide[] = []
+      for (const slide of deck.slides) {
+        const measure = (candidate: DeckSlide) => {
+          const titleHeight = isDeckSlideTitleDrawn(candidate) ? 40 : 0
+          const bulletHeight = candidate.bullets.length * 40
+          const layoutHeight = candidate.layout === 'Agenda' ? candidate.sections.length * 32
+            : candidate.layout === 'Number row' ? candidate.numbers.length * 56
+              : candidate.layout === 'Two columns' ? candidate.columns.reduce((height, column) => height + column.bullets.length * 40, 0)
+                : candidate.layout === 'Statement' || candidate.layout === 'Question' || candidate.layout === 'Quote' || candidate.layout === 'Closing' ? 96 : 0
+          return titleHeight + bulletHeight + layoutHeight
+        }
+        paginated.push(...splitOverflow(slide, measure, 320, { aspect }))
+      }
+      expect(paginated.length).toBeGreaterThanOrEqual(deck.slides.length)
+      expect(paginated.map(slide => slide.layout)).toContain('Statement')
+      expect(paginated.map(slide => slide.layout)).toContain('Question')
+    }
+  }
 })

@@ -7,6 +7,20 @@ export const artifactThemeCss = `/* Artifact themes: how videos and slide decks 
   --at-text-bullet: 40px;
   --at-text-caption: 26px;
   --at-text-kicker: 28px;
+  --at-text-hero: 104px;
+  --at-text-statement: 64px;
+  --at-text-quote: 52px;
+  --at-text-number: 160px;
+  --at-text-number-row: 104px;
+  --at-text-divider: 200px;
+  --at-text-label: 32px;
+  --at-measure-centred: 1400px;
+  --at-gap-item: 32px;
+  --at-pad-card: 40px;
+  --at-font-code: "JetBrains Mono", ui-monospace, monospace;
+  --at-text-code: 30px;
+  --at-text-code-min: 24px;
+  --at-leading-code: 1.25;
   --at-leading-title: 1.1;
   --at-leading-body: 1.35;
   --at-weight-body: 400;
@@ -41,6 +55,18 @@ export const artifactThemeCss = `/* Artifact themes: how videos and slide decks 
   --at-gap-pause: 300ms;
 }
 [data-artifact-theme][data-aspect="portrait"] {
+  --at-text-hero: 88px;
+  --at-text-statement: 56px;
+  --at-text-quote: 46px;
+  --at-text-number: 128px;
+  --at-text-number-row: 88px;
+  --at-text-divider: 160px;
+  --at-text-label: 30px;
+  --at-measure-centred: 880px;
+  --at-gap-item: 24px;
+  --at-pad-card: 32px;
+  --at-text-code: 30px;
+  --at-text-code-min: 24px;
   --at-text-bullet: 40px;
   --at-text-caption: 26px;
   --at-text-kicker: 28px;

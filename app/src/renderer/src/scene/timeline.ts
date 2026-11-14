@@ -1,4 +1,4 @@
-import type { DeckBullet, DeckCitation } from '../../../shared/deck';
+import type { DeckBullet, DeckCitation, DeckSlide } from '../../../shared/deck';
 
 export type Aspect = "landscape" | "portrait";
 export type TransitionType = "crossfade" | "push" | "wipe";
@@ -22,6 +22,7 @@ export type Slide = {
   figure?: { src: string; alt: string; credit: string };
   cues: Cue[];
   citations?: DeckCitation[];
+  layoutData?: DeckSlide;
 };
 export type SceneList = { audio?: string; timings?: string; sentences?: { first: number; last: number }; slides: Slide[] };
 export type LaserState = {
@@ -38,6 +39,7 @@ export type SceneState = {
   laser: LaserState | null;
   transition: null | { type: TransitionType; progress: number; fromSlide: Slide | null; direction: "left-to-right" | "top-to-bottom" };
   reveal: null | { progress: number; target: "illustration" };
+  numberProgress?: number;
 };
 
 const defaultMotion = {
@@ -84,7 +86,7 @@ export function createTimeline(
     stateAt(time: number): SceneState {
       if (!Number.isFinite(time)) throw new Error("Timeline time must be finite");
       if (scenes.slides.length === 0) {
-        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null };
+        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1 };
       }
 
       let activeIndex = 0;
@@ -149,6 +151,8 @@ export function createTimeline(
         laser,
         transition,
         reveal: revealCue ? { progress: progressAt(time, revealStart, motion.revealSeconds), target: "illustration" as const } : null,
+        numberProgress: slide.layoutData?.layout === 'Big number' || slide.layoutData?.layout === 'Number row'
+          ? progressAt(time, startTime, motion.emphasisSeconds) : 1,
       };
     },
   };
