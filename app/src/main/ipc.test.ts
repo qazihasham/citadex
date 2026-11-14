@@ -161,6 +161,7 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(await handlers.get('settings:set')!({}, 'example', 'Citadex Notebook')).toBeUndefined()
     expect(await handlers.get('settings:get')!({}, 'example')).toBe('Citadex Notebook')
 
+    registerArtifactThemeHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, createArtifactThemes(database))
     let bridge: Citadex | undefined
     const listeners = new Map<string, (event: unknown, source: unknown) => void>()
     vi.doMock('electron', () => ({
@@ -182,6 +183,12 @@ test('registered settings and Roles channels work through the explicit preload b
     await import('../preload/index')
 
     expect(bridge).toBeDefined()
+    const copiedTheme = await bridge!.artifactThemes.create('paper', 'Palette bridge copy')
+    await bridge!.artifactThemes.update('paper', { illustrationPalette: 'current parent colours through IPC' })
+    await bridge!.artifactThemes.update(copiedTheme.id, { illustrationPalette: 'edited child colours' })
+    expect(await bridge!.artifactThemes.restoreIllustrationPalette(copiedTheme.id)).toMatchObject({ id: copiedTheme.id, illustrationPalette: 'current parent colours through IPC' })
+    expect(await bridge!.artifactThemes.get(copiedTheme.id)).toMatchObject({ illustrationPalette: 'current parent colours through IPC' })
+    await expect(bridge!.artifactThemes.restoreIllustrationPalette('')).rejects.toThrow(TypeError)
     expect(await bridge!.library.enrichNow('source-through-ipc')).toBeUndefined()
     expect(await bridge!.library.figures('source-through-ipc')).toEqual([])
     expect(Object.keys(bridge!).sort()).toEqual(['artifactThemes', 'artifacts', 'chat', 'closeWarning', 'duplicates', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])

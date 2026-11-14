@@ -30,6 +30,50 @@ test('theme updates enforce contrast and restore the shipped values', () => {
   expect(store.restoreTheme('paper').name).toBe('Paper')
 })
 
+test('restoring built-in Illustration colours saves the shipped palette and keeps other theme edits', () => {
+  const { database, store } = createStore()
+  store.updateTheme('paper', { illustrationPalette: 'custom colours', description: 'Keep this description' })
+
+  const restored = store.restoreIllustrationPalette('paper')
+
+  expect(restored.illustrationPalette).toBe('warm off-white paper background, dark navy-grey ink, clear blue and coral red accents, small touches of green and amber')
+  expect(restored.description).toBe('Keep this description')
+  expect(createArtifactThemes(database).getTheme('paper')).toEqual(restored)
+})
+
+test.each(['builtin', 'user'])('restoring a user theme uses its %s parent’s current Illustration colours', parentKind => {
+  const { store } = createStore()
+  const parentId = parentKind === 'builtin' ? 'night' : store.createTheme('night', 'Parent theme').id
+  const copied = store.createTheme(parentId, 'Copied theme')
+  store.updateTheme(parentId, { illustrationPalette: 'updated parent colours' })
+  store.updateTheme(copied.id, { illustrationPalette: 'child colours', description: 'Keep child edits' })
+
+  const restored = store.restoreIllustrationPalette(copied.id)
+
+  expect(restored.illustrationPalette).toBe('updated parent colours')
+  expect(restored.description).toBe('Keep child edits')
+  expect(store.getTheme(copied.id)).toEqual(restored)
+})
+
+test('restoring Illustration colours follows deleted parents back to the surviving ancestor and built-in', () => {
+  const { database, store } = createStore()
+  const ancestor = store.createTheme('night', 'Ancestor theme')
+  const parent = store.createTheme(ancestor.id, 'Parent theme')
+  const child = store.createTheme(parent.id, 'Child theme')
+  store.updateTheme(child.id, { illustrationPalette: 'child colours' })
+  store.updateTheme(ancestor.id, { illustrationPalette: 'current ancestor colours' })
+  store.deleteTheme(parent.id)
+
+  const reopened = createArtifactThemes(database)
+  expect(reopened.restoreIllustrationPalette(child.id).illustrationPalette).toBe('current ancestor colours')
+
+  reopened.deleteTheme(ancestor.id)
+  reopened.updateTheme('night', { illustrationPalette: 'current Night colours' })
+  const restored = createArtifactThemes(database).restoreIllustrationPalette(child.id)
+  expect(restored.illustrationPalette).toBe('current Night colours')
+  expect(reopened.getTheme(child.id)).toEqual(restored)
+})
+
 test('creating themes copies an existing theme and theme names are unique', () => {
   const { store } = createStore()
   const theme = store.createTheme('paper', 'My Theme')

@@ -94,3 +94,4 @@ export type { EquationProps } from './Equation'
 
 export { ThemeCard } from './ThemeCard'
 export type { ThemeCardTheme, ThemeCardAction } from './ThemeCard'
+export { ThemeSample } from './ThemeCard'

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, TagKind, TagWithUsage, Voice } from '../../shared/citadex'
 import { Button, Dialog, EmptyState, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, Switch, Tabs, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
+import { SettingsArtifactThemes } from './SettingsArtifactThemes'
 
 function groupRoleUsage(usage: RoleUsage[]): { slots: number[]; roleName: string }[] {
   const groups = new Map<string, number[]>()
@@ -325,7 +326,8 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       </div>
     </section>
     </>}
-    {(activeTab === 'video' || activeTab === 'slides' || activeTab === 'artifact-themes') && <EmptyState icon="settings" title={activeTab === 'video' ? 'Video' : activeTab === 'slides' ? 'Slides' : 'Artifact themes'} action={null}>Settings to be added</EmptyState>}
+    {activeTab === 'artifact-themes' && <SettingsArtifactThemes />}
+    {(activeTab === 'video' || activeTab === 'slides') && <EmptyState icon="settings" title={activeTab === 'video' ? 'Video' : 'Slides'} action={null}>Settings to be added</EmptyState>}
     {tagToRename && <Dialog size="sm" open title="Rename tag" onClose={savingTag ? undefined : () => setTagToRename(undefined)} footer={<>
       <Button variant="ghost" disabled={savingTag} onClick={() => setTagToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={savingTag} onClick={() => void renameTag()}>Save tag</Button>

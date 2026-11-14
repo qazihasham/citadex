@@ -37,6 +37,7 @@ export type ArtifactSnapshot = { theme: ThemeSnapshot; style: StyleSnapshot }
 export const artifactThemeChannels = {
   listThemes: 'artifact-themes:list', getTheme: 'artifact-themes:get', updateTheme: 'artifact-themes:update',
   restoreTheme: 'artifact-themes:restore', createTheme: 'artifact-themes:create', renameTheme: 'artifact-themes:rename',
+  restoreIllustrationPalette: 'artifact-themes:restore-illustration-palette',
   deleteTheme: 'artifact-themes:delete', getDefaultTheme: 'artifact-themes:get-default', setDefaultTheme: 'artifact-themes:set-default',
   listStyles: 'illustration-styles:list', getStyle: 'illustration-styles:get', updateStyle: 'illustration-styles:update',
   restoreStyle: 'illustration-styles:restore', createStyle: 'illustration-styles:create', renameStyle: 'illustration-styles:rename',

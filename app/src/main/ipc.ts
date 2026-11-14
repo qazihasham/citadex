@@ -431,6 +431,7 @@ export function registerArtifactThemeHandlers(ipcMain: IpcMainLike, store: Artif
   ipcMain.handle(artifactThemeChannels.getTheme, (_event, themeId) => store.getTheme(id(themeId)))
   ipcMain.handle(artifactThemeChannels.updateTheme, (_event, themeId, changes) => store.updateTheme(id(themeId), object(changes)))
   ipcMain.handle(artifactThemeChannels.restoreTheme, (_event, themeId) => store.restoreTheme(id(themeId)))
+  ipcMain.handle(artifactThemeChannels.restoreIllustrationPalette, (_event, themeId) => store.restoreIllustrationPalette(id(themeId)))
   ipcMain.handle(artifactThemeChannels.createTheme, (_event, sourceId, themeName) => store.createTheme(id(sourceId), name(themeName)))
   ipcMain.handle(artifactThemeChannels.renameTheme, (_event, themeId, themeName) => store.renameTheme(id(themeId), name(themeName)))
   ipcMain.handle(artifactThemeChannels.deleteTheme, (_event, themeId) => store.deleteTheme(id(themeId)))

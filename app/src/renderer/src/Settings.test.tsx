@@ -4,6 +4,7 @@ import { renderWithTooltipProvider as render } from './components/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Citadex, DefaultLineUp, HostCountOption, Voice } from '../../shared/citadex'
+import type { ArtifactTheme, IllustrationStyle } from '../../shared/artifact-themes'
 import { Settings } from './Settings'
 import { Home } from './Home'
 import { NotebookScreen } from './Notebook'
@@ -18,6 +19,8 @@ let defaultLineUp: DefaultLineUp
 let countOptions: HostCountOption[]
 let roleData: { id: string; name: string; instructions: string; predefined: boolean }[]
 let roleUsage: { slot: 1 | 2 | 3 | 4; fallbackRole: { id: string; name: string } }[]
+const paperTheme: ArtifactTheme = { id: 'paper', name: 'Paper', builtin: true, description: '', tokens: {}, defaultIllustrationStyle: 'vector', illustrationPalette: '' }
+const vectorStyle: IllustrationStyle = { id: 'vector', name: 'Vector', phrase: '', sheet: null, builtin: true }
 
 class FakeAudio extends EventTarget {
   static instances: FakeAudio[] = []
@@ -48,7 +51,7 @@ beforeEach(() => {
   ]
   roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
-    artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(), setDefault: vi.fn(), listStyles: vi.fn(async () => []), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn() },
+    artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), restoreIllustrationPalette: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(async () => paperTheme), setDefault: vi.fn(async () => {}), listStyles: vi.fn(async () => [vectorStyle]), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn() },
     artifacts: {
       list: vi.fn(async () => []), getPodcast: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
     },
@@ -342,12 +345,21 @@ test('Voices holds the Default Line-up and Roles', async () => {
   expect(screen.queryByRole('region', { name: 'Voice library' })).toBeNull()
 })
 
-test.each(['Video', 'Slides', 'Artifact themes'])('%s shows the settings placeholder', async (tab) => {
+test.each(['Video', 'Slides'])('%s shows the settings placeholder', async (tab) => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   await user.click(screen.getByRole('button', { name: tab }))
   expect(screen.getByText('Settings to be added')).toBeDefined()
   expect(screen.getByText('Settings to be added').parentElement?.querySelector('svg')?.classList.contains('lucide-settings')).toBe(true)
+  expect(screen.queryByRole('heading', { name: 'Setup' })).toBeNull()
+})
+
+test('Artifact themes opens its theme settings instead of the placeholder', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Artifact themes' }))
+  expect(await screen.findByRole('heading', { name: 'Artifact themes' })).toBeDefined()
+  expect(screen.queryByText('Settings to be added')).toBeNull()
   expect(screen.queryByRole('heading', { name: 'Setup' })).toBeNull()
 })
 

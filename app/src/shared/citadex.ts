@@ -372,6 +372,7 @@ export interface Citadex {
     get(id: string): Promise<ArtifactTheme | null>
     update(id: string, changes: Partial<ArtifactTheme>): Promise<ArtifactTheme>
     restore(id: string): Promise<ArtifactTheme>
+    restoreIllustrationPalette(themeId: string): Promise<ArtifactTheme>
     create(sourceId: string, name: string): Promise<ArtifactTheme>
     rename(id: string, name: string): Promise<ArtifactTheme>
     delete(id: string): Promise<void>

@@ -33,12 +33,11 @@ const sampleSlide: SceneState = {
   laser: null, reveal: null, transition: null,
 }
 
-export function ThemeCard({ theme, illustrationStyleName, onOpen, onAction }: ThemeCardProps) {
+export function ThemeSample({ theme, className = '' }: { theme: Pick<ThemeSnapshot, 'id' | 'name' | 'tokens'>; className?: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
   const [fontsReady, setFontsReady] = useState(false)
-  const [confirmation, setConfirmation] = useState<'delete' | 'restore-default' | null>(null)
 
   useEffect(() => {
     const box = boxRef.current
@@ -70,6 +69,15 @@ export function ThemeCard({ theme, illustrationStyleName, onOpen, onAction }: Th
     return () => { cancelled = true }
   }, [theme.id, theme.tokens])
 
+  return <div ref={boxRef} role="img" aria-label={`Sample slide in ${theme.name ?? 'theme'}`} className={`relative min-w-0 overflow-hidden rounded-lg border border-line ${className}`} style={{ aspectRatio: '16 / 9' }}>
+    <div ref={sceneRef} aria-hidden="true" className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${scale})`, width: 1920, height: 1080 }} />
+    {!fontsReady && <Skeleton className="absolute inset-0 rounded-lg" />}
+  </div>
+}
+
+export function ThemeCard({ theme, illustrationStyleName, onOpen, onAction }: ThemeCardProps) {
+  const [confirmation, setConfirmation] = useState<'delete' | 'restore-default' | null>(null)
+
   const items = [
     { label: 'Edit', onSelect: () => onAction('edit') },
     ...(!theme.isDefault ? [{ label: 'Set as default', onSelect: () => onAction('set-default') }] : []),
@@ -92,10 +100,7 @@ export function ThemeCard({ theme, illustrationStyleName, onOpen, onAction }: Th
   return <>
     <article aria-label={theme.name} className="group relative min-w-0">
       <button type="button" aria-label={`Edit ${theme.name} theme`} onClick={onOpen} className="card-press block w-full min-w-0 rounded-2xl border border-line bg-surface-1 p-3 text-left outline-none transition-colors duration-hover-slow ease-standard fine-hover:border-line-strong fine-hover:bg-surface-2 focus-visible:focus-ring motion-reduce:transform-none">
-        <div ref={boxRef} role="img" aria-label={`Sample slide in ${theme.name}`} className="relative overflow-hidden rounded-lg border border-line" style={{ aspectRatio: '16 / 9' }}>
-          <div ref={sceneRef} aria-hidden="true" className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${scale})`, width: 1920, height: 1080 }} />
-          {!fontsReady && <Skeleton className="absolute inset-0 rounded-lg" />}
-        </div>
+        <ThemeSample theme={theme} />
         <div className="mt-3 flex min-w-0 items-center gap-2">
           <TruncatedText as="span" text={theme.name} className="min-w-0 flex-1 text-label font-semibold text-ink" />
           {theme.isDefault && <Badge>Default</Badge>}

@@ -14,6 +14,7 @@ export interface ArtifactThemes {
   getTheme(id: string): ArtifactTheme | null
   updateTheme(id: string, changes: ThemeChanges): ArtifactTheme
   restoreTheme(id: string): ArtifactTheme
+  restoreIllustrationPalette(themeId: string): ArtifactTheme
   createTheme(sourceId: string, name: string): ArtifactTheme
   renameTheme(id: string, name: string): ArtifactTheme
   deleteTheme(id: string): void
@@ -87,6 +88,16 @@ export function createArtifactThemes(database: AppDatabase, resourceDirectory = 
       saveTheme(restored)
       return restored
     },
+    restoreIllustrationPalette(themeId) {
+      const current = theme(themeId)
+      const row = database.get('SELECT copied_from FROM artifact_themes WHERE id = ?', themeId)
+      const parentId = typeof row?.copied_from === 'string' ? row.copied_from : undefined
+      const original = themeBuiltin(themeId) ?? (parentId ? this.getTheme(parentId) : null)
+      if (!original) throw new Error('Artifact theme palette source not found')
+      const restored = { ...current, illustrationPalette: original.illustrationPalette }
+      saveTheme(restored)
+      return restored
+    },
     createTheme(sourceId, name) {
       const source = theme(sourceId)
       assertName(name, 'artifact_themes')
@@ -98,8 +109,12 @@ export function createArtifactThemes(database: AppDatabase, resourceDirectory = 
     deleteTheme(id) {
       const item = theme(id)
       if (item.builtin) throw new Error('Built-in Artifact themes cannot be deleted')
-      if (this.getDefaultTheme().id === id) this.setDefaultTheme('paper')
-      database.run('DELETE FROM artifact_themes WHERE id = ?', id)
+      database.transaction(() => {
+        if (this.getDefaultTheme().id === id) this.setDefaultTheme('paper')
+        // Keep descendants linked to a surviving palette source when this row goes away.
+        database.run('UPDATE artifact_themes SET copied_from = (SELECT copied_from FROM artifact_themes WHERE id = ?) WHERE copied_from = ?', id, id)
+        database.run('DELETE FROM artifact_themes WHERE id = ?', id)
+      })
     },
     getDefaultTheme() { return theme(String(database.get("SELECT value FROM artifact_theme_settings WHERE key = 'default'")?.value ?? 'paper')) },
     setDefaultTheme(id) { theme(id); database.run("UPDATE artifact_theme_settings SET value = ? WHERE key = 'default'", id) },

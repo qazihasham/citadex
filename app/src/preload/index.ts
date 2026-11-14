@@ -174,6 +174,7 @@ const citadex: Citadex = {
     get: id => ipcRenderer.invoke(artifactThemeChannels.getTheme, id),
     update: (id, changes) => ipcRenderer.invoke(artifactThemeChannels.updateTheme, id, changes),
     restore: id => ipcRenderer.invoke(artifactThemeChannels.restoreTheme, id),
+    restoreIllustrationPalette: themeId => ipcRenderer.invoke(artifactThemeChannels.restoreIllustrationPalette, themeId),
     create: (sourceId, name) => ipcRenderer.invoke(artifactThemeChannels.createTheme, sourceId, name),
     rename: (id, name) => ipcRenderer.invoke(artifactThemeChannels.renameTheme, id, name),
     delete: id => ipcRenderer.invoke(artifactThemeChannels.deleteTheme, id),

@@ -37,7 +37,7 @@ export function ColorField({ label, value, onChange, hint, error, id: suppliedId
       return
     }
     setInvalidForValue(null)
-    setDraftState({ baseValue: value, value: normalized })
+    setDraftState(null)
     onChange(normalized)
   }
 
