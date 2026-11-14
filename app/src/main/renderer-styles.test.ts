@@ -57,6 +57,29 @@ test('shared Dialog styles compile from the width, inset, gap, radius and title 
   expect(css).toContain('border-bottom-left-radius: 0;')
 })
 
+test('side Sheet styles use drawer tokens and fade when motion is reduced', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const compiler = await compile(await readFile(path, 'utf8'), { base: dirname(path), onDependency: () => {} })
+  const css = compiler.build(['max-w-drawer', 'max-compact:max-w-none', 'drawer-position', 'drawer-surface', 'drawer-motion'])
+  expect(css).toContain('max-width: var(--drawer-w);')
+  expect(css).toContain('top: var(--appbar-bottom, 0);')
+  expect(css).toContain('height: calc(100dvh - var(--appbar-bottom, 0));')
+  expect(css).toContain('background-color: var(--surface-sheet);')
+  expect(css).toContain('box-shadow: var(--shadow-sheet);')
+  expect(css).toContain('border-radius: var(--radius-3xl) 0 0 var(--radius-3xl);')
+  expect(css).toContain('drawer-enter var(--dur-dialog-in) var(--ease-drawer) both')
+  expect(css).toContain('drawer-leave var(--dur-dialog-out) var(--ease-out) both')
+  for (const name of ['drawer-enter', 'drawer-leave']) {
+    const keyframes = css.match(new RegExp(`@keyframes ${name}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0]
+    expect(keyframes).toContain('translateX(100%)')
+    expect(keyframes).toContain('translateX(0)')
+    expect(keyframes).not.toContain('opacity')
+  }
+  expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+  expect(css).toContain('drawer-fade-in var(--dur-fade) var(--ease-standard) both')
+  expect(css).toContain('drawer-fade-out var(--dur-fade) var(--ease-standard) both')
+})
+
 test('renderer CSP allows local and citadex-media images while denying other defaults', async () => {
   const source = await readFile(new URL('../renderer/index.html', import.meta.url), 'utf8')
   const policy = source.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? ''

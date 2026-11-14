@@ -1160,7 +1160,33 @@ html body[data-scroll-locked] {
 
 @keyframes dialog-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dialog-sheet-in { from { opacity: 0; transform: translateY(var(--dialog-from-y)) scale(var(--dialog-from-scale)); filter: blur(var(--dialog-from-blur)); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+@keyframes drawer-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes drawer-leave { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes drawer-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes drawer-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes output-row-shimmer { to { transform: translateX(100%); } }
+
+@utility drawer-position {
+  top: var(--appbar-bottom, 0);
+  height: calc(100dvh - var(--appbar-bottom, 0));
+}
+
+@utility drawer-surface {
+  border-left: var(--hairline) solid var(--line);
+  border-radius: var(--radius-3xl) 0 0 var(--radius-3xl);
+  background-color: var(--surface-sheet);
+  box-shadow: var(--shadow-sheet);
+  color: var(--ink);
+}
+
+@utility drawer-motion {
+  &[data-state='open'] { animation: drawer-enter var(--dur-dialog-in) var(--ease-drawer) both; }
+  &[data-state='closed'] { animation: drawer-leave var(--dur-dialog-out) var(--ease-out) both; }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state='open'] { animation: drawer-fade-in var(--dur-fade) var(--ease-standard) both; }
+    &[data-state='closed'] { animation: drawer-fade-out var(--dur-fade) var(--ease-standard) both; }
+  }
+}
 
 .dialog-overlay-motion { animation: dialog-overlay-in var(--dur-hover-slow) var(--ease-standard) both; }
 .dialog-content-motion { animation: dialog-sheet-in var(--dur-dialog-in) var(--ease-out) both; }
