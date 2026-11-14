@@ -196,7 +196,7 @@ test('asks before closing while a Job is running', async () => {
   expect(window.citadex.closeWarning.resolve).toHaveBeenCalledWith(false)
 })
 
-test('pauses the Queue and opens the Queue manager placeholder', async () => {
+test('pauses the Queue and opens the Queue manager from the Sheet', async () => {
   const user = userEvent.setup()
   let emitQueue!: (state: { paused: boolean }) => void
   vi.mocked(window.citadex.jobs.onQueueChange).mockImplementation(listener => { emitQueue = listener; return () => {} })

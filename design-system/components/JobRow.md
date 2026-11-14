@@ -3,6 +3,7 @@
 One Job in the Queue: which tool, what it makes, which Notebook, where it is and how far along. Rows live in a **JobList**, which the user reorders by dragging or from the keyboard. Used by the Queue Sheet and the Queue manager (`docs/GLOSSARY.md` › Job, Queue, Queue manager).
 
 - Provide `job` = `{ id, title, tool, notebook, state, step?, progress?, error? }`, `color` (the tool's hue), `icon` (the tool's icon), `onAction(action)`, and for the manager `expanded` + `details` (a slot for the step list).
+- **Details toggle** (Queue manager only, when `onToggleExpanded` is given): an IconButton at `control-xs` in the end slot before the quick action, `chevron-down` / `chevron-up`, "Show details for {title}" / "Hide details for {title}", with `aria-expanded`. One row is expanded at a time.
 - `state` is one of `running`, `waiting`, `queued`, `paused`, `failed`, `done`. The meta line reads:
   - running: the step in words, "Drawing Illustrations · Illustration 4 of 9", with a Progress bar under it when `progress` is known;
   - waiting: "Waiting for the chat to finish";

@@ -23,6 +23,7 @@ export type JobRowProps = {
   onAction: (action: JobAction) => void
   expanded?: boolean
   details?: ReactNode
+  onToggleExpanded?: () => void
   moveUpDisabled?: boolean
   moveDownDisabled?: boolean
 }
@@ -37,7 +38,7 @@ function menuItems(job: QueueJob, onAction: JobRowProps['onAction'], moveUpDisab
   return [action('Cancel', 'cancel')]
 }
 
-function JobRowContent({ job, color, icon, onAction, expanded = false, details, moveUpDisabled = false, moveDownDisabled = false, handle, rowRef, rowStyle, rowClassName = '', dragging = false, instant = false }: JobRowProps & { handle?: ReactNode; rowRef?: (node: HTMLLIElement | null) => void; rowStyle?: CSSProperties; rowClassName?: string; dragging?: boolean; instant?: boolean }) {
+function JobRowContent({ job, color, icon, onAction, expanded = false, details, onToggleExpanded, moveUpDisabled = false, moveDownDisabled = false, handle, rowRef, rowStyle, rowClassName = '', dragging = false, instant = false }: JobRowProps & { handle?: ReactNode; rowRef?: (node: HTMLLIElement | null) => void; rowStyle?: CSSProperties; rowClassName?: string; dragging?: boolean; instant?: boolean }) {
   const draggable = job.state === 'queued' || job.state === 'paused'
   const display = job.state === 'running' ? job.step ?? '' : job.state === 'waiting' ? 'Waiting for the chat to finish' : `${job.state === 'paused' ? 'Paused' : job.state === 'done' ? 'Done' : 'Queued'} · ${job.notebook}`
   return <li ref={rowRef} data-reorderable={draggable || undefined} data-dragging={dragging || undefined} data-instant={instant || undefined} className={`job-row group relative grid items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-press ease-standard fine-hover:bg-hover motion-reduce:transition-none ${job.state === 'running' && job.progress != null ? 'min-h-space-10' : 'min-h-control-lg'} ${rowClassName}`} style={rowStyle}>
@@ -53,6 +54,7 @@ function JobRowContent({ job, color, icon, onAction, expanded = false, details, 
       {expanded && details}
     </div>
     <div className="relative -mr-2 flex shrink-0 items-center gap-1">
+      {onToggleExpanded && <IconButton icon={expanded ? 'chevron-up' : 'chevron-down'} label={`${expanded ? 'Hide' : 'Show'} details for ${job.title}`} size="xs" aria-expanded={expanded} onClick={onToggleExpanded} />}
       {job.state === 'running' && <IconButton icon="pause" label={`Pause ${job.title}`} size="xs" onClick={() => onAction('pause')} />}
       {job.state === 'paused' && <IconButton icon="play" label={`Resume ${job.title}`} size="xs" onClick={() => onAction('resume')} />}
       {job.state === 'failed' && <Button variant="tonal" size="sm" icon="retry" aria-label={`Retry ${job.title}`} onClick={() => onAction('retry')}>Retry</Button>}
@@ -71,6 +73,7 @@ type JobListProps = {
   onMove: (id: string, toIndex: number) => void
   expandedId?: string
   details?: (job: QueueJob) => ReactNode
+  onToggleExpanded?: (job: QueueJob) => void
 }
 
 function isDraggable(job: QueueJob) { return job.state === 'queued' || job.state === 'paused' }
@@ -93,7 +96,7 @@ const silentAnnouncements: Announcements = {
   onDragCancel: () => undefined,
 }
 
-export function JobList({ jobs, label, onAction, onMove, expandedId, details }: JobListProps) {
+export function JobList({ jobs, label, onAction, onMove, expandedId, details, onToggleExpanded }: JobListProps) {
   const sensors = useSensors(useSensor(PointerSensor))
   const draggableIds = useMemo(() => jobs.filter(isDraggable).map(job => job.id), [jobs])
   const [keyboardLift, setKeyboardLift] = useState<{ id: string; originalOrder: string[]; previewOrder: string[] } | null>(null)
@@ -183,7 +186,7 @@ export function JobList({ jobs, label, onAction, onMove, expandedId, details }: 
       <SortableContext items={previewIds} strategy={verticalListSortingStrategy}>
         <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
           {previewJobs.map(job => {
-            const rowProps: JobRowProps = { job, color: job.color, icon: job.icon, onAction: action => handleAction(job, action), expanded: job.id === expandedId, details: details?.(job), moveUpDisabled: previewIds.indexOf(job.id) === 0, moveDownDisabled: previewIds.indexOf(job.id) === previewIds.length - 1 }
+            const rowProps: JobRowProps = { job, color: job.color, icon: job.icon, onAction: action => handleAction(job, action), expanded: job.id === expandedId, details: details?.(job), onToggleExpanded: onToggleExpanded ? () => onToggleExpanded(job) : undefined, moveUpDisabled: previewIds.indexOf(job.id) === 0, moveDownDisabled: previewIds.indexOf(job.id) === previewIds.length - 1 }
             const dropPosition = pointerDrag?.overId === job.id && pointerDrag.id !== job.id ? draggableIds.indexOf(job.id) > draggableIds.indexOf(pointerDrag.id) ? 'after' : 'before' : undefined
             return isDraggable(job) ? <SortableJobRow key={job.id} {...rowProps} keyboardActive={keyboardLift?.id === job.id} keyboardSorting={keyboardLift != null} instant={instant} dropPosition={dropPosition} onHandleKeyDown={event => handleKeyboardKey(job.id, event)} /> : <JobRow key={job.id} {...rowProps} />
           })}

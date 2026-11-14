@@ -8,6 +8,7 @@ import { Setup } from './Setup'
 import { Button, Dialog, ToastProvider } from './components'
 import { TooltipProvider } from './components/ui/tooltip'
 import { QueueSheet } from './QueueSheet'
+import { QueueManager } from './QueueManager'
 import { useQueue } from './useQueue'
 
 const Gallery = import.meta.env.DEV
@@ -32,21 +33,21 @@ function AppContent() {
     return () => { active = false }
   }, [])
 
-  const content = import.meta.env.DEV && Gallery && window.location.search === '?view=gallery'
-    ? <Suspense fallback={null}><Gallery /></Suspense>
-    : view === 'setup' ? <Setup onComplete={() => { setSetupFromSettings(false); setView('home') }} onBack={setupFromSettings ? () => { setSetupFromSettings(false); setView('settings') } : undefined} />
-    : view === 'settings' ? <Settings onBack={() => setView('home')} onRunSetup={() => { setSetupFromSettings(true); setView('setup') }} />
-    : view === 'trash' ? <Trash onBack={() => setView('home')} />
-    : view === 'notebook' && notebook ? <NotebookScreen notebook={notebook} openPodcastId={openPodcastId} onRename={setNotebook} onBack={() => setView('home')} onDelete={() => setView('home')} />
-    : view === 'queue' ? <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4" data-area="queue"><Button variant="ghost" icon="arrow-left" onClick={() => setView('home')}>Back to Home</Button><h1 className="cx-text-page-title">Queue manager</h1></main>
-    : <Home onSettings={() => setView('settings')} onTrash={() => setView('trash')} queueCount={queue.count} onOpenQueue={() => queue.setOpen(true)} queueOpen={queue.open} onOpen={(opened) => { setNotebook(opened); setView('notebook') }} />
-
   const openJob = async (job: import('../../shared/jobs').Job) => {
     const [openedNotebook, artifacts] = await Promise.all([window.citadex.workspace.open(job.notebookId), window.citadex.artifacts.list(job.notebookId)])
     setNotebook(openedNotebook)
     setOpenPodcastId(artifacts.find(artifact => artifact.title === job.title)?.id)
     setView('notebook')
   }
+
+  const content = import.meta.env.DEV && Gallery && window.location.search === '?view=gallery'
+    ? <Suspense fallback={null}><Gallery /></Suspense>
+    : view === 'setup' ? <Setup onComplete={() => { setSetupFromSettings(false); setView('home') }} onBack={setupFromSettings ? () => { setSetupFromSettings(false); setView('settings') } : undefined} />
+    : view === 'settings' ? <Settings onBack={() => setView('home')} onRunSetup={() => { setSetupFromSettings(true); setView('setup') }} />
+    : view === 'trash' ? <Trash onBack={() => setView('home')} />
+    : view === 'notebook' && notebook ? <NotebookScreen notebook={notebook} openPodcastId={openPodcastId} onRename={setNotebook} onBack={() => setView('home')} onDelete={() => setView('home')} />
+    : view === 'queue' ? <QueueManager jobs={queue.jobs} paused={queue.paused} onPauseQueue={() => { void window.citadex.jobs.pauseQueue() }} onResumeQueue={() => { void window.citadex.jobs.resumeQueue() }} onDismissJob={queue.dismissJob} onOpenJob={job => { void openJob(job) }} onBack={() => setView('home')} />
+    : <Home onSettings={() => setView('settings')} onTrash={() => setView('trash')} queueCount={queue.count} onOpenQueue={() => queue.setOpen(true)} queueOpen={queue.open} onOpen={(opened) => { setNotebook(opened); setView('notebook') }} />
 
   return <TooltipProvider>{content}<QueueSheet jobs={queue.jobs} paused={queue.paused} open={queue.open} onOpenChange={queue.setOpen} onPauseQueue={() => { void window.citadex.jobs.pauseQueue() }} onResumeQueue={() => { void window.citadex.jobs.resumeQueue() }} onDismissJob={queue.dismissJob} onExpand={() => { queue.setOpen(false); setView('queue') }} onOpenJob={job => { void openJob(job) }} /><Dialog open={closeJobTitle !== undefined} alert size="sm" title={closeJobTitle ? `${closeJobTitle} is still being made` : 'A Job is still being made'} onClose={() => { window.citadex.closeWarning.resolve(false); setCloseJobTitle(undefined) }} footer={<><Button variant="danger" onClick={() => { window.citadex.closeWarning.resolve(true); setCloseJobTitle(undefined) }}>Close</Button><Button variant="ghost" onClick={() => { window.citadex.closeWarning.resolve(false); setCloseJobTitle(undefined) }}>Keep open</Button></>}><p className="m-0 text-body text-ink">{closeJobTitle} is still being made. Close anyway? It continues next time you open Citadex.</p></Dialog></TooltipProvider>
 }

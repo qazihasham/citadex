@@ -47,6 +47,15 @@ test('queued JobRow shows its Notebook and accessible reorder and menu controls'
   expect(screen.getByRole('button', { name: 'More options for Learning audio' })).toBeTruthy()
 })
 
+test('JobRow reveals its manager details from an accessible disclosure button', async () => {
+  const user = userEvent.setup()
+  const onToggleExpanded = vi.fn()
+  render(<JobRow job={queuedJob} color="berry" icon="play" onAction={vi.fn()} onToggleExpanded={onToggleExpanded} details={<p>Step details</p>} />)
+
+  await user.click(screen.getByRole('button', { name: 'Show details for Learning audio' }))
+  expect(onToggleExpanded).toHaveBeenCalledOnce()
+})
+
 test.each([
   ['running', 'Drawing Illustrations', 'Pause Learning audio'],
   ['waiting', 'Waiting for the chat to finish', undefined],
