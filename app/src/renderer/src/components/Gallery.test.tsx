@@ -7,6 +7,24 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('JobRow and JobList gallery demonstrates six states and keeps the dropped Queue order', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  const example = within(screen.getByRole('region', { name: 'JobRow and JobList' }))
+  expect(example.getAllByRole('listitem')).toHaveLength(6)
+  expect(example.getByRole('progressbar', { name: 'Research video progress' })).toBeDefined()
+  expect(example.getByText('Waiting for the chat to finish')).toBeDefined()
+  expect(example.getByText('Queued · Learning')).toBeDefined()
+  expect(example.getByText('Paused · Methods')).toBeDefined()
+  expect(example.getByText('Failed')).toBeDefined()
+  expect(example.getByRole('button', { name: 'Open Finished deck' })).toBeDefined()
+  const queued = within(example.getByRole('list', { name: 'Queued' }))
+  const originalRows = queued.getAllByRole('listitem')
+  queued.getByRole('button', { name: 'Reorder Learning deck' }).focus()
+  await user.keyboard('[Space]{ArrowDown}[Space]')
+  expect(queued.getAllByRole('listitem')).toEqual([originalRows[1], originalRows[0]])
+})
+
 test('gallery demonstrates Your note on a SourceRow, CitationChip and VerificationReport item', async () => {
   const user = userEvent.setup()
   render(<Gallery />)

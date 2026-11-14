@@ -33,7 +33,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, MathText, FigureGrid, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, ZoomField, type BibDetails, type ComparedSource } from './index'
+import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, MathText, FigureGrid, JobList, JobRow, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, ZoomField, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -74,10 +74,32 @@ function GalleryContent() {
   const [mixedTags, setMixedTags] = useState(['AI'])
   const [newTags, setNewTags] = useState<string[]>([])
   const [selectedNewTags, setSelectedNewTags] = useState<string[]>([])
+  const [queueExamples, setQueueExamples] = useState<ComponentProps<typeof JobList>['jobs']>([
+    { id: 'gallery-queued', title: 'Learning deck', tool: 'Slides', notebook: 'Learning', state: 'queued', icon: 'slides', color: 'indigo' },
+    { id: 'gallery-paused', title: 'Methods audio', tool: 'Audio', notebook: 'Methods', state: 'paused', icon: 'play', color: 'cobalt' },
+  ])
   const { showToast } = useToast()
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
     <BibliographicGallery />
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-job-row">
+      <h2 className="m-0 text-panel-title font-semibold" id="gallery-job-row">JobRow and JobList</h2>
+      <ul className="m-0 flex list-none flex-col p-0" aria-label="Running">
+        <JobRow job={{ id: 'gallery-running', title: 'Research video', tool: 'Video', notebook: 'Learning', state: 'running', step: 'Drawing Illustrations · Illustration 4 of 9', progress: 0.44 }} icon="video" color="berry" onAction={() => {}} />
+        <JobRow job={{ id: 'gallery-waiting', title: 'Memory audio', tool: 'Audio', notebook: 'Learning', state: 'waiting' }} icon="play" color="cobalt" onAction={() => {}} />
+      </ul>
+      <JobList jobs={queueExamples} label="Queued" onAction={() => {}} onMove={(id, toIndex) => setQueueExamples(current => {
+        const moved = current.find(job => job.id === id)
+        if (!moved) return current
+        const next = current.filter(job => job.id !== id)
+        next.splice(toIndex, 0, moved)
+        return next
+      })} />
+      <ul className="m-0 flex list-none flex-col p-0" aria-label="Finished">
+        <JobRow job={{ id: 'gallery-failed', title: 'Evidence video', tool: 'Video', notebook: 'Methods', state: 'failed', error: 'The video engine closed. Your script is kept.' }} icon="video" color="berry" onAction={() => {}} />
+        <JobRow job={{ id: 'gallery-done', title: 'Finished deck', tool: 'Slides', notebook: 'Learning', state: 'done' }} icon="slides" color="indigo" onAction={() => {}} />
+      </ul>
+    </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-zoom-field">
       <h2 className="m-0 text-panel-title font-semibold" id="gallery-zoom-field">ZoomField</h2>
       <div className="flex flex-wrap items-center gap-4">
