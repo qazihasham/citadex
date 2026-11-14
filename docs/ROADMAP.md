@@ -99,6 +99,16 @@ Added 2026-11-14 (owner), each grilled with video:
   - A video or deck keeps a copy of the theme and Illustration style it was made with, so later edits or deletions never change it; Make 9:16 version and Make video use that copy. If a theme's default Illustration style is a user style that gets deleted, the theme falls back to its built-in default (or, for a user theme, to the style of the theme it was copied from).
   - Paper is the default Artifact theme on a new install.
   - Settings › Video: Default Presenter, length, format, Teaching style. Settings › Slides: default Slide instructions and slide count. Settings › Artifact themes marks the default theme. Settings › General: the Illustration model.
+- **Slide layouts (owner, 2026-11-15, layouts grilling):** 26 Slide layouts (`design-system/artifact-themes/Layouts.md`) replace the four slide kinds: Title, Agenda, Section divider, Bullets, Two columns, Statement, Quote, Definition, Question, Big number, Number row, Text and picture, Picture and text, Full picture, Picture with caption, Two pictures, Picture grid, Comparison, Pros and cons, Steps, Timeline, Cards, Cause and effect, Recap, Sources, Closing.
+  - The AI picks each slide's layout and fills that layout's fields. Slide instructions steer the choice; there is no per-slide picking in M2.
+  - Every number, date, quote and definition is cited and checked. Quotes are exact words.
+  - Word limits per layout; overflow moves to the next slide, and text never shrinks.
+  - Variety rules: never three of one layout in a row; Agenda only for 10 or more slides; Section divider only with 3 or more sections; Statement and Question each at most once per 6 slides; at least 5 layouts in a 12-slide deck.
+  - The slide-count target counts every slide except Sources and Closing. Closing comes last, after Sources: a takeaway line plus the Notebook name.
+  - Source figures are never cropped; Illustrations may be.
+  - Every layout works in 16:9 and 9:16, in video (numbers appear with their real value, no count-up) and in PPTX as editable text.
+  - The theme editor's live sample can switch between Bullets, Statement, Big number and Text and picture; ThemeCard is unchanged.
+  - Charts and tables are in the backlog.
 - **Focus for videos and slide decks:** when generating, the user can write a Focus (`GLOSSARY.md`) for what the script, slides and narration should concentrate on, as podcasts already allow.
 
 Acceptance (owner, 2026-11-14), measured on the RTX 4070:

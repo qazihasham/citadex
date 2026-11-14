@@ -4,7 +4,7 @@
 
 One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A video is an ordered list of Scenes played on a single timeline; a deck is the same Scenes without motion.
 
-- Provide `slide` (`{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`paper`, `vivid`, `bold`, `calm`, `whiteboard`, `cozy`, `academic` or `night`), and `state`: what the timeline says is visible at this moment (bullets shown, laser position, emphasis, highlight, transition and reveal progress).
+- Provide `slide` (its `layout` from `Layouts.md` and that layout's fields; for Bullets and Text and picture: `{title, kicker?, bullets[], illustration?, figure?}`), `aspect` (`landscape` | `portrait`), `artifactTheme` (`paper`, `vivid`, `bold`, `calm`, `whiteboard`, `cozy`, `academic` or `night`), and `state`: what the timeline says is visible at this moment (bullets shown, laser position, emphasis, highlight, transition and reveal progress).
 - A Scene is a pure function of `state`. It never starts its own timers or CSS animations, so any moment can be drawn exactly, for the MP4 renderer as much as for live playback.
 - One idea per Scene; at most five bullets. Either an Illustration or a Source figure, not both.
 
@@ -24,6 +24,8 @@ One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A
 | Reveal | Optional, at most once per video: the Illustration is uncovered behind a moving marker tip. |
 
 ## Layout
+
+Each Scene uses one Slide layout from `Layouts.md` (26 layouts, owner 2026-11-15); the arrangement below is the Text and picture layout and the Bullets layout, and every layout follows the same safe area and tokens.
 
 - **Landscape:** text column on the left (about 55% of the safe width), media on the right, `at-gap-column` between them. Without media the text column takes the full width, capped at 70% so lines stay readable.
 - **Portrait:** title, then media, then bullets, stacked, `at-gap-column` between media and bullets. Bullets drop to three at most.

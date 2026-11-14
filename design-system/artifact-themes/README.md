@@ -12,6 +12,7 @@ Terms come from `docs/GLOSSARY.md`: Artifact theme, Illustration, Illustration s
 | `tokens.css.md` | The `--at-*` tokens: shared values, the eight theme blocks and portrait overrides |
 | `tokens.json.md` | The same tokens with usage notes; each theme's default Illustration style and Illustration palette |
 | `Scene.md` | The one component: a slide or video scene and its parts (title, bullets, frames, laser, ring, highlighter) |
+| `Layouts.md` | The 26 Slide layouts a Scene can use (Title, Statement, Big number, Steps…), their fields, limits, 16:9 and 9:16 arrangements, and the rules for choosing them (owner, 2026-11-15) |
 
 The app-UI design rules still apply where they say so: tokens only (no literal values), the 4px grid, never ease-in, and no glow on controls. Everything else here is specific to Artifacts.
 

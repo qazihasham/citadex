@@ -4,6 +4,7 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 
 ## Owner-requested, later
 
+- **Chart and Table slide layouts (left out of M2, owner 2026-11-15).** Slides that redraw a Source's numbers as a chart, or its data as a table. Left out because re-plotting extracted numbers is the easiest way to misrepresent a Source; M2 shows real charts as Source figures, and numbers through Big number and Number row. If picked up, every plotted value and cell must be cited and checked exactly, like a Quote.
 - **HTML export of slide decks (dropped from M2, owner 2026-11-14).** A single self-contained HTML file of a deck: arrow keys between slides, embedded fonts, clickable citations. Planned in the M2 product grilling, then dropped as not needed; PPTX and PDF cover sharing. If picked up, note that system fonts can only be embedded when their licence allows it.
 - **Ollama integration.** Let Ollama serve the LLM as an alternative to the bundled llama.cpp. Added 2026-11-07.
 - **Agentic harness.** An agent loop inside the app that can plan and run multi-step research tasks with tools over the Library and Notebooks. Scope not defined yet. Added 2026-11-07.

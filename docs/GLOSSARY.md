@@ -179,6 +179,10 @@ _Avoid_: prompt, custom instructions, topic
 An optional note, written for one slide deck or video, about how slide text should read: short or detailed, plain words or technical terms, few or many sub-bullets. Focus says what to cover; Slide instructions say how the slides read. Settings › Slides holds the default. About 300 characters is recommended, not enforced.
 _Avoid_: slide prompt, slide style, text density
 
+**Slide layout**:
+How one slide arranges its content, for example Statement, Text and picture, Big number or Steps. Every slide in a deck or video has exactly one. The AI picks it per slide from a fixed set, and Slide instructions can steer the choice. A layout is separate from the Artifact theme: any layout works in any theme.
+_Avoid_: template, slide type, slide kind
+
 **Teaching style**:
 How the Presenter speaks in a video: Simple (plain words, terms explained), Standard or Expert (assumes the field's vocabulary). Standard is the default.
 _Avoid_: level, tone, audience
