@@ -87,6 +87,8 @@ beforeEach(() => {
     settings: {
       get: vi.fn(async () => 'From the bridge'),
       set: vi.fn(async () => {}),
+      videoDefaults: vi.fn(async () => ({ presenterVoiceId: 'ryan', lengthMinutes: 10, format: '16:9' as const, teachingStyle: 'Standard' as const })),
+      slidesDefaults: vi.fn(async () => ({ instructions: '', slideCount: 12 as const })),
     },
     roles: {
       list: vi.fn(async () => [

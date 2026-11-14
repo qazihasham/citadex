@@ -4,7 +4,7 @@ import { createSetupService } from './setup-service'
 
 test('Setup saves selected folders and manifest model paths, creating only the confirmed storage root', () => {
   const values = new Map<string, string>()
-  const settings = { get: (key: string) => values.get(key) ?? null, set: (key: string, value: string) => values.set(key, value) }
+  const settings = { get: (key: string) => values.get(key) ?? null, set: (key: string, value: string) => values.set(key, value), videoDefaults: () => ({ presenterVoiceId: 'ryan', lengthMinutes: 10, format: '16:9' as const, teachingStyle: 'Standard' as const }), slidesDefaults: () => ({ instructions: '', slideCount: 12 as const }) }
   const mkdir = vi.fn()
   const setup = createSetupService(settings, () => ({ gpuMemoryMiB: async () => 12_000, freeBytes: async () => 1, fileSize: async () => null, selfTest: async () => ({ passed: true, detail: 'Ready' }) }), { mkdir })
   const paths = { ...defaultSetupPaths, storageRoot: 'D:/Research', appDataRoot: 'C:/CitadexData', modelsRoot: 'C:/CitadexData/models' }

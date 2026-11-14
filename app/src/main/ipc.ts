@@ -334,6 +334,8 @@ export function registerSettingsHandlers(ipcMain: IpcMainLike, settings: Setting
     }
     settings.set(key, value)
   })
+  ipcMain.handle(settingsChannels.videoDefaults, () => settings.videoDefaults())
+  ipcMain.handle(settingsChannels.slidesDefaults, () => settings.slidesDefaults())
 }
 
 export function registerWorkspaceHandlers(ipcMain: IpcMainLike, workspace: Workspace): void {

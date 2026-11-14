@@ -92,7 +92,12 @@ export interface LineUp {
 export interface Settings {
   get(key: string): string | null
   set(key: string, value: string): void
+  videoDefaults(): VideoDefaults
+  slidesDefaults(): SlidesDefaults
 }
+
+export type VideoDefaults = { presenterVoiceId: string; lengthMinutes: number; format: '16:9' | '9:16'; teachingStyle: 'Simple' | 'Standard' | 'Expert' }
+export type SlidesDefaults = { instructions: string; slideCount: 8 | 12 | 20 }
 
 export interface SetupPaths { storageRoot: string; appDataRoot: string; modelsRoot: string; doclingProject: string }
 export interface SetupCheck { title: string; status: 'waiting' | 'running' | 'passed' | 'failed'; detail: string; fix?: string }
@@ -417,6 +422,8 @@ export const artifactsChannels = {
 export const settingsChannels = {
   get: 'settings:get',
   set: 'settings:set',
+  videoDefaults: 'settings:video-defaults',
+  slidesDefaults: 'settings:slides-defaults',
 } as const
 
 export const duplicatesChannels = {

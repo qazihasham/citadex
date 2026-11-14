@@ -81,12 +81,62 @@ beforeEach(() => {
       }), restoreDefault: vi.fn(), restoreAll: vi.fn(),
     },
     tags: { list: vi.fn(async () => []), create: vi.fn(), rename: vi.fn(), delete: vi.fn(async () => {}), usage: vi.fn(async () => 0), sourceTags: vi.fn(async () => []), setSourceTags: vi.fn(async () => {}), addTagToSources: vi.fn(async () => {}), removeTagFromSources: vi.fn(async () => {}), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}) },
-    settings: { get: vi.fn(async () => null), set: vi.fn(async () => {}) },
+    settings: { get: vi.fn(async () => null), set: vi.fn(async () => {}), videoDefaults: vi.fn(async () => ({ presenterVoiceId: 'ryan', lengthMinutes: 10, format: '16:9' as const, teachingStyle: 'Standard' as const })), slidesDefaults: vi.fn(async () => ({ instructions: '', slideCount: 12 as const })) },
     jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(),
       listAll: vi.fn(async () => []), queueState: vi.fn(async () => ({ paused: false })), move: vi.fn(), runNext: vi.fn(), pause: vi.fn(), resume: vi.fn(),
       pauseQueue: vi.fn(async () => {}), resumeQueue: vi.fn(async () => {}), remove: vi.fn(async () => {}), undoRemove: vi.fn(), onQueueChange: vi.fn(() => () => {}) },
     closeWarning: { onRequest: vi.fn(() => () => {}), resolve: vi.fn() },
   } satisfies Citadex)
+})
+
+test('Video settings show defaults and save presenter, length, format and teaching style as changed', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Video' }))
+  expect(await screen.findByRole('heading', { name: 'Video' })).toBeDefined()
+  expect(await screen.findByText('Ryan')).toBeDefined()
+  expect(screen.getByRole('button', { name: '10 min' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: '16:9' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: 'Standard' }).getAttribute('aria-pressed')).toBe('true')
+
+  await user.click(screen.getByRole('button', { name: '15 min' }))
+  expect(window.citadex.settings.set).toHaveBeenCalledWith('video.lengthMinutes', '15')
+  await user.click(screen.getByRole('button', { name: '9:16' }))
+  expect(window.citadex.settings.set).toHaveBeenCalledWith('video.format', '9:16')
+  await user.click(screen.getByRole('button', { name: 'Expert' }))
+  expect(window.citadex.settings.set).toHaveBeenCalledWith('video.teachingStyle', 'Expert')
+  await user.click(screen.getByRole('button', { name: 'Default Presenter' }))
+  await user.click(screen.getByRole('option', { name: /Lauren/ }))
+  expect(window.citadex.settings.set).toHaveBeenCalledWith('video.presenterVoiceId', 'lauren')
+})
+
+test('custom video length accepts whole minutes from 1 to 60 and keeps the prior value when invalid', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Video' }))
+  await user.click(await screen.findByRole('button', { name: 'Custom' }))
+  const input = await screen.findByRole('spinbutton', { name: 'Length in minutes' })
+  await user.clear(input)
+  await user.type(input, '0')
+  fireEvent.blur(input)
+  expect(await screen.findByText('Enter 1 to 60 minutes')).toBeDefined()
+  expect(window.citadex.settings.set).not.toHaveBeenCalledWith('video.lengthMinutes', '0')
+  await user.clear(input)
+  await user.type(input, '60')
+  fireEvent.blur(input)
+  expect(window.citadex.settings.set).toHaveBeenCalledWith('video.lengthMinutes', '60')
+})
+
+test('Slides settings show and save Slide instructions and slide count', async () => {
+  const user = userEvent.setup()
+  render(<Settings onBack={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Slides' }))
+  const instructions = await screen.findByRole('textbox', { name: 'Slide instructions' })
+  expect((instructions as HTMLTextAreaElement).value).toBe('')
+  await user.type(instructions, 'Use concise bullets')
+  expect(window.citadex.settings.set).toHaveBeenLastCalledWith('slides.instructions', 'Use concise bullets')
+  await user.click(screen.getByRole('button', { name: 'About 20' }))
+  expect(window.citadex.settings.set).toHaveBeenLastCalledWith('slides.slideCount', '20')
 })
 
 async function renderSettingsOnVoices() {
@@ -345,12 +395,12 @@ test('Voices holds the Default Line-up and Roles', async () => {
   expect(screen.queryByRole('region', { name: 'Voice library' })).toBeNull()
 })
 
-test.each(['Video', 'Slides'])('%s shows the settings placeholder', async (tab) => {
+test.each(['Video', 'Slides'])('%s shows its settings controls', async (tab) => {
   const user = userEvent.setup()
   render(<Settings onBack={() => {}} />)
   await user.click(screen.getByRole('button', { name: tab }))
-  expect(screen.getByText('Settings to be added')).toBeDefined()
-  expect(screen.getByText('Settings to be added').parentElement?.querySelector('svg')?.classList.contains('lucide-settings')).toBe(true)
+  expect(await screen.findByRole('heading', { name: tab })).toBeDefined()
+  expect(screen.queryByText('Settings to be added')).toBeNull()
   expect(screen.queryByRole('heading', { name: 'Setup' })).toBeNull()
 })
 

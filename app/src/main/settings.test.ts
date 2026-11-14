@@ -42,3 +42,18 @@ test('asking about orphaned Library Sources defaults to true and can be turned o
   settings.set('library.askAboutOrphans', 'false')
   expect(createSettings(database).get('library.askAboutOrphans')).toBe('false')
 })
+
+test('video and Slides defaults start at the product defaults and persist together', () => {
+  expect(settings.videoDefaults()).toEqual({ presenterVoiceId: 'ryan', lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard' })
+  expect(settings.slidesDefaults()).toEqual({ instructions: '', slideCount: 12 })
+
+  settings.set('video.presenterVoiceId', 'lauren')
+  settings.set('video.lengthMinutes', '15')
+  settings.set('video.format', '9:16')
+  settings.set('video.teachingStyle', 'Expert')
+  settings.set('slides.instructions', 'Use concise bullets')
+  settings.set('slides.slideCount', '20')
+
+  expect(settings.videoDefaults()).toEqual({ presenterVoiceId: 'lauren', lengthMinutes: 15, format: '9:16', teachingStyle: 'Expert' })
+  expect(settings.slidesDefaults()).toEqual({ instructions: 'Use concise bullets', slideCount: 20 })
+})

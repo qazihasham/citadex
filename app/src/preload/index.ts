@@ -205,6 +205,8 @@ const citadex: Citadex = {
   settings: {
     get: (key) => ipcRenderer.invoke(settingsChannels.get, key),
     set: (key, value) => ipcRenderer.invoke(settingsChannels.set, key, value),
+    videoDefaults: () => ipcRenderer.invoke(settingsChannels.videoDefaults),
+    slidesDefaults: () => ipcRenderer.invoke(settingsChannels.slidesDefaults),
   },
 }
 
