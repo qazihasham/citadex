@@ -7,7 +7,9 @@ The container for a focused task: a header with a tool icon and title, a scrolli
 - Footer (Studio): one "Generate now" (`primary`, `md`) on the right; full-width when narrow. No "Generate later" and no GenerationEstimate (owner, 2026-11-10).
 - Use inside a Dialog when it interrupts a page; inline for a side panel.
 - Outside the Studio (Settings confirmations such as "Delete role?") a Sheet has no tool: leave out `icon` and `color`, keep the title, and use a footer of a ghost "Cancel" and the action Button (`danger` for destructive actions, otherwise `primary`).
+- **Side drawer** (`side="end"`; M2, first used by the Queue Sheet): the Sheet slides in from the window's right edge, below the App bar, `drawer-w` (26rem) wide and full width below `bp-compact`. It does not dim or blur the page (no scrim) and does not trap the user: the page stays usable, and Esc or the close button closes it. Header: `dialog-title`, then at most two header actions (IconButtons or one tonal Button) before the close button. No footer unless the task needs one.
 
 ## Reference
 
 - **Built on:** shadcn dialog (`app/src/renderer/src/components/ui/dialog.tsx`).
+- **Side drawer reference:** shadcn sheet (`ui/sheet.tsx`, Radix Dialog with `modal={false}`). Surface `surface-sheet`, `shadow-sheet`, `radius-3xl` on the inner (left) corners only, a `line` hairline on its inner edge; it sits below the App bar, reaches the bottom of the window and is flush with the right edge (no corner radius on that side). Enter: `translateX(100%)` → 0 over `dur-dialog-in` with `ease-drawer`; leave: back over `dur-dialog-out` with `ease-out` (leaving is faster). Reduced motion: a `dur-fade` fade only. ARIA: `role="dialog"`, `aria-modal="false"`, labelled by its title; focus moves to the drawer on open and back to its trigger on close.

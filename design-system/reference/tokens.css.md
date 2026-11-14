@@ -35,6 +35,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --selected: #1F2A3D;
   --selected-line: rgba(143,169,216,0.5);
   --passage: rgba(143,169,216,0.38);
+  --video-well: #05070b;
   --primary: #3A5FD9;
   --primary-hover: #4566DE;
   --on-primary: #FFFFFF;
@@ -134,6 +135,10 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --conversation-min: 30rem;
   --zoom-field-w: 5.5rem;
   --popover-w: 20rem;
+  /* M2 (2026-11-14): side drawer (Queue Sheet), SlideViewer thumbnails */
+  --drawer-w: 26rem;
+  --slide-thumb-w: 8rem;
+  --video-max-h: 60vh;
   /* Dialogs: every Dialog and Studio sheet reads these */
   --dialog-w-sm: 26rem;
   --dialog-w-md: 32rem;
@@ -155,10 +160,13 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --hairline: 1px;
   --ring-width: 2px;
   --ring-offset: 2px;
+  --drop-line: 2px;
+  --chapter-gap: 2px;
   /* Motion (added 2026-11-10) */
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-standard: ease;
   --ease-linear: linear;
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
@@ -180,6 +188,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --dur-shimmer: 1.6s;
   --dur-progress: 300ms;
   --dur-pulse: 2s;
+  --dur-reorder: 200ms;
+  --dur-controls-idle: 2s;
   --stagger: 35ms;
   --press-scale: .97;
   --press-scale-card: .985;

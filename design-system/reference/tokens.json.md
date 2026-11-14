@@ -147,6 +147,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "The cited passage in the Source viewer and the Transcript line being played. Strong enough to read on a white PDF page and on surface-1; always paired with a shape cue (accent bar or outline)."
       },
       {
+        "name": "video-well",
+        "value": "#05070b",
+        "usage": "Letterbox behind a video in the VideoPlayer, so a 9:16 video in a 16:9 frame (or the reverse) reads as one picture. Never used for chrome."
+      },
+      {
         "name": "primary",
         "value": "#3A5FD9",
         "usage": "The one primary action per screen, switch on, slider fill. White text on it is 5.6:1."
@@ -722,6 +727,21 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Default width of a side panel (Sources, Studio)."
       },
       {
+        "name": "drawer-w",
+        "value": "26rem",
+        "usage": "Width of a side drawer Sheet (the Queue Sheet). Full width below bp-compact."
+      },
+      {
+        "name": "slide-thumb-w",
+        "value": "8rem",
+        "usage": "Width of a page thumbnail in the SlideViewer strip; height follows the deck's aspect."
+      },
+      {
+        "name": "video-max-h",
+        "value": "60vh",
+        "usage": "Tallest the VideoPlayer's 16:9 picture box may be, so the transcript stays visible below it."
+      },
+      {
         "name": "panel-max",
         "value": "560px",
         "usage": "Widest a resizable side panel may get, while the conversation keeps conversation-min."
@@ -805,6 +825,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "name": "ring-width",
         "value": "2px",
         "usage": "Width of the solid accent focus ring."
+      },
+      {
+        "name": "drop-line",
+        "value": "2px",
+        "usage": "Thickness of the accent line that shows where a dragged JobRow will land."
+      },
+      {
+        "name": "chapter-gap",
+        "value": "2px",
+        "usage": "Gap cut into the VideoPlayer seek track at each chapter start."
       },
       {
         "name": "ring-offset",
@@ -928,6 +958,21 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "name": "dur-progress",
         "value": "300ms",
         "usage": "Progress fill moving to a new value."
+      },
+      {
+        "name": "dur-reorder",
+        "value": "200ms",
+        "usage": "Rows sliding aside while a JobRow is dragged, and settling after a drop or Move up/down (ease-out)."
+      },
+      {
+        "name": "dur-controls-idle",
+        "value": "2s",
+        "usage": "How long the VideoPlayer's full-screen controls stay after the pointer stops, while playing."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(.32, .72, 0, 1)",
+        "usage": "A side drawer sliding in from the window edge (iOS-like drawer curve)."
       },
       {
         "name": "dur-pulse",

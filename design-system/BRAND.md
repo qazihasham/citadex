@@ -159,6 +159,9 @@ Each component has a spec in `components/<Name>.md`. The app builds every compon
 - Podcast view (centre): PodcastPlayer → an ordered list of TranscriptLines → VerificationReport, closed.
 - Setup (first run): page title → a List of SetupChecks in run order → one primary "Continue" Button, enabled when every required check has passed.
 - Settings: page title → Tabs (General, Voices, Video, Slides, Artifact themes; tabs with nothing in them yet show an EmptyState, "Settings to be added") → titled sections, each a List: "Default Line-up" (SegmentedControl for the Host count, then one HostRow per Host, with a hint saying why any count is greyed out), "Roles" (ListRows with a ⋯ Menu each, a tonal "Add role" Button and "Restore all defaults" as a ghost Button). Confirm deletes and restores with a Dialog. No primary Button: changes save as they're made.
+- **Queue (M2):** the App bar's Queue button opens the Queue Sheet (Sheet `side="end"`): header actions Pause queue / Resume queue (tonal Button) and "Open Queue manager" (`expand` IconButton); groups Running, Queued, Finished, each a PanelSection-style title over a JobList of JobRows. The Queue manager (`queue`) is a full page like Settings: Back IconButton and page title, the same groups, and each JobRow expandable to its step list (step name, status Icon, Progress, time taken), current item, error and the settings it started with.
+- **Settings › Artifact themes (M2):** a CardGrid of ThemeCards with a tonal "New theme" Button; the editor is a full-width section with the live sample slide (same renderer as ThemeCard, larger) beside the fields (ColorPicker per colour, FontPicker for display and body fonts, Select for the default Illustration style, TextField for Illustration colours, ghost "Restore default"), stacking under the sample below `bp-medium`; then an "Illustration styles" section: ListRows with ⋯ Menus and a tonal "New style" Button. Changes save as they're made.
+- **Deck view and video view (M2, centre):** deck view: SlideViewer → VerificationReport, closed; header menu with Export and Make video. Video view: VideoPlayer → TranscriptLines with chapter headings → VerificationReport, closed; header menu with Export MP4 and Make 9:16 version (or 16:9), and a SegmentedControl "16:9 / 9:16" when both formats exist.
 - Studio sheets: Dialog → Sheet with OptionCards, Select, SegmentedControl, TextField, Chip ideas, Switch, and a footer with one primary Button, "Generate now" (no "Generate later", no estimate; owner, 2026-11-10). Confirm with a Toast.
 
 **Intentional additions** — not on the current screens, included because the product will need them: RadioGroup (sharing permissions), Slider (question counts), Tooltip (names for icon buttons), Alert (sync, limits, file errors), Skeleton (loading), Progress (source limits), Tag (the person's own neutral labels) and the `danger` Button and status Badges.
@@ -179,6 +182,13 @@ The owner's standing choices (2026-11-10), from repeated feedback. Every new scr
 - **Controls stay put.** Readouts that change (zoom level, page count) sit in fixed-width slots, so buttons never move.
 - **Symmetry.** What one side panel can do (collapse, resize), the other can too; panel headers look the same in all three columns.
 - **Every area has a name** in `docs/GLOSSARY.md` › Screens and areas, used in tickets, specs and as `data-area` in code.
+
+## M2 tokens (2026-11-14)
+
+- `drawer-w` and `ease-drawer`: the side drawer Sheet only (Queue Sheet). Enters with `ease-drawer`, leaves faster with `ease-out`.
+- `dur-reorder` and `drop-line`: JobList reordering only.
+- `slide-thumb-w`: SlideViewer thumbnails only.
+- `video-well`, `video-max-h`, `chapter-gap` and `dur-controls-idle`: VideoPlayer only. `video-well` is the letterbox behind a picture, never chrome.
 
 ## Floating lists and layers
 

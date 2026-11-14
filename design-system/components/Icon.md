@@ -28,6 +28,7 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `check` | `Check` |
 | `check-circle` | `CircleCheck` (a passed check) |
 | `chevron-down` | `ChevronDown` |
+| `chevron-left` | `ChevronLeft` (previous slide; M2) |
 | `chevron-right` | `ChevronRight` |
 | `chevron-up` | `ChevronUp` |
 | `chevron-up` | `ChevronUp` |
