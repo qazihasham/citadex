@@ -18,6 +18,7 @@ import { AppIcon } from './AppIcon'
 import { CardGrid } from './CardGrid'
 import { EmptyState } from './EmptyState'
 import { NotebookCard } from './NotebookCard'
+import { ThemeCard } from './ThemeCard'
 import { ProjectCard } from './ProjectCard'
 import { ColorPicker } from './ColorPicker'
 import { Checkbox } from './Checkbox'
@@ -81,6 +82,14 @@ function GalleryContent() {
   const { showToast } = useToast()
   return <main className="mx-auto flex w-full max-w-content-max flex-col gap-4 px-6 py-6 max-compact:px-4">
     <h1 className="cx-text-page-title m-0 mb-2">Component gallery</h1>
+    <section className="flex min-w-0 flex-col gap-3" aria-labelledby="gallery-theme-card">
+      <h2 className="m-0 text-panel-title font-semibold" id="gallery-theme-card">ThemeCard</h2>
+      <CardGrid>
+        <ThemeCard theme={{ id: 'paper', name: 'Paper', builtIn: true, edited: false, isDefault: true, tokens: {}, illustrationStyle: 'vector', illustrationPalette: '' }} illustrationStyleName="Vector" onOpen={() => {}} onAction={() => {}} />
+        <ThemeCard theme={{ id: 'vivid', name: 'Vivid', builtIn: true, edited: true, isDefault: false, tokens: {}, illustrationStyle: 'soft-3d', illustrationPalette: '' }} illustrationStyleName="Soft 3D" onOpen={() => {}} onAction={() => {}} />
+        <ThemeCard theme={{ id: 'my-theme', name: 'My theme', builtIn: false, edited: false, isDefault: false, tokens: {}, illustrationStyle: 'vector', illustrationPalette: '' }} illustrationStyleName="Vector" onOpen={() => {}} onAction={() => {}} />
+      </CardGrid>
+    </section>
     <BibliographicGallery />
     <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-job-row">
       <h2 className="m-0 text-panel-title font-semibold" id="gallery-job-row">JobRow and JobList</h2>
@@ -321,3 +330,4 @@ function BibliographicGallery() {
     <DuplicateCompare open={comparison !== null} older={older} newer={newer} onClose={() => setComparison(null)} onKeepBoth={() => closeComparison('Kept both Sources')} onReplace={() => closeComparison('Replaced the older Source')} />
   </>
 }
+

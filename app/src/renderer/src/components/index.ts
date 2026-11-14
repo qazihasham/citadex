@@ -90,3 +90,6 @@ export { NoteEditor } from './NoteEditor'
 export type { NoteEditorProps } from './NoteEditor'
 export { Equation, MathText } from './Equation'
 export type { EquationProps } from './Equation'
+
+export { ThemeCard } from './ThemeCard'
+export type { ThemeCardTheme, ThemeCardAction } from './ThemeCard'
