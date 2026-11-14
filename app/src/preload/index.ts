@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
 import { jobsChannels } from '../shared/jobs'
 import { closeWarningChannels } from '../shared/citadex'
+import { artifactThemeChannels } from '../shared/artifact-themes'
 import { duplicatesChannels } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
@@ -167,6 +168,25 @@ const citadex: Citadex = {
     delete: (id) => ipcRenderer.invoke(rolesChannels.delete, id),
     restoreDefault: (id) => ipcRenderer.invoke(rolesChannels.restoreDefault, id),
     restoreAll: () => ipcRenderer.invoke(rolesChannels.restoreAll),
+  },
+  artifactThemes: {
+    list: () => ipcRenderer.invoke(artifactThemeChannels.listThemes),
+    get: id => ipcRenderer.invoke(artifactThemeChannels.getTheme, id),
+    update: (id, changes) => ipcRenderer.invoke(artifactThemeChannels.updateTheme, id, changes),
+    restore: id => ipcRenderer.invoke(artifactThemeChannels.restoreTheme, id),
+    create: (sourceId, name) => ipcRenderer.invoke(artifactThemeChannels.createTheme, sourceId, name),
+    rename: (id, name) => ipcRenderer.invoke(artifactThemeChannels.renameTheme, id, name),
+    delete: id => ipcRenderer.invoke(artifactThemeChannels.deleteTheme, id),
+    getDefault: () => ipcRenderer.invoke(artifactThemeChannels.getDefaultTheme),
+    setDefault: id => ipcRenderer.invoke(artifactThemeChannels.setDefaultTheme, id),
+    listStyles: () => ipcRenderer.invoke(artifactThemeChannels.listStyles),
+    getStyle: id => ipcRenderer.invoke(artifactThemeChannels.getStyle, id),
+    updateStyle: (id, changes) => ipcRenderer.invoke(artifactThemeChannels.updateStyle, id, changes),
+    restoreStyle: id => ipcRenderer.invoke(artifactThemeChannels.restoreStyle, id),
+    createStyle: (sourceId, name) => ipcRenderer.invoke(artifactThemeChannels.createStyle, sourceId, name),
+    renameStyle: (id, name) => ipcRenderer.invoke(artifactThemeChannels.renameStyle, id, name),
+    deleteStyle: id => ipcRenderer.invoke(artifactThemeChannels.deleteStyle, id),
+    snapshot: (themeId, styleId) => ipcRenderer.invoke(artifactThemeChannels.snapshot, themeId, styleId),
   },
   tags: {
     list: kind => ipcRenderer.invoke(tagsChannels.list, kind),

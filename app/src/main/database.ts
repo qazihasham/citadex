@@ -404,6 +404,24 @@ const migrations = [
   INSERT INTO job_stages_new SELECT job_id, sort_order, name, step, state, progress, output_path, error, NULL, NULL FROM job_stages;
   DROP TABLE job_stages;
   ALTER TABLE job_stages_new RENAME TO job_stages;`,
+  `CREATE TABLE IF NOT EXISTS artifact_themes (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    data TEXT NOT NULL,
+    builtin INTEGER NOT NULL CHECK (builtin IN (0, 1)),
+    copied_from TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS artifact_themes_name_idx ON artifact_themes(lower(name));
+  CREATE TABLE IF NOT EXISTS illustration_styles (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    phrase TEXT NOT NULL,
+    sheet TEXT,
+    builtin INTEGER NOT NULL CHECK (builtin IN (0, 1)),
+    copied_from TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS illustration_styles_name_idx ON illustration_styles(lower(name));
+  CREATE TABLE IF NOT EXISTS artifact_theme_settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
 ]
 
 export interface AppDatabase {

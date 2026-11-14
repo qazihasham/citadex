@@ -48,6 +48,7 @@ beforeEach(() => {
   ]
   roleUsage = [{ slot: 1, fallbackRole: { id: 'curious-co-host', name: 'Curious co-host' } }]
   vi.stubGlobal('citadex', {
+    artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(), setDefault: vi.fn(), listStyles: vi.fn(async () => []), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn() },
     artifacts: {
       list: vi.fn(async () => []), getPodcast: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
     },

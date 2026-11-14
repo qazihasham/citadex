@@ -14,6 +14,8 @@ import type { BibliographicFieldsPartial } from './bibliography'
 import { duplicatesChannels, type Duplicates } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import type { Artifacts } from './artifacts'
+import { artifactThemeChannels } from '../shared/artifact-themes'
+import type { ArtifactThemes } from './artifact-themes'
 
 export function registerArtifactsHandlers(ipcMain: IpcMainLike, artifacts: Artifacts): void {
   for (const [method, action] of [
@@ -419,6 +421,29 @@ export function registerRolesHandlers(ipcMain: IpcMainLike, lineUp: Pick<LineUp,
     return lineUp.restoreRoleDefault(id)
   })
   ipcMain.handle(rolesChannels.restoreAll, () => lineUp.restoreAllDefaults())
+}
+
+export function registerArtifactThemeHandlers(ipcMain: IpcMainLike, store: ArtifactThemes): void {
+  const id = (value: unknown): string => { if (typeof value !== 'string' || !value.trim()) throw new TypeError('Id must be a non-empty string'); return value }
+  const name = (value: unknown): string => { if (typeof value !== 'string' || !value.trim()) throw new TypeError('Name must be a non-empty string'); return value }
+  const object = (value: unknown): Record<string, unknown> => { if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Changes must be an object'); return value as Record<string, unknown> }
+  ipcMain.handle(artifactThemeChannels.listThemes, () => store.listThemes())
+  ipcMain.handle(artifactThemeChannels.getTheme, (_event, themeId) => store.getTheme(id(themeId)))
+  ipcMain.handle(artifactThemeChannels.updateTheme, (_event, themeId, changes) => store.updateTheme(id(themeId), object(changes)))
+  ipcMain.handle(artifactThemeChannels.restoreTheme, (_event, themeId) => store.restoreTheme(id(themeId)))
+  ipcMain.handle(artifactThemeChannels.createTheme, (_event, sourceId, themeName) => store.createTheme(id(sourceId), name(themeName)))
+  ipcMain.handle(artifactThemeChannels.renameTheme, (_event, themeId, themeName) => store.renameTheme(id(themeId), name(themeName)))
+  ipcMain.handle(artifactThemeChannels.deleteTheme, (_event, themeId) => store.deleteTheme(id(themeId)))
+  ipcMain.handle(artifactThemeChannels.getDefaultTheme, () => store.getDefaultTheme())
+  ipcMain.handle(artifactThemeChannels.setDefaultTheme, (_event, themeId) => store.setDefaultTheme(id(themeId)))
+  ipcMain.handle(artifactThemeChannels.listStyles, () => store.listStyles())
+  ipcMain.handle(artifactThemeChannels.getStyle, (_event, styleId) => store.getStyle(id(styleId)))
+  ipcMain.handle(artifactThemeChannels.updateStyle, (_event, styleId, changes) => store.updateStyle(id(styleId), object(changes)))
+  ipcMain.handle(artifactThemeChannels.restoreStyle, (_event, styleId) => store.restoreStyle(id(styleId)))
+  ipcMain.handle(artifactThemeChannels.createStyle, (_event, sourceId, styleName) => store.createStyle(id(sourceId), name(styleName)))
+  ipcMain.handle(artifactThemeChannels.renameStyle, (_event, styleId, styleName) => store.renameStyle(id(styleId), name(styleName)))
+  ipcMain.handle(artifactThemeChannels.deleteStyle, (_event, styleId) => store.deleteStyle(id(styleId)))
+  ipcMain.handle(artifactThemeChannels.snapshot, (_event, themeId, styleId) => store.snapshot(id(themeId), styleId === undefined ? undefined : id(styleId)))
 }
 
 export function registerTagsHandlers(ipcMain: IpcMainLike, tags: Tags): void {

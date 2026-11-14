@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerDuplicatesHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerArtifactThemeHandlers, registerDuplicatesHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
 import { createWorkspace } from './workspace'
@@ -13,6 +13,7 @@ import { defaultSetupPaths } from './setup'
 import { createTags } from './tags'
 import { NotebookOnlySourceError } from './library'
 import { createDuplicates } from './duplicates'
+import { createArtifactThemes } from './artifact-themes'
 
 test('Note-Source IPC validates ids and delegates the three Workspace operations', async () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
@@ -37,6 +38,22 @@ test('Note-Source IPC validates ids and delegates the three Workspace operations
     expect(turn).toHaveBeenCalledWith('note')
     expect(update).toHaveBeenCalledWith('note')
     expect(lookup).toHaveBeenCalledWith('note')
+  } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
+})
+
+test('Artifact theme IPC exposes theme and Illustration style operations with argument validation', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-artifact-theme-ipc-'))
+  const database = openDatabase(join(directory, 'citadex.db'))
+  try {
+    const store = createArtifactThemes(database)
+    registerArtifactThemeHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, store)
+    expect(handlers.get('artifact-themes:get-default')!({})).toMatchObject({ id: 'paper' })
+    expect(() => handlers.get('artifact-themes:get')!({}, '')).toThrow(TypeError)
+    const created = handlers.get('artifact-themes:create')!({}, 'paper', 'IPC copy') as { id: string }
+    expect(handlers.get('artifact-themes:get')!({}, created.id)).toMatchObject({ name: 'IPC copy' })
+    const style = handlers.get('illustration-styles:create')!({}, 'vector', 'IPC style') as { id: string }
+    expect(handlers.get('artifact-themes:snapshot')!({}, 'paper', style.id)).toMatchObject({ style: { id: style.id } })
   } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
 })
 
@@ -167,7 +184,7 @@ test('registered settings and Roles channels work through the explicit preload b
     expect(bridge).toBeDefined()
     expect(await bridge!.library.enrichNow('source-through-ipc')).toBeUndefined()
     expect(await bridge!.library.figures('source-through-ipc')).toEqual([])
-    expect(Object.keys(bridge!).sort()).toEqual(['artifacts', 'chat', 'closeWarning', 'duplicates', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])
+    expect(Object.keys(bridge!).sort()).toEqual(['artifactThemes', 'artifacts', 'chat', 'closeWarning', 'duplicates', 'jobs', 'library', 'lineUp', 'roles', 'settings', 'setup', 'tags', 'voices', 'workspace'])
     expect(Object.keys(bridge!.duplicates).sort()).toEqual(['forSource', 'keepBoth', 'replace'])
     expect(await bridge!.duplicates.forSource('source-through-ipc')).toBeNull()
     await expect(bridge!.duplicates.keepBoth('', 'source-two')).rejects.toThrow(TypeError)

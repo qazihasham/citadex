@@ -1,0 +1,62 @@
+[
+    {
+        "id":  "realistic",
+        "phrase":  "photorealistic, natural lighting, shallow depth of field",
+        "sheet":  "photorealistic editorial photograph; natural soft window light from the left; 35mm lens, eye-level, medium shot; uncluttered setting; shallow depth of field; no props beyond what the subject needs"
+    },
+    {
+        "id":  "manga",
+        "phrase":  "black and white manga style, screentone shading, expressive linework",
+        "sheet":  "manga panel; clean confident ink lines of medium weight; screentone-style shading; large expressive eyes, simple hair shapes; a few speed or focus lines at most; medium shot, eye-level"
+    },
+    {
+        "id":  "anime",
+        "phrase":  "anime style, clean cel colours, bright soft lighting",
+        "sheet":  "modern anime illustration; clean thin line art; flat cel colours with one shadow tone; bright even lighting; medium shot, eye-level"
+    },
+    {
+        "id":  "vector",
+        "phrase":  "flat vector illustration, geometric shapes, limited palette",
+        "sheet":  "flat vector illustration; geometric shapes; no outlines; no gradients; no texture; centred composition with generous empty space"
+    },
+    {
+        "id":  "flat-2d",
+        "phrase":  "simple flat 2D illustration, minimal shapes, no gradients",
+        "sheet":  "simple flat 2D illustration; minimal rounded shapes; at most four colours; no outlines, no gradients, no shadows; centred, simple composition"
+    },
+    {
+        "id":  "tech-hard-outline",
+        "phrase":  "modern tech illustration, thick uniform dark outlines, flat bright fills",
+        "sheet":  "modern tech illustration; thick uniform dark outlines on every shape; flat bright fills; no gradients; clean centred composition"
+    },
+    {
+        "id":  "cartoon",
+        "phrase":  "friendly cartoon style, rounded shapes, bold clean outlines, cheerful colours",
+        "sheet":  "friendly cartoon style; rounded chunky shapes; bold clean dark outlines of even weight; simple flat shading with one shadow tone; medium shot"
+    },
+    {
+        "id":  "flat-design-illustration",
+        "phrase":  "flat design illustration, simple geometric forms, soft muted palette, subtle shadows, modern web illustration",
+        "sheet":  "flat design web illustration; simple geometric forms; low saturation; subtle long soft shadows; no outlines; centred with generous empty space"
+    },
+    {
+        "id":  "monoline-spot-colour",
+        "phrase":  "monoline line art illustration, thin uniform dark lines, one blue spot colour, lots of white space, presentation slide style",
+        "sheet":  "monoline line-art illustration; thin uniform dark lines of one weight; a single spot colour fill on one or two elements only; everything else unfilled; lots of empty space; centred"
+    },
+    {
+        "id":  "soft-3d-clay",
+        "phrase":  "soft 3D clay render, rounded matte shapes, pastel colours, gentle studio lighting, presentation slide style",
+        "sheet":  "soft 3D clay render; rounded matte shapes; pastel tones; gentle soft studio lighting from the top left; soft contact shadows; centred, slightly elevated camera"
+    },
+    {
+        "id":  "gradient-geometric",
+        "phrase":  "modern corporate presentation illustration, geometric shapes with smooth blue and purple gradients, clean and minimal",
+        "sheet":  "modern corporate presentation illustration; geometric shapes; smooth two-colour gradients; simple supporting shapes; no outlines; centred, clean and minimal"
+    },
+    {
+        "id":  "marker-outline",
+        "phrase":  "black marker outline drawing",
+        "sheet":  "hand-drawn marker outline drawing; confident lines of one medium weight; no fill, no shading; at most one small accent; simple shapes, like a teacher\u0027s sketch on a whiteboard; centred with plenty of empty space"
+    }
+]

@@ -1,6 +1,7 @@
 import type { ChatMessage, ChatProgress } from './chat'
 import type { JobsApi } from './jobs'
 import type { Unit, VerificationReport } from '../main/grounding'
+import type { ArtifactSnapshot, ArtifactTheme, IllustrationStyle } from './artifact-themes'
 
 export const closeWarningChannels = { request: 'window:close-warning', resolve: 'window:close-warning-resolve' } as const
 
@@ -365,6 +366,25 @@ export interface Citadex {
     usage(id: string): Promise<RoleUsage[]>
     restoreDefault(id: string): Promise<Role>
     restoreAll(): Promise<void>
+  }
+  artifactThemes: {
+    list(): Promise<ArtifactTheme[]>
+    get(id: string): Promise<ArtifactTheme | null>
+    update(id: string, changes: Partial<ArtifactTheme>): Promise<ArtifactTheme>
+    restore(id: string): Promise<ArtifactTheme>
+    create(sourceId: string, name: string): Promise<ArtifactTheme>
+    rename(id: string, name: string): Promise<ArtifactTheme>
+    delete(id: string): Promise<void>
+    getDefault(): Promise<ArtifactTheme>
+    setDefault(id: string): Promise<void>
+    listStyles(): Promise<IllustrationStyle[]>
+    getStyle(id: string): Promise<IllustrationStyle | null>
+    updateStyle(id: string, changes: Partial<IllustrationStyle>): Promise<IllustrationStyle>
+    restoreStyle(id: string): Promise<IllustrationStyle>
+    createStyle(sourceId: string, name: string): Promise<IllustrationStyle>
+    renameStyle(id: string, name: string): Promise<IllustrationStyle>
+    deleteStyle(id: string): Promise<void>
+    snapshot(themeId: string, styleId?: string): Promise<ArtifactSnapshot>
   }
   tags: {
     list(kind: TagKind): Promise<TagWithUsage[]>

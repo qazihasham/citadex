@@ -3,7 +3,7 @@ import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerChatHandlers, registerDuplicatesHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerArtifactThemeHandlers, registerChatHandlers, registerDuplicatesHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
@@ -23,6 +23,7 @@ import { createWorkspace } from './workspace'
 import { createTags } from './tags'
 import { createSetupService } from './setup-service'
 import { createSetupProbes } from './setup-runtime'
+import { createArtifactThemes } from './artifact-themes'
 import { createJobs } from './jobs'
 import { demoJobType } from './jobs-demo'
 import { createDeepDiveJobType } from './deep-dive-job'
@@ -63,6 +64,7 @@ void app.whenReady().then(async () => {
   app.on('will-quit', () => database.close())
   const voicesDirectory = join(app.getAppPath(), 'resources/voices')
   const settings = createSettings(database)
+  registerArtifactThemeHandlers(ipcMain, createArtifactThemes(database, join(app.getAppPath(), 'resources')))
   const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })

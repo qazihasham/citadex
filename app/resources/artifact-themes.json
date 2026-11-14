@@ -1,0 +1,594 @@
+[
+    {
+        "id":  "paper",
+        "name":  "Paper",
+        "description":  "Calm warm paper, dark ink, a hand-lettered title font. The first theme (called Whiteboard until 2026-11-14).",
+        "defaultIllustrationStyle":  "vector",
+        "illustrationPalette":  "warm off-white paper background, dark navy-grey ink, clear blue and coral red accents, small touches of green and amber",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#FBFAF7"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#F2F0EA"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#1F2430"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#5B6272"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#D9D5CB"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#2F6FDB"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#D9483B"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#2E9E6A"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#E3A21A"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(255,214,64,0.45)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 8px 24px rgba(31,36,48,0.08)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Kalam\", \"Atkinson Hyperlegible Next\", sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Atkinson Hyperlegible Next\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "72px",
+                           "portrait":  "60px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "700"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "20px"
+                       }
+                   ]
+    },
+    {
+        "id":  "vivid",
+        "name":  "Vivid",
+        "description":  "More colour: a soft sky-tinted background, saturated friendly accents, rounded fonts.",
+        "defaultIllustrationStyle":  "cartoon",
+        "illustrationPalette":  "soft sky-blue background, deep navy ink, saturated coral, royal blue, emerald green and amber accents",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#EAF4FF"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#D8EAFB"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#14213D"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#3D4C6B"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#BFD3EA"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#E0464C"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#2457D6"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#10B981"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#F59E0B"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(255,214,64,0.5)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 10px 28px rgba(20,33,61,0.12)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Fredoka\", \"Nunito\", sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Nunito\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "76px",
+                           "portrait":  "64px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "600"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "28px"
+                       }
+                   ]
+    },
+    {
+        "id":  "bold",
+        "name":  "Bold",
+        "description":  "Energetic: big geometric sans-serif titles, bright violet and pink accents, playful shapes.",
+        "defaultIllustrationStyle":  "gradient-geometric",
+        "illustrationPalette":  "near-white lavender background, near-black ink, vivid violet, hot pink, cyan and orange accents with smooth gradients",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#F5F3FF"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#EDE9FE"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#111827"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#4B5563"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#DDD6FE"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#7C3AED"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#DB2777"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#06B6D4"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#F97316"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(250,204,21,0.45)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 12px 32px rgba(76,29,149,0.14)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Space Grotesk\", \"Inter\", sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Inter\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "84px",
+                           "portrait":  "68px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "700"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "24px"
+                       }
+                   ]
+    },
+    {
+        "id":  "calm",
+        "name":  "Calm",
+        "description":  "The clean explainer look: a soft cool-grey background, large plain sans-serif, minimal marks.",
+        "defaultIllustrationStyle":  "flat-design-illustration",
+        "illustrationPalette":  "soft cool-grey background, slate ink, muted cornflower blue, burnt orange and teal accents, low saturation",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#F4F6F8"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#E9EDF1"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#1E293B"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#526075"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#D5DCE3"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#3366CC"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#C2410C"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#0F766E"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#A16207"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(255,214,64,0.4)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 6px 20px rgba(30,41,59,0.08)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Plus Jakarta Sans\", \"Inter\", sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Inter\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "72px",
+                           "portrait":  "60px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "700"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "16px"
+                       }
+                   ]
+    },
+    {
+        "id":  "whiteboard",
+        "name":  "Whiteboard",
+        "description":  "A real whiteboard: bright white board, plain informal lettering, hand-drawn underlines and arrows.",
+        "defaultIllustrationStyle":  "marker-outline",
+        "illustrationPalette":  "pure white background, black marker lines, a few blue, red and green marker accents",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#FFFFFF"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#F3F4F6"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#111111"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#4A4A4A"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#D1D5DB"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#1D4ED8"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#DC2626"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#15803D"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#EA580C"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(255,224,64,0.5)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 0 0 rgba(0,0,0,0)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Shantell Sans\", \"Lexend\", sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Lexend\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "72px",
+                           "portrait":  "60px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "700"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "6px"
+                       }
+                   ]
+    },
+    {
+        "id":  "cozy",
+        "name":  "Cozy",
+        "description":  "Warm cream background, soft rounded fonts, gentle terracotta and sage.",
+        "defaultIllustrationStyle":  "soft-3d-clay",
+        "illustrationPalette":  "warm cream background, warm brown ink, terracotta, sage green, soft pink and honey accents, pastel and gentle",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#FBF4EA"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#F3E7D6"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#3B2F2A"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#6B5B52"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#E6D5C1"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#B45A33"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#5E7F62"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#E8B4B8"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#D9A441"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(255,200,120,0.5)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 10px 28px rgba(59,47,42,0.10)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Quicksand\", \"Nunito\", sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Nunito\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "72px",
+                           "portrait":  "60px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "700"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "28px"
+                       }
+                   ]
+    },
+    {
+        "id":  "academic",
+        "name":  "Academic",
+        "description":  "Ivory background, serif titles, navy and burgundy: for conference and thesis talks.",
+        "defaultIllustrationStyle":  "monoline-spot-colour",
+        "illustrationPalette":  "ivory background, dark navy ink, deep navy and burgundy accents, a little forest green and ochre",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#FBF9F4"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#F1EDE3"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#1C2333"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#555E6E"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#DDD7C9"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#1F3A68"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#8C1C2B"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#3E7C59"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#B7862B"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(255,214,64,0.4)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 4px 14px rgba(28,35,51,0.08)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"Source Serif 4\", \"Source Sans 3\", serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"Source Sans 3\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "68px",
+                           "portrait":  "56px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "700"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "8px"
+                       }
+                   ]
+    },
+    {
+        "id":  "night",
+        "name":  "Night",
+        "description":  "Dark charcoal background, crisp sans-serif, bright cyan and lime accents.",
+        "defaultIllustrationStyle":  "tech-hard-outline",
+        "illustrationPalette":  "dark charcoal background, near-white lines, bright cyan, lime, pink and amber accents",
+        "tokens":  [
+                       {
+                           "name":  "at-paper",
+                           "value":  "#12161F"
+                       },
+                       {
+                           "name":  "at-paper-shade",
+                           "value":  "#1B2130"
+                       },
+                       {
+                           "name":  "at-ink",
+                           "value":  "#E8ECF4"
+                       },
+                       {
+                           "name":  "at-ink-muted",
+                           "value":  "#A3ADBF"
+                       },
+                       {
+                           "name":  "at-line",
+                           "value":  "#2C3445"
+                       },
+                       {
+                           "name":  "at-accent",
+                           "value":  "#22D3EE"
+                       },
+                       {
+                           "name":  "at-accent-2",
+                           "value":  "#A3E635"
+                       },
+                       {
+                           "name":  "at-accent-3",
+                           "value":  "#F472B6"
+                       },
+                       {
+                           "name":  "at-accent-4",
+                           "value":  "#FBBF24"
+                       },
+                       {
+                           "name":  "at-highlight",
+                           "value":  "rgba(250,204,21,0.32)"
+                       },
+                       {
+                           "name":  "at-frame-shadow",
+                           "value":  "0 10px 30px rgba(0,0,0,0.45)"
+                       },
+                       {
+                           "name":  "at-font-display",
+                           "value":  "\"IBM Plex Sans\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-font-body",
+                           "value":  "\"IBM Plex Sans\", system-ui, sans-serif"
+                       },
+                       {
+                           "name":  "at-text-title",
+                           "value":  "72px",
+                           "portrait":  "60px"
+                       },
+                       {
+                           "name":  "at-weight-title",
+                           "value":  "600"
+                       },
+                       {
+                           "name":  "at-radius-frame",
+                           "value":  "16px"
+                       }
+                   ]
+    }
+]
