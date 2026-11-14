@@ -501,6 +501,12 @@ html body[data-scroll-locked] {
   --panel-header: 56px;
   --conversation-min: 30rem;
   --zoom-field-w: 5.5rem;
+  --drawer-w: 26rem;
+  --slide-thumb-w: 8rem;
+  --video-max-h: 60vh;
+  --drop-line: 2px;
+  --chapter-gap: 2px;
+  --video-well: #05070b;
 
   /* Motion, type and component geometry from the design-system reference. */
   --bp-composer-narrow: 480px;
@@ -539,6 +545,7 @@ html body[data-scroll-locked] {
   --ring-width: 2px;
   --ring-offset: 2px;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
   --ease-standard: ease;
   --ease-linear: linear;
   --weight-regular: 400;
@@ -562,6 +569,8 @@ html body[data-scroll-locked] {
   --dur-shimmer: 1.6s;
   --dur-progress: 300ms;
   --dur-pulse: 2s;
+  --dur-reorder: 200ms;
+  --dur-controls-idle: 2s;
   --stagger: 35ms;
   --press-scale: .97;
   --press-scale-card: .985;
@@ -697,6 +706,7 @@ html body[data-scroll-locked] {
   --ease-out: var(--ease-out);
   --ease-standard: var(--ease-standard);
   --ease-linear: var(--ease-linear);
+  --ease-drawer: var(--ease-drawer);
   --default-transition-timing-function: var(--ease-out);
   --default-transition-duration: var(--dur-press);
   --font-weight-*: initial;
@@ -732,6 +742,7 @@ html body[data-scroll-locked] {
   --color-selected: var(--selected);
   --color-selected-line: var(--selected-line);
   --color-passage: var(--passage);
+  --color-video-well: var(--video-well);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
@@ -877,6 +888,8 @@ html body[data-scroll-locked] {
   --container-dialog-lg: var(--dialog-w-lg);
   --container-content-max: var(--content-max);
   --container-panel: var(--panel-w);
+  --container-drawer: var(--drawer-w);
+  --container-slide-thumb: var(--slide-thumb-w);
   --container-menu: var(--menu-w);
 
   --shadow-*: initial;
@@ -887,6 +900,8 @@ html body[data-scroll-locked] {
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --spacing-control-xl: var(--control-xl);
+  --spacing-drop-line: var(--drop-line);
+  --spacing-chapter-gap: var(--chapter-gap);
   --spacing-field-h: var(--field-h);
   --spacing-control-xs: var(--control-xs);
   --spacing-control-sm: var(--control-sm);
@@ -903,6 +918,7 @@ html body[data-scroll-locked] {
   --radius-menu-row: var(--menu-row-radius);
   --container-host: var(--host-container);
   --container-source-viewer-wide: var(--source-viewer-wide);
+  --max-height-video: var(--video-max-h);
 }
 
 @theme static {
@@ -955,6 +971,8 @@ html body[data-scroll-locked] {
 @utility duration-fade-slow { transition-duration: var(--dur-fade-slow); }
 @utility duration-hover-slow { transition-duration: var(--dur-hover-slow); }
 @utility duration-progress { transition-duration: var(--dur-progress); }
+@utility duration-reorder { transition-duration: var(--dur-reorder); }
+@utility duration-controls-idle { transition-duration: var(--dur-controls-idle); }
 
 @utility skeleton-pulse {
   animation: skeleton-pulse var(--dur-pulse) var(--ease-standard) infinite;

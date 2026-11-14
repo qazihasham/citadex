@@ -1,15 +1,16 @@
 import {
-  ArrowLeft, BookOpen, Check, CircleCheck, ChevronDown, ChevronRight, ChevronUp, CircleX, Ellipsis, FileSpreadsheet, FileSymlink, FileText, Image, NotebookPen, NotebookText, PanelLeft, PanelRight,
+  ArrowLeft, BookOpen, Check, CircleCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleX, Clapperboard, Download, Ellipsis, Expand, FileSpreadsheet, FileSymlink, FileText, GripVertical, Image, ListOrdered, Maximize2, NotebookPen, NotebookText, Palette, PanelLeft, PanelRight,
   ArrowUp, CircleDashed, LoaderCircle, Pause, Pencil, Play, Plus, Presentation, RefreshCw, Scissors, Search, Settings, Square, Trash2, TriangleAlert, Upload, X, ZoomIn, ZoomOut,
   Bold, Italic, Link, Heading, Quote, type LucideIcon,
 } from 'lucide-react'
 
-export const ICON_NAMES = ['plus', 'close', 'check', 'check-circle', 'chevron-down', 'chevron-right', 'chevron-up', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'arrow-up', 'loader', 'notebook', 'note', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload', 'pending', 'scissors', 'zoom-in', 'zoom-out', 'bold', 'italic', 'link', 'heading', 'quote'] as const
+export const ICON_NAMES = ['plus', 'close', 'check', 'check-circle', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'arrow-up', 'loader', 'notebook', 'note', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload', 'pending', 'scissors', 'zoom-in', 'zoom-out', 'bold', 'italic', 'link', 'heading', 'quote', 'queue', 'drag', 'expand', 'video', 'palette', 'download', 'fullscreen'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 const icons: Record<IconName, LucideIcon> = {
   bold: Bold, italic: Italic, link: Link, heading: Heading, quote: Quote,
   add: Plus, plus: Plus, 'alert-triangle': TriangleAlert, 'arrow-left': ArrowLeft, 'arrow-up': ArrowUp, check: Check, 'check-circle': CircleCheck,
+  'chevron-left': ChevronLeft, queue: ListOrdered, drag: GripVertical, expand: Maximize2, video: Clapperboard, palette: Palette, download: Download, fullscreen: Expand,
   'chevron-down': ChevronDown, 'chevron-right': ChevronRight, close: X, edit: Pencil, img: Image,
   'chevron-up': ChevronUp, 'zoom-in': ZoomIn, 'zoom-out': ZoomOut,
   more: Ellipsis, 'panel-left': PanelLeft, 'panel-right': PanelRight, pause: Pause, play: Play, scissors: Scissors,

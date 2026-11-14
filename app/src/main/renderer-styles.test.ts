@@ -90,6 +90,43 @@ test('the renderer defines every added design token with its reference value', a
   for (const [, token, value] of tokens) expect(declarations.get(token), token).toBe(value)
 })
 
+test('the renderer defines every M2 token with its reference value and exposes it through Tailwind', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const source = await readFile(path, 'utf8')
+  const reference = await readFile(new URL('../../../design-system/reference/tokens.css.md', import.meta.url), 'utf8')
+  const root = source.match(/:root,\s*\[data-theme='dark'\]\s*\{([^}]+)\}/)?.[1] ?? ''
+  const referenceRoot = reference.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
+  const declarations = new Map([...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2]]))
+  const referenceTokens = new Map([...referenceRoot.matchAll(/(--(?:drawer-w|slide-thumb-w|video-max-h|drop-line|chapter-gap|ease-drawer|dur-reorder|dur-controls-idle|video-well)):\s*([^;]+);/g)].map(match => [match[1], match[2]]))
+
+  expect(referenceTokens.size).toBe(9)
+  for (const [token, value] of referenceTokens) expect(declarations.get(token), token).toBe(value)
+
+  const theme = [...source.matchAll(/@theme[^{}]*\{([^}]+)\}/g)].map(match => match[1]).join('\n')
+  for (const mapping of [
+    '--container-drawer: var(--drawer-w);',
+    '--container-slide-thumb: var(--slide-thumb-w);',
+    '--max-height-video: var(--video-max-h);',
+    '--spacing-drop-line: var(--drop-line);',
+    '--spacing-chapter-gap: var(--chapter-gap);',
+    '--color-video-well: var(--video-well);',
+    '--ease-drawer: var(--ease-drawer);',
+  ]) expect(theme).toContain(mapping)
+  const compiler = await compile(source, { base: dirname(path), onDependency: () => {} })
+  const css = compiler.build(['max-w-drawer', 'w-slide-thumb', 'max-h-video', 'h-drop-line', 'gap-chapter-gap', 'bg-video-well', 'ease-drawer', 'duration-reorder', 'duration-controls-idle'])
+  for (const declaration of [
+    'max-width: var(--drawer-w);',
+    'width: var(--slide-thumb-w);',
+    'max-height: var(--video-max-h);',
+    'height: var(--drop-line);',
+    'gap: var(--chapter-gap);',
+    'background-color: var(--video-well);',
+    'transition-timing-function: var(--ease-drawer);',
+    'transition-duration: var(--dur-reorder);',
+    'transition-duration: var(--dur-controls-idle);',
+  ]) expect(css, declaration).toContain(declaration)
+})
+
 test('the renderer defines every shared floating-list token with its reference value', async () => {
   const source = await readFile(new URL('../renderer/src/global.css', import.meta.url), 'utf8')
   const reference = await readFile(new URL('../../../design-system/reference/tokens.css.md', import.meta.url), 'utf8')

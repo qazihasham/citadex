@@ -35,6 +35,14 @@ test.each([
   ['notebook', 'lucide-notebook-text'],
   ['book', 'lucide-book-open'],
   ['note', 'lucide-notebook-pen'],
+  ['queue', 'lucide-list-ordered'],
+  ['drag', 'lucide-grip-vertical'],
+  ['expand', 'lucide-maximize-2'],
+  ['video', 'lucide-clapperboard'],
+  ['palette', 'lucide-palette'],
+  ['download', 'lucide-download'],
+  ['fullscreen', 'lucide-expand'],
+  ['chevron-left', 'lucide-chevron-left'],
 ] as const)('renders the specified glyph for %s', (name, glyphClass) => {
   const { container } = render(<Icon name={name} />)
   expect(container.querySelector('svg')?.classList.contains(glyphClass)).toBe(true)
