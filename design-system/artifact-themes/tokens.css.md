@@ -24,6 +24,10 @@ Shared `--at-*` values sit on `[data-artifact-theme]`; each theme block sets its
   --at-measure-centred: 1400px;
   --at-gap-item: 32px;
   --at-pad-card: 40px;
+  --at-font-code: "JetBrains Mono", ui-monospace, monospace;
+  --at-text-code: 30px;
+  --at-text-code-min: 24px;
+  --at-leading-code: 1.25;
   --at-leading-title: 1.1;
   --at-leading-body: 1.35;
   --at-weight-body: 400;
@@ -68,6 +72,8 @@ Shared `--at-*` values sit on `[data-artifact-theme]`; each theme block sets its
   --at-measure-centred: 880px;
   --at-gap-item: 24px;
   --at-pad-card: 32px;
+  --at-text-code: 30px;
+  --at-text-code-min: 24px;
   --at-text-bullet: 40px;
   --at-text-caption: 26px;
   --at-text-kicker: 28px;

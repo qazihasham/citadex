@@ -25,7 +25,7 @@ One slide of a video, or one page of a slide deck, drawn in an Artifact theme. A
 
 ## Layout
 
-Each Scene uses one Slide layout from `Layouts.md` (26 layouts, owner 2026-11-15); the arrangement below is the Text and picture layout and the Bullets layout, and every layout follows the same safe area and tokens.
+Each Scene uses one Slide layout from `Layouts.md` (27 layouts, owner 2026-11-15); the arrangement below is the Text and picture layout and the Bullets layout, and every layout follows the same safe area and tokens.
 
 - **Landscape:** text column on the left (about 55% of the safe width), media on the right, `at-gap-column` between them. Without media the text column takes the full width, capped at 70% so lines stay readable.
 - **Portrait:** title, then media, then bullets, stacked, `at-gap-column` between media and bullets. Bullets drop to three at most.

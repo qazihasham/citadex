@@ -10,7 +10,7 @@ A Slide layout is how one slide arranges its content (`docs/GLOSSARY.md` › Sli
   - A Quote is the passage's exact words, checked character for character.
   - A fact that fails the check removes its part. If the layout then has too little left, the slide falls back to Bullets, or is dropped.
   - Statement, Question, Recap and Closing add no new facts: they restate cited points in fewer words.
-- **Limits are word counts.** Over a limit, the line is rewritten shorter or the content moves to the next slide. Text never shrinks below its token size. Titles are at most two lines.
+- **Limits are word counts.** Over a limit, the line is rewritten shorter or the content moves to the next slide. Text never shrinks below its token size (Code is the one exception, see Code). Titles are at most two lines.
 - **Pictures.** "Picture" means a Source figure (CIT-222) or an Illustration (CIT-223).
   - Source figures are never cropped: they are letterboxed on the `at-paper-shade` matte, with the credit.
   - Illustrations may be cropped to fill their frame.
@@ -28,7 +28,7 @@ A Slide layout is how one slide arranges its content (`docs/GLOSSARY.md` › Sli
 - **16:9 and 9:16.** Side-by-side parts stack in 9:16, in reading order. Repeated items (numbers, cards, steps, timeline points, grid pictures) cap at 3 in 9:16; a fourth moves to the next slide. Bullets cap at 3 in 9:16, as in `Scene.md`.
 - **Video.** Parts appear in reading order as the Presenter reaches them: bullets and items one by one, with `at-dur-bullet`, `at-ease-enter` and `at-stagger` between items said together. Numbers appear already showing their real value: they fade and scale in (from 96%), and never count up, so no frame shows a wrong number. The laser and emphasis ring may target any part listed under Targets.
 - **PPTX** builds each layout from editable text boxes and pictures in the same positions (CIT-227). The PDF prints the still.
-- **Speaker notes:** 2–4 talking points plus the cited quotes, on every layout except Sources.
+- **Speaker notes:** 2–4 talking points plus the cited quotes, on every layout except Sources. On Code, they follow the explaining order below.
 - **Tokens only.** Sizes come from the `--at-*` tokens (`tokens.css.md`). Centred text never runs wider than `at-measure-centred`. Repeated items sit `at-gap-item` apart. Cards and boxes use `at-paper-shade`, a 1px `at-line` edge, `at-radius-frame` and `at-pad-card` inside.
 
 ## The layouts
@@ -82,6 +82,19 @@ Limits are in words. "Title" means the slide title (`at-text-title`); "16:9" and
 | **Timeline** | Title; 3–6 points: date plus 8, each cited | A horizontal line with dots, dates above and labels below | A vertical line, 3 at most | each point | Bullets |
 | **Cards** | Title; 3–6 cards: heading 4 (`at-text-label`, `at-weight-strong`) plus a line of 12 | A grid: 3 in a row, or 2×2, or 3×2 | One column, 3 at most | each card | Bullets |
 | **Cause and effect** | Title; one cause, 10; 2–3 effects, 10 each (or the reverse), cited | Cause card left; arrows fanning to effect cards on the right | Cause on top, arrows down to the effects | cause, each effect | Bullets |
+
+### Code
+
+| Layout | Fields and limits | 16:9 | 9:16 | Targets | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| **Code** | Title; one Code listing from a Source (exact, with its language and original line numbers), up to 18 lines of 70 characters; credit "Source title · page" | The code fills the area under the title on an `at-paper-shade` card; line numbers in `at-ink-muted` left of the code; credit below in `at-text-caption` | The same, up to 12 lines of 40 characters | the whole block, any line range | Bullets describing the code |
+
+- **Only from a Source.** The layout is used only when a Source has a Code listing (captured when the Source is read, CIT-251). The code is the listing's exact text, checked character for character like a Quote, with its citation. The AI never writes or edits code.
+- **Excerpts.** Longer code shows the important lines, with a `…` line where lines are skipped. Line numbers stay those of the original. Lines never wrap.
+- **The one size exception.** If the chosen excerpt is only a few lines or characters over the limit, the text steps down from `at-text-code` towards `at-text-code-min`. At the smallest size it fits 22 lines of 80 characters in 16:9 and 15 lines of 48 characters in 9:16. If it still doesn't fit, the excerpt is cut further, or the slide falls back.
+- **Look.** `at-font-code` for all themes. Syntax colours reuse the theme: keywords `at-accent`, strings `at-accent-2`, comments `at-ink-muted`, everything else `at-ink`. Never `at-accent-3` or `at-accent-4` (not for text).
+- **Explaining it.** The whole block shows at once. Speaker notes and narration first say in general what the code does, then, where the code has them, walk through the important methods or lines by range ("Lines 3–5: …"). How many ranges depends on the code. Every explanation is grounded in the Source's own text about the code, and anything unsupported is cut. In videos, an `at-highlight` band sits behind the line range being explained (one range at a time), and the laser and emphasis ring can target any range. Stills (deck, PDF, PPTX) show no band.
+- **PPTX:** the code is an editable text box in the same font and colours.
 
 ### Ending
 

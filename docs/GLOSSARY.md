@@ -26,8 +26,12 @@ _Avoid_: bib key, cite key
 A Source whose file differs from another's but which is probably the same work: the same DOI, or the same title, first author and year (a preprint and its published version). The user keeps both or replaces the older with the newer. Identical files never become two Sources at all.
 _Avoid_: duplicate (alone), copy
 
+**Code listing**:
+A block of program code inside a Source, kept exactly with its line breaks, indentation and line numbers, and its language when known. Found during Enrichment. The Code Slide layout shows one, never code the AI wrote.
+_Avoid_: snippet, code sample
+
 **Enrichment**:
-The background step after a Source is Ready that adds equations as LaTeX, table structure, and figures with their descriptions, then re-indexes the Source. The Source stays usable throughout.
+The background step after a Source is Ready that adds equations as LaTeX, table structure, Code listings, and figures with their descriptions, then re-indexes the Source. The Source stays usable throughout.
 _Avoid_: processing, post-processing
 
 **Figure description**:
