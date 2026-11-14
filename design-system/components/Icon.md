@@ -56,6 +56,13 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `zoom-out` | `ZoomOut` |
 | `zoom-in` | `ZoomIn` |
 | `zoom-out` | `ZoomOut` |
+| `queue` | `ListOrdered` (App bar Queue button; M2) |
+| `drag` | `GripVertical` (drag handle on a JobRow; M2) |
+| `expand` | `Maximize2` (open the Queue manager from the Queue Sheet; M2) |
+| `video` | `Clapperboard` (Video tool and video Artifacts; M2) |
+| `palette` | `Palette` (Artifact themes; M2) |
+| `download` | `Download` (model download, Export; M2) |
+| `fullscreen` | `Expand` (VideoPlayer full screen; M2) |
 
 ## Reference
 
