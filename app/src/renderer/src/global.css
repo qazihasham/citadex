@@ -151,6 +151,10 @@ html body[data-scroll-locked] {
   letter-spacing: var(--type-field-tracking);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .color-field-swatch:not(:disabled):hover { border-color: var(--ink-muted); }
+}
+
 @utility field-label {
   font-family: var(--font-sans);
   font-size: var(--type-field-label-size);

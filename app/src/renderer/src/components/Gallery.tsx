@@ -21,6 +21,7 @@ import { NotebookCard } from './NotebookCard'
 import { ThemeCard } from './ThemeCard'
 import { ProjectCard } from './ProjectCard'
 import { ColorPicker } from './ColorPicker'
+import { ColorField } from './ColorField'
 import { Checkbox } from './Checkbox'
 import { Switch } from './Switch'
 import { Badge } from './Badge'
@@ -64,6 +65,7 @@ function GalleryContent() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [playingVoice, setPlayingVoice] = useState<string | null>('theo')
   const [projectHue, setProjectHue] = useState<ComponentProps<typeof ColorPicker>['value']>('project-ocean')
+  const [galleryColor, setGalleryColor] = useState('#1F2430')
   const [search, setSearch] = useState('')
   const [addedFiles, setAddedFiles] = useState<File[]>([])
   const [librarySelection, setLibrarySelection] = useState(['Library learning study'])
@@ -167,6 +169,12 @@ function GalleryContent() {
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-tabs"><h2 className="m-0 text-panel-title font-semibold" id="gallery-tabs">Tabs</h2><Tabs label="Home sections" defaultValue="notebooks" items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library', icon: 'book' }, { value: 'collections', label: 'Collections' }]} /></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-appicon"><h2 className="m-0 text-panel-title font-semibold" id="gallery-appicon">AppIcon</h2><div className="flex flex-wrap items-end gap-3"><AppIcon size="sm" color="cobalt" /><AppIcon size="md" color="project-pine" /><AppIcon size="lg" color="project-ocean" /></div></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-color-picker"><h2 className="m-0 text-panel-title font-semibold" id="gallery-color-picker">ColorPicker</h2><div className="flex items-center gap-3"><ColorPicker value={projectHue} label="Project colour" onChange={setProjectHue} /><ColorPicker value="project-pine" label="Disabled Project colour" onChange={() => {}} disabled /></div></section>
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-color-field"><h2 className="m-0 text-panel-title font-semibold" id="gallery-color-field">ColorField</h2>
+      <ColorField label="Background" value={galleryColor} onChange={setGalleryColor} />
+      <ColorField label="Invalid input example" value="#1F2430" onChange={() => {}} />
+      <ColorField label="Ink" value="#FFFFFF" onChange={() => {}} error="Ink needs more contrast with the background (3.1:1; at least 4.5:1)" />
+      <ColorField label="Disabled accent" value="#AABBCC" onChange={() => {}} disabled />
+    </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-cards"><h2 className="m-0 text-panel-title font-semibold" id="gallery-cards">NotebookCard, ProjectCard and CardGrid</h2><CardGrid><NotebookCard title="Cognitive science" tags={['Research', 'Industry']} meta="Mar 18, 2026 · 1 source" color="project-pine" href="#cognitive-science" /><NotebookCard title="Notes outside a Project" meta="Updated today · 3 sources" href="#unassigned" /><ProjectCard title="Research methods" count={3} updated="2h ago" description="Studies of learning and cognition." color="project-ocean" pattern="rings" href="#research" /><ProjectCard title="Language learning" count={1} color="project-plum" pattern="tiles" href="#language" /><ProjectCard title="Human computer interaction" count={8} meta="Updated yesterday" color="project-moss" pattern="arches" href="#hci" /></CardGrid></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-empty-state"><h2 className="m-0 text-panel-title font-semibold" id="gallery-empty-state">EmptyState</h2><EmptyState icon="search" title="No notebooks yet" action={<Button variant="primary" icon="plus">New notebook</Button>}>Create a Notebook to keep your Sources and Chats together.</EmptyState></section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-icon"><h2 className="m-0 text-panel-title font-semibold" id="gallery-icon">Icon</h2><div className="flex flex-wrap items-center gap-2"><Icon name="plus" /><Icon name="play" size={24} /><Icon name="check" label="Complete" size={18} /></div></section>

@@ -7,6 +7,21 @@ import userEvent from '@testing-library/user-event'
 
 afterEach(cleanup)
 
+test('ColorField gallery demonstrates valid, invalid, parent contrast error and disabled states', async () => {
+  const user = userEvent.setup()
+  render(<Gallery />)
+  const fields = within(screen.getByRole('region', { name: 'ColorField' }))
+  expect(fields.getByRole('textbox', { name: 'Background' })).toHaveProperty('value', '#1F2430')
+  expect(fields.getByText('Ink needs more contrast with the background (3.1:1; at least 4.5:1)')).toBeDefined()
+  expect(fields.getByRole('textbox', { name: 'Disabled accent' }).hasAttribute('disabled')).toBe(true)
+
+  const invalid = fields.getByRole('textbox', { name: 'Invalid input example' })
+  await user.clear(invalid)
+  await user.type(invalid, 'blue')
+  await user.tab()
+  expect(fields.getByText('Enter a colour like #1F2430')).toBeDefined()
+})
+
 test('JobRow and JobList gallery demonstrates six states and keeps the dropped Queue order', async () => {
   const user = userEvent.setup()
   render(<Gallery />)
