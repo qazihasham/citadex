@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -158,6 +158,25 @@ test('after a crash in Host 2, restart and Retry reuse Host 1 clips', async () =
   const voiced = JSON.parse(readFileSync(jobs.list(notebookId)[0].stages[3].outputPath!, 'utf8'))
   expect(voiced.turns.map((turn: { clipFile: string }) => [...readMonoPcmWav(readFileSync(turn.clipFile)).samples]))
     .toEqual([Array(10).fill(11), Array(5).fill(22), Array(20).fill(33)])
+})
+
+test('Retry records only the missing turn while reusing the other saved turns of a Host', async () => {
+  const { start, input, notebookId, voice, directory } = setup()
+  voice.mockReset().mockResolvedValueOnce([clip(10, 11), clip(20, 33)])
+    .mockRejectedValueOnce(new Error('Host 2 crashed'))
+    .mockImplementation(async ({ texts, voiceRef }) => texts.map(() => clip(5, voiceRef.name === 'Ada' ? 33 : 22)))
+  const jobs = start()
+  const job = jobs.enqueue({ notebookId, type: 'deep-dive', title: 'Podcast', input })
+  await jobs.idle()
+  const workDir = join(directory, 'Jobs', job.id, '04-voicing')
+  const pieces = readdirSync(workDir, { recursive: true }).map(String).filter(name => name.endsWith('.wav'))
+  expect(pieces).toHaveLength(2)
+  rmSync(join(workDir, pieces[1]))
+  jobs.retry(job.id)
+  await jobs.idle()
+  expect(jobs.list(notebookId)[0].state).toBe('done')
+  const adaCalls = voice.mock.calls.filter(([options]) => options.voiceRef.name === 'Ada')
+  expect(adaCalls.map(([options]) => options.texts.length)).toEqual([2, 1])
 })
 
 test('assembles script-ordered audio with seeded pauses and a timed, cited transcript without GPU work', async () => {

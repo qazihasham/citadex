@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -482,22 +482,30 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
             const savedPath = join(workDir, 'completed.json')
             const saved = existsSync(savedPath)
               ? JSON.parse(readFileSync(savedPath, 'utf8')) as { texts: string[]; turns: VoicedTurn[] } : undefined
-            let hostClips = saved?.turns
-            if (!saved || JSON.stringify(saved.texts) !== JSON.stringify(texts)
-              || hostClips?.length !== hostTurns.length || !hostClips.every(turn => existsSync(turn.clipFile))) {
-              const clips = await ctx.runEngine({ engine: deps.audioEngine, execute: engine => {
-                ctx.signal.throwIfAborted()
-                return (deps.voiceHostTurns ?? voiceHostTurns)({
-                  texts, voiceRef: getVoiceReference(deps.voicesDirectory, host.voiceId), workDir, signal: ctx.signal,
-                  run: (_command, args, signal) => engine.run(args, signal),
-                })
-              } })
-              ctx.signal.throwIfAborted()
-              if (clips.length !== texts.length) throw new Error('Host clip count does not match chunk count')
-              let chunkOffset = 0
-              hostClips = turnChunks.map((chunks, index) => {
+            const names = turnChunks.map((chunks, index) => `host-${host.slot}-turn-${index}-${createHash('sha256').update(JSON.stringify({ voiceId: host.voiceId, chunks })).digest('hex')}.wav`)
+            const pending = turnChunks.map((chunks, index) => ({ chunks, index }))
+              .filter(({ index }) => !existsSync(join(ctx.workDirectory, names[index])))
+            let clips: Buffer[] | undefined
+            const hostClips: VoicedTurn[] = []
+            for (const [index, chunks] of turnChunks.entries()) {
+              const clipFile = await ctx.piece(names[index], async () => {
+                // Older Jobs saved a whole Host at once. Keep those completed turns too.
+                const legacy = saved?.turns[index]
+                if (JSON.stringify(saved?.texts) === JSON.stringify(texts) && legacy && existsSync(legacy.clipFile)) return readFileSync(legacy.clipFile)
+                if (!clips) {
+                  const pendingTexts = pending.flatMap(turn => turn.chunks)
+                  clips = await ctx.runEngine({ engine: deps.audioEngine, execute: engine => {
+                    ctx.signal.throwIfAborted()
+                    return (deps.voiceHostTurns ?? voiceHostTurns)({
+                      texts: pendingTexts, voiceRef: getVoiceReference(deps.voicesDirectory, host.voiceId), workDir, signal: ctx.signal,
+                      run: (_command, args, signal) => engine.run(args, signal),
+                    })
+                  } })
+                  ctx.signal.throwIfAborted()
+                  if (clips.length !== pendingTexts.length) throw new Error('Host clip count does not match chunk count')
+                }
+                const chunkOffset = pending.filter(turn => turn.index < index).reduce((total, turn) => total + turn.chunks.length, 0)
                 const decoded = clips.slice(chunkOffset, chunkOffset + chunks.length).map(clip => readMonoPcmWav(clip))
-                chunkOffset += chunks.length
                 const sampleRate = decoded[0].sampleRate
                 if (decoded.some(clip => clip.sampleRate !== sampleRate)) throw new Error('Host turn chunks have different sample rates')
                 const gap = Math.round(sampleRate * 0.15)
@@ -508,15 +516,12 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
                   offset += chunk.samples.length
                   if (chunkIndex < decoded.length - 1) offset += gap
                 }
-                const clipFile = join(workDir, `turn-${index}.wav`)
-                writeFileSync(clipFile, writeMonoPcmWav({ sampleRate, samples }))
-                return { slot: host.slot, clipFile, duration: samples.length / sampleRate }
+                return writeMonoPcmWav({ sampleRate, samples })
               })
-              // Publish only after every clip is saved; interrupted Hosts are recorded again.
-              writeFileSync(`${savedPath}.tmp`, JSON.stringify({ texts, turns: hostClips }))
-              renameSync(`${savedPath}.tmp`, savedPath)
+              const decoded = readMonoPcmWav(readFileSync(clipFile))
+              hostClips.push({ slot: host.slot, clipFile, duration: decoded.samples.length / decoded.sampleRate })
             }
-            hostClips!.forEach((clip, index) => { voiced[hostTurns[index].index] = clip })
+            hostClips.forEach((clip, index) => { voiced[hostTurns[index].index] = clip })
           }
           ctx.reportProgress((hostIndex + 1) / hosts.length, 'Recording the voices')
         }

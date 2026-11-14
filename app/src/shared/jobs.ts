@@ -1,4 +1,6 @@
-export type JobState = 'queued' | 'running' | 'waiting' | 'failed' | 'cancelled' | 'done'
+export type JobState = 'queued' | 'running' | 'waiting' | 'paused' | 'failed' | 'cancelled' | 'done'
+
+export interface QueueState { paused: boolean }
 
 export interface JobStage {
   name: string
@@ -7,11 +9,16 @@ export interface JobStage {
   progress: number | null
   outputPath: string | null
   error: string | null
+  startedAt: string | null
+  finishedAt: string | null
 }
 
 export interface Job {
   id: string
   notebookId: string
+  notebookName: string
+  queueOrder: number
+  removed: boolean
   type: string
   title: string
   input: unknown
@@ -26,6 +33,18 @@ export interface Job {
 }
 
 export interface JobsApi {
+  listAll(): Promise<Job[]>
+  queueState(): Promise<QueueState>
+  /** Zero-based position among queued and paused Jobs. */
+  move(id: string, toIndex: number): Promise<Job>
+  runNext(id: string): Promise<Job>
+  pause(id: string): Promise<Job>
+  resume(id: string): Promise<Job>
+  pauseQueue(): Promise<void>
+  resumeQueue(): Promise<void>
+  remove(id: string): Promise<void>
+  undoRemove(id: string): Promise<Job>
+  onQueueChange(listener: (state: QueueState) => void): () => void
   list(notebookId: string): Promise<Job[]>
   cancel(id: string): Promise<void>
   retry(id: string): Promise<Job>
@@ -35,6 +54,9 @@ export interface JobsApi {
 }
 
 export const jobsChannels = {
+  listAll: 'jobs:list-all', queueState: 'jobs:queue-state', move: 'jobs:move', runNext: 'jobs:run-next',
+  pause: 'jobs:pause', resume: 'jobs:resume', pauseQueue: 'jobs:pause-queue', resumeQueue: 'jobs:resume-queue',
+  remove: 'jobs:remove', undoRemove: 'jobs:undo-remove', queueChanged: 'jobs:queue-changed',
   list: 'jobs:list', cancel: 'jobs:cancel', retry: 'jobs:retry',
   stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo', startDeepDive: 'jobs:start-deep-dive',
 } as const

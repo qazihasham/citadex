@@ -84,6 +84,9 @@ void app.whenReady().then(async () => {
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
     },
+    onQueueChange: state => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.queueChanged, state)
+    },
     notify: notification => { if (Notification.isSupported()) new Notification(notification).show() },
   })
   let jobsStopped = false

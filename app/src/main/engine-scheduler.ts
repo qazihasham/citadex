@@ -15,6 +15,7 @@ export type EngineEvent =
 export interface ModelWork<E extends Engine, T> {
   engine: E
   label?: string
+  signal?: AbortSignal
   execute(engine: E, progress: (message: string, fraction?: number) => void): Promise<T>
   onEvent?(event: EngineEvent): void
 }
@@ -29,6 +30,7 @@ export class EngineScheduler {
   private cpuEngines = new Set<Engine>()
   private failedEngines = new Set<Engine>()
   private stopping = false
+  private interrupting = false
   private sequence = 0
 
   run<E extends Engine, T>(work: ModelWork<E, T>): Promise<T> {
@@ -62,6 +64,8 @@ export class EngineScheduler {
   }
 
   private async perform<E extends Engine, T>(work: ModelWork<E, T>): Promise<T> {
+    work.signal?.throwIfAborted()
+    if (this.interrupting) throw new Error('Engine scheduler is stopping')
     const { engine, onEvent } = work
     if (engine.device === 'gpu') {
       if (this.resident !== engine) {
@@ -99,12 +103,63 @@ export class EngineScheduler {
     }
   }
 
-  async stop(): Promise<void> {
-    this.stopping = true
-    await Promise.all(this.tails.values())
+  /** Unload at an idle boundary. New requests wait for unloading instead of being rejected. */
+  async releaseEngines(): Promise<void> {
+    while (this.tails.size) await Promise.all(this.tails.values())
     const engines = [...this.cpuEngines, ...(this.resident ? [this.resident] : [])]
-    const results = await Promise.allSettled(engines.map((engine) => engine.stop()))
-    const failures = results.filter((result) => result.status === 'rejected')
-    if (failures.length) throw new AggregateError(failures.map((result) => result.reason), 'Could not stop engines')
+    const lanes: (Engine | 'gpu')[] = ['gpu', ...this.cpuEngines]
+    const result = Promise.resolve().then(async () => {
+      const results = await Promise.allSettled(engines.map(engine => engine.stop()))
+      const failures: unknown[] = []
+      results.forEach((stopped, index) => {
+        const engine = engines[index]
+        if (stopped.status === 'rejected') {
+          failures.push(stopped.reason)
+          this.failedEngines.add(engine)
+        } else {
+          this.failedEngines.delete(engine)
+          this.cpuEngines.delete(engine)
+          if (this.resident === engine) this.resident = undefined
+        }
+      })
+      if (failures.length) throw new AggregateError(failures, 'Could not stop engines')
+    })
+    const tail = result.then(() => {}, () => {}).finally(() => {
+      for (const lane of lanes) if (this.tails.get(lane) === tail) this.tails.delete(lane)
+    })
+    for (const lane of lanes) this.tails.set(lane, tail)
+    await result
+  }
+
+  async stop(options?: { interrupt: boolean }): Promise<void> {
+    this.stopping = true
+    const interrupt = options?.interrupt ?? false
+    this.interrupting = interrupt
+    const failures: unknown[] = []
+    const stopEngines = async () => {
+      const engines = [...this.cpuEngines, ...(this.resident ? [this.resident] : [])]
+      const results = await Promise.allSettled(engines.map(engine => engine.stop()))
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          failures.push(result.reason)
+          this.failedEngines.add(engines[index])
+        } else this.failedEngines.delete(engines[index])
+      })
+    }
+    try {
+      if (interrupt) await stopEngines()
+      await Promise.all(this.tails.values())
+      await stopEngines()
+      if (failures.length) throw new AggregateError(failures, 'Could not stop engines')
+      if (interrupt) {
+        this.resident = undefined
+        this.cpuEngines.clear()
+      }
+    } finally {
+      if (interrupt) {
+        this.interrupting = false
+        this.stopping = false
+      }
+    }
   }
 }

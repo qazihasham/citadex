@@ -11,6 +11,7 @@ import type { StudioToolHue } from './StudioTile'
 
 export type OutputJob =
   | { state: 'queued' }
+  | { state: 'paused' }
   | { state: 'running'; step: string; progress?: number }
   | { state: 'waiting'; step: string }
   | { state: 'failed' }

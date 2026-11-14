@@ -533,7 +533,7 @@ beforeEach(() => {
 })
 
 function outputJob(overrides: Partial<Job> = {}): Job {
-  return { id: 'job-1', notebookId: notebook.id, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
+  return { id: 'job-1', notebookId: notebook.id, notebookName: notebook.title, queueOrder: 0, removed: false, type: 'demo', title: 'Research podcast', input: {}, state: 'queued', error: null,
     stages: [], currentStage: 'write', step: 'Writing the script', stageIndex: 2, stageCount: 4, progress: null, ...overrides }
 }
 

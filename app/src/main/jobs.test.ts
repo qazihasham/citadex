@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { openDatabase, type AppDatabase } from './database'
 import { createWorkspace } from './workspace'
 import { EngineScheduler, type Engine } from './engine-scheduler'
 import { createJobs, type JobType } from './jobs'
+import { deferred } from './engine-deferred'
 import type { Job } from '../shared/jobs'
 
 let directory: string
@@ -21,6 +22,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await jobs?.stop()
+  vi.useRealTimers()
   database.close()
   rmSync(directory, { recursive: true, force: true })
 })
@@ -28,6 +30,417 @@ afterEach(async () => {
 function start(types: JobType[]) {
   return createJobs(database, { storageRoot: directory, scheduler: new EngineScheduler(), types })
 }
+
+test.each(['pause', 'pauseQueue'] as const)('%s aborts a waiting Job but lets in-flight and queued Chat finish before unloading', async action => {
+  const scheduler = new EngineScheduler()
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  let running = false
+  let answering = false
+  const stoppedDuringChat: boolean[] = []
+  const engine: Engine = { id: 'chat', device: 'gpu', isRunning: () => running,
+    start: async () => { running = true }, stop: async () => { stoppedDuringChat.push(answering); running = false } }
+  const answer = scheduler.run({ engine, label: 'Chat answer', execute: async () => {
+    answering = true
+    entered.resolve()
+    await release.promise
+    answering = false
+    return running ? 'answer' : 'Chat engine was stopped'
+  } })
+  await entered.promise
+  let jobSignal: AbortSignal | undefined
+  const execute = vi.fn(async () => ({ json: {} }))
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: ctx => {
+    jobSignal = ctx.signal
+    return ctx.runEngine({ engine, execute })
+  } }] }] })
+  const job = jobs.enqueue({ notebookId, type: 'demo', title: 'Podcast', input: {} })
+  await vi.waitFor(() => expect(jobs.listAll()[0].state).toBe('waiting'))
+  const queuedChat = scheduler.run({ engine, label: 'Chat answer', execute: async () => 'queued answer' })
+  const pausing = action === 'pause' ? jobs.pause(job.id) : jobs.pauseQueue()
+  const duringPause = scheduler.run({ engine, label: 'Chat answer', execute: async () => 'answer during pause' })
+  const results = Promise.allSettled([answer, queuedChat, duringPause, pausing])
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(jobSignal!.aborted).toBe(true)
+    expect(execute).not.toHaveBeenCalled()
+    expect(stoppedDuringChat).toEqual([])
+  } finally { release.resolve(); await results }
+  expect(await results).toEqual([
+    { status: 'fulfilled', value: 'answer' }, { status: 'fulfilled', value: 'queued answer' },
+    { status: 'fulfilled', value: 'answer during pause' },
+    { status: 'fulfilled', value: action === 'pause' ? expect.objectContaining({ state: 'paused' }) : undefined },
+  ])
+  expect(stoppedDuringChat.length).toBeGreaterThan(0)
+  expect(stoppedDuringChat.every(wasAnswering => !wasAnswering)).toBe(true)
+  expect(running).toBe(false)
+  expect(jobs.listAll()[0].state).toBe(action === 'pause' ? 'paused' : 'queued')
+  expect(await scheduler.run({ engine, label: 'Chat answer', execute: async ready => ready.isRunning() })).toBe(true)
+  await scheduler.stop()
+})
+
+test('an unloading failure is reported without retaining a rejected pause barrier', async () => {
+  const scheduler = new EngineScheduler()
+  let running = false
+  let fail = true
+  const engine: Engine = { id: 'chat', device: 'gpu', isRunning: () => running,
+    start: async () => { running = true }, stop: async () => {
+      if (fail) { fail = false; throw new Error('stop failed') }
+      running = false
+    } }
+  await scheduler.run({ engine, execute: async () => {} })
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [] })
+  await expect(jobs.pauseQueue()).rejects.toThrow('Could not stop engines')
+  expect(await scheduler.run({ engine, label: 'Chat answer', execute: async () => 'answer' })).toBe('answer')
+  const stopped = jobs.stop()
+  // Keep cleanup independent of the rejected instance while checking its public shutdown.
+  jobs = start([])
+  await expect(stopped).resolves.toBeUndefined()
+  await scheduler.stop()
+})
+
+test('Pause queue with no active Job lets Chat finish and then unloads its engine', async () => {
+  const scheduler = new EngineScheduler()
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  let running = false
+  const engine: Engine = { id: 'chat', device: 'gpu', isRunning: () => running,
+    start: async () => { running = true }, stop: async () => { running = false } }
+  const answer = scheduler.run({ engine, label: 'Chat answer', execute: async () => {
+    entered.resolve()
+    await release.promise
+    return running ? 'answer' : 'engine stopped during Chat'
+  } })
+  await entered.promise
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [] })
+  const pausing = jobs.pauseQueue()
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(running).toBe(true)
+  } finally { release.resolve(); await pausing }
+  expect(await answer).toBe('answer')
+  expect(running).toBe(false)
+  await scheduler.stop()
+})
+
+test('pausing a running Job preserves Chat already queued behind that Job', async () => {
+  const scheduler = new EngineScheduler()
+  const entered = deferred<void>()
+  let running = false
+  const engine: Engine = { id: 'shared-llm', device: 'gpu', isRunning: () => running,
+    start: async () => { running = true }, stop: async () => { running = false } }
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: ctx =>
+    ctx.runEngine({ engine, execute: async () => { entered.resolve(); return new Promise<never>(() => {}) } }),
+  }] }] })
+  const job = jobs.enqueue({ notebookId, type: 'demo', title: 'Podcast', input: {} })
+  await entered.promise
+  const answer = scheduler.run({ engine, label: 'Chat answer', execute: async ready => ready.isRunning() ? 'answer' : 'engine not running' })
+  const result = Promise.allSettled([answer, jobs.pause(job.id)])
+  expect(await result).toEqual([
+    { status: 'fulfilled', value: 'answer' }, { status: 'fulfilled', value: expect.objectContaining({ state: 'paused' }) },
+  ])
+  expect(running).toBe(false)
+  await scheduler.stop()
+})
+
+test('moves waiting Jobs in persisted Queue order without interrupting the running Job', async () => {
+  const order: string[] = []
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const types: JobType[] = [{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: async ctx => {
+    order.push(String(ctx.input))
+    if (ctx.input === 'first') await held
+    return { json: {} }
+  } }] }]
+  jobs = start(types)
+  const first = jobs.enqueue({ notebookId, type: 'demo', title: 'First', input: 'first' })
+  const otherNotebook = createWorkspace(database).create('Other')
+  const second = jobs.enqueue({ notebookId: otherNotebook.id, type: 'demo', title: 'Second', input: 'second' })
+  const third = jobs.enqueue({ notebookId, type: 'demo', title: 'Third', input: 'third' })
+  await vi.waitFor(() => expect(order).toEqual(['first']))
+  jobs.move(third.id, 0)
+  expect(jobs.listAll().map(job => job.id)).toEqual([first.id, third.id, second.id])
+  jobs.runNext(second.id)
+  expect(jobs.listAll().map(job => [job.title, job.notebookName])).toEqual([
+    ['First', 'Research'], ['Second', 'Other'], ['Third', 'Research'],
+  ])
+  jobs.move(second.id, 1)
+  expect(() => jobs.move(first.id, 0)).toThrow()
+  expect(() => jobs.move(second.id, -1)).toThrow()
+  expect(() => jobs.move(second.id, 0.5)).toThrow()
+  expect(order).toEqual(['first'])
+  await jobs.stop()
+  release()
+  jobs = start(types)
+  await jobs.idle()
+  expect(order).toEqual(['first', 'first', 'third', 'second'])
+  expect(jobs.listAll().map(job => job.id)).toEqual([first.id, third.id, second.id])
+})
+
+test('pauses queued and running Jobs, releases engines before the next Job and resumes in place', async () => {
+  let running = false
+  const stops: string[] = []
+  const engine: Engine = { id: 'audio', device: 'gpu', isRunning: () => running,
+    start: async () => { running = true }, stop: async () => { running = false; stops.push('stop') } }
+  let firstSignal: AbortSignal | undefined
+  let attempts = 0
+  const order: string[] = []
+  const scheduler = new EngineScheduler()
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [{ type: 'demo', stages: [{ name: 'voice', step: 'Voicing', run: async ctx => {
+    order.push(String(ctx.input))
+    if (ctx.input === 'first') {
+      attempts++
+      return ctx.runEngine({ engine, execute: async () => {
+        if (attempts === 1) {
+          firstSignal = ctx.signal
+          await new Promise<void>(resolve => ctx.signal.addEventListener('abort', () => resolve(), { once: true }))
+        }
+        return { json: {} }
+      } })
+    }
+    if (ctx.input === 'third') {
+      expect(running).toBe(false)
+      expect(stops.length).toBeGreaterThan(0)
+    }
+    return { json: {} }
+  } }] }] })
+  const first = jobs.enqueue({ notebookId, type: 'demo', title: 'First', input: 'first' })
+  const second = jobs.enqueue({ notebookId, type: 'demo', title: 'Second', input: 'second' })
+  const third = jobs.enqueue({ notebookId, type: 'demo', title: 'Third', input: 'third' })
+  await jobs.pause(second.id)
+  await vi.waitFor(() => expect(firstSignal).toBeDefined())
+  await jobs.pause(first.id)
+  expect(firstSignal!.aborted).toBe(true)
+  await jobs.idle()
+  expect(jobs.listAll().map(job => [job.id, job.state])).toEqual([[first.id, 'paused'], [second.id, 'paused'], [third.id, 'done']])
+  expect(order).toEqual(['first', 'third'])
+  jobs.resume(second.id)
+  jobs.resume(first.id)
+  await jobs.idle()
+  expect(order).toEqual(['first', 'third', 'first', 'second'])
+  expect(jobs.listAll().every(job => job.state === 'done')).toBe(true)
+  await scheduler.stop()
+})
+
+test('Pause queue persists across restart and keeps the interrupted Job at the head', async () => {
+  const order: string[] = []
+  let signal: AbortSignal | undefined
+  const types: JobType[] = [{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: async ctx => {
+    order.push(String(ctx.input))
+    if (order.length === 1) {
+      signal = ctx.signal
+      await new Promise<void>(resolve => ctx.signal.addEventListener('abort', () => resolve(), { once: true }))
+    }
+    return { json: {} }
+  } }] }]
+  jobs = start(types)
+  const first = jobs.enqueue({ notebookId, type: 'demo', title: 'First', input: 'first' })
+  const second = jobs.enqueue({ notebookId, type: 'demo', title: 'Second', input: 'second' })
+  const third = jobs.enqueue({ notebookId, type: 'demo', title: 'Third', input: 'third' })
+  await jobs.pause(third.id)
+  await vi.waitFor(() => expect(signal).toBeDefined())
+  await jobs.pauseQueue()
+  await jobs.idle()
+  expect(signal!.aborted).toBe(true)
+  expect(jobs.queueState()).toEqual({ paused: true })
+  expect(jobs.listAll().map(job => [job.id, job.state])).toEqual([[first.id, 'queued'], [second.id, 'queued'], [third.id, 'paused']])
+  await jobs.stop()
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  jobs = start(types)
+  await jobs.idle()
+  expect(order).toEqual(['first'])
+  expect(jobs.queueState()).toEqual({ paused: true })
+  jobs.resumeQueue()
+  await jobs.idle()
+  expect(order).toEqual(['first', 'first', 'second'])
+  expect(jobs.listAll()[2].state).toBe('paused')
+  jobs.resume(third.id)
+  await jobs.idle()
+  expect(order).toEqual(['first', 'first', 'second', 'third'])
+})
+
+test('remove hides waiting Jobs immediately, Undo restores their position, and removal finalizes after ten seconds or close', async () => {
+  jobs = start([{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: async () => ({ json: {} }) }] }])
+  await jobs.pauseQueue()
+  const first = jobs.enqueue({ notebookId, type: 'demo', title: 'First', input: {} })
+  const second = jobs.enqueue({ notebookId, type: 'demo', title: 'Second', input: {} })
+  const third = jobs.enqueue({ notebookId, type: 'demo', title: 'Third', input: {} })
+  // A paused Job can have saved work from an earlier attempt.
+  const folder = join(directory, 'Jobs', second.id)
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'saved.wav'), 'saved')
+  await jobs.pause(second.id)
+  vi.useFakeTimers()
+  jobs.remove(second.id)
+  expect(jobs.listAll().map(job => job.id)).toEqual([first.id, third.id])
+  expect(jobs.list(notebookId).some(job => job.id === second.id)).toBe(false)
+  expect(existsSync(folder)).toBe(true)
+  await vi.advanceTimersByTimeAsync(9999)
+  jobs.undoRemove(second.id)
+  expect(jobs.listAll().map(job => [job.id, job.state])).toEqual([[first.id, 'queued'], [second.id, 'paused'], [third.id, 'queued']])
+  await vi.advanceTimersByTimeAsync(1)
+  expect(existsSync(folder)).toBe(true)
+  jobs.remove(second.id)
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(existsSync(folder)).toBe(false)
+  expect(() => jobs.undoRemove(second.id)).toThrow()
+  const closingFolder = join(directory, 'Jobs', third.id)
+  mkdirSync(closingFolder, { recursive: true })
+  jobs.remove(third.id)
+  await jobs.stop()
+  expect(existsSync(closingFolder)).toBe(false)
+  jobs = start([])
+  expect(jobs.listAll().map(job => job.id)).toEqual([first.id])
+  expect(() => jobs.undoRemove(third.id)).toThrow()
+})
+
+test('a resumed stage skips saved pieces and exposes persistent stage start and finish times', async () => {
+  const make = vi.fn(async () => new Uint8Array([1, 2, 3]))
+  let signal: AbortSignal | undefined
+  let attempts = 0
+  const paths: string[] = []
+  jobs = start([{ type: 'demo', stages: [{ name: 'voice', step: 'Voicing', run: async ctx => {
+    attempts++
+    paths.push(await ctx.piece('turn-1.wav', make))
+    if (attempts === 1) {
+      // A temporary file from an interrupted piece must never count as finished.
+      writeFileSync(join(ctx.workDirectory, 'turn-2.wav.tmp'), 'partial')
+      signal = ctx.signal
+      await new Promise<void>(resolve => ctx.signal.addEventListener('abort', () => resolve(), { once: true }))
+    }
+    ctx.signal.throwIfAborted()
+    await expect(ctx.piece('../escape.wav', make)).rejects.toThrow()
+    const second = await ctx.piece('turn-2.wav', async () => new Uint8Array([4, 5]))
+    expect([...readFileSync(second)]).toEqual([4, 5])
+    return { json: { paths } }
+  } }] }])
+  const job = jobs.enqueue({ notebookId, type: 'demo', title: 'Podcast', input: {} })
+  expect(job.stages[0]).toMatchObject({ startedAt: null, finishedAt: null })
+  await vi.waitFor(() => expect(signal).toBeDefined())
+  await jobs.pause(job.id)
+  const startedAt = jobs.listAll()[0].stages[0].startedAt
+  expect(startedAt).toEqual(expect.any(String))
+  expect(jobs.listAll()[0].stages[0].finishedAt).toBeNull()
+  jobs.resume(job.id)
+  await jobs.idle()
+  expect(jobs.listAll()[0]).toMatchObject({ state: 'done', stages: [{ startedAt, finishedAt: expect.any(String) }] })
+  expect(paths[1]).toBe(paths[0])
+  expect(make).toHaveBeenCalledOnce()
+  expect([...readFileSync(paths[0])]).toEqual([1, 2, 3])
+})
+
+test('upgrades an old Queue preserving creation order, input and completed stage output', async () => {
+  database.run('DROP TABLE job_stages')
+  database.run('DROP TABLE jobs')
+  database.run(`CREATE TABLE jobs (id TEXT PRIMARY KEY, notebook_id TEXT REFERENCES notebooks(id) ON DELETE CASCADE,
+    type TEXT, title TEXT, input TEXT, state TEXT CHECK (state IN ('queued', 'running', 'waiting', 'done', 'failed', 'cancelled')), error TEXT)`)
+  database.run(`CREATE TABLE job_stages (job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE, sort_order INTEGER,
+    name TEXT, step TEXT, state TEXT CHECK (state IN ('queued', 'running', 'waiting', 'done', 'failed', 'cancelled')),
+    progress REAL, output_path TEXT, error TEXT, PRIMARY KEY(job_id, sort_order))`)
+  for (const id of ['older', 'newer']) {
+    database.run("INSERT INTO jobs VALUES (?, ?, 'demo', ?, '{\"saved\":true}', 'queued', NULL)", id, notebookId, id)
+    database.run("INSERT INTO job_stages VALUES (?, 0, 'write', 'Writing', 'done', 1, 'saved.json', NULL)", id)
+  }
+  database.run('PRAGMA user_version = 29')
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  jobs = start([{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: async () => ({ json: {} }) }] }])
+  await jobs.pauseQueue()
+  expect(jobs.listAll().map(job => job.id)).toEqual(['older', 'newer'])
+  expect(jobs.listAll()[0]).toMatchObject({ notebookName: 'Research', input: { saved: true }, stages: [{
+    state: 'done', outputPath: 'saved.json', progress: 1, startedAt: null, finishedAt: null,
+  }] })
+  await jobs.pause('older')
+  await jobs.stop()
+  database.close()
+  database = openDatabase(join(directory, 'citadex.db'))
+  jobs = start([])
+  expect(jobs.listAll().map(job => [job.id, job.state])).toEqual([['older', 'paused'], ['newer', 'queued']])
+})
+
+test('pause waits for every engine to release resources before starting the next Job', async () => {
+  const scheduler = new EngineScheduler()
+  let gpuRunning = false
+  let cpuRunning = false
+  let entered = false
+  let nextEntered = false
+  let release!: () => void
+  const released = new Promise<void>(resolve => { release = resolve })
+  const gpu: Engine = { id: 'audio', device: 'gpu', isRunning: () => gpuRunning,
+    start: async () => { gpuRunning = true }, stop: async () => { await released; gpuRunning = false } }
+  const cpu: Engine = { id: 'cpu', device: 'cpu', isRunning: () => cpuRunning,
+    start: async () => { cpuRunning = true }, stop: async () => { await released; cpuRunning = false } }
+  // The scheduler can also hold an idle CPU engine used outside this Job.
+  await scheduler.run({ engine: cpu, execute: async () => {} })
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: ctx => {
+    if (ctx.input === 'next') { nextEntered = true; return Promise.resolve({ json: {} }) }
+    return ctx.runEngine({ engine: gpu, execute: async () => {
+      entered = true
+      return new Promise<never>(() => {}) // Engine work need not cooperate with abort.
+    } })
+  } }] }] })
+  const first = jobs.enqueue({ notebookId, type: 'demo', title: 'First', input: {} })
+  jobs.enqueue({ notebookId, type: 'demo', title: 'Next', input: 'next' })
+  await vi.waitFor(() => expect(entered).toBe(true))
+  expect(() => jobs.remove(first.id)).toThrow()
+  const pausing = jobs.pause(first.id)
+  await new Promise<void>(resolve => setImmediate(resolve))
+  expect(nextEntered).toBe(false)
+  release()
+  await pausing
+  await jobs.idle()
+  expect([gpuRunning, cpuRunning, nextEntered]).toEqual([false, false, true])
+})
+
+test('pausing a running Job stops its engines before the next Job makes its first engine call', async () => {
+  const scheduler = new EngineScheduler()
+  const entered = deferred<void>()
+  const stopping = deferred<void>()
+  const release = deferred<void>()
+  const order: string[] = []
+  let running = false
+  const engine: Engine = { id: 'audio', device: 'gpu', isRunning: () => running,
+    start: async () => { order.push('engine started'); running = true },
+    stop: async () => { stopping.resolve(); await release.promise; running = false; order.push('engine stopped') } }
+  jobs = createJobs(database, { storageRoot: directory, scheduler, types: [{ type: 'demo', stages: [{ name: 'voice', step: 'Voicing', run: ctx => {
+    if (ctx.input === 'next') {
+      order.push('next engine call')
+      expect(running).toBe(false)
+    }
+    return ctx.runEngine({ engine, execute: async () => {
+      if (ctx.input !== 'next') { entered.resolve(); await new Promise<never>(() => {}) }
+      return { json: {} }
+    } })
+  } }] }] })
+  const first = jobs.enqueue({ notebookId, type: 'demo', title: 'First', input: {} })
+  const next = jobs.enqueue({ notebookId, type: 'demo', title: 'Next', input: 'next' })
+  await entered.promise
+  const pausing = jobs.pause(first.id)
+  await stopping.promise
+  try {
+    expect(order).toEqual(['engine started'])
+  } finally { release.resolve(); await pausing }
+  await jobs.idle()
+  expect(order.indexOf('engine stopped')).toBeLessThan(order.indexOf('next engine call'))
+  expect(jobs.listAll().find(job => job.id === next.id)?.state).toBe('done')
+  await scheduler.stop()
+})
+
+test('Pause queue during an individual pause preserves that Job’s paused state', async () => {
+  let entered = false
+  const types: JobType[] = [{ type: 'demo', stages: [{ name: 'write', step: 'Writing', run: async ctx => {
+    entered = true
+    await new Promise<void>(resolve => ctx.signal.addEventListener('abort', () => resolve(), { once: true }))
+    return { json: {} }
+  } }] }]
+  jobs = start(types)
+  const job = jobs.enqueue({ notebookId, type: 'demo', title: 'Podcast', input: {} })
+  await vi.waitFor(() => expect(entered).toBe(true))
+  await Promise.all([jobs.pause(job.id), jobs.pauseQueue()])
+  expect(jobs.listAll()[0].state).toBe('paused')
+  expect(jobs.queueState()).toEqual({ paused: true })
+})
 
 test('stage work directories are isolated, survive restart and are removed with the job', async () => {
   const paths: string[] = []

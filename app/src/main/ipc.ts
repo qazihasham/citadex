@@ -48,7 +48,7 @@ export function registerDuplicatesHandlers(ipcMain: IpcMainLike, duplicates: Dup
   }
 }
 
-export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry'> & Pick<Jobs, 'enqueue'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>): void {
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>): void {
   const register = (channel: string, action: (id: string) => unknown) => {
     ipcMain.handle(channel, (_event, ...args) => {
       const [id] = args
@@ -59,6 +59,18 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
   register(jobsChannels.list, id => jobs.list(id))
   register(jobsChannels.cancel, id => jobs.cancel(id))
   register(jobsChannels.retry, id => jobs.retry(id))
+  for (const method of ['pause', 'resume', 'runNext', 'remove', 'undoRemove'] as const) register(jobsChannels[method], id => jobs[method](id))
+  for (const method of ['listAll', 'queueState', 'pauseQueue', 'resumeQueue'] as const) {
+    ipcMain.handle(jobsChannels[method], (_event, ...args) => {
+      if (args.length) throw new TypeError('This Queue action takes no arguments')
+      return jobs[method]()
+    })
+  }
+  ipcMain.handle(jobsChannels.move, (_event, ...args) => {
+    const [id, toIndex] = args
+    if (args.length !== 2 || typeof id !== 'string' || !id.trim() || typeof toIndex !== 'number' || !Number.isInteger(toIndex) || toIndex < 0) throw new TypeError('Job id and Queue index are invalid')
+    return jobs.move(id, toIndex)
+  })
   if (startDemo) register(jobsChannels.startDemo, startDemo)
   if (isNotebookSource) ipcMain.handle(jobsChannels.startDeepDive, (_event, ...args) => {
     const [notebookId, rawInput] = args

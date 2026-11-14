@@ -189,3 +189,45 @@ test('shutdown drains accepted work, refuses new requests, and stops every engin
   await stopped
   expect(engine.isRunning()).toBe(false)
 })
+
+test.each([1, 2])('an interrupt stop failure in pass %s still stops other engines and admits later work', async failedPass => {
+  const scheduler = new EngineScheduler()
+  const gpu = new FakeEngine('llm')
+  const cpu = new FakeEngine('embeddings', 'cpu')
+  await scheduler.run({ engine: gpu, execute: async () => {} })
+  await scheduler.run({ engine: cpu, execute: async () => {} })
+  let stopCalls = 0
+  gpu.stop = async () => {
+    stopCalls++
+    if (stopCalls === failedPass) throw new Error('stop failed')
+    gpu.running = false
+  }
+  await expect(scheduler.stop({ interrupt: true })).rejects.toThrow('Could not stop engines')
+  expect(cpu.isRunning()).toBe(false)
+  expect(cpu.stops).toBe(2)
+  expect(await scheduler.run({ engine: gpu, execute: async ready => ready.isRunning() })).toBe(true)
+  await scheduler.stop()
+})
+
+test('Chat arriving during engine release waits for unloading and then reloads successfully', async () => {
+  const scheduler = new EngineScheduler()
+  const engine = new FakeEngine('chat')
+  const stopping = deferred<void>()
+  const release = deferred<void>()
+  await scheduler.run({ engine, execute: async () => 'first answer' })
+  engine.stop = async () => { stopping.resolve(); await release.promise; engine.running = false }
+  const unloading = scheduler.releaseEngines()
+  await stopping.promise
+  let entered = false
+  const answer = scheduler.run({ engine, label: 'Chat answer', execute: async ready => {
+    entered = true
+    return ready.isRunning() ? 'new answer' : 'engine not running'
+  } })
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(entered).toBe(false)
+  } finally { release.resolve(); await unloading }
+  expect(await answer).toBe('new answer')
+  expect(engine.starts).toBe(2)
+  await scheduler.stop()
+})

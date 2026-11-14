@@ -39,7 +39,7 @@ function setup() {
     artifacts: createArtifacts(database, { storageRoot: directory, workspace: createWorkspace(database) }) })
   const input: DeepDiveInput = { minutes: 5, sourceIds: ['selected'], lineUp: { hosts: [] } }
   const controller = new AbortController()
-  const ctx: StageContext = { jobId: 'job', notebookId: 'notebook', input, outputPaths: [], workDirectory: directory, signal: controller.signal,
+  const ctx: StageContext = { jobId: 'job', notebookId: 'notebook', input, outputPaths: [], workDirectory: directory, signal: controller.signal, piece: vi.fn(),
     reportProgress: vi.fn(), runEngine: work => scheduler.run(work) }
   return { directory, database, scheduler, engine, retrieve, type, input, controller, ctx }
 }

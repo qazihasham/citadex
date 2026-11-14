@@ -23,6 +23,21 @@ const citadex: Citadex = {
     replace: (newerId, olderId) => ipcRenderer.invoke(duplicatesChannels.replace, newerId, olderId),
   },
   jobs: {
+    listAll: () => ipcRenderer.invoke(jobsChannels.listAll),
+    queueState: () => ipcRenderer.invoke(jobsChannels.queueState),
+    move: (id, toIndex) => ipcRenderer.invoke(jobsChannels.move, id, toIndex),
+    runNext: id => ipcRenderer.invoke(jobsChannels.runNext, id),
+    pause: id => ipcRenderer.invoke(jobsChannels.pause, id),
+    resume: id => ipcRenderer.invoke(jobsChannels.resume, id),
+    pauseQueue: () => ipcRenderer.invoke(jobsChannels.pauseQueue),
+    resumeQueue: () => ipcRenderer.invoke(jobsChannels.resumeQueue),
+    remove: id => ipcRenderer.invoke(jobsChannels.remove, id),
+    undoRemove: id => ipcRenderer.invoke(jobsChannels.undoRemove, id),
+    onQueueChange: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state)
+      ipcRenderer.on(jobsChannels.queueChanged, handler)
+      return () => ipcRenderer.removeListener(jobsChannels.queueChanged, handler)
+    },
     list: notebookId => ipcRenderer.invoke(jobsChannels.list, notebookId),
     cancel: id => ipcRenderer.invoke(jobsChannels.cancel, id),
     retry: id => ipcRenderer.invoke(jobsChannels.retry, id),

@@ -382,6 +382,28 @@ const migrations = [
     WHEN 3 THEN 'siren'
     WHEN 4 THEN 'jarnathan'
   END WHERE slot BETWEEN 1 AND 4;`,
+  `CREATE TABLE jobs_new (
+    id TEXT PRIMARY KEY NOT NULL,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    type TEXT NOT NULL, title TEXT NOT NULL, input TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'waiting', 'paused', 'failed', 'cancelled', 'done')),
+    error TEXT, queue_order INTEGER NOT NULL, removed INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO jobs_new SELECT id, notebook_id, type, title, input, state, error, rowid, 0 FROM jobs ORDER BY rowid;
+  DROP TABLE jobs;
+  ALTER TABLE jobs_new RENAME TO jobs;
+  CREATE INDEX jobs_notebook_id_idx ON jobs(notebook_id);
+  CREATE TABLE job_stages_new (
+    job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL, name TEXT NOT NULL, step TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'waiting', 'paused', 'failed', 'cancelled', 'done')),
+    progress REAL CHECK (progress BETWEEN 0 AND 1), output_path TEXT, error TEXT,
+    started_at TEXT, finished_at TEXT,
+    PRIMARY KEY (job_id, sort_order)
+  );
+  INSERT INTO job_stages_new SELECT job_id, sort_order, name, step, state, progress, output_path, error, NULL, NULL FROM job_stages;
+  DROP TABLE job_stages;
+  ALTER TABLE job_stages_new RENAME TO job_stages;`,
 ]
 
 export interface AppDatabase {
@@ -401,7 +423,7 @@ export function openDatabase(path: string): AppDatabase {
     database.loadExtension(vectorExtensionPath)
     const version = database.prepare('PRAGMA user_version').get()!.user_version as number
     for (let index = version; index < migrations.length; index++) {
-      if (index === 10 || index === 13 || index === 23) database.exec('PRAGMA foreign_keys = OFF')
+      if (index === 10 || index === 13 || index === 23 || index === 29) database.exec('PRAGMA foreign_keys = OFF')
       database.exec('BEGIN')
       try {
         database.exec(migrations[index])
@@ -411,7 +433,7 @@ export function openDatabase(path: string): AppDatabase {
         database.exec('ROLLBACK')
         throw error
       } finally {
-        if (index === 10 || index === 13 || index === 23) database.exec('PRAGMA foreign_keys = ON')
+        if (index === 10 || index === 13 || index === 23 || index === 29) database.exec('PRAGMA foreign_keys = ON')
       }
     }
     if (version === 0) {
