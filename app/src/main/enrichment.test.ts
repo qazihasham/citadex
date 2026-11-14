@@ -242,12 +242,15 @@ test('interrupted sidecar figures progress does not resume descriptions from an 
   expect(app.library.figures(id)).toMatchObject([{ caption: 'New caption.' }])
 })
 
-test('Enrichment makes equations and table rows retrievable and replaces earlier passages and figures', async () => {
+test('Enrichment stores exact Code listings with language and line numbers and replaces them', async () => {
+  let run = 0
   const app = setup(async (_pdf, outDir) => {
+    run++
     writeFileSync(join(outDir, 'figure.png'), 'figure pixels')
     return {
       equations: [{ page: 3, latex: 'E = mc^2 & & ( 1 ) & & 6 4', text: 'Mass energy relation.' }],
       tableRows: [{ page: 4, table: 2, row: 3, header: ['Model', 'Accuracy'], cells: ['CNN', '98%'], text: 'Model: CNN; Accuracy: 98%' }],
+      codeListings: [{ page: 6, text: run === 1 ? 'def fit(x):\n    return x + 1' : '...\nreturn x + 2', language: 'python', lineNumbers: run === 1 ? [40, 41] : [null, 557] }],
       figures: [{ page: 5, bbox: [1, 2, 3, 4], caption: 'Network architecture', image: 'figure.png' }],
     }
   })
@@ -259,13 +262,19 @@ test('Enrichment makes equations and table rows retrievable and replaces earlier
   expect((await retrieve()).map(passage => passage.text)).toEqual(expect.arrayContaining([
     'Original passage.', 'Equation (page 3): E = mc^2\nMass energy relation.', 'Table 2, row 3: Model: CNN; Accuracy: 98%',
   ]))
+  expect(app.database.all("SELECT text, code_language, line_numbers FROM passages WHERE source_id = ? AND kind = 'code'", id)).toEqual([
+    { text: 'def fit(x):\n    return x + 1', code_language: 'python', line_numbers: '[40,41]' },
+  ])
   const figures = app.library.figures(id)
   expect(figures).toMatchObject([{ page: 5, bbox: [1, 2, 3, 4], caption: 'Network architecture' }])
   expect(figures[0].imagePath.startsWith(join(app.root, 'Library', id, 'figures'))).toBe(true)
   expect(readFileSync(figures[0].imagePath, 'utf8')).toBe('figure pixels')
   app.runner.enrichNow(id)
   await expect.poll(() => app.runner.state(id)?.state).toBe('done')
-  expect(await retrieve()).toHaveLength(5)
+  expect(await retrieve()).toHaveLength(6)
+  expect(app.database.all("SELECT text, code_language, line_numbers FROM passages WHERE source_id = ? AND kind = 'code'", id)).toEqual([
+    { text: '...\nreturn x + 2', code_language: 'python', line_numbers: '[null,557]' },
+  ])
   expect(app.library.figures(id)).toHaveLength(1)
   expect(readdirSync(join(app.root, 'Library', id, 'figures'))).toHaveLength(1)
 })

@@ -126,7 +126,7 @@ export function createEnrichment(deps: EnrichmentDeps) {
           })
           const oldImages = database.all('SELECT image_path FROM source_figures WHERE source_id = ?', sourceId)
           database.transaction(() => {
-            database.run("DELETE FROM passages WHERE source_id = ? AND kind IN ('equation', 'table-row', 'figure-caption', 'figure-description')", sourceId)
+            database.run("DELETE FROM passages WHERE source_id = ? AND kind IN ('equation', 'table-row', 'code', 'figure-caption', 'figure-description')", sourceId)
             database.run('DELETE FROM source_figures WHERE source_id = ?', sourceId)
             for (const equation of result.equations) {
               const latex = equation.latex.replace(/\s*&[\s&]*\(\s*\d+\s*\)[\s&\d]*$/, '').trimEnd()
@@ -135,6 +135,8 @@ export function createEnrichment(deps: EnrichmentDeps) {
             }
             for (const row of result.tableRows) database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind) VALUES (?, ?, 'page', ?, ?, 'table-row')",
               randomUUID(), sourceId, row.page, `Table ${row.table}, row ${row.row}: ${row.text}`)
+            for (const listing of result.codeListings ?? []) database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, code_language, line_numbers) VALUES (?, ?, 'page', ?, ?, 'code', ?, ?)",
+              randomUUID(), sourceId, listing.page, listing.text, listing.language, JSON.stringify(listing.lineNumbers))
             figures.forEach((figure, index) => {
               database.run('INSERT INTO source_figures (id, source_id, sort_order, page, bbox, caption, image_path) VALUES (?, ?, ?, ?, ?, ?, ?)',
                 figure.id, sourceId, index, figure.page, JSON.stringify(figure.bbox), figure.caption, figure.path)

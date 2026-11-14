@@ -47,6 +47,24 @@ def make_fixtures(directory: Path) -> None:
     pdf.save()
 
 
+@pytest.mark.parametrize("formulas", [False, True])
+def test_parse_directory_keeps_code_enrichment_disabled(tmp_path, monkeypatch, formulas):
+    source = tmp_path / "input"
+    source.mkdir()
+    captured = {}
+
+    class Converter:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("citadex_parse.parser.DocumentConverter", Converter)
+
+    parse_directory(source, tmp_path / "output", formulas=formulas)
+
+    options = captured["format_options"][next(iter(captured["format_options"]))].pipeline_options
+    assert options.do_code_enrichment is False
+
+
 @pytest.mark.parametrize(
     "suffix,location_type,markers",
     [

@@ -15,9 +15,10 @@ export interface DoclingResult { parserTitle: string | null; propertyTitle: stri
 export interface EnrichmentResult {
   equations: { page: number; latex: string; text: string }[]
   tableRows: { page: number; table: number; row: number; header: string[]; cells: string[]; text: string }[]
+  codeListings?: { page: number; text: string; language: string; lineNumbers: (number | null)[] }[]
   figures: { page: number; bbox: [number, number, number, number]; caption: string; image: string }[]
 }
-export interface EnrichmentProgress { step: 'equations' | 'tables' | 'figures' | 'done'; done?: number; total?: number }
+export interface EnrichmentProgress { step: 'equations' | 'tables' | 'code' | 'figures' | 'done'; done?: number; total?: number }
 interface EnrichOptions {
   onProgress?: (progress: EnrichmentProgress) => void
   signal?: AbortSignal

@@ -24,16 +24,16 @@ function fixture() {
 test('enrichPdf reads split UTF-8 progress lines and resolves the completed enrichment JSON', async () => {
   const { outDir, child, stdout, spawnProcess } = fixture()
   const onProgress = vi.fn()
-  const result = { equations: [{ page: 1, latex: '\\mu', text: 'Mean' }], tableRows: [], figures: [] }
+  const result = { equations: [{ page: 1, latex: '\\mu', text: 'Mean' }], tableRows: [], codeListings: [{ page: 2, text: 'let x = 1', language: 'javascript', lineNumbers: [1] }], figures: [] }
   const pending = enrichPdf('C:/source.pdf', outDir, { onProgress, spawnProcess, projectDirectory: 'C:/parse', artifactsPath: 'C:/models' })
-  const line = Buffer.from('{"step":"equations"}\r\n{"step":"tables"}\n{"step":"figures","done":1,"total":1}\n{"step":"done"}')
+  const line = Buffer.from('{"step":"equations"}\r\n{"step":"tables"}\n{"step":"code"}\n{"step":"figures","done":1,"total":1}\n{"step":"done"}')
   stdout.write(line.subarray(0, 12))
   stdout.write(line.subarray(12))
   writeFileSync(join(outDir, 'enrichment.json'), JSON.stringify(result))
   child.emit('close', 0)
   await expect(pending).resolves.toEqual(result)
   expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
-    { step: 'equations' }, { step: 'tables' }, { step: 'figures', done: 1, total: 1 }, { step: 'done' },
+    { step: 'equations' }, { step: 'tables' }, { step: 'code' }, { step: 'figures', done: 1, total: 1 }, { step: 'done' },
   ])
   expect(spawnProcess).toHaveBeenCalledWith('uv', ['run', '--project', 'C:/parse', 'parse', 'enrich', 'C:/source.pdf', outDir, '--artifacts-path', 'C:/models'], expect.objectContaining({
     stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
