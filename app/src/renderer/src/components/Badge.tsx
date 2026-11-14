@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react'
 
-export type BadgeTone = 'neutral' | 'new' | 'beta' | 'plus' | 'success' | 'warning' | 'danger' | 'info'
+export type BadgeTone = 'neutral' | 'new' | 'beta' | 'plus' | 'success' | 'warning' | 'danger' | 'info' | 'count'
 type BadgeProps = HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }
 
 const tones: Record<BadgeTone, string> = {
@@ -12,6 +12,7 @@ const tones: Record<BadgeTone, string> = {
   warning: 'bg-warning-soft text-warning',
   danger: 'bg-danger-soft text-danger',
   info: 'bg-info-soft text-accent',
+  count: 'bg-surface-3 text-ink',
 }
 
 export function Badge({ tone = 'neutral', className, ...props }: BadgeProps) {
