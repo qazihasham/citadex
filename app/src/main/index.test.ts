@@ -52,6 +52,8 @@ test.each([true, false])('startup registers services and serves media for the re
     },
     BrowserWindow: class {
       static getAllWindows() { return [{ webContents: { send } }] }
+      on() {}
+      close() {}
       webContents = {
         setWindowOpenHandler() {},
         on() {},
@@ -60,6 +62,7 @@ test.each([true, false])('startup registers services and serves media for the re
       async loadURL() {}
     },
     ipcMain: {
+      on() {},
       handle(channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) {
         handlers.set(channel, handler)
       },

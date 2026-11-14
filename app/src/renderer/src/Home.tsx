@@ -8,9 +8,9 @@ import { useLibraryBulkTags } from './useLibraryBulkTags'
 import { useDuplicateCompare } from './useDuplicateCompare'
 import { SelectionBar } from './components'
 import type { BibtexImportReport, LibraryListOptions, LibrarySource, Notebook, Project, ProjectColor, ProjectDeleteChoice, Tag as StoredTag, ViewerSource } from '../../shared/citadex'
-import { AppBar, AppIcon, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider, useToast } from './components'
+import { AppBar, AppIcon, Badge, Button, CardGrid, Chip, ColorPicker, DetailsFields, Dialog, EmptyState, IconButton, LibraryRow, List, ListRow, Menu, NotebookCard, ProjectCard, SearchField, SegmentedControl, Select, SourceViewer, Tabs, Tag, TagPicker, TextField, ToastProvider, useToast } from './components'
 
-type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void }
+type HomeProps = { onSettings: () => void; onTrash: () => void; onOpen: (notebook: Notebook) => void; queueCount?: number; onOpenQueue?: () => void; queueOpen?: boolean }
 type ViewMode = 'grid' | 'list'
 
 function notebookMeta(notebook: Notebook): string {
@@ -20,7 +20,7 @@ function notebookMeta(notebook: Notebook): string {
   return `${lastOpened} · ${notebook.sourceCount} ${notebook.sourceCount === 1 ? 'source' : 'sources'}`
 }
 
-function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
+function HomeView({ onSettings, onTrash, onOpen, queueCount = 0, onOpenQueue = () => {}, queueOpen = false }: HomeProps) {
   const { showToast } = useToast()
   const [tab, setTab] = useState(() => {
     try { return localStorage.getItem('home.tab') === 'library' ? 'library' : 'notebooks' }
@@ -372,8 +372,8 @@ function HomeView({ onSettings, onTrash, onOpen }: HomeProps) {
         <IconButton icon="arrow-left" label="Back to Home" onClick={() => setActiveProject(undefined)} />
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">{selectedProject.name}</h1>
       </div>
-      <div className="app-bar-end">{projectActions(selectedProject)}</div>
-    </header> : <AppBar tabs={<Tabs label="Home views" value={tab} onChange={changeTab} items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library' }]} />} search={tab === 'library' ? <SearchField label="Search your Library" value={libraryQuery} onChange={changeLibraryQuery} /> : undefined} end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
+      <div className="app-bar-end"><IconButton icon="queue" label="Queue" aria-label={queueCount === 0 ? 'Queue' : `Queue, ${queueCount} ${queueCount === 1 ? 'Job' : 'Jobs'}`} aria-expanded={queueOpen} className="relative" onClick={onOpenQueue}>{queueCount > 0 && <Badge tone="count" aria-hidden="true" className="absolute right-0 top-0">{queueCount > 99 ? '99+' : queueCount}</Badge>}</IconButton>{projectActions(selectedProject)}</div>
+    </header> : <AppBar queueCount={queueCount} onOpenQueue={onOpenQueue} queueOpen={queueOpen} tabs={<Tabs label="Home views" value={tab} onChange={changeTab} items={[{ value: 'notebooks', label: 'Notebooks' }, { value: 'library', label: 'Library' }]} />} search={tab === 'library' ? <SearchField label="Search your Library" value={libraryQuery} onChange={changeLibraryQuery} /> : undefined} end={<><IconButton icon="trash" label="Trash" onClick={onTrash} /><IconButton icon="settings" label="Settings" onClick={onSettings} /></>} />}
     <main className="mx-auto w-full max-w-content-max px-6 py-8 max-compact:px-4" data-area={tab === 'library' ? 'home-library' : activeProject ? 'project-view' : 'home-notebooks'}>
       {tab === 'library' ? <section className="flex min-w-0 flex-col gap-6" aria-labelledby="library-title" onKeyDown={event => {
         if (event.key === 'Escape' && !event.defaultPrevented && checkedSources.length) { event.preventDefault(); clearSelection() }

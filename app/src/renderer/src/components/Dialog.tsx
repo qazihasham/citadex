@@ -28,7 +28,7 @@ export function Dialog({ open, onClose, alert = false, size = 'md', area = 'dial
         return
       }
       const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('button')]
-      const leastDestructive = buttons.find((button) => button.textContent?.trim() === 'Cancel')
+      const leastDestructive = buttons.find((button) => ['Cancel', 'Keep going', 'Keep open'].includes(button.textContent?.trim() ?? ''))
       if (leastDestructive) {
         event.preventDefault()
         leastDestructive.focus()

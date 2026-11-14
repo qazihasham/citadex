@@ -81,6 +81,7 @@ beforeEach(() => {
     jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(),
       listAll: vi.fn(async () => []), queueState: vi.fn(async () => ({ paused: false })), move: vi.fn(), runNext: vi.fn(), pause: vi.fn(), resume: vi.fn(),
       pauseQueue: vi.fn(async () => {}), resumeQueue: vi.fn(async () => {}), remove: vi.fn(async () => {}), undoRemove: vi.fn(), onQueueChange: vi.fn(() => () => {}) },
+    closeWarning: { onRequest: vi.fn(() => () => {}), resolve: vi.fn() },
   } satisfies Citadex)
 })
 

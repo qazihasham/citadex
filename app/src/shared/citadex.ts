@@ -2,6 +2,8 @@ import type { ChatMessage, ChatProgress } from './chat'
 import type { JobsApi } from './jobs'
 import type { Unit, VerificationReport } from '../main/grounding'
 
+export const closeWarningChannels = { request: 'window:close-warning', resolve: 'window:close-warning-resolve' } as const
+
 export interface Role {
   id: string
   name: string
@@ -253,6 +255,10 @@ export interface Workspace {
 }
 
 export interface Citadex {
+  closeWarning: {
+    onRequest(listener: (title: string) => void): () => void
+    resolve(shouldClose: boolean): void
+  }
   artifacts: {
     list(notebookId: string): Promise<Artifact[]>
     getPodcast(id: string): Promise<Podcast>

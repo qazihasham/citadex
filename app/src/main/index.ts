@@ -33,18 +33,20 @@ import { createArtifacts } from './artifacts'
 import { artifactsChannels } from '../shared/citadex'
 import { registerArtifactsHandlers } from './ipc'
 import { resolveArtifactMediaPath } from './media'
+import { installCloseWarning } from './close-warning'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
-function createWindow(): void {
+function createWindow(jobs: ReturnType<typeof createJobs>): void {
   const window = new BrowserWindow(
     createWindowOptions(join(import.meta.dirname, '../preload/index.cjs')),
   )
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
+  installCloseWarning(window, ipcMain, () => jobs.listAll())
 
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
     void window.loadURL(process.env.ELECTRON_RENDERER_URL)
@@ -165,10 +167,10 @@ void app.whenReady().then(async () => {
     (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp)
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
-  createWindow()
+  createWindow(jobs)
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(jobs)
   })
 })
 

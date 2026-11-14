@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Citadex, DefaultLineUp, Notebook } from '../../shared/citadex'
+import type { Job } from '../../shared/jobs'
 import { App } from './App'
 
 beforeEach(() => {
@@ -106,6 +107,7 @@ beforeEach(() => {
     jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(),
       listAll: vi.fn(async () => []), queueState: vi.fn(async () => ({ paused: false })), move: vi.fn(), runNext: vi.fn(), pause: vi.fn(), resume: vi.fn(),
       pauseQueue: vi.fn(async () => {}), resumeQueue: vi.fn(async () => {}), remove: vi.fn(async () => {}), undoRemove: vi.fn(), onQueueChange: vi.fn(() => () => {}) },
+    closeWarning: { onRequest: vi.fn(() => () => {}), resolve: vi.fn() },
   } satisfies Citadex)
 })
 
@@ -133,6 +135,227 @@ test('shows Citadex Notebook as the page title', () => {
   expect(title).toBeDefined()
   expect(screen.getByRole('heading', { name: 'Projects' }).classList.contains('cx-text-page-title')).toBe(true)
   expect(screen.getByRole('heading', { name: 'Notebooks' }).classList.contains('cx-text-page-title')).toBe(true)
+})
+
+test('opens the live Queue Sheet with Running, Queued and Finished Jobs', async () => {
+  const user = userEvent.setup()
+  const job = (id: string, title: string, state: 'running' | 'queued' | 'failed') => ({
+    id, title, state, type: 'deep-dive', notebookId: 'notebook-1', notebookName: 'Research', queueOrder: 0,
+    removed: false, input: {}, error: state === 'failed' ? 'Engine stopped' : null, stages: [], currentStage: '',
+    step: 'Writing script', stageIndex: 0, stageCount: 1, progress: null,
+  })
+  vi.mocked(window.citadex.jobs.listAll).mockResolvedValue([
+    job('running-job', 'Running audio', 'running'),
+    job('queued-job', 'Queued audio', 'queued'),
+    job('failed-job', 'Failed audio', 'failed'),
+  ])
+  render(<App />)
+
+  const queueButton = await screen.findByRole('button', { name: 'Queue, 2 Jobs' })
+  await user.click(queueButton)
+
+  expect(screen.getByRole('dialog', { name: 'Queue' })).toBeDefined()
+  expect(screen.getByText('Running')).toBeDefined()
+  expect(screen.getByText('Queued')).toBeDefined()
+  expect(screen.getByText('Finished')).toBeDefined()
+  expect(screen.getByText('Running audio')).toBeDefined()
+  expect(screen.getByText('Queued audio')).toBeDefined()
+  expect(screen.getByText('Failed audio')).toBeDefined()
+})
+
+test('updates the App bar badge when a Job state event arrives', async () => {
+  let onStateChange: ((job: Job) => void) | undefined
+  vi.mocked(window.citadex.jobs.listAll).mockResolvedValue([])
+  vi.mocked(window.citadex.jobs.onStateChange).mockImplementation(listener => { onStateChange = listener; return () => {} })
+  render(<App />)
+  expect(await screen.findByRole('button', { name: 'Queue' })).toBeDefined()
+
+  act(() => onStateChange?.({
+    id: 'live-job', title: 'Live audio', state: 'queued', type: 'deep-dive', notebookId: 'notebook-1', notebookName: 'Research',
+    queueOrder: 0, removed: false, input: {}, error: null, stages: [], currentStage: '', step: '', stageIndex: 0, stageCount: 1, progress: null,
+  }))
+
+  expect(screen.getByRole('button', { name: 'Queue, 1 Job' })).toBeDefined()
+  act(() => onStateChange?.({ ...queuedJob('live-job', 'Live audio', 0), removed: true }))
+  expect(screen.getByRole('button', { name: 'Queue' })).toBeDefined()
+  act(() => onStateChange?.(queuedJob('live-job', 'Live audio', 0)))
+  expect(screen.getByRole('button', { name: 'Queue, 1 Job' })).toBeDefined()
+  act(() => onStateChange?.({ ...queuedJob('live-job', 'Live audio', 0), state: 'cancelled' }))
+  expect(screen.getByRole('button', { name: 'Queue' })).toBeDefined()
+})
+
+test('asks before closing while a Job is running', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  const listener = vi.mocked(window.citadex.closeWarning.onRequest).mock.calls[0][0]
+  listener('Deep Dive Audio')
+
+  expect(await screen.findByText('Deep Dive Audio is still being made. Close anyway? It continues next time you open Citadex.')).toBeDefined()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep open' }))
+  await user.click(screen.getByRole('button', { name: 'Keep open' }))
+  expect(window.citadex.closeWarning.resolve).toHaveBeenCalledWith(false)
+})
+
+test('pauses the Queue and opens the Queue manager placeholder', async () => {
+  const user = userEvent.setup()
+  let emitQueue!: (state: { paused: boolean }) => void
+  vi.mocked(window.citadex.jobs.onQueueChange).mockImplementation(listener => { emitQueue = listener; return () => {} })
+  vi.mocked(window.citadex.jobs.pauseQueue).mockImplementation(async () => { emitQueue({ paused: true }) })
+  vi.mocked(window.citadex.jobs.resumeQueue).mockImplementation(async () => { emitQueue({ paused: false }) })
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Queue' }))
+  await user.click(screen.getByRole('button', { name: 'Pause queue' }))
+  expect(window.citadex.jobs.pauseQueue).toHaveBeenCalledOnce()
+  await user.click(screen.getByRole('button', { name: 'Resume queue' }))
+  expect(window.citadex.jobs.resumeQueue).toHaveBeenCalledOnce()
+  expect(screen.getByRole('button', { name: 'Pause queue' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Open Queue manager' }))
+  expect(screen.getByRole('main', { name: '' }).getAttribute('data-area')).toBe('queue')
+  await user.click(screen.getByRole('button', { name: 'Back to Home' }))
+  expect(screen.getByRole('heading', { name: 'Notebooks' })).toBeDefined()
+})
+
+test('runs Job actions from the Queue Sheet, including removal Undo and confirmed cancel', async () => {
+  const user = userEvent.setup()
+  const job = (id: string, title: string, state: 'running' | 'queued' | 'failed') => ({
+    id, title, state, type: 'deep-dive', notebookId: 'notebook-1', notebookName: 'Research', queueOrder: state === 'queued' ? 0 : 1,
+    removed: false, input: {}, error: state === 'failed' ? 'Engine stopped' : null, stages: [], currentStage: '',
+    step: 'Writing script', stageIndex: 0, stageCount: 1, progress: null,
+  })
+  const running = job('running-job', 'Running audio', 'running')
+  const queued = job('queued-job', 'Queued audio', 'queued')
+  const failed = job('failed-job', 'Failed audio', 'failed')
+  vi.mocked(window.citadex.jobs.listAll).mockResolvedValue([running, queued, failed])
+  vi.mocked(window.citadex.jobs.undoRemove).mockResolvedValue(queued)
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Queue, 2 Jobs' }))
+
+  await user.click(screen.getByRole('button', { name: 'More options for Queued audio' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Remove' }))
+  expect(window.citadex.jobs.remove).toHaveBeenCalledWith('queued-job')
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  expect(window.citadex.jobs.undoRemove).toHaveBeenCalledWith('queued-job')
+
+  await user.click(screen.getByRole('button', { name: 'Retry Failed audio' }))
+  expect(window.citadex.jobs.retry).toHaveBeenCalledWith('failed-job')
+  await user.click(screen.getByRole('button', { name: 'More options for Running audio' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Cancel' }))
+  const cancelDialog = await screen.findByRole('alertdialog', { name: 'Cancel this Deep Dive Audio?' })
+  expect(within(cancelDialog).getByText('Work done so far is discarded.')).toBeDefined()
+  expect(window.citadex.jobs.cancel).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Cancel Deep Dive Audio' }))
+  expect(window.citadex.jobs.cancel).toHaveBeenCalledWith('running-job')
+})
+
+test('pauses and resumes individual Jobs and sends queue reordering through the Jobs API', async () => {
+  const user = userEvent.setup()
+  const job = (id: string, state: 'queued' | 'paused') => ({
+    id, title: `${state} audio`, state, type: 'deep-dive', notebookId: 'notebook-1', notebookName: 'Research',
+    queueOrder: state === 'queued' ? 0 : 1, removed: false, input: {}, error: null, stages: [], currentStage: '',
+    step: '', stageIndex: 0, stageCount: 1, progress: null,
+  })
+  const queued = job('queued-job', 'queued')
+  const paused = job('paused-job', 'paused')
+  let emitJob!: (job: Job) => void
+  vi.mocked(window.citadex.jobs.listAll).mockResolvedValue([queued, paused])
+  vi.mocked(window.citadex.jobs.onStateChange).mockImplementation(listener => { emitJob = listener; return () => {} })
+  vi.mocked(window.citadex.jobs.pause).mockImplementation(async () => {
+    const updated: Job = { ...queued, state: 'paused' }
+    emitJob(updated)
+    return updated
+  })
+  vi.mocked(window.citadex.jobs.resume).mockImplementation(async () => {
+    const updated: Job = { ...paused, state: 'queued', queueOrder: 0 }
+    emitJob(updated)
+    return updated
+  })
+  vi.mocked(window.citadex.jobs.move).mockImplementation(async () => {
+    emitJob({ ...queued, state: 'paused', queueOrder: 1 })
+    const updated: Job = { ...paused, queueOrder: 0 }
+    emitJob(updated)
+    return updated
+  })
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Queue, 2 Jobs' }))
+
+  await user.click(screen.getByRole('button', { name: 'More options for queued audio' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Pause' }))
+  expect(window.citadex.jobs.pause).toHaveBeenCalledWith('queued-job')
+  expect(screen.getByRole('button', { name: 'Resume queued audio' })).toBeDefined()
+
+  await user.click(screen.getByRole('button', { name: 'More options for paused audio' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Move up' }))
+  expect(window.citadex.jobs.move).toHaveBeenCalledWith('paused-job', 0)
+  await user.click(screen.getByRole('button', { name: 'Resume paused audio' }))
+  expect(window.citadex.jobs.resume).toHaveBeenCalledWith('paused-job')
+  expect(screen.queryByRole('button', { name: 'Resume paused audio' })).toBeNull()
+})
+
+function queuedJob(id: string, title: string, queueOrder: number): Job {
+  return {
+    id, title, queueOrder, state: 'queued', type: 'deep-dive', notebookId: 'notebook-1', notebookName: 'Research',
+    removed: false, input: {}, error: null, stages: [], currentStage: '', step: '', stageIndex: 0, stageCount: 1, progress: null,
+  }
+}
+
+function queuedRowOrder() {
+  return within(screen.getByRole('list', { name: 'Queued Jobs' })).getAllByRole('listitem').map(row =>
+    within(row).getByRole('button', { name: /^Reorder / }).getAttribute('aria-label'))
+}
+
+test('Undo restores a removed Job to its original Queue position and preserves newer Job events', async () => {
+  const user = userEvent.setup()
+  const first = queuedJob('first', 'First audio', 0)
+  const middle = queuedJob('middle', 'Middle audio', 1)
+  const last = queuedJob('last', 'Last audio', 2)
+  let emitJob!: (job: Job) => void
+  vi.mocked(window.citadex.jobs.listAll).mockResolvedValue([first, middle, last])
+  vi.mocked(window.citadex.jobs.onStateChange).mockImplementation(listener => { emitJob = listener; return () => {} })
+  vi.mocked(window.citadex.jobs.remove).mockImplementation(async () => { emitJob({ ...middle, removed: true }) })
+  vi.mocked(window.citadex.jobs.undoRemove).mockImplementation(async () => { emitJob(middle); return middle })
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Queue, 3 Jobs' }))
+
+  await user.click(screen.getByRole('button', { name: 'More options for Middle audio' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Remove' }))
+  expect(screen.queryByText('Middle audio')).toBeNull()
+  act(() => emitJob({ ...last, state: 'paused' }))
+  expect(screen.getByRole('button', { name: 'Resume Last audio' })).toBeDefined()
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect(queuedRowOrder()).toEqual(['Reorder First audio', 'Reorder Middle audio', 'Reorder Last audio'])
+  expect(screen.getByRole('button', { name: 'Resume Last audio' })).toBeDefined()
+})
+
+test('a Queue move renders every affected Job in the order received from main-process events', async () => {
+  const user = userEvent.setup()
+  const first = queuedJob('first', 'First audio', 0)
+  const middle = queuedJob('middle', 'Middle audio', 1)
+  const last = queuedJob('last', 'Last audio', 2)
+  let emitJob!: (job: Job) => void
+  vi.mocked(window.citadex.jobs.listAll).mockResolvedValue([first, middle, last])
+  vi.mocked(window.citadex.jobs.onStateChange).mockImplementation(listener => { emitJob = listener; return () => {} })
+  vi.mocked(window.citadex.jobs.move).mockImplementation(async () => {
+    emitJob({ ...first, queueOrder: 1 })
+    emitJob({ ...middle, queueOrder: 2 })
+    emitJob({ ...last, queueOrder: 0 })
+    return { ...last, queueOrder: 0 }
+  })
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Queue, 3 Jobs' }))
+
+  await user.click(screen.getByRole('button', { name: 'More options for Last audio' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Run next' }))
+
+  expect(window.citadex.jobs.move).toHaveBeenCalledWith('last', 0)
+  expect(queuedRowOrder()).toEqual(['Reorder Last audio', 'Reorder First audio', 'Reorder Middle audio'])
+
+  act(() => {
+    emitJob({ ...middle, queueOrder: 0 })
+    emitJob({ ...last, queueOrder: 1 })
+    emitJob({ ...first, queueOrder: 2 })
+  })
+  expect(queuedRowOrder()).toEqual(['Reorder Middle audio', 'Reorder Last audio', 'Reorder First audio'])
 })
 
 test('Home creates, opens, renames and returns from a Notebook', async () => {

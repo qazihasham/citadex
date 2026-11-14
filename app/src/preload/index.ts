@@ -1,11 +1,20 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { chatChannels } from '../shared/chat'
 import { jobsChannels } from '../shared/jobs'
+import { closeWarningChannels } from '../shared/citadex'
 import { duplicatesChannels } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
+  closeWarning: {
+    onRequest: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, title: string) => listener(title)
+      ipcRenderer.on(closeWarningChannels.request, handler)
+      return () => ipcRenderer.removeListener(closeWarningChannels.request, handler)
+    },
+    resolve: shouldClose => ipcRenderer.send(closeWarningChannels.resolve, shouldClose),
+  },
   artifacts: {
     list: notebookId => ipcRenderer.invoke(artifactsChannels.list, notebookId),
     getPodcast: id => ipcRenderer.invoke(artifactsChannels.getPodcast, id),
