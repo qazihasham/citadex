@@ -16,6 +16,19 @@ import { artifactsChannels } from '../shared/citadex'
 import type { Artifacts } from './artifacts'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import type { ArtifactThemes } from './artifact-themes'
+import { drawIllustration, type IllustrationEngine } from './illustration-engine'
+import type { EngineScheduler } from './engine-scheduler'
+
+export const illustrationSampleSubject = 'A small paper boat sailing beneath a crescent moon'
+
+export function registerIllustrationHandlers(ipcMain: IpcMainLike, store: ArtifactThemes, scheduler: EngineScheduler, engine: IllustrationEngine): void {
+  const themeId = (value: unknown) => { if (typeof value !== 'string' || !value.trim()) throw new TypeError('Artifact theme id must be a non-empty string'); return value }
+  ipcMain.handle(artifactThemeChannels.drawSample, async (_event, value) => {
+    const snapshot = store.snapshot(themeId(value))
+    const png = await drawIllustration({ subject: illustrationSampleSubject, styleSheet: snapshot.style.sheet ?? '', palette: snapshot.theme.illustrationPalette, seed: 220 }, scheduler, engine)
+    return `data:image/png;base64,${png.toString('base64')}`
+  })
+}
 
 export function registerArtifactsHandlers(ipcMain: IpcMainLike, artifacts: Artifacts): void {
   for (const [method, action] of [
@@ -133,6 +146,7 @@ export function registerSetupHandlers(ipcMain: IpcMainLike, setup: SetupService)
     if (typeof createStorageRoot !== 'boolean') throw new TypeError('Storage folder confirmation must be a boolean')
     return setup.complete(paths, createStorageRoot)
   })
+  ipcMain.handle(setupChannels.illustrationModelsAvailable, () => setup.illustrationModelsAvailable())
 }
 
 export interface IpcMainLike {

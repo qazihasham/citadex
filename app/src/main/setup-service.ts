@@ -1,10 +1,11 @@
 import type { Settings } from '../shared/citadex'
-import { collectSetupChecks, defaultLlamaPaths, defaultSetupExecutables, defaultSetupPaths, modelManifest, type SetupPaths, type SetupProbes } from './setup'
+import { collectSetupChecks, defaultLlamaPaths, defaultSetupExecutables, defaultSetupPaths, illustrationModelsAvailable, modelManifest, type SetupPaths, type SetupProbes } from './setup'
 
 export interface SetupFileSystem { mkdir(path: string, options: { recursive: true }): void }
 export interface SetupService {
   paths(): SetupPaths
   check(paths: SetupPaths): ReturnType<typeof collectSetupChecks>
+  illustrationModelsAvailable(): Promise<boolean>
   complete(paths: SetupPaths, createStorageRoot: boolean): void
 }
 
@@ -20,6 +21,7 @@ export function createSetupService(settings: Settings, probesFor: (paths: SetupP
       }
     },
     check(paths) { return collectSetupChecks(paths, probesFor(paths)) },
+    async illustrationModelsAvailable() { const paths = this.paths(); return illustrationModelsAvailable(paths, probesFor(paths)) },
     complete(paths, createStorageRoot) {
       validateSetupPaths(paths)
       if (createStorageRoot) fileSystem.mkdir(paths.storageRoot, { recursive: true })

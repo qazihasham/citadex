@@ -14,6 +14,24 @@ export type SetupProbes = {
   selfTest(engine: SetupEngine): Promise<{ passed: boolean; detail: string }>
 }
 
+export async function inspectModelFiles(paths: SetupPaths, probes: SetupProbes, models: typeof modelManifest = modelManifest): Promise<{ found: number; errors: string[] }> {
+  const errors: string[] = []
+  let found = 0
+  for (const model of models) {
+    const path = expectedPath(paths.modelsRoot, model.path)
+    const size = await probes.fileSize(path)
+    if (size === model.bytes) { found++; continue }
+    if (size === null) errors.push(`Missing ${path}`)
+    else errors.push(`${path}: expected ${formatBytes(model.bytes)} bytes, found ${formatBytes(size)} bytes`)
+  }
+  return { found, errors }
+}
+
+export const illustrationModelManifest = modelManifest.filter(model => model.path.startsWith('image/'))
+export async function illustrationModelsAvailable(paths: SetupPaths, probes: SetupProbes): Promise<boolean> {
+  return (await inspectModelFiles(paths, probes, illustrationModelManifest)).errors.length === 0
+}
+
 const gib = 1024 ** 3
 const formatBytes = (bytes: number) => new Intl.NumberFormat('en-US').format(bytes)
 const formatDiskSpace = (bytes: number | null) => bytes === null ? 'unavailable' : `${Math.floor(bytes / gib)} GB free`
@@ -34,15 +52,7 @@ export async function collectSetupChecks(paths: SetupPaths, probes: SetupProbes)
     ? { title: 'Disk space', status: 'passed', detail: `C: ${formatDiskSpace(cFree)} · D: ${formatDiskSpace(dFree)}` }
     : { title: 'Disk space', status: 'failed', detail: `C: ${formatDiskSpace(cFree)} · D: ${formatDiskSpace(dFree)}`, fix: `Setup needs ${spaceNeeded}.` })
 
-  const errors: string[] = []
-  let found = 0
-  for (const model of modelManifest) {
-    const path = expectedPath(paths.modelsRoot, model.path)
-    const size = await probes.fileSize(path)
-    if (size === model.bytes) { found++; continue }
-    if (size === null) errors.push(`Missing ${path}`)
-    else errors.push(`${path}: expected ${formatBytes(model.bytes)} bytes, found ${formatBytes(size)} bytes`)
-  }
+  const { errors, found } = await inspectModelFiles(paths, probes)
   checks.push(errors.length === 0
     ? { title: 'Model files', status: 'passed', detail: `${found} of ${modelManifest.length} found` }
     : { title: 'Model files', status: 'failed', detail: `${found} of ${modelManifest.length} found`, fix: errors.join('\n') })

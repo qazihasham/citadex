@@ -11,7 +11,7 @@ beforeEach(() => {
   const notebooks: Notebook[] = []
   const projects: import('../../shared/citadex').Project[] = []
   vi.stubGlobal('citadex', {
-    artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), restoreIllustrationPalette: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(), setDefault: vi.fn(), listStyles: vi.fn(async () => []), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn() },
+    artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), restoreIllustrationPalette: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(), setDefault: vi.fn(), listStyles: vi.fn(async () => []), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn(), canDrawSample: vi.fn(async () => ({ available: false, reason: "No Illustration model" })), drawSample: vi.fn(async () => "") },
     artifacts: {
       list: vi.fn(async () => []), getPodcast: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
     },
@@ -26,7 +26,7 @@ beforeEach(() => {
         { title: 'audio.cpp', status: 'passed' as const, detail: 'Ready' },
         { title: 'Docling', status: 'passed' as const, detail: 'Ready' },
       ]),
-      complete: vi.fn(async () => {}),
+      complete: vi.fn(async () => {}), illustrationModelsAvailable: vi.fn(async () => false),
     },
     chat: { ask: vi.fn(), messages: vi.fn(async () => []), onProgress: vi.fn(() => () => {}) },
     library: { enrichNow: vi.fn(async () => {}), figures: vi.fn(async () => []), import: vi.fn(async () => []), importBibtex: vi.fn(async () => null), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), listLibrary: vi.fn(async () => []), rename: vi.fn(), searchLibrary: vi.fn(async () => []), recentLibrarySources: vi.fn(async () => []), addToNotebook: vi.fn(), copyToNotebooks: vi.fn(), copyManyToNotebooks: vi.fn(), moveToNotebook: vi.fn(), addToLibraryAndCopy: vi.fn(), addToLibraryAndMove: vi.fn(), sourceUsage: vi.fn(async () => ({ notebooks: [] })), usageOfMany: vi.fn(async () => ({ sourceCount: 0, notebooks: [] })), deleteFromLibrary: vi.fn(), deleteManyFromLibrary: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), details: vi.fn(), setDetails: vi.fn(), exportBibtex: vi.fn(async () => null), viewerSource: vi.fn(async () => ({ kind: 'missing' as const, title: 'Source', fileName: 'source.pdf', message: "Can't find source.pdf" })), onStateChange: vi.fn(() => () => {}) },

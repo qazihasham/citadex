@@ -30,7 +30,7 @@ const paper: ArtifactTheme = {
 const vector: IllustrationStyle = { id: 'vector', name: 'Vector', phrase: '', sheet: null, builtin: true }
 
 function bridge(themes: ArtifactTheme[] = [paper]) {
-  const styles = [vector]
+  const styles = [{ ...vector, phrase: 'Vector style', sheet: 'Vector defaults' }]
   const api = {
     list: vi.fn(async () => themes), get: vi.fn(async (id: string) => themes.find(theme => theme.id === id) ?? null),
     update: vi.fn(async (id: string, changes: Partial<ArtifactTheme>) => {
@@ -44,7 +44,10 @@ function bridge(themes: ArtifactTheme[] = [paper]) {
     rename: vi.fn(async (id: string, name: string) => { const theme = themes.find(item => item.id === id)!; theme.name = name; return structuredClone(theme) }),
     delete: vi.fn(async (id: string) => { themes.splice(themes.findIndex(theme => theme.id === id), 1) }),
     getDefault: vi.fn(async () => themes[0]!), setDefault: vi.fn(async () => {}),
-    listStyles: vi.fn(async () => styles),
+    listStyles: vi.fn(async () => structuredClone(styles)), updateStyle: vi.fn(async (id: string, changes: Partial<IllustrationStyle>) => Object.assign(styles.find(style => style.id === id)!, changes)),
+    restoreStyle: vi.fn(async (id: string) => styles.find(style => style.id === id)!), createStyle: vi.fn(async (sourceId: string, name: string) => { const created = { ...styles.find(style => style.id === sourceId)!, id: 'new-style', name, builtin: false }; styles.push(created); return created }),
+    renameStyle: vi.fn(async (id: string, name: string) => Object.assign(styles.find(style => style.id === id)!, { name })), deleteStyle: vi.fn(async (id: string) => { styles.splice(styles.findIndex(style => style.id === id), 1) }),
+    canDrawSample: vi.fn(async () => ({ available: true as boolean, reason: undefined as string | undefined })), drawSample: vi.fn(async () => 'data:image/png;base64,ZmFrZQ=='),
   }
   Object.defineProperty(window, 'citadex', { configurable: true, value: { artifactThemes: api } })
   return api
@@ -123,4 +126,67 @@ it.each([true, false])('restores Illustration colours from the store for a theme
   await waitFor(() => expect(colours.value).toBe('current source colours returned by the store'))
   expect(api.update).not.toHaveBeenCalled()
   expect(api.restore).not.toHaveBeenCalled()
+})
+
+it('edits and restores a built-in Illustration style description', async () => {
+  const api = bridge()
+  renderThemes()
+  const user = userEvent.setup()
+  const styles = await screen.findByRole('region', { name: 'Illustration styles' })
+  const description = within(styles).getByLabelText('Vector description')
+  await user.clear(description)
+  await user.type(description, 'A clean vector drawing')
+  await waitFor(() => expect(api.updateStyle).toHaveBeenCalledWith('vector', { sheet: 'A clean vector drawing' }))
+  await user.click(within(styles).getByRole('button', { name: 'More options for Vector' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Restore' }))
+  await waitFor(() => expect(api.restoreStyle).toHaveBeenCalledWith('vector'))
+})
+
+it('creates, renames and deletes a user Illustration style', async () => {
+  const api = bridge()
+  renderThemes()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'New style' }))
+  const createDialog = await screen.findByRole('dialog')
+  const newStyleName = within(createDialog).getByLabelText('Illustration style name')
+  expect((newStyleName as HTMLInputElement).value).toBe('Copy of Vector')
+  await user.clear(newStyleName)
+  await user.type(newStyleName, 'Soft sketch')
+  await user.click(within(createDialog).getByRole('button', { name: 'Create style' }))
+  await waitFor(() => expect(api.createStyle).toHaveBeenCalledWith('vector', 'Soft sketch'))
+  await user.click(screen.getByRole('button', { name: 'More options for Soft sketch' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+  const renameDialog = await screen.findByRole('dialog')
+  const name = within(renameDialog).getByLabelText('Illustration style name')
+  await user.clear(name)
+  await user.type(name, 'Ink sketch')
+  await user.click(within(renameDialog).getByRole('button', { name: 'Rename style' }))
+  await waitFor(() => expect(api.renameStyle).toHaveBeenCalledWith('new-style', 'Ink sketch'))
+  await user.click(screen.getByRole('button', { name: 'More options for Ink sketch' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+  const deleteDialog = await screen.findByRole('alertdialog')
+  await user.click(within(deleteDialog).getByRole('button', { name: 'Delete style' }))
+  await waitFor(() => expect(api.deleteStyle).toHaveBeenCalledWith('new-style'))
+})
+
+it('draws and shows an Illustration sample while reporting missing Illustration models', async () => {
+  const api = bridge()
+  let finishDrawing!: (image: string) => void
+  api.drawSample.mockImplementation(() => new Promise(resolve => { finishDrawing = resolve }))
+  renderThemes()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Edit Paper theme' }))
+  const editor = within(screen.getByRole('region', { name: 'Edit Paper' }))
+  await user.click(editor.getByRole('button', { name: 'Draw sample' }))
+  expect(editor.getByRole('img', { name: 'Working' })).toBeTruthy()
+  finishDrawing('data:image/png;base64,ZmFrZQ==')
+  expect(await editor.findByRole('img', { name: 'Illustration sample for Paper' })).toBeTruthy()
+
+  api.canDrawSample.mockResolvedValue({ available: false, reason: 'No Illustration model. Run Setup.' })
+  cleanup()
+  renderThemes()
+  await user.click(await screen.findByRole('button', { name: 'Edit Paper theme' }))
+  const unavailableEditor = within(screen.getByRole('region', { name: 'Edit Paper' }))
+  expect(unavailableEditor.getByRole('button', { name: 'Draw sample' }).hasAttribute('disabled')).toBe(true)
+  expect(unavailableEditor.getByText('No Illustration model. Run Setup.')).toBeTruthy()
 })

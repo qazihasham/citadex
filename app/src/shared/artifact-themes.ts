@@ -41,5 +41,5 @@ export const artifactThemeChannels = {
   deleteTheme: 'artifact-themes:delete', getDefaultTheme: 'artifact-themes:get-default', setDefaultTheme: 'artifact-themes:set-default',
   listStyles: 'illustration-styles:list', getStyle: 'illustration-styles:get', updateStyle: 'illustration-styles:update',
   restoreStyle: 'illustration-styles:restore', createStyle: 'illustration-styles:create', renameStyle: 'illustration-styles:rename',
-  deleteStyle: 'illustration-styles:delete', snapshot: 'artifact-themes:snapshot',
+  deleteStyle: 'illustration-styles:delete', snapshot: 'artifact-themes:snapshot', canDrawSample: 'illustration:can-draw-sample', drawSample: 'illustration:draw-sample',
 } as const

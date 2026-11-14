@@ -11,6 +11,7 @@ test.each([true, false])('startup registers services and serves media for the re
   const directory = mkdtempSync(join(tmpdir(), 'citadex-startup-'))
   const userData = join(directory, 'userData')
   const storageRoot = join(directory, 'storage')
+  const appDataRoot = join(directory, 'app-data')
   mkdirSync(userData, { recursive: true })
   mkdirSync(join(storageRoot, 'Library', 'source-1'), { recursive: true })
   writeFileSync(join(storageRoot, 'Library', 'source-1', 'figure.png'), 'inside image')
@@ -19,6 +20,7 @@ test.each([true, false])('startup registers services and serves media for the re
   writeFileSync(join(storageRoot, 'Artifacts', 'podcast-1', 'audio.wav'), '0123456789')
   const seededDatabase = openDatabase(join(userData, 'citadex.db'))
   seededDatabase.run('INSERT INTO settings (key, value) VALUES (?, ?)', 'storage.root', storageRoot)
+  seededDatabase.run('INSERT INTO settings (key, value) VALUES (?, ?)', 'app.dataRoot', appDataRoot)
   seededDatabase.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('podcast-notebook', 'Podcasts', 'now', 'now')")
   seededDatabase.run(`INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids)
     VALUES ('podcast-1', 'podcast-notebook', 'podcast', 'Test podcast', 'now', 'job-1', 1, '{"hosts":[]}', '[]')`)
@@ -79,6 +81,30 @@ test.each([true, false])('startup registers services and serves media for the re
     } },
   }))
   vi.doMock('./gpu-memory', () => ({ readGpuMemoryMiB: readGpuMemory }))
+  let illustrationRunning = false
+  const illustrationProcess = {
+    start: vi.fn<(file: string, args: string[]) => Promise<void>>(async () => { illustrationRunning = true }),
+    stop: vi.fn(async () => { illustrationRunning = false }),
+    isRunning: () => illustrationRunning,
+    exited: new Promise<Error>(() => {}),
+  }
+  vi.doMock('./illustration-engine', async importOriginal => {
+    const actual = await importOriginal<typeof import('./illustration-engine')>()
+    return { ...actual, IllustrationEngine: class extends actual.IllustrationEngine {
+      constructor(paths: import('./illustration-engine').IllustrationPaths) {
+        super(paths, {
+          createProcess: () => illustrationProcess,
+          freePort: async () => 43123,
+          fetch: async input => {
+            const url = String(input)
+            if (url.endsWith('/sdcpp/v1/img_gen')) return Response.json({ poll_url: '/jobs/1' })
+            if (url.endsWith('/jobs/1')) return Response.json({ status: 'completed', result: { images: [{ b64_json: 'cG5n' }] } })
+            return Response.json({})
+          },
+        })
+      }
+    } }
+  })
 
   try {
     await import('./index')
@@ -88,6 +114,12 @@ test.each([true, false])('startup registers services and serves media for the re
     ])
     expect(permissionRequestHandler).toHaveBeenCalledOnce()
     expect(permissionCheckHandler).toHaveBeenCalledOnce()
+
+    expect(await handlers.get('illustration:draw-sample')!({}, 'paper')).toBe('data:image/png;base64,cG5n')
+    expect(illustrationProcess.start).toHaveBeenCalledWith(
+      join(appDataRoot, 'runtimes', 'stable-diffusion.cpp/master-1056-9234ad8/sd-server.exe'),
+      expect.arrayContaining(['--diffusion-model', join(appDataRoot, 'models', 'image/flux2-klein-4b/flux-2-klein-4b-Q8_0.gguf')]),
+    )
 
     expect(existsSync(join(userData, 'citadex.db'))).toBe(true)
     await handlers.get('settings:set')!({}, 'example', 'Saved at startup')
@@ -182,6 +214,7 @@ test.each([true, false])('startup registers services and serves media for the re
     quit?.()
     vi.doUnmock('electron')
     vi.doUnmock('./gpu-memory')
+    vi.doUnmock('./illustration-engine')
     vi.unstubAllEnvs()
     rmSync(directory, { recursive: true })
   }

@@ -105,6 +105,7 @@ export interface SetupApi {
   paths(): Promise<SetupPaths>
   check(paths: SetupPaths): Promise<SetupCheck[]>
   complete(paths: SetupPaths, createStorageRoot: boolean): Promise<void>
+  illustrationModelsAvailable(): Promise<boolean>
 }
 
 export interface Notebook {
@@ -391,6 +392,8 @@ export interface Citadex {
     renameStyle(id: string, name: string): Promise<IllustrationStyle>
     deleteStyle(id: string): Promise<void>
     snapshot(themeId: string, styleId?: string): Promise<ArtifactSnapshot>
+    canDrawSample(): Promise<{ available: boolean; reason?: string }>
+    drawSample(themeId: string): Promise<string>
   }
   tags: {
     list(kind: TagKind): Promise<TagWithUsage[]>
@@ -430,7 +433,7 @@ export const duplicatesChannels = {
   forSource: 'duplicates:for-source', keepBoth: 'duplicates:keep-both', replace: 'duplicates:replace',
 } as const
 
-export const setupChannels = { paths: 'setup:paths', check: 'setup:check', complete: 'setup:complete' } as const
+export const setupChannels = { paths: 'setup:paths', check: 'setup:check', complete: 'setup:complete', illustrationModelsAvailable: 'setup:illustration-models-available' } as const
 
 export const libraryChannels = {
   enrichNow: 'library:enrich-now',

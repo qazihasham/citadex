@@ -63,6 +63,7 @@ const citadex: Citadex = {
     paths: () => ipcRenderer.invoke(setupChannels.paths),
     check: (paths) => ipcRenderer.invoke(setupChannels.check, paths),
     complete: (paths, createStorageRoot) => ipcRenderer.invoke(setupChannels.complete, paths, createStorageRoot),
+    illustrationModelsAvailable: () => ipcRenderer.invoke(setupChannels.illustrationModelsAvailable),
   },
   chat: {
     ask: (chatId, question) => ipcRenderer.invoke(chatChannels.ask, chatId, question),
@@ -188,6 +189,11 @@ const citadex: Citadex = {
     renameStyle: (id, name) => ipcRenderer.invoke(artifactThemeChannels.renameStyle, id, name),
     deleteStyle: id => ipcRenderer.invoke(artifactThemeChannels.deleteStyle, id),
     snapshot: (themeId, styleId) => ipcRenderer.invoke(artifactThemeChannels.snapshot, themeId, styleId),
+    canDrawSample: async () => {
+      const available = await ipcRenderer.invoke(setupChannels.illustrationModelsAvailable)
+      return available ? { available: true } : { available: false, reason: 'No Illustration model. Run Setup to check the model files.' }
+    },
+    drawSample: themeId => ipcRenderer.invoke(artifactThemeChannels.drawSample, themeId),
   },
   tags: {
     list: kind => ipcRenderer.invoke(tagsChannels.list, kind),

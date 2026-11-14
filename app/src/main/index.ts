@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
-import { registerArtifactThemeHandlers, registerChatHandlers, registerDuplicatesHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerArtifactThemeHandlers, registerChatHandlers, registerDuplicatesHandlers, registerIllustrationHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createChat } from './chat'
 import { chatChannels } from '../shared/chat'
 import { createLineUp } from './line-up'
@@ -37,6 +37,8 @@ import { registerArtifactsHandlers } from './ipc'
 import { resolveArtifactMediaPath } from './media'
 import { installCloseWarning } from './close-warning'
 import { canUseLocalFonts } from './local-fonts-permission'
+import { IllustrationEngine, sdServerRelativePath } from './illustration-engine'
+import { modelManifest } from './setup'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -79,11 +81,21 @@ void app.whenReady().then(async () => {
   app.on('will-quit', () => database.close())
   const voicesDirectory = join(app.getAppPath(), 'resources/voices')
   const settings = createSettings(database)
-  registerArtifactThemeHandlers(ipcMain, createArtifactThemes(database, join(app.getAppPath(), 'resources')))
+  const artifactThemes = createArtifactThemes(database, join(app.getAppPath(), 'resources'))
   const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
   const scheduler = new EngineScheduler(console.info)
+  registerArtifactThemeHandlers(ipcMain, artifactThemes)
+  const setupService = createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) })
+  const modelPath = (suffix: string) => join(setupService.paths().modelsRoot, modelManifest.find(model => model.path.endsWith(suffix))!.path)
+  const illustrationEngine = new IllustrationEngine({
+    executablePath: join(setupService.paths().appDataRoot, 'runtimes', sdServerRelativePath),
+    diffusionModel: modelPath('flux-2-klein-4b-Q8_0.gguf'),
+    vae: modelPath('diffusion_pytorch_model.safetensors'),
+    llm: modelPath('Qwen3-4B-Instruct-2507-Q4_K_M.gguf'),
+  })
+  registerIllustrationHandlers(ipcMain, artifactThemes, scheduler, illustrationEngine)
   const retriever = createRetriever(database, {
     embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
   })
@@ -115,7 +127,7 @@ void app.whenReady().then(async () => {
     void enrichment.stop().then(() => jobs.stop()).then(() => { jobsStopped = true; app.quit() })
   })
   registerSettingsHandlers(ipcMain, settings)
-  registerSetupHandlers(ipcMain, createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) }))
+  registerSetupHandlers(ipcMain, setupService)
   registerTagsHandlers(ipcMain, createTags(database))
   registerDuplicatesHandlers(ipcMain, createDuplicates(database))
   workspace.purgeExpired()

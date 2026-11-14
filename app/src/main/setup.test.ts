@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectSetupChecks, defaultHiggsPaths, modelManifest, type SetupPaths, type SetupProbes } from './setup'
+import { collectSetupChecks, defaultHiggsPaths, illustrationModelManifest, illustrationModelsAvailable, modelManifest, type SetupPaths, type SetupProbes } from './setup'
 
 const paths: SetupPaths = { storageRoot: 'D:/Citadex', appDataRoot: 'C:/Citadex', modelsRoot: 'C:/Citadex/models', doclingProject: 'D:/Citadex/spikes/parse' }
 const passing: SetupProbes = {
@@ -25,6 +25,14 @@ test('setup checks pass with sufficient GPU, disk space, model files, and engine
     ['Graphics card', 'passed'], ['Disk space', 'passed'], ['Model files', 'passed'],
     ['llama-server', 'passed'], ['audio.cpp', 'passed'], ['Docling', 'passed'],
   ])
+})
+
+test('Illustration availability requires each FLUX model file at its manifest size', async () => {
+  expect(illustrationModelManifest).toHaveLength(3)
+  expect(await illustrationModelsAvailable(paths, passing)).toBe(true)
+  const missingPath = illustrationModelManifest[1].path
+  const availability = await illustrationModelsAvailable(paths, { ...passing, fileSize: async path => path.endsWith(missingPath) ? null : modelManifest.find(model => path.endsWith(model.path))?.bytes ?? null })
+  expect(availability).toBe(false)
 })
 
 test('setup reports missing and wrong-size model files with full expected paths', async () => {

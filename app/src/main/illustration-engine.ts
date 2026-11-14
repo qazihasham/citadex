@@ -4,6 +4,8 @@ import type { Engine } from './engine-scheduler'
 import { EngineScheduler } from './engine-scheduler'
 import { EngineProcess, type EngineProcessHandle } from './engine-process'
 
+export const sdServerRelativePath = 'stable-diffusion.cpp/master-1056-9234ad8/sd-server.exe'
+
 export interface IllustrationRequest { subject: string; styleSheet: string; palette: string; seed: number }
 export interface IllustrationPaths { executablePath: string; diffusionModel: string; vae: string; llm: string }
 export interface IllustrationRuntime {
