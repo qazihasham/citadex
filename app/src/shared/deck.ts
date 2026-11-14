@@ -13,10 +13,16 @@ export type DeckBullet = {
   citationMarkers?: string[];
   strong?: string[];
   highlight?: string;
-  subBullets: Array<{ id: string; text: string; spanId?: string }>;
+  subBullets: Array<{ id: string; text: string; spanId?: string; citationMarkers?: string[] }>;
 };
 
-export type DeckCitation = { marker: string; sourceId: string; label: string };
+export type DeckCitation = {
+  marker: string;
+  sourceId: string;
+  label: string;
+  spanId?: string;
+  citation?: import('../main/grounding').Citation;
+};
 export type DeckPicture =
   | { kind: "source-figure"; src: string; alt: string; credit: string }
   | { kind: "illustration"; src: string; alt: string };

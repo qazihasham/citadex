@@ -20,6 +20,32 @@ const supported: GroundingLlm = {
   repair: async (unit) => unit.text,
 }
 
+test('heading topic words in title case are allowed without relaxing podcast connective checks', async () => {
+  const quote = 'Deep learning classifies biosignals.'
+  const unit: Unit = { id: 'heading', kind: 'heading', text: 'Deep Learning Classification Performance on Biosignal Data',
+    citations: [{ sourceId: 'source', passage: { page: 1, text: quote }, quote }] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.units).toEqual([unit])
+  const podcast = await groundUnits([{ ...unit, kind: 'connective', citations: [] }], supported, { repair: false })
+  expect(podcast.report.cuts).toEqual(['heading'])
+})
+
+test.each(['DCCA', 'WESAD', '1D-CNN', 'OpenAI'])('a heading still requires evidence for the name %s at the start', async name => {
+  const quote = 'Training used squared error.'
+  const unit: Unit = { id: 'heading', kind: 'heading', text: `${name} Performance Evaluation`,
+    citations: [{ sourceId: 'source', passage: { page: 1, text: quote }, quote }] }
+  const result = await groundUnits([unit], supported, { repair: false })
+  expect(result.report.cuts).toEqual(['heading'])
+  expect(result.report.units[0].attempts[0].deterministicIssues).toContainEqual({ rule: 'proper-name', detail: `Not in quoted evidence: ${name.toLowerCase().replaceAll('-', '').replace(/^\d+/, '')}` })
+})
+
+test.each(['DCCA', 'WESAD', '1D-CNN', 'OpenAI'])('a heading keeps the name %s when quoted', async name => {
+  const quote = `The study evaluated ${name}.`
+  const unit: Unit = { id: 'heading', kind: 'heading', text: `${name} Performance Evaluation`,
+    citations: [{ sourceId: 'source', passage: { page: 1, text: quote }, quote }] }
+  expect((await groundUnits([unit], supported, { repair: false })).units).toEqual([unit])
+})
+
 test('Figure descriptions fail the citations check even when their quotes and semantics match', async () => {
   const unit: Unit = { id: 'figure', kind: 'factual', text: 'The loss decreases.', citations: [
     { sourceId: 'source', figureId: 'figure', passage: { page: 3, text: 'The loss decreases.', kind: 'figure-description' }, quote: 'The loss decreases.' },

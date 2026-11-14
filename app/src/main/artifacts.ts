@@ -4,6 +4,9 @@ import { dirname, join, resolve } from 'node:path'
 import type { Artifact, Podcast, PodcastLineUpSnapshot, Workspace } from '../shared/citadex'
 import type { AppDatabase } from './database'
 import { readMonoPcmWav } from './higgs'
+import type { SlidesArtifact, SlidesInput } from '../shared/slides'
+import type { Deck } from '../shared/deck'
+import type { VerificationReport } from './grounding'
 
 export function artifactDirectory(storageRoot: string, id: string): string {
   const root = resolve(storageRoot, 'Artifacts')
@@ -13,7 +16,7 @@ export function artifactDirectory(storageRoot: string, id: string): string {
 }
 
 function mapArtifact(row: Record<string, unknown>): Artifact {
-  return { id: String(row.id), notebookId: String(row.notebook_id), kind: 'podcast', title: String(row.title),
+  return { id: String(row.id), notebookId: String(row.notebook_id), kind: row.kind as Artifact['kind'], title: String(row.title),
     created: String(row.created_at), durationSeconds: Number(row.duration_seconds), sourceIds: JSON.parse(String(row.source_ids)) }
 }
 
@@ -39,10 +42,45 @@ export function createArtifacts(database: AppDatabase, options: {
     },
     getPodcast(id: string): Podcast {
       const row = getRow(id)
+      if (row.kind !== 'podcast') throw new Error('Artifact is not a podcast')
       const directory = artifactDirectory(options.storageRoot, id)
       return { ...mapArtifact(row), lineUp: JSON.parse(String(row.line_up)), audioUrl: `citadex-media://artifacts/${id}/audio.wav`,
         lines: JSON.parse(readFileSync(join(directory, 'transcript.json'), 'utf8')).lines,
         report: JSON.parse(readFileSync(join(directory, 'report.json'), 'utf8')) }
+    },
+    getSlides(id: string): SlidesArtifact {
+      const row = getRow(id)
+      if (row.kind !== 'slides') throw new Error('Artifact is not a slide deck')
+      const directory = artifactDirectory(options.storageRoot, id)
+      return { ...mapArtifact(row), kind: 'slides',
+        deck: JSON.parse(readFileSync(join(directory, 'deck.json'), 'utf8')),
+        settings: JSON.parse(readFileSync(join(directory, 'settings.json'), 'utf8')),
+        report: JSON.parse(readFileSync(join(directory, 'report.json'), 'utf8')) }
+    },
+    saveSlides(input: { jobId: string; notebookId: string; settings: SlidesInput; deck: Deck; report: VerificationReport }): Artifact {
+      const existing = database.get('SELECT * FROM artifacts WHERE job_id = ?', input.jobId)
+      if (existing) return mapArtifact(existing)
+      const id = randomUUID()
+      const directory = artifactDirectory(options.storageRoot, id)
+      const temporary = `${directory}.tmp`
+      try {
+        mkdirSync(temporary, { recursive: true })
+        writeFileSync(join(temporary, 'deck.json'), JSON.stringify(input.deck))
+        writeFileSync(join(temporary, 'settings.json'), JSON.stringify(input.settings))
+        writeFileSync(join(temporary, 'report.json'), JSON.stringify(input.report))
+        renameSync(temporary, directory)
+        database.transaction(() => {
+          database.run(`INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids)
+            VALUES (?, ?, 'slides', ?, ?, ?, 0, '{}', ?)`, id, input.notebookId, input.deck.title, now().toISOString(), input.jobId, JSON.stringify(input.settings.sourceIds))
+          options.workspace.recordActivity(input.notebookId)
+        })
+      } catch (error) {
+        rmSync(temporary, { recursive: true, force: true })
+        rmSync(directory, { recursive: true, force: true })
+        throw error
+      }
+      options.onChanged?.(input.notebookId)
+      return mapArtifact(getRow(id))
     },
     renameArtifact(id: string, title: string): void {
       const row = getRow(id)

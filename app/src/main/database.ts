@@ -422,6 +422,22 @@ const migrations = [
   );
   CREATE UNIQUE INDEX IF NOT EXISTS illustration_styles_name_idx ON illustration_styles(lower(name));
   CREATE TABLE IF NOT EXISTS artifact_theme_settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
+  `CREATE TABLE artifacts_new (
+    id TEXT PRIMARY KEY NOT NULL,
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('podcast', 'slides')),
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    job_id TEXT NOT NULL UNIQUE,
+    duration_seconds REAL NOT NULL,
+    line_up TEXT NOT NULL,
+    source_ids TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  INSERT INTO artifacts_new SELECT * FROM artifacts;
+  DROP TABLE artifacts;
+  ALTER TABLE artifacts_new RENAME TO artifacts;
+  CREATE INDEX artifacts_notebook_id_idx ON artifacts(notebook_id);`,
 ]
 
 export interface AppDatabase {

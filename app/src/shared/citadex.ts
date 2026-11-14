@@ -20,7 +20,7 @@ export interface PodcastLineUpSnapshot {
 export interface Artifact {
   id: string
   notebookId: string
-  kind: 'podcast'
+  kind: 'podcast' | 'slides'
   title: string
   created: string
   durationSeconds: number

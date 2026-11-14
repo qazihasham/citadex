@@ -28,6 +28,7 @@ import { createArtifactThemes } from './artifact-themes'
 import { createJobs } from './jobs'
 import { demoJobType } from './jobs-demo'
 import { createDeepDiveJobType } from './deep-dive-job'
+import { createSlidesJobType } from './slides-job'
 import { jobsChannels } from '../shared/jobs'
 import { AudioCppEngine } from './higgs'
 import { defaultHiggsPaths } from './setup'
@@ -120,7 +121,7 @@ void app.whenReady().then(async () => {
     storageRoot, scheduler,
     types: [...(devJobs ? [demoJobType] : []), createDeepDiveJobType({
       database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request), audioEngine, voicesDirectory, artifacts,
-    })],
+    }), createSlidesJobType({ database, engine: chatEngine, artifacts })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
     },

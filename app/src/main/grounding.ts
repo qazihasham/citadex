@@ -11,7 +11,7 @@ export interface Citation {
 /** Each Unit is a complete sentence, script line or other independently joinable text. */
 export interface Unit {
   id: string
-  kind: 'factual' | 'connective'
+  kind: 'factual' | 'connective' | 'heading'
   text: string
   citations: readonly Citation[]
 }
@@ -36,6 +36,16 @@ export type VerificationCheck =
 export interface DeterministicIssue {
   rule: 'number' | 'unit' | 'proper-name' | 'rate' | 'quantifier' | 'text'
   detail: string
+}
+
+const MAX_HEADING_WORDS = 10
+export const HEADING_TEXT_PATTERN = `^\\s*\\S+(?:\\s+\\S+){0,${MAX_HEADING_WORDS - 1}}\\s*$`
+
+export function headingIssues(text: string): DeterministicIssue[] {
+  const issues: DeterministicIssue[] = []
+  if ((text.match(/\S+/g)?.length ?? 0) > MAX_HEADING_WORDS) issues.push({ rule: 'text', detail: `A heading must contain at most ${MAX_HEADING_WORDS} words.` })
+  if (/\b(?:welcome|hello|hi|greetings|good\s+(?:morning|afternoon|evening))\b/i.test(text)) issues.push({ rule: 'text', detail: 'A heading must not contain a greeting.' })
+  return issues
 }
 
 export interface UnitVerification {
@@ -216,7 +226,7 @@ function repeatsShippedUnit(unit: Unit, earlierUnits: { kind: Unit['kind']; text
 
 function citationIssues(unit: Unit): string[] {
   if (unit.kind === 'connective') return unit.citations.length ? ['Connective Units must carry no Citations.'] : []
-  if (!unit.citations.length) return ['Factual Units must cite at least one Source and Passage.']
+  if (!unit.citations.length) return unit.kind === 'heading' ? [] : ['Factual Units must cite at least one Source and Passage.']
   return unit.citations.flatMap((citation, index) => {
     if (citation.passage.kind === 'figure-description') return ["Figure descriptions can't be cited; cite the caption or the text"]
     if (!citation.sourceId.trim() || !Number.isInteger(citation.passage.page) || citation.passage.page < 1) {
@@ -248,8 +258,11 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
       const semantic = await llm.verify({ kind: unit.kind, text }, quotes)
       const details: DeterministicIssue[] = unit.kind === 'connective'
         ? facts(text, knownNames).map((signal) => ({ rule: signal.rule, detail: `Factual content in connective Unit: ${signal.value}` }))
-        : deterministicIssues(text, quotedText)
+        : deterministicIssues(unit.kind === 'heading'
+          // Title case denotes topics; acronyms and mixed-case names still need evidence, even at the start.
+          ? `heading ${text.replace(/\b[A-Z][a-z]+\b/g, word => word.toLowerCase())}` : text, quotedText)
       if (!normalizeQuote(text)) details.push({ rule: 'text', detail: 'A Unit must contain text.' })
+      if (unit.kind === 'heading') details.push(...headingIssues(text))
       const issues = details.map((issue) => issue.detail)
       const citations = citationIssues(unit)
       const checks: VerificationCheck[] = [

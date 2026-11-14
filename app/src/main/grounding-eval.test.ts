@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { normalizeQuote } from '../shared/quote-matching'
 import { buildGroundingPrompt, calculateGroundingEvalScores, createGroundingLlm, loadGroundingEvalItems, parseGroundingEvalArgs, runGroundingEval, runGroundingEvalCommand, type GroundingEvalItem } from './grounding-eval'
+import { EngineScheduler } from './engine-scheduler'
+import type { LlamaChatRequest } from './llama-server'
 
 const items: GroundingEvalItem[] = [
   { id: 'true-1', kind: 'true', category: 'true claims', unit: { id: 'true-1', kind: 'factual', text: 'The study used 12 participants.', citations: [{ sourceId: 'paper', passage: { page: 1, text: 'The study used 12 participants.' }, quote: 'The study used 12 participants.' }] } },
@@ -16,6 +18,30 @@ const approvedLlm = {
   verify: async () => ({ verdict: 'supported' as const, reason: 'Approved by test verifier.' }),
   repair: async () => { throw new Error('Eval must not repair Units') },
 }
+
+test.each([
+  [[], 'supported'],
+  [['The heading claims an unsupported 99% accuracy.'], 'unsupported'],
+] as const)('heading verdicts depend only on unsupportedFacts: %j', async (unsupportedFacts, verdict) => {
+  const scheduler = new EngineScheduler()
+  const requests: LlamaChatRequest[] = []
+  const reason = unsupportedFacts.length ? 'An unsupported result.' : 'No factual assertions can be extracted from the heading.'
+  const engine = {
+    id: 'fake', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {},
+    chat: async (request: LlamaChatRequest) => {
+      requests.push(request)
+      return { json: { unsupportedFacts, reason }, responseText: '', reasoningChars: 0,
+        promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
+    },
+  }
+  try {
+    const llm = createGroundingLlm(scheduler, engine)
+    expect(await llm.verify({ kind: 'heading', text: 'Deep Learning Classification on Biosignal Data' }, ['Deep learning classifies biosignals.']))
+      .toEqual({ verdict, reason })
+    expect(requests[0].response_format?.json_schema.schema).toMatchObject({ required: ['unsupportedFacts', 'reason'],
+      properties: { unsupportedFacts: { type: 'array', items: { type: 'string' } } } })
+  } finally { await scheduler.stop() }
+})
 
 // Each claim names something its quote doesn't.
 test.each([

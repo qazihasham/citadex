@@ -30,6 +30,13 @@ const verdictSchema = {
     reason: { type: 'string' },
   },
 }
+const headingSchema = {
+  type: 'object', additionalProperties: false, required: ['unsupportedFacts', 'reason'],
+  properties: {
+    unsupportedFacts: { type: 'array', items: { type: 'string' } },
+    reason: { type: 'string' },
+  },
+}
 function claimsSchema(kind: Unit['kind']) {
   return {
     type: 'object', additionalProperties: false, required: ['claims', 'reason'],
@@ -47,6 +54,9 @@ export function buildGroundingPrompt(
   quotes: readonly string[],
   variant: GroundingPromptVariant = 'claims',
 ): string {
+  if (unit.kind === 'heading') {
+    return `Check only the slide heading below, not the facts stated in the evidence. A topic label naming subjects found in the quotes is fine; ordinary title-case topic words such as Performance, Classification and Datasets are not factual assertions or proper names. Only a specific number, date, result, comparison or attribution asserted by the heading and not supported by the quotes counts as an unsupported fact. Do not extract claims from the quotes themselves, and do not list the topic label as an unsupported claim. Return JSON {unsupportedFacts: string[], reason}. Put only specific unsupported assertions from the heading in unsupportedFacts; return an empty array when there are none, even when the heading contains no factual assertions. Never use outside knowledge.\n\nUnit kind: heading\nUnit:\n${unit.text}\n\nQuotes:\n${quotes.map((quote, index) => `[${index + 1}] ${normalizeQuote(quote)}`).join('\n')}`
+  }
   if (unit.kind === 'connective') {
     const instructions = 'Check whether the connective Unit contains any factual assertions, including facts embedded in transitions, conditions, or presuppositions. The Unit is the text to check, never evidence. No quotes are supplied. Do not use outside knowledge. A connective Unit is supported only if it contains no factual assertions.'
     const format = variant === 'claims'
@@ -73,12 +83,16 @@ export function createGroundingLlm(
           messages: [{ role: 'user', content: buildGroundingPrompt(unit, quotes, variant) }],
           temperature: 0,
           max_tokens: 1024,
-          response_format: { type: 'json_schema', json_schema: { name: 'grounding_verdict', strict: true, schema: variant === 'claims' ? claimsSchema(unit.kind) : verdictSchema } },
+          response_format: { type: 'json_schema', json_schema: { name: unit.kind === 'heading' ? 'heading_verdict' : 'grounding_verdict', strict: true, schema: unit.kind === 'heading' ? headingSchema : variant === 'claims' ? claimsSchema(unit.kind) : verdictSchema } },
         }),
       })
-      const result = response.json as (Partial<SemanticResult> & { claims?: Array<{ claim: string; status: string }> }) | undefined
+      const result = response.json as (Partial<SemanticResult> & { claims?: Array<{ claim: string; status: string }>; unsupportedFacts?: string[] }) | undefined
       const invalidReply: SemanticResult = { verdict: 'unsupported', reason: 'Verifier reply was not valid JSON' }
       if (response.finishReason === 'length' || !result || typeof result !== 'object' || typeof result.reason !== 'string') return invalidReply
+      if (unit.kind === 'heading') {
+        if (!Array.isArray(result.unsupportedFacts) || result.unsupportedFacts.some(fact => typeof fact !== 'string')) return invalidReply
+        return { verdict: result.unsupportedFacts.length === 0 ? 'supported' : 'unsupported', reason: result.reason }
+      }
       if (variant === 'claims') {
         if (!Array.isArray(result.claims) || result.claims.some((claim) => typeof claim.claim !== 'string' || !['stated', 'not stated'].includes(claim.status))) {
           return invalidReply
@@ -96,7 +110,7 @@ export function createGroundingLlm(
       const response = await scheduler.run({
         engine,
         execute: (server) => server.chat({
-          messages: [{ role: 'user', content: `Repair only the failed issues listed below. Remove unsupported information or rephrase it using only the quoted evidence. If a name or detail is unsupported, use a supported general phrase such as "the study" or "the authors" when the quotes allow it. Do not repeat claims. Return only the revised unit.\n\nFailed issues:\n${issues.map((issue) => `- ${issue}`).join('\n')}\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${evidence.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}` }],
+          messages: [{ role: 'user', content: `${unit.kind === 'heading' ? 'Rewrite the heading as a shorter, neutral topic label of at most 10 words, with no greetings, using only the quoted evidence. ' : ''}Repair only the failed issues listed below. Remove unsupported information or rephrase it using only the quoted evidence. If a name or detail is unsupported, use a supported general phrase such as "the study" or "the authors" when the quotes allow it. Do not repeat claims. Return only the revised unit.\n\nFailed issues:\n${issues.map((issue) => `- ${issue}`).join('\n')}\n\nUnit kind: ${unit.kind}\nUnit:\n${unit.text}\n\nQuotes:\n${evidence.map((quote, index) => `[${index + 1}] ${quote}`).join('\n')}` }],
           temperature: 0,
           max_tokens: 512,
         }),
