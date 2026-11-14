@@ -3,5 +3,8 @@
   { "path": "llm/qwen3.5-9b/mmproj-F16.gguf", "bytes": 918166080 },
   { "path": "embed/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf", "bytes": 309855456 },
   { "path": "embed/embeddinggemma-2/mmproj-embeddinggemma-2-Q8_0.gguf", "bytes": 554821056 },
-  { "path": "audio/Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf", "bytes": 5095359136 }
+  { "path": "audio/Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf", "bytes": 5095359136 },
+  { "path": "image/flux2-klein-4b/flux-2-klein-4b-Q8_0.gguf", "bytes": 4300629440 },
+  { "path": "image/flux2-vae/diffusion_pytorch_model.safetensors", "bytes": 168120878 },
+  { "path": "image/qwen3-4b-text-encoder/Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "bytes": 2497281120 }
 ]

@@ -35,7 +35,7 @@ test('setup reports missing and wrong-size model files with full expected paths'
   })
   const models = checks.find(check => check.title === 'Model files')!
   expect(models.status).toBe('failed')
-  expect(models.detail).toBe('3 of 5 found')
+  expect(models.detail).toBe('6 of 8 found')
   expect(models.fix?.split('\n')).toEqual([
     `Missing C:/Citadex/models/${modelManifest[0].path}`,
     `C:/Citadex/models/${modelManifest[1].path}: expected ${new Intl.NumberFormat('en-US').format(modelManifest[1].bytes)} bytes, found 12 bytes`,
