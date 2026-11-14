@@ -63,7 +63,7 @@ Acceptance:
 
 ## M2 · Video and slides
 
-Scope: presenter voice, illustration and render spikes first; whiteboard video in 16:9, 9:16 or both, as MP4 and an interactive HTML player; slides as PPTX, PDF and HTML; the AI chooses Source figures for slides and video and can say why; Export.
+Scope: presenter voice, illustration and render spikes first; whiteboard video in 16:9 or 9:16 (one per video, the other made on demand), as MP4, played in the app with its transcript and citations; slides as PPTX and PDF; the AI chooses Source figures for slides and video and can say why; Export.
 
 Moved in from the Backlog and M3 on 2026-11-13 (owner). Each group gets its own grilling before it is ticketed:
 - Prompt editing for audio and video generation, and a Default prompts screen.
@@ -77,7 +77,37 @@ Added 2026-11-14 (owner), each grilled with video:
 - **Illustration model setting:** FLUX.2 klein is the default and Z-Image Turbo an optional download, chosen in Settings › General (both videos and slides use Illustrations, so it isn't a Video-only setting).
 - **Illustration style list** when making a video (owner, 2026-11-14): realistic, manga, anime, vector, flat 2D, tech hard-outline, cartoon, flat design illustration, monoline with one spot colour, soft 3D clay, gradient geometric. Each style's prompt must be specific enough that every Illustration in one video looks like the same set.
 - **Artifact themes (owner, 2026-11-14):** eight looks for videos and slides, each with its own fonts, colours and a default Illustration style: Paper, Vivid, Bold, Calm, Whiteboard, Cozy, Academic, Night. The theme's colours always go into the Illustration prompts. Marker outline joins the Illustration styles (12 in all). Each theme's colours, fonts and default Illustration style can be customised in Settings › Artifact themes, with Restore default. Illustration prompts use the form-only style sheet and one seed per video (CIT-206 method B).
+- **Product decisions (owner, 2026-11-14, M2 product grilling):**
+  - One pipeline: Sources → script → slide deck → Presenter narration → render. Slide decks are built first; videos build on them.
+  - Two Studio tools, Video and Slides. Slides to video is a mode of the Video sheet, with an upload button that imports the deck as a Notebook-only Source (ticked by default; unticking adds it to the Library). The deck is shown as it is: no Artifact theme or Illustrations; the laser, ring and highlighter only on real text; no pointing on image-only pages. PPTX decks are converted with LibreOffice.
+  - Video sheet: Length 3, 5, 10, 15 or 25 minutes (10 by default), format 16:9 (default) or 9:16, Artifact theme, Illustration style, Presenter, Teaching style, Focus, Slide instructions, Sources. Slides sheet: about 8, 12 or 20 slides (12 by default), theme, Illustration style, Focus, Slide instructions, Sources. Lengths and slide counts are targets, not limits, as with podcasts. Slides to video warns, without blocking, when the deck has more than about 4 slides per minute.
+  - Slide instructions loosen the calm rules (at most about 8 bullets and one level of sub-bullets); text never shrinks below the theme's bullet size and overflow goes to a new slide.
+  - Each video is made in one format; the other can be made later inside the same Artifact (only the render repeats).
+  - The video view works like the podcast view: player, following transcript, citation chips, pause-and-ask, chapters per slide. Export gives the MP4.
+  - Slide decks carry numbered citation markers and a closing Sources slide; PPTX speaker notes hold the cited quotes. Videos show citation markers on slides only when the user ticks "Show citations in the video" (unticked by default); in Slides to video they are overlaid very small at the bottom.
+  - The AI picks Source figures to give the slides context and keeps a one-line reason, shown under "Why this figure?" in the app. Videos and slide decks get a Verification report; Illustrations are exempt (GROUNDING rule 10).
+  - Length also offers Custom, 1–60 minutes. No time estimate in the sheet.
+  - A generated video opens on a title slide with a spoken welcome ("Today we're looking at…") and closes with a recap slide of 3–4 key points and a short Sources card; slide decks have the same title and recap slides. Slides to video adds only the Sources card. Source figure credits always show.
+  - At most one picture per slide: a Source figure where it gives context, otherwise an Illustration where it helps. Text-heavy slides may have none.
+  - FLUX.2 klein (about 6 GB) joins the Setup downloads; Z-Image Turbo is downloaded or deleted in Settings › General. Without an Illustration model, videos and decks are made without Illustrations and the sheet says so.
+  - Video and slide jobs use the job queue and progress display, with steps: writing the script, checking claims, choosing figures, drawing Illustrations, recording narration, rendering.
+  - A Slides Artifact's menu has Make video: Slides to video on that deck, keeping its theme, Illustrations and exact text positions.
+  - Slides export as PPTX and PDF (HTML dropped, see `BACKLOG.md`). PPTX speaker notes hold 2–4 talking points plus the cited quotes.
+  - Settings › Artifact themes edits each theme's colours (background, ink, four accents), fonts (bundled only) and default Illustration style, with a live sample slide, Restore default and a contrast check.
+  - Themes can be added (New theme copies an existing one, needs a unique name; user themes can be renamed and deleted; the eight built-ins can be edited and restored but not deleted). Each theme has an editable Illustration colours phrase, prefilled, with Restore. A second section, Illustration styles, edits each style's form-only description and adds new styles copied from an existing one. The no-text ending of every Illustration prompt is fixed and hidden (GROUNDING rule 10). Draw sample draws one Illustration, getting the GPU ahead of queued jobs as Chat does. Fonts: a search box over the bundled fonts (plus a few more general ones) and the fonts installed in Windows, labelled "On this computer"; PPTX only names a font, so other computers may substitute it.
+  - **Queue manager:** a Queue button in the App bar (count badge) opens a side Sheet of every job across Notebooks (running, queued in order, finished; failed stay until retried or removed) with progress; its expand button opens the Queue manager screen with each Job's steps, status, progress and time per step, the current item ("Illustration 4 of 9"), errors and the settings the Job started with. It covers every job type, podcasts included. Pause queue stops the running job, unloads its models from the GPU and starts nothing until resumed. Pausing one job frees the GPU and lets the next start. A resumed job continues from its last finished piece (each Illustration, narration line and step is saved); rendering restarts its current format. Queued or paused jobs are removed at once with Undo; cancelling the running job asks first. Drag handles plus Move up, Move down and Run next reorder; nothing interrupts the running job, and Chat still gets the GPU first. Paused state survives restarts. Closing Citadex while a job runs asks first; jobs continue next time.
+  - A video or deck keeps a copy of the theme and Illustration style it was made with, so later edits or deletions never change it; Make 9:16 version and Make video use that copy. If a theme's default Illustration style is a user style that gets deleted, the theme falls back to its built-in default (or, for a user theme, to the style of the theme it was copied from).
+  - Paper is the default Artifact theme on a new install.
+  - Settings › Video: Default Presenter, length, format, Teaching style. Settings › Slides: default Slide instructions and slide count. Settings › Artifact themes marks the default theme. Settings › General: the Illustration model.
 - **Focus for videos and slide decks:** when generating, the user can write a Focus (`GLOSSARY.md`) for what the script, slides and narration should concentrate on, as podcasts already allow.
+
+Acceptance (owner, 2026-11-14), measured on the RTX 4070:
+- [ ] One click makes a 5-minute video (16:9, Paper, with Illustrations) in about 30 minutes, with a Verification report showing zero unsupported claims.
+- [ ] One click makes a 12-slide deck, exported as PPTX and PDF, in about 10 minutes; the PPTX opens in PowerPoint with editable text and speaker notes.
+- [ ] Slides to video on one of the owner's 20-slide decks makes a 10-minute video from both its PDF and its PPTX; the laser, ring and highlighter land on the right text in the owner's spot-check.
+- [ ] Make 9:16 version of that 5-minute video finishes in about 15 minutes without re-running narration or Illustrations.
+- [ ] Pause queue brings GPU memory back to idle within 10 seconds; a resumed Job finishes, and its output matches one made without pausing.
+- [ ] A new theme made in Settings (new colours, a system font, a new Illustration style) gives a video and a deck in that look.
 
 ## M3 · Formats and study tools
 

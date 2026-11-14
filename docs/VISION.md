@@ -13,8 +13,8 @@ One PhD student on one Windows PC, from year 1 to the defense. They need one pri
 - **Grounded chat:** many Chats per Notebook, each with its own Source selection. Answers cite exact passages; a citation opens the page with the passage highlighted.
 - **Podcasts:** 2–4 Hosts, each with a Voice from a built-in Voice library (with preview) and a Role the user can define; Hosts call each other by name; the most Hosts allowed depends on the machine's measured limits; formats Deep Dive, Brief, Debate, Critique, Lecture, Interview; custom length up to long-form. Must not sound AI-generated.
 - **Pause-and-ask:** pause a podcast, ask in its linked Chat; the answer knows the current moment and cites Sources.
-- **Videos:** one presenter, whiteboard look with energetic colour accents and Source figures; 16:9 and 9:16; MP4 plus an interactive HTML player.
-- **Slides:** PPTX, PDF and HTML, using Source figures where they fit.
+- **Videos:** one presenter, whiteboard look with energetic colour accents and Source figures; 16:9 or 9:16 (the user picks one per video; the other can be made later from the same video); MP4, played in the app with its transcript and citations (owner, 2026-11-14).
+- **Slides:** PPTX and PDF, using Source figures where they fit. HTML export was dropped (owner, 2026-11-14; see `BACKLOG.md`).
 - **Study and thinking tools:** quiz, flashcards, Notes, Interactive Boards (blank or made by the AI).
 - **Research workspace (later):** Annotations on PDFs, linked Markdown notes, knowledge graph, global search.
 
@@ -36,7 +36,7 @@ One PhD student on one Windows PC, from year 1 to the defense. They need one pri
 
 1. Importing 1–30 mixed Sources works, and grounded chat is usable within 10 minutes of the import finishing.
 2. One click makes a 15-minute, 2–4 Host podcast in about 30 minutes, with a verification report showing zero unsupported claims.
-3. One click makes a 5-minute whiteboard video in 16:9 and 9:16 in about 30 minutes.
+3. One click makes a 5-minute whiteboard video, in 16:9 or 9:16, in about 30 minutes. Both formats are supported; each video is made in the one chosen (owner, 2026-11-14).
 4. Slides, quiz, flashcards and Interactive Boards are made from a Notebook's Sources.
 5. Pause-and-ask returns a cited answer that knows the current podcast moment.
 6. Library and organising work as described above, including BibTeX import and export.

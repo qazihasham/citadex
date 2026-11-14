@@ -125,6 +125,14 @@ _Avoid_: output, generation, result
 The record kept with every generated Artifact of which claims were checked against which passages, and what was repaired or cut.
 _Avoid_: fact-check, audit
 
+**Job**:
+One Artifact being made by a Studio tool, from when it is started until it is done, failed or cancelled.
+_Avoid_: task, generation, render
+
+**Queue**:
+The ordered list of Jobs across all Notebooks, run one at a time. Chat always gets the GPU before the next Job step. **Pause queue** stops the running Job, frees the GPU and starts nothing until resumed; pausing one Job frees the GPU and lets the next one start.
+_Avoid_: job list, scheduler
+
 **Interactive Board**:
 An Artifact of movable, editable cards (text, figures, links), started blank or filled by the AI from the Sources. It covers mind maps, infographics and ideation canvases.
 _Avoid_: infographic, mind map, canvas, board (alone)
@@ -167,9 +175,25 @@ _Avoid_: default hosts, preset
 An optional note, written for one podcast, video or slide deck, about what it should concentrate on, such as the methods or how two papers compare. It steers which findings are picked and how the script, slides and narration are written, but never overrides grounding. The Artifact keeps it. About 300 characters is recommended, not enforced.
 _Avoid_: prompt, custom instructions, topic
 
+**Slide instructions**:
+An optional note, written for one slide deck or video, about how slide text should read: short or detailed, plain words or technical terms, few or many sub-bullets. Focus says what to cover; Slide instructions say how the slides read. Settings › Slides holds the default. About 300 characters is recommended, not enforced.
+_Avoid_: slide prompt, slide style, text density
+
+**Teaching style**:
+How the Presenter speaks in a video: Simple (plain words, terms explained), Standard or Expert (assumes the field's vocabulary). Standard is the default.
+_Avoid_: level, tone, audience
+
+**Slides to video**:
+A video made by the Presenter explaining a slide deck that is a Source (PPTX or PDF), shown page by page as it is, drawing on the Notebook's other Sources.
+_Avoid_: lecture mode, deck narration
+
 **Presenter**:
-The one speaker in a video. Not a Host.
+The one speaker in a video, with a Voice from the Voice library. Not a Host.
 _Avoid_: narrator, host
+
+**Default Presenter**:
+The Voice every new video's Presenter starts with, kept in Settings › Video. Each video can change it.
+_Avoid_: default narrator
 
 **Illustration**:
 A picture the AI draws for a video or slide deck. It is a concept sketch only (objects, metaphors, scenes) and never shows data, charts, numbers or words. Facts on screen come from cited text or a Source's own figures.
@@ -234,6 +258,9 @@ Shows one Source's pages (with zoom) and, for PDFs, its Figures tab. Opens in th
 
 **Note editor** (`note-editor`):
 Edits one Note in the Conversation panel.
+
+**Queue manager** (`queue`):
+The full-page screen showing every Job in the Queue with its steps, progress and settings. The Queue Sheet, opened from the App bar, shows the short view.
 
 **Settings screen** (`settings`), **Setup screen** (`setup`), **Trash screen** (`trash`):
 Full-page screens reached from the App bar (Setup also on first run).

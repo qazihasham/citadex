@@ -4,6 +4,7 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 
 ## Owner-requested, later
 
+- **HTML export of slide decks (dropped from M2, owner 2026-11-14).** A single self-contained HTML file of a deck: arrow keys between slides, embedded fonts, clickable citations. Planned in the M2 product grilling, then dropped as not needed; PPTX and PDF cover sharing. If picked up, note that system fonts can only be embedded when their licence allows it.
 - **Ollama integration.** Let Ollama serve the LLM as an alternative to the bundled llama.cpp. Added 2026-11-07.
 - **Agentic harness.** An agent loop inside the app that can plan and run multi-step research tasks with tools over the Library and Notebooks. Scope not defined yet. Added 2026-11-07.
 - **PhD project management.** Tasks, deadlines and milestones (quals, chapters, submissions), progress tracking and supervisor-meeting notes. For now a Project only groups Notebooks. Added 2026-11-07.

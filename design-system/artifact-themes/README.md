@@ -40,11 +40,11 @@ There are eight (owner, 2026-11-14). Each sets its own colours, fonts, title siz
 - **Canvas units:** 1920×1080 landscape and 1080×1920 portrait. Sizes are written in those pixels and scale with the canvas.
 - **Fonts** are OFL. They are bundled with the app and never fetched at runtime.
 - **Calm, never busy** (owner, 2026-11-13: clean and uncluttered, in the spirit of NotebookLM's video overviews).
-  - One idea per slide, and at most five bullets.
+  - One idea per slide, and at most five bullets. These are the defaults; Slide instructions can loosen them to about 8 bullets with one level of sub-bullets. Text never shrinks below `at-text-bullet`; what doesn't fit goes to a new slide (owner, 2026-11-14).
   - One accent colour per slide plus ink; a second accent only for a contrast pair.
   - One highlighter phrase at a time.
 - **Pointing** (owner, 2026-11-14):
-  - A red laser dot, not a mouse cursor, together with a generous hand-drawn ring, is one quick point: it appears, holds briefly, then fades out fast.
+  - A red laser dot (not a mouse cursor) and a generous hand-drawn ring can be used together or alone. Each point is quick: it appears, holds briefly, then fades out fast (owner, 2026-11-14).
   - Circles, underlines and highlights never stay over the text, numbers or figure part they mark.
   - The yellow highlighter is the main way to mark a key phrase.
   - Pointing is used only on slide text, where positions are exact. Not on Illustrations, and not into Source figures (skipped for later; see `docs/BACKLOG.md`).
