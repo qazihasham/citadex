@@ -24,7 +24,7 @@ export type DeckCitation = {
   citation?: import('../main/grounding').Citation;
 };
 export type DeckPicture =
-  | { kind: "source-figure"; src: string; alt: string; credit: string }
+  | { kind: "source-figure"; src: string; alt: string; credit: string; reason?: string }
   | { kind: "illustration"; src: string; alt: string };
 export type SlideLayout = 'Title' | 'Agenda' | 'Section divider' | 'Bullets' | 'Two columns' | 'Statement' | 'Quote' | 'Definition' | 'Question' | 'Big number' | 'Number row' | 'Recap' | 'Sources' | 'Closing';
 type SlideBase = { title: string; kicker?: string; bullets: DeckBullet[]; citations: DeckCitation[]; picture?: DeckPicture; notes: string; kind?: 'title' | 'content' | 'recap' | 'Sources' };
