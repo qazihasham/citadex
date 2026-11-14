@@ -36,6 +36,26 @@ const sceneCss = `
 .scene-figure img { border-radius: var(--at-radius-frame) var(--at-radius-frame) 0 0; }
 .scene-credit { padding: var(--at-gap-bullet); color: var(--at-ink-muted); font-size: var(--at-text-caption); line-height: var(--at-leading-body); overflow-wrap: anywhere; }
 .scene-layout { min-width: 0; }
+.scene[data-layout="Code"] .scene-copy { display: flex; flex-direction: column; }
+.scene[data-layout="Code"] .scene-heading { margin-bottom: 0; }
+.scene[data-layout="Code"] .scene-title { margin-bottom: var(--at-gap-title); }
+.scene-layout-code { width: 100%; }
+.scene-code-card { font-family: var(--at-font-code); font-size: var(--at-text-code); line-height: var(--at-leading-code); }
+.scene-code-lines { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--at-gap-item); }
+.scene-code-line { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.scene-code-line { position: relative; }
+.scene-code-highlight { position: absolute; left: 0; right: 0; background: var(--at-highlight); }
+.scene-code-pointer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scene-code-laser { fill: var(--at-laser); }
+.scene-code-laser-halo { fill: var(--at-laser-halo); }
+.scene-code-emphasis { fill: none; stroke: var(--at-accent); stroke-width: var(--at-stroke); }
+.scene-code-number { flex-shrink: 0; color: var(--at-ink-muted); text-align: right; }
+.scene-code-text { min-width: 0; font: inherit; white-space: pre; overflow-wrap: normal; }
+.scene-code-ink { color: var(--at-ink); }
+.scene-code-keyword { color: var(--at-accent); }
+.scene-code-string { color: var(--at-accent-2); }
+.scene-code-comment { color: var(--at-ink-muted); }
+.scene-code-credit { margin: var(--at-gap-bullet) 0 0; color: var(--at-ink-muted); font-size: var(--at-text-caption); line-height: var(--at-leading-body); overflow-wrap: anywhere; }
 .scene-layout-agenda { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--at-gap-item); }
 .scene-agenda-item { display: flex; gap: var(--at-gap-item); margin: 0; font-size: var(--at-text-bullet); }
 .scene-agenda-item span:first-child, .scene-divider-number, .scene-number, .scene-number-row-value { color: var(--at-accent); font-family: var(--at-font-display); }

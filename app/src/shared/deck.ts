@@ -26,7 +26,7 @@ export type DeckCitation = {
 export type DeckPicture =
   | { kind: "source-figure"; src: string; alt: string; credit: string; reason?: string }
   | { kind: "illustration"; src: string; alt: string };
-export type SlideLayout = 'Title' | 'Agenda' | 'Section divider' | 'Bullets' | 'Two columns' | 'Statement' | 'Quote' | 'Definition' | 'Question' | 'Big number' | 'Number row' | 'Text and picture' | 'Picture and text' | 'Full picture' | 'Picture with caption' | 'Two pictures' | 'Picture grid' | 'Comparison' | 'Pros and cons' | 'Steps' | 'Timeline' | 'Cards' | 'Cause and effect' | 'Recap' | 'Sources' | 'Closing';
+export type SlideLayout = 'Title' | 'Agenda' | 'Section divider' | 'Bullets' | 'Two columns' | 'Statement' | 'Quote' | 'Definition' | 'Question' | 'Big number' | 'Number row' | 'Text and picture' | 'Picture and text' | 'Full picture' | 'Picture with caption' | 'Two pictures' | 'Picture grid' | 'Comparison' | 'Pros and cons' | 'Steps' | 'Timeline' | 'Cards' | 'Cause and effect' | 'Code' | 'Recap' | 'Sources' | 'Closing';
 type SlideBase = { title: string; kicker?: string; bullets: DeckBullet[]; citations: DeckCitation[]; picture?: DeckPicture; notes: string; kind?: 'title' | 'content' | 'recap' | 'Sources' };
 type LayoutSlide<L extends SlideLayout, F = Record<never, never>> = SlideBase & { layout: L } & F;
 export type LayoutDeckSlide =
@@ -55,6 +55,7 @@ export type LayoutDeckSlide =
   | LayoutSlide<'Timeline', { points: Array<{ date: string; text: string }> }>
   | LayoutSlide<'Cards', { cards: Array<{ heading: string; text: string }> }>
   | LayoutSlide<'Cause and effect', { cause: string; effects: string[] }>
+  | LayoutSlide<'Code', { code: string; language: string; lineNumbers: Array<number | '…'>; credit: string }>
   | LayoutSlide<'Recap'>
   | LayoutSlide<'Sources'>
   | LayoutSlide<'Closing', { takeaway: string; notebookName?: string }>;

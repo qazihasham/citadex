@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest'
 import type { Aspect } from './timeline'
 import { assertSceneSafeArea } from './stills'
+import { fixtureDeck } from './fixture'
 
 function scene(layout: string, aspect: Aspect) {
   const width = aspect === 'landscape' ? 1920 : 1080
@@ -49,4 +50,19 @@ it('does not exempt media on other layouts or a figure frame on Full picture', (
   const figure = scene('Full picture', 'landscape')
   figure.part('scene-media scene-figure', 0, 0, figure.width, figure.height)
   expect(() => assertSceneSafeArea(figure.page, 'paper', 'landscape', 1)).toThrow('Scene overflows its safe area')
+})
+
+it.each(['scene-code-card', 'scene-code-lines', 'scene-code-number', 'scene-code-text', 'scene-code-credit'])('checks %s in portrait Code stills', className => {
+  const { page, width, height, part } = scene('Code', 'portrait')
+  part(className, 20, height - 40, width - 40, 60)
+  expect(() => assertSceneSafeArea(page, 'paper', 'portrait', 24)).toThrow('Scene overflows its safe area')
+})
+
+it('includes a cited Code listing with an excerpt marker in the stills fixture', () => {
+  const slide = fixtureDeck('', '').slides.find(slide => slide.layout === 'Code')
+  expect(slide?.layout).toBe('Code')
+  if (slide?.layout !== 'Code') throw new Error('Missing Code fixture')
+  expect(slide.code.split('\n')).toHaveLength(12)
+  expect(slide.lineNumbers).toContain('…')
+  expect(slide.citations.length).toBeGreaterThan(0)
 })

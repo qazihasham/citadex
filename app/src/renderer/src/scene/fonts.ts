@@ -1,3 +1,4 @@
+import jetbrainsMono400 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2?url'
 import font0 from '@fontsource/kalam/files/kalam-latin-700-normal.woff2?url'
 import font1 from '@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-normal.woff2?url'
 import font2 from '@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-700-normal.woff2?url'
@@ -114,4 +115,5 @@ export const fontFaceCss = `@font-face { font-family: "Kalam"; src: url("${font0
 @font-face { font-family: "Roboto Slab"; src: url("${robotoSlab400}") format("woff2"); font-weight: 400; }
 @font-face { font-family: "Roboto Slab"; src: url("${robotoSlab700}") format("woff2"); font-weight: 700; }
 @font-face { font-family: "Work Sans"; src: url("${workSans400}") format("woff2"); font-weight: 400; }
-@font-face { font-family: "Work Sans"; src: url("${workSans700}") format("woff2"); font-weight: 700; }`
+@font-face { font-family: "Work Sans"; src: url("${workSans700}") format("woff2"); font-weight: 700; }
+@font-face { font-family: "JetBrains Mono"; src: url("${jetbrainsMono400}") format("woff2"); font-weight: 400; }`

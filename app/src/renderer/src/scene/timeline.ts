@@ -1,16 +1,19 @@
 import type { DeckBullet, DeckCitation, DeckSlide } from '../../../shared/deck';
+import { codeRangeBox, type CodeLineRange } from './code';
 
 export type Aspect = "landscape" | "portrait";
 export type TransitionType = "crossfade" | "push" | "wipe";
-export type CueTarget = "illustration" | "figure";
+export type CueTarget = "illustration" | "figure" | "code";
 export type Timing = { index: number; startSeconds: number; endSeconds: number };
 export type Bullet = Omit<DeckBullet, 'id' | 'subBullets'> & { id?: string; at: number; subBullets?: DeckBullet['subBullets'] };
-export type LaserCue = { at: number; type: "laser" | "cursor"; target: CueTarget } & (
-  | { point: [number, number]; box?: [number, number, number, number] }
-  | { point?: [number, number]; box: [number, number, number, number] }
+export type LaserCue = { at: number; type: "laser" | "cursor" } & (
+  | { target: "illustration" | "figure"; point: [number, number]; box?: [number, number, number, number] }
+  | { target: "illustration" | "figure"; point?: [number, number]; box: [number, number, number, number] }
+  | { target: "code"; lineRange?: CodeLineRange }
 );
 export type Cue =
   | LaserCue
+  | { at: number; type: "highlight"; target: "code"; lineRange: CodeLineRange | null }
   | { at: number; type: "reveal"; target: "illustration" };
 export type Slide = {
   id: string;
@@ -40,6 +43,7 @@ export type SceneState = {
   transition: null | { type: TransitionType; progress: number; fromSlide: Slide | null; direction: "left-to-right" | "top-to-bottom" };
   reveal: null | { progress: number; target: "illustration" };
   numberProgress?: number;
+  codeHighlight?: null | { lineRange: CodeLineRange; progress: number };
 };
 
 const defaultMotion = {
@@ -57,7 +61,9 @@ const defaultMotion = {
   revealSeconds: 0.9,
 };
 
-function laserPoint(cue: LaserCue): [number, number] {
+type PositionedLaserCue = { at: number; target: CueTarget; point?: [number, number]; box?: [number, number, number, number] };
+
+function laserPoint(cue: PositionedLaserCue): [number, number] {
   if (cue.point) return cue.point;
   const box = cue.box!;
   return [box[0] + box[2] / 2, box[1] + box[3] / 2];
@@ -86,7 +92,7 @@ export function createTimeline(
     stateAt(time: number): SceneState {
       if (!Number.isFinite(time)) throw new Error("Timeline time must be finite");
       if (scenes.slides.length === 0) {
-        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1 };
+        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1, codeHighlight: null };
       }
 
       let activeIndex = 0;
@@ -105,7 +111,13 @@ export function createTimeline(
           highlightProgress: bullet.highlight ? progressAt(time, sentenceTime(bullet.at, timings), motion.highlightSeconds) : 0,
         }));
 
-      const laserCues = slide.cues.filter((cue): cue is LaserCue => cue.type === "laser" || cue.type === "cursor");
+      const laserCues = slide.cues.filter((cue): cue is LaserCue => cue.type === "laser" || cue.type === "cursor")
+        .flatMap((cue): PositionedLaserCue[] => {
+          if (cue.target !== 'code') return [cue];
+          if (slide.layoutData?.layout !== 'Code') return [];
+          const box = codeRangeBox(slide.layoutData.lineNumbers, cue.lineRange);
+          return box ? [{ ...cue, box }] : [];
+        });
       const laserCue = [...laserCues].reverse().find((cue) => sentenceTime(cue.at, timings) <= time);
       let laser: LaserState | null = null;
       if (laserCue) {
@@ -132,6 +144,7 @@ export function createTimeline(
       }
 
       const revealCue = [...slide.cues].reverse().find((cue) => cue.type === "reveal" && sentenceTime(cue.at, timings) <= time);
+      const highlightCue = [...slide.cues].reverse().find(cue => cue.type === 'highlight' && sentenceTime(cue.at, timings) <= time);
       const revealStart = revealCue ? sentenceTime(revealCue.at, timings) : 0;
       const transitionDuration = transitionType === "crossfade" ? motion.crossfadeSeconds : transitionType === "push" ? motion.pushSeconds : motion.wipeSeconds;
       const transition = activeIndex > 0 && time < startTime + transitionDuration
@@ -149,6 +162,8 @@ export function createTimeline(
         slide,
         bullets: orderedBullets,
         laser,
+        codeHighlight: slide.layoutData?.layout === 'Code' && highlightCue?.type === 'highlight' && highlightCue.lineRange
+          ? { lineRange: highlightCue.lineRange, progress: progressAt(time, sentenceTime(highlightCue.at, timings), motion.highlightSeconds) } : null,
         transition,
         reveal: revealCue ? { progress: progressAt(time, revealStart, motion.revealSeconds), target: "illustration" as const } : null,
         numberProgress: slide.layoutData?.layout === 'Big number' || slide.layoutData?.layout === 'Number row'

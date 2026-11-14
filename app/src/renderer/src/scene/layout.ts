@@ -11,7 +11,7 @@ const fullWidthLayouts = new Set([
   'Statement', 'Question', 'Quote', 'Closing', 'Section divider',
   'Two columns', 'Definition', 'Big number', 'Number row',
   'Full picture', 'Picture with caption', 'Two pictures', 'Picture grid',
-  'Comparison', 'Pros and cons', 'Steps', 'Timeline', 'Cards', 'Cause and effect',
+  'Comparison', 'Pros and cons', 'Steps', 'Timeline', 'Cards', 'Cause and effect', 'Code',
 ])
 const splitMediaLayouts = new Set(['Text and picture', 'Picture and text'])
 

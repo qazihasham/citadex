@@ -42,7 +42,7 @@ The same tokens as `tokens.css.md`, with a usage note for each, and for each the
       {"name": "at-gap-item", "group": "space", "value": "32px", "portrait": "24px", "usage": "Gap between repeated items: cards, steps, timeline points, numbers, pictures in a grid."},
       {"name": "at-pad-card", "group": "space", "value": "40px", "portrait": "32px", "usage": "Inner padding of a card, a comparison column and a definition box."},
       {"name": "at-font-code", "group": "type", "value": "\"JetBrains Mono\", ui-monospace, monospace", "usage": "Code on the Code layout, in every theme (OFL, bundled)."},
-      {"name": "at-text-code", "group": "type", "value": "30px", "portrait": "30px", "usage": "Code on the Code layout: 18 lines of 70 characters (16:9), 12 of 40 (9:16)."},
+      {"name": "at-text-code", "group": "type", "value": "30px", "portrait": "30px", "usage": "Code on the Code layout: 16 lines of 70 characters (16:9), 12 of 40 (9:16)."},
       {"name": "at-text-code-min", "group": "type", "value": "24px", "portrait": "24px", "usage": "Smallest size Code may step down to when an excerpt is a few lines or characters over its limit. The only text allowed below its token size."},
       {"name": "at-leading-code", "group": "type", "value": "1.25", "usage": "Code line height."},
       {"name": "at-leading-title", "group": "type", "value": "1.1", "usage": "Title line height."},

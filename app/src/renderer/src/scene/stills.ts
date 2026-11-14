@@ -14,6 +14,7 @@ const safeAreaParts = [
   '.scene-picture-caption', '.scene-picture-item', '.scene-picture-item img', '.scene-picture-item figcaption', '.scene-picture-credit',
   '.scene-relation-card', '.scene-relation-card h3', '.scene-relation-card p', '.scene-step', '.scene-step-number',
   '.scene-timeline-point', '.scene-timeline-date', '.scene-timeline-dot', '.scene-connector', '.scene-full-picture-band',
+  '.scene-code-card', '.scene-code-lines', '.scene-code-number', '.scene-code-text', '.scene-code-text span', '.scene-code-credit',
 ].join(', ')
 
 export function assertSceneSafeArea(page: HTMLElement, theme: string, aspect: Aspect, pageNumber: number): void {

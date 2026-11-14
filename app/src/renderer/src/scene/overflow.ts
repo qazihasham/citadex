@@ -1,5 +1,6 @@
 import type { DeckBullet, DeckSlide } from '../../../shared/deck'
 import type { Aspect } from './timeline'
+import { fitCodeListing } from './code'
 
 export type SplitOptions = { aspect?: Aspect; bulletLimit?: 5 | 8 }
 
@@ -11,6 +12,10 @@ export function isDeckSlideTitleDrawn(slide: Pick<DeckSlide, 'layout'>): boolean
 export function splitOverflow<T extends DeckSlide>(slide: T, measure: (candidate: T) => number, maxHeight: number, options: SplitOptions = {}): T[] {
   const limit = options.aspect === 'portrait' ? 3 : options.bulletLimit ?? 5
   if (!Number.isFinite(maxHeight) || maxHeight <= 0) throw new Error('Available slide height must be positive')
+  if (slide.layout === 'Code') {
+    if (fitCodeListing(slide.code, options.aspect ?? 'landscape', 1, 1).overflow || measure(slide) > maxHeight) throw new Error(`Code listing overflows: ${slide.title}`)
+    return [slide]
+  }
   if (slide.layout === 'Agenda' || slide.layout === 'Number row') {
     const agenda = slide.layout === 'Agenda'
     const items = agenda ? slide.sections : slide.numbers

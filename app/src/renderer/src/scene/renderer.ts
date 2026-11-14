@@ -1,8 +1,9 @@
 import type { Deck, DeckPicture, DeckSlide, ThemeValues } from '../../../shared/deck'
 import type { Aspect, Bullet, SceneState, Slide } from './timeline'
-import { canvasSize, columnWidths, fitImage, type Size } from './layout'
+import { canvasSize, columnWidths, emphasisRingGeometry, fitImage, type Size } from './layout'
 import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
 import { installSceneStyles } from './styles'
+import { codeRangeBox, fitCodeListing, tokenizeCodeListing } from './code'
 
 const imageSizes = new Map<string, Size>()
 export type ScenePageOptions = { aspect: Aspect }
@@ -35,6 +36,7 @@ export function renderSceneState(host: HTMLElement, state: SceneState, theme: Th
   section.style.inset = '0'
   paintState(section, state)
   layoutScene(section)
+  paintCodePointer(section, state)
 }
 
 function deckScene(slide: DeckSlide, index: number): Slide {
@@ -284,6 +286,40 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
       } else { connector.append(arrow); result.append(card) }
     }
     content.append(cause, connector, result)
+  } else if (layout === 'Code') {
+    const card = documentRef.createElement('div')
+    card.className = 'scene-code-card scene-relation-card'
+    const lines = documentRef.createElement('div')
+    lines.className = 'scene-code-lines'
+    const numbers = slide.lineNumbers as Array<number | '…'>
+    for (const [index, tokens] of tokenizeCodeListing(String(slide.code), String(slide.language)).entries()) {
+      const row = documentRef.createElement('div')
+      row.className = 'scene-code-line'
+      row.dataset.lineNumber = String(numbers[index])
+      const number = documentRef.createElement('span')
+      number.className = 'scene-code-number'
+      number.textContent = String(numbers[index])
+      const code = documentRef.createElement('code')
+      code.className = 'scene-code-text'
+      for (const token of tokens) {
+        const text = documentRef.createElement('span')
+        text.className = `scene-code-${token.kind}`
+        text.textContent = token.text
+        code.append(text)
+      }
+      row.append(number, code)
+      lines.append(row)
+    }
+    card.append(lines)
+    content.append(card)
+    const credit = add('p', 'scene-code-credit', String(slide.credit))
+    for (const citation of slide.citations) {
+      const marker = documentRef.createElement('sup')
+      marker.className = 'scene-citation'
+      marker.textContent = `[${citation.marker}]`
+      marker.title = citation.label
+      credit.append(marker)
+    }
   } else if (layout === 'Closing') { add('p', 'scene-closing-takeaway', String(slide.takeaway ?? '')); if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName)) }
   else if (layout === 'Two columns') {
     content.classList.add('scene-columns-wide')
@@ -296,6 +332,20 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
 
 function paintState(section: HTMLElement, state: SceneState): void {
   const enterEase = token(section, '--at-ease-enter')
+  const codeLines = section.querySelector<HTMLElement>('.scene-code-lines')
+  codeLines?.querySelector('.scene-code-highlight')?.remove()
+  if (codeLines && state.codeHighlight && state.slide?.layoutData?.layout === 'Code') {
+    const box = codeRangeBox(state.slide.layoutData.lineNumbers, state.codeHighlight.lineRange)
+    if (box) {
+      const band = section.ownerDocument.createElement('span')
+      band.className = 'scene-code-highlight'
+      band.setAttribute('aria-hidden', 'true')
+      band.style.top = `${box[1] * 100}%`
+      band.style.height = `${box[3] * 100}%`
+      band.style.clipPath = `inset(0 ${(1 - eased(state.codeHighlight.progress, enterEase)) * 100}% 0 0)`
+      codeLines.prepend(band)
+    }
+  }
   const numberProgress = eased(state.numberProgress ?? 1, enterEase)
   for (const number of section.querySelectorAll<HTMLElement>('.scene-number, .scene-number-row-value')) {
     number.style.opacity = String(numberProgress)
@@ -336,6 +386,7 @@ export async function prepareScene(section: HTMLElement): Promise<void> {
     fonts.load(`${token(section, '--at-weight-title')} ${token(section, '--at-text-title')} ${token(section, '--at-font-display')}`),
     fonts.load(`${token(section, '--at-weight-body')} ${token(section, '--at-text-bullet')} ${token(section, '--at-font-body')}`),
     fonts.load(`${token(section, '--at-weight-strong')} ${token(section, '--at-text-bullet')} ${token(section, '--at-font-body')}`),
+    ...(section.dataset.layout === 'Code' ? [fonts.load(`${token(section, '--at-weight-body')} ${token(section, '--at-text-code')} ${token(section, '--at-font-code')}`)] : []),
     ...Array.from(section.querySelectorAll('img'), async image => {
       await image.decode()
       imageSizes.set(image.src, { width: image.naturalWidth, height: image.naturalHeight })
@@ -343,6 +394,53 @@ export async function prepareScene(section: HTMLElement): Promise<void> {
   ])
   await fonts.ready
   layoutScene(section)
+}
+
+function paintCodePointer(section: HTMLElement, state: SceneState): void {
+  const laser = state.laser
+  const lines = section.querySelector<HTMLElement>('.scene-code-lines')
+  if (laser?.target !== 'code' || !lines || !laser.box) return
+  const value = (name: string) => parseFloat(token(section, name))
+  const canvas = canvasSize(state.aspect)
+  const bounds = lines.getBoundingClientRect()
+  const sectionBounds = section.getBoundingClientRect()
+  const viewport = {
+    x: bounds.width ? bounds.x - sectionBounds.x : value('--at-safe-x') + value('--at-pad-card') + value('--at-stroke') / 6,
+    y: bounds.height ? bounds.y - sectionBounds.y : value('--at-safe-y'),
+    width: bounds.width || canvas.width - 2 * (value('--at-safe-x') + value('--at-pad-card') + value('--at-stroke') / 6),
+    height: bounds.height || lines.childElementCount * parseFloat(section.querySelector<HTMLElement>('.scene-code-card')!.style.fontSize) * value('--at-leading-code'),
+  }
+  const documentRef = section.ownerDocument
+  const svg = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.classList.add('scene-code-pointer')
+  svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`)
+  svg.setAttribute('aria-hidden', 'true')
+  const move = eased(laser.progress, token(section, '--at-ease-move'))
+  const x = viewport.x + (laser.origin[0] + (laser.point[0] - laser.origin[0]) * move) * viewport.width
+  const y = viewport.y + (laser.origin[1] + (laser.point[1] - laser.origin[1]) * move) * viewport.height
+  for (const [className, radius] of [['scene-code-laser-halo', value('--at-laser-size')], ['scene-code-laser', value('--at-laser-size') / 2]] as const) {
+    const dot = documentRef.createElementNS(svg.namespaceURI, 'circle')
+    dot.setAttribute('class', className)
+    dot.setAttribute('cx', String(x))
+    dot.setAttribute('cy', String(y))
+    dot.setAttribute('r', String(radius))
+    dot.setAttribute('opacity', String(laser.opacity))
+    svg.append(dot)
+  }
+  const geometry = emphasisRingGeometry(laser.box, viewport, viewport, value('--at-emphasis-size'), value('--at-emphasis-clearance'), value('--at-stroke'))
+  const progress = eased(laser.emphasisProgress, token(section, '--at-ease-enter'))
+  const ring = documentRef.createElementNS(svg.namespaceURI, 'ellipse')
+  ring.setAttribute('class', 'scene-code-emphasis')
+  ring.setAttribute('cx', String(geometry.x))
+  ring.setAttribute('cy', String(geometry.y))
+  ring.setAttribute('rx', String(geometry.width / 2 * (0.9 + 0.1 * progress)))
+  ring.setAttribute('ry', String(geometry.height / 2 * (0.9 + 0.1 * progress)))
+  ring.setAttribute('pathLength', '1')
+  ring.setAttribute('stroke-dasharray', '1')
+  ring.setAttribute('stroke-dashoffset', String(1 - progress))
+  ring.setAttribute('opacity', String(laser.emphasisOpacity))
+  svg.append(ring)
+  section.append(svg)
 }
 
 function layoutScene(section: HTMLElement): void {
@@ -354,6 +452,7 @@ function layoutScene(section: HTMLElement): void {
   const frame = section.querySelector<HTMLElement>('.scene-media')
   const columns = columnWidths(safeWidth, value('--at-gap-column'), Boolean(frame), section.dataset.layout)
   if (!portrait) section.style.gridTemplateColumns = frame ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
+  layoutCode(section, safeHeight, value)
   layoutPictureTiles(section, safeWidth, safeHeight, value)
   const image = frame?.querySelector('img')
   if (!frame || !image) return
@@ -379,6 +478,19 @@ function layoutScene(section: HTMLElement): void {
     box.style.width = `${fitted.width}px`
     box.style.height = `${fitted.height}px`
   }
+}
+
+function layoutCode(section: HTMLElement, safeHeight: number, value: (name: string) => number): void {
+  const card = section.querySelector<HTMLElement>('.scene-code-card')
+  if (!card) return
+  const code = Array.from(section.querySelectorAll('.scene-code-text'), line => line.textContent).join('\n')
+  const lines = section.querySelector<HTMLElement>('.scene-code-lines')!
+  const result = fitCodeListing(code, section.dataset.aspect as Aspect, value('--at-text-code'), value('--at-text-code-min'), size => {
+    card.style.fontSize = `${size}px`
+    return copyHeight(section) <= safeHeight && lines.scrollWidth <= lines.clientWidth
+  })
+  card.style.fontSize = `${result.fontSize}px`
+  section.dataset.codeOverflow = String(result.overflow)
 }
 
 function layoutPictureTiles(section: HTMLElement, safeWidth: number, safeHeight: number, value: (name: string) => number): void {
@@ -449,6 +561,7 @@ export async function paginateDeck(deck: Deck, aspect: Aspect, host: HTMLElement
         const section = renderDeckPage({ ...candidate, slides: [page] }, 0, { aspect }, host.ownerDocument)
         host.replaceChildren(section)
         layoutScene(section)
+        if (section.dataset.codeOverflow === 'true') return Infinity
         const title = section.querySelector<HTMLElement>('.scene-title')
         if (title && isDeckSlideTitleDrawn(page)) {
           const titleStyle = section.ownerDocument.defaultView!.getComputedStyle(title)
