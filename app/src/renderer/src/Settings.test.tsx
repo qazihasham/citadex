@@ -57,6 +57,7 @@ beforeEach(() => {
     },
     duplicates: { forSource: vi.fn(async () => null), keepBoth: vi.fn(async () => {}), replace: vi.fn(async () => {}) },
     setup: { paths: vi.fn(), check: vi.fn(async () => []), complete: vi.fn(async () => {}), illustrationModelsAvailable: vi.fn(async () => false) },
+    illustrationModels: { zImageAvailable: vi.fn(async () => false), select: vi.fn(async () => {}), downloadZImage: vi.fn(async () => {}), cancelDownload: vi.fn(async () => {}), deleteZImage: vi.fn(async () => {}), onProgress: vi.fn(() => () => {}) },
     chat: { ask: vi.fn(), messages: vi.fn(async () => []), onProgress: vi.fn(() => () => {}) },
     library: { enrichNow: vi.fn(async () => {}), figures: vi.fn(async () => []), import: vi.fn(async () => []), importBibtex: vi.fn(async () => null), browseFiles: vi.fn(async () => []), browseFolder: vi.fn(async () => []), getPathForFile: vi.fn(() => ''), listNotebookSources: vi.fn(async () => []), listLibrary: vi.fn(async () => []), rename: vi.fn(), searchLibrary: vi.fn(async () => []), recentLibrarySources: vi.fn(async () => []), addToNotebook: vi.fn(), copyToNotebooks: vi.fn(), copyManyToNotebooks: vi.fn(), moveToNotebook: vi.fn(), addToLibraryAndCopy: vi.fn(), addToLibraryAndMove: vi.fn(), sourceUsage: vi.fn(async () => ({ notebooks: [] })), usageOfMany: vi.fn(async () => ({ sourceCount: 0, notebooks: [] })), deleteFromLibrary: vi.fn(), deleteManyFromLibrary: vi.fn(), removeFromNotebook: vi.fn(), retry: vi.fn(), reread: vi.fn(), locate: vi.fn(), addToLibrary: vi.fn(), details: vi.fn(), setDetails: vi.fn(), exportBibtex: vi.fn(async () => null), viewerSource: vi.fn(async () => ({ kind: 'missing' as const, title: 'Source', fileName: 'source.pdf', message: "Can't find source.pdf" })), onStateChange: vi.fn(() => () => {}) },
     workspace: { turnNoteIntoSource: vi.fn(), updateNoteSource: vi.fn(), noteSource: vi.fn(async () => null), create: vi.fn(), list: vi.fn(async () => []), recentNotebooks: vi.fn(async () => []), rename: vi.fn(), open: vi.fn(), listProjects: vi.fn(async () => []), createProject: vi.fn(), renameProject: vi.fn(), changeProjectColor: vi.fn(), moveToProject: vi.fn(), deleteProject: vi.fn(), deleteNotebook: vi.fn(), trash: vi.fn(async () => []), restoreTrashItem: vi.fn(), deleteForever: vi.fn(), emptyTrash: vi.fn(), listChats: vi.fn(async () => []), createChat: vi.fn(), renameChat: vi.fn(), setFirstQuestion: vi.fn(), deleteChat: vi.fn(), listNotes: vi.fn(async () => []), createNote: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), renameNote: vi.fn(), saveAnswerToNewNote: vi.fn(), appendAnswerToNote: vi.fn(), noteCitation: vi.fn(), deleteNote: vi.fn(async () => {}), chatSourceSelection: vi.fn(async () => []), setChatSourceSelection: vi.fn(), studioSourceSelection: vi.fn(async () => []), setStudioSourceSelection: vi.fn(), selectNewSourceInAllChats: vi.fn() },
@@ -87,6 +88,38 @@ beforeEach(() => {
       pauseQueue: vi.fn(async () => {}), resumeQueue: vi.fn(async () => {}), remove: vi.fn(async () => {}), undoRemove: vi.fn(), onQueueChange: vi.fn(() => () => {}) },
     closeWarning: { onRequest: vi.fn(() => () => {}), resolve: vi.fn() },
   } satisfies Citadex)
+})
+
+test('General settings choose and persist an available Illustration model', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.illustrationModels.zImageAvailable).mockResolvedValue(true)
+  render(<Settings onBack={() => {}} />)
+
+  await screen.findByRole('button', { name: 'Z-Image Turbo' })
+  await waitFor(() => expect(window.citadex.illustrationModels.zImageAvailable).toHaveBeenCalled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Z-Image Turbo' }).getAttribute('aria-disabled')).toBeNull())
+  await user.click(screen.getByRole('button', { name: 'Z-Image Turbo' }))
+
+  expect(window.citadex.illustrationModels.select).toHaveBeenCalledWith('z-image-turbo')
+  expect(screen.getByRole('button', { name: 'Z-Image Turbo' }).getAttribute('aria-pressed')).toBe('true')
+  expect(await screen.findByRole('button', { name: 'Delete Z-Image Turbo' })).toBeDefined()
+})
+
+test('General settings download Z-Image Turbo and display download progress', async () => {
+  const user = userEvent.setup()
+  let progressListener: ((progress: { path: string; receivedBytes: number; totalBytes: number }) => void) | undefined
+  let finishDownload: (() => void) | undefined
+  vi.mocked(window.citadex.illustrationModels.onProgress).mockImplementation(listener => { progressListener = listener; return () => {} })
+  vi.mocked(window.citadex.illustrationModels.downloadZImage).mockImplementation(() => new Promise(resolve => { finishDownload = resolve }))
+  render(<Settings onBack={() => {}} />)
+
+  await user.click(await screen.findByRole('button', { name: 'Download Z-Image Turbo' }))
+  expect(window.citadex.illustrationModels.downloadZImage).toHaveBeenCalledOnce()
+  act(() => progressListener?.({ path: 'image/z-image-turbo/model.gguf', receivedBytes: 50, totalBytes: 100 }))
+  expect(await screen.findByRole('progressbar', { name: 'Z-Image Turbo download progress' })).toBeDefined()
+  await user.click(await screen.findByRole('button', { name: 'Cancel download' }))
+  expect(window.citadex.illustrationModels.cancelDownload).toHaveBeenCalledOnce()
+  await act(async () => finishDownload?.())
 })
 
 test('Video settings show defaults and save presenter, length, format and teaching style as changed', async () => {
@@ -372,7 +405,7 @@ test('Settings opens on General with Setup, Tags and Library', async () => {
   render(<Settings onBack={() => {}} />)
   expect(screen.getByRole('navigation', { name: 'Settings' }).textContent).toBe('GeneralVoicesVideoSlidesArtifact themes')
   expect(screen.getByRole('button', { name: 'General' }).getAttribute('aria-pressed')).toBe('true')
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Setup', 'Tags', 'Library'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Illustration model', 'Setup', 'Tags', 'Library'])
   expect(screen.queryByRole('region', { name: 'Default Line-up' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Roles' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Voice library' })).toBeNull()

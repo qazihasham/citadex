@@ -108,6 +108,8 @@ export interface SetupApi {
   illustrationModelsAvailable(): Promise<boolean>
 }
 
+export interface IllustrationModelProgress { path: string; receivedBytes: number; totalBytes: number }
+
 export interface Notebook {
   id: string
   title: string
@@ -276,6 +278,14 @@ export interface Citadex {
   duplicates: { [Method in keyof Duplicates]: (...args: Parameters<Duplicates[Method]>) => Promise<ReturnType<Duplicates[Method]>> }
   jobs: JobsApi
   setup: SetupApi
+  illustrationModels: {
+    zImageAvailable(): Promise<boolean>
+    select(model: 'flux2-klein' | 'z-image-turbo'): Promise<void>
+    downloadZImage(): Promise<void>
+    cancelDownload(): Promise<void>
+    deleteZImage(): Promise<void>
+    onProgress(listener: (progress: IllustrationModelProgress) => void): () => void
+  }
   chat: {
     ask(chatId: string, question: string): Promise<ChatMessage>
     messages(chatId: string): Promise<ChatMessage[]>
@@ -434,6 +444,14 @@ export const duplicatesChannels = {
 } as const
 
 export const setupChannels = { paths: 'setup:paths', check: 'setup:check', complete: 'setup:complete', illustrationModelsAvailable: 'setup:illustration-models-available' } as const
+export const illustrationModelChannels = {
+  zImageAvailable: 'illustration-models:z-image-available',
+  select: 'illustration-models:select',
+  downloadZImage: 'illustration-models:download-z-image',
+  cancelDownload: 'illustration-models:cancel-download',
+  deleteZImage: 'illustration-models:delete-z-image',
+  progress: 'illustration-models:progress',
+} as const
 
 export const libraryChannels = {
   enrichNow: 'library:enrich-now',

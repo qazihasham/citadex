@@ -7,7 +7,8 @@ import { EngineProcess, type EngineProcessHandle } from './engine-process'
 export const sdServerRelativePath = 'stable-diffusion.cpp/master-1056-9234ad8/sd-server.exe'
 
 export interface IllustrationRequest { subject: string; styleSheet: string; palette: string; seed: number }
-export interface IllustrationPaths { executablePath: string; diffusionModel: string; vae: string; llm: string }
+export interface IllustrationPaths { executablePath: string; diffusionModel: string; vae: string; llm: string; steps?: number; cfgScale?: number }
+export type IllustrationModelChoice = Pick<IllustrationPaths, 'diffusionModel' | 'vae' | 'steps' | 'cfgScale'>
 export interface IllustrationRuntime {
   createProcess(): EngineProcessHandle
   freePort(): Promise<number>
@@ -22,7 +23,7 @@ export function buildIllustrationPrompt(subject: string, styleSheet: string, pal
 }
 
 export function buildSdServerArgs(paths: IllustrationPaths, port: number): string[] {
-  return ['--diffusion-model', paths.diffusionModel, '--vae', paths.vae, '--llm', paths.llm, '--backend', 'te=cpu', '--cfg-scale', '1.0', '--steps', '4', '--listen-ip', '127.0.0.1', '--listen-port', String(port)]
+  return ['--diffusion-model', paths.diffusionModel, '--vae', paths.vae, '--llm', paths.llm, '--backend', 'te=cpu', '--cfg-scale', (paths.cfgScale ?? 1.0).toFixed(1), '--steps', String(paths.steps ?? 4), '--listen-ip', '127.0.0.1', '--listen-port', String(port)]
 }
 
 async function freeLoopbackPort(): Promise<number> {
@@ -43,8 +44,23 @@ export class IllustrationEngine implements Engine {
   private baseUrl = ''
   private readonly runtime: IllustrationRuntime
 
-  constructor(private readonly paths: IllustrationPaths, runtime: Partial<IllustrationRuntime> = {}) {
+  private paths: IllustrationPaths
+
+  constructor(paths: IllustrationPaths, runtime: Partial<IllustrationRuntime> = {}) {
+    this.paths = { ...paths }
     this.runtime = { createProcess: () => new EngineProcess(), freePort: freeLoopbackPort, fetch, timeoutMs: 180_000, pollIntervalMs: 100, ...runtime }
+  }
+
+  async setModel(model: IllustrationModelChoice): Promise<void> {
+    if (this.paths.diffusionModel === model.diffusionModel && this.paths.vae === model.vae && (this.paths.steps ?? 4) === (model.steps ?? 4) && (this.paths.cfgScale ?? 1.0) === (model.cfgScale ?? 1.0)) return
+    const wasRunning = this.isRunning()
+    await this.stop()
+    this.paths = { ...this.paths, ...model }
+    if (wasRunning) await this.start()
+  }
+
+  getModel(): IllustrationModelChoice {
+    return { diffusionModel: this.paths.diffusionModel, vae: this.paths.vae, steps: this.paths.steps ?? 4, cfgScale: this.paths.cfgScale ?? 1.0 }
   }
 
   isRunning(): boolean { return this.ready && (this.process?.isRunning() ?? false) }
@@ -89,7 +105,7 @@ export class IllustrationEngine implements Engine {
     try {
       const response = await this.runtime.fetch(`${this.baseUrl}/sdcpp/v1/img_gen`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt: buildIllustrationPrompt(request.subject, request.styleSheet, request.palette), width: 1024, height: 1024, sample_steps: 4, cfg_scale: 1.0, seed: request.seed }),
+        body: JSON.stringify({ prompt: buildIllustrationPrompt(request.subject, request.styleSheet, request.palette), width: 1024, height: 1024, sample_steps: this.paths.steps ?? 4, cfg_scale: this.paths.cfgScale ?? 1.0, seed: request.seed }),
         signal: controller.signal,
       })
       if (!response.ok) throw new Error(`image generation returned HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`)

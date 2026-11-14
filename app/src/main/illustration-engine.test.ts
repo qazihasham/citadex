@@ -20,6 +20,40 @@ test('builds sd-server arguments for FLUX.2 klein with CPU text encoder', () => 
   ])
 })
 
+test('builds sd-server and generation settings for Z-Image Turbo', async () => {
+  const zImagePaths = { ...paths, diffusionModel: 'C:/models/z-image.gguf', vae: 'C:/models/z-vae.safetensors', steps: 8 }
+  expect(buildSdServerArgs(zImagePaths, 43123)).toContain('8')
+  const fetch = vi.fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response('{}'))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ poll_url: '/jobs/1' })))
+    .mockResolvedValueOnce(done('aGVsbG8='))
+  const engine = new IllustrationEngine(zImagePaths, { createProcess: () => new FakeProcess(), freePort: async () => 43123, fetch })
+  await engine.start()
+  await engine.generate({ subject: 'x', styleSheet: 'y', palette: 'z', seed: 1 })
+  const body = JSON.parse(String(fetch.mock.calls.find(([url]) => String(url).endsWith('/sdcpp/v1/img_gen'))?.[1]?.body))
+  expect(body.sample_steps).toBe(8)
+  await engine.stop()
+})
+
+test('switching an active Illustration engine restarts it with the selected model', async () => {
+  const children = [new FakeProcess(), new FakeProcess()]
+  const restartedProcess = children[1]
+  const engine = new IllustrationEngine(paths, {
+    createProcess: () => children.shift()!,
+    freePort: async () => 43123,
+    fetch: vi.fn(async () => new Response('{}')),
+  })
+  await engine.start()
+
+  await engine.setModel({ diffusionModel: 'C:/models/z-image.gguf', vae: 'C:/models/z-vae.safetensors', steps: 8, cfgScale: 1.0 })
+
+  expect(engine.isRunning()).toBe(true)
+  expect(engine.getModel()).toMatchObject({ diffusionModel: 'C:/models/z-image.gguf', steps: 8 })
+  expect(restartedProcess.start).toHaveBeenCalledWith(paths.executablePath, expect.arrayContaining(['C:/models/z-image.gguf', '8']))
+  expect(children).toHaveLength(0)
+  await engine.stop()
+})
+
 test('builds theme prompt in order with the fixed grounding ending', () => {
   expect(buildIllustrationPrompt('A neuron', 'simple flat forms', 'navy and coral')).toBe('A neuron, simple flat forms, colours: navy and coral, clean composition, plain background, no text, no letters, no numbers, no charts')
 })

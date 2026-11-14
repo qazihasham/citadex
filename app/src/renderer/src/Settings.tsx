@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { DefaultLineUp, HostCount, HostCountOption, Role, RoleUsage, TagKind, TagWithUsage, Voice } from '../../shared/citadex'
-import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, SegmentedControl, Switch, Tabs, TextField } from './components'
+import type { DefaultLineUp, HostCount, HostCountOption, IllustrationModelProgress, Role, RoleUsage, TagKind, TagWithUsage, Voice } from '../../shared/citadex'
+import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, Progress, SegmentedControl, Switch, Tabs, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
 import { SettingsArtifactThemes } from './SettingsArtifactThemes'
 import { SettingsVideo } from './SettingsVideo'
@@ -53,9 +53,25 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
   const [libraryError, setLibraryError] = useState<string>()
   const [autoEnrichment, setAutoEnrichment] = useState(true)
   const [enrichmentLoaded, setEnrichmentLoaded] = useState(false)
+  const [illustrationModel, setIllustrationModel] = useState<'flux2-klein' | 'z-image-turbo'>('flux2-klein')
+  const [zImageAvailable, setZImageAvailable] = useState(false)
+  const [illustrationModelLoaded, setIllustrationModelLoaded] = useState(false)
+  const [modelDownloadActive, setModelDownloadActive] = useState(false)
+  const [modelDownloadProgress, setModelDownloadProgress] = useState<IllustrationModelProgress>()
+  const [modelDownloadError, setModelDownloadError] = useState<string>()
 
   useEffect(() => {
     let active = true
+    const unsubscribeModelProgress = window.citadex.illustrationModels.onProgress(progress => {
+      if (active) setModelDownloadProgress(progress)
+    })
+    void Promise.all([window.citadex.settings.get('illustration.model'), window.citadex.illustrationModels.zImageAvailable()]).then(([model, available]) => {
+      if (!active) return
+      const selected = model === 'z-image-turbo' && available ? 'z-image-turbo' : 'flux2-klein'
+      setIllustrationModel(selected)
+      setZImageAvailable(available)
+      setIllustrationModelLoaded(true)
+    }).catch(() => { if (active) setModelDownloadError('Could not load Illustration model settings. Try again.') })
     void window.citadex.settings.get('library.askAboutOrphans').then(value => {
       if (active) { setAskAboutOrphans(value !== 'false'); setLibraryLoaded(true) }
     }).catch(() => { if (active) setLibraryError('Could not load Library settings. Go Back and open Settings to try again.') })
@@ -78,8 +94,43 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     }).catch(() => {
       if (active) setLoadError('Could not load Roles. Go Back and open Settings to try again.')
     })
-    return () => { active = false }
+    return () => { active = false; unsubscribeModelProgress() }
   }, [])
+
+  async function chooseIllustrationModel(model: string) {
+    if (model !== 'flux2-klein' && model !== 'z-image-turbo') return
+    setModelDownloadError(undefined)
+    try {
+      await window.citadex.illustrationModels.select(model)
+      setIllustrationModel(model)
+    } catch { setModelDownloadError('Could not change the Illustration model. Try again.') }
+  }
+
+  async function downloadZImage() {
+    setModelDownloadError(undefined)
+    setModelDownloadProgress(undefined)
+    setModelDownloadActive(true)
+    try {
+      await window.citadex.illustrationModels.downloadZImage()
+      setZImageAvailable(await window.citadex.illustrationModels.zImageAvailable())
+    } catch { setModelDownloadError('Could not download Z-Image Turbo. Try again; the download can resume.') }
+    finally { setModelDownloadActive(false) }
+  }
+
+  async function cancelZImageDownload() {
+    try { await window.citadex.illustrationModels.cancelDownload() }
+    catch { setModelDownloadError('Could not cancel the download. Try again.') }
+    finally { setModelDownloadActive(false) }
+  }
+
+  async function deleteZImage() {
+    setModelDownloadError(undefined)
+    try {
+      await window.citadex.illustrationModels.deleteZImage()
+      setZImageAvailable(false)
+      setIllustrationModel('flux2-klein')
+    } catch { setModelDownloadError('Could not delete Z-Image Turbo. Try again.') }
+  }
 
   async function changeAskAboutOrphans(checked: boolean) {
     if (librarySaving) return
@@ -244,6 +295,20 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       ]} />
     </div>
     {activeTab === 'general' && <>
+    <section className="mb-8 flex min-w-0 flex-col gap-4" aria-labelledby="illustration-model-title">
+      <h2 className="cx-text-sheet-title m-0" id="illustration-model-title">Illustration model</h2>
+      <SegmentedControl label="Illustration model" value={illustrationModel} onChange={value => void chooseIllustrationModel(value)} options={[
+        { value: 'flux2-klein', label: 'FLUX.2 klein (Default)' },
+        { value: 'z-image-turbo', label: 'Z-Image Turbo', disabled: !zImageAvailable, disabledReason: 'Download Z-Image Turbo before choosing it.' },
+      ]} />
+      <div className="flex flex-wrap items-center gap-2">
+        {!zImageAvailable && !modelDownloadActive && <Button disabled={!illustrationModelLoaded} onClick={() => void downloadZImage()}>Download Z-Image Turbo</Button>}
+        {modelDownloadActive && <Button variant="ghost" onClick={() => void cancelZImageDownload()}>Cancel download</Button>}
+        {zImageAvailable && !modelDownloadActive && <Button variant="ghost" onClick={() => void deleteZImage()}>Delete Z-Image Turbo</Button>}
+      </div>
+      {modelDownloadActive && modelDownloadProgress && <Progress label="Z-Image Turbo download progress" value={modelDownloadProgress.receivedBytes} max={modelDownloadProgress.totalBytes} />}
+      {modelDownloadError && <p className="m-0 text-meta text-danger" role="alert">{modelDownloadError}</p>}
+    </section>
     <section className="mb-8 flex flex-wrap items-center justify-between gap-4" aria-labelledby="setup-title">
       <div><h2 className="cx-text-sheet-title m-0" id="setup-title">Setup</h2><p className="m-0 mt-2 text-meta text-ink-subtle">Check your folders, computer and local models again.</p></div>
       <Button variant="tonal" onClick={onRunSetup}>Run Setup again</Button>

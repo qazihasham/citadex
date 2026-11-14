@@ -5,7 +5,7 @@ import { closeWarningChannels } from '../shared/citadex'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import { duplicatesChannels } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
-import { libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
+import { illustrationModelChannels, libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
   closeWarning: {
@@ -64,6 +64,18 @@ const citadex: Citadex = {
     check: (paths) => ipcRenderer.invoke(setupChannels.check, paths),
     complete: (paths, createStorageRoot) => ipcRenderer.invoke(setupChannels.complete, paths, createStorageRoot),
     illustrationModelsAvailable: () => ipcRenderer.invoke(setupChannels.illustrationModelsAvailable),
+  },
+  illustrationModels: {
+    zImageAvailable: () => ipcRenderer.invoke(illustrationModelChannels.zImageAvailable),
+    select: model => ipcRenderer.invoke(illustrationModelChannels.select, model),
+    downloadZImage: () => ipcRenderer.invoke(illustrationModelChannels.downloadZImage),
+    cancelDownload: () => ipcRenderer.invoke(illustrationModelChannels.cancelDownload),
+    deleteZImage: () => ipcRenderer.invoke(illustrationModelChannels.deleteZImage),
+    onProgress: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: Parameters<typeof listener>[0]) => listener(progress)
+      ipcRenderer.on(illustrationModelChannels.progress, handler)
+      return () => ipcRenderer.removeListener(illustrationModelChannels.progress, handler)
+    },
   },
   chat: {
     ask: (chatId, question) => ipcRenderer.invoke(chatChannels.ask, chatId, question),

@@ -39,6 +39,8 @@ import { installCloseWarning } from './close-warning'
 import { canUseLocalFonts } from './local-fonts-permission'
 import { IllustrationEngine, sdServerRelativePath } from './illustration-engine'
 import { modelManifest } from './setup'
+import { createZImageTurboDownloader } from './model-download'
+import { registerModelDownloadHandlers } from './model-download-ipc'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -89,13 +91,20 @@ void app.whenReady().then(async () => {
   registerArtifactThemeHandlers(ipcMain, artifactThemes)
   const setupService = createSetupService(settings, createSetupProbes, { mkdir: (path, options) => mkdirSync(path, options) })
   const modelPath = (suffix: string) => join(setupService.paths().modelsRoot, modelManifest.find(model => model.path.endsWith(suffix))!.path)
+  const modelsRoot = setupService.paths().modelsRoot
+  const zImageSelected = settings.get('illustration.model') === 'z-image-turbo'
   const illustrationEngine = new IllustrationEngine({
     executablePath: join(setupService.paths().appDataRoot, 'runtimes', sdServerRelativePath),
-    diffusionModel: modelPath('flux-2-klein-4b-Q8_0.gguf'),
-    vae: modelPath('diffusion_pytorch_model.safetensors'),
+    diffusionModel: zImageSelected ? join(modelsRoot, 'image/z-image-turbo/z_image_turbo-Q8_0.gguf') : modelPath('flux-2-klein-4b-Q8_0.gguf'),
+    vae: zImageSelected ? join(modelsRoot, 'image/vae/split_files/vae/ae.safetensors') : modelPath('diffusion_pytorch_model.safetensors'),
     llm: modelPath('Qwen3-4B-Instruct-2507-Q4_K_M.gguf'),
+    ...(zImageSelected ? { steps: 8 } : {}),
   })
+  const zImageDownloader = createZImageTurboDownloader(modelsRoot)
   registerIllustrationHandlers(ipcMain, artifactThemes, scheduler, illustrationEngine)
+  registerModelDownloadHandlers(ipcMain, { send: (channel, payload) => {
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(channel, payload)
+  } }, zImageDownloader, illustrationEngine, settings, modelsRoot)
   const retriever = createRetriever(database, {
     embed: (texts, kind) => scheduler.run({ engine: embeddingEngine, execute: engine => engine.embed(texts, kind) }),
   })
