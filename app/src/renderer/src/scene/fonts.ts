@@ -41,6 +41,29 @@ import font39 from '@fontsource/shantell-sans/files/shantell-sans-latin-400-norm
 import font40 from '@fontsource/shantell-sans/files/shantell-sans-latin-700-normal.woff2?url'
 import font41 from '@fontsource/lexend/files/lexend-latin-400-normal.woff2?url'
 import font42 from '@fontsource/lexend/files/lexend-latin-700-normal.woff2?url'
+import lora400 from '@fontsource/lora/files/lora-latin-400-normal.woff2?url'
+import merriweather400 from '@fontsource/merriweather/files/merriweather-latin-400-normal.woff2?url'
+import robotoSlab400 from '@fontsource/roboto-slab/files/roboto-slab-latin-400-normal.woff2?url'
+import workSans400 from '@fontsource/work-sans/files/work-sans-latin-400-normal.woff2?url'
+import lora700 from '@fontsource/lora/files/lora-latin-700-normal.woff2?url'
+import merriweather700 from '@fontsource/merriweather/files/merriweather-latin-700-normal.woff2?url'
+import robotoSlab700 from '@fontsource/roboto-slab/files/roboto-slab-latin-700-normal.woff2?url'
+import workSans700 from '@fontsource/work-sans/files/work-sans-latin-700-normal.woff2?url'
+export const bundledFontFamilies = ['Kalam', 'Atkinson Hyperlegible Next', 'Fredoka', 'Nunito', 'Space Grotesk', 'Inter', 'Plus Jakarta Sans', 'Quicksand', 'Source Serif 4', 'Source Sans 3', 'IBM Plex Sans', 'Shantell Sans', 'Lexend', 'Lora', 'Merriweather', 'Roboto Slab', 'Work Sans'] as const
+const addedFonts = { Lora: [lora400, lora700], Merriweather: [merriweather400, merriweather700], 'Roboto Slab': [robotoSlab400, robotoSlab700], 'Work Sans': [workSans400, workSans700] } as const
+const requestedFonts = new Set<string>()
+export function loadBundledFont(family: string): void {
+  const files = addedFonts[family as keyof typeof addedFonts]
+  if (!files || typeof FontFace === 'undefined' || !('fonts' in document)) return
+  for (const [index, file] of files.entries()) {
+    const weight = index === 0 ? '400' : '700'
+    const request = `${family}-${weight}`
+    if (requestedFonts.has(request) || [...document.fonts].some(face => face.family === family && face.weight === weight)) continue
+    requestedFonts.add(request)
+    const face = new FontFace(family, `url("${file}")`, { weight })
+    void face.load().then(loaded => document.fonts.add(loaded)).catch(() => { requestedFonts.delete(request) })
+  }
+}
 export const fontFaceCss = `@font-face { font-family: "Kalam"; src: url("${font0}") format("woff2"); font-weight: 700; }
 @font-face { font-family: "Atkinson Hyperlegible Next"; src: url("${font1}") format("woff2"); font-weight: 400; }
 @font-face { font-family: "Atkinson Hyperlegible Next"; src: url("${font2}") format("woff2"); font-weight: 700; }
@@ -83,4 +106,12 @@ export const fontFaceCss = `@font-face { font-family: "Kalam"; src: url("${font0
 @font-face { font-family: "Shantell Sans"; src: url("${font39}") format("woff2"); font-weight: 400; }
 @font-face { font-family: "Shantell Sans"; src: url("${font40}") format("woff2"); font-weight: 700; }
 @font-face { font-family: "Lexend"; src: url("${font41}") format("woff2"); font-weight: 400; }
-@font-face { font-family: "Lexend"; src: url("${font42}") format("woff2"); font-weight: 700; }`
+@font-face { font-family: "Lexend"; src: url("${font42}") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Lora"; src: url("${lora400}") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Lora"; src: url("${lora700}") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Merriweather"; src: url("${merriweather400}") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Merriweather"; src: url("${merriweather700}") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Roboto Slab"; src: url("${robotoSlab400}") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Roboto Slab"; src: url("${robotoSlab700}") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Work Sans"; src: url("${workSans400}") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Work Sans"; src: url("${workSans700}") format("woff2"); font-weight: 700; }`

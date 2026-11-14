@@ -31,6 +31,8 @@ test.each([true, false])('startup registers services and serves media for the re
   const registerSchemes = vi.fn()
   const readGpuMemory = vi.fn(async () => 12282)
   const send = vi.fn()
+  const permissionRequestHandler = vi.fn()
+  const permissionCheckHandler = vi.fn()
   let quit: (() => void) | undefined
   let beforeQuit: ((event: { preventDefault(): void }) => void) | undefined
   const requestQuit = vi.fn(() => quit?.())
@@ -71,6 +73,10 @@ test.each([true, false])('startup registers services and serves media for the re
       registerSchemesAsPrivileged: registerSchemes,
       handle(scheme: string, handler: (request: { url: string; headers: Headers }) => Promise<Response>) { mediaHandlers.set(scheme, handler) },
     },
+    session: { defaultSession: {
+      setPermissionRequestHandler: permissionRequestHandler,
+      setPermissionCheckHandler: permissionCheckHandler,
+    } },
   }))
   vi.doMock('./gpu-memory', () => ({ readGpuMemoryMiB: readGpuMemory }))
 
@@ -80,6 +86,8 @@ test.each([true, false])('startup registers services and serves media for the re
     expect(registerSchemes).toHaveBeenCalledWith([
       { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
     ])
+    expect(permissionRequestHandler).toHaveBeenCalledOnce()
+    expect(permissionCheckHandler).toHaveBeenCalledOnce()
 
     expect(existsSync(join(userData, 'citadex.db'))).toBe(true)
     await handlers.get('settings:set')!({}, 'example', 'Saved at startup')

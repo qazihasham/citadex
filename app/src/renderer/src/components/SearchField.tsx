@@ -1,4 +1,4 @@
-import type { ChangeEvent, InputHTMLAttributes, KeyboardEvent } from 'react'
+import { forwardRef, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react'
 import { Icon } from './Icon'
 
 type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'placeholder'> & {
@@ -8,7 +8,7 @@ type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'va
   className?: string
 }
 
-export function SearchField({ label, value, onChange, className, onKeyDown, ...props }: SearchFieldProps) {
+export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField({ label, value, onChange, className, onKeyDown, ...props }, ref) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(event.target.value)
   }
@@ -24,7 +24,7 @@ export function SearchField({ label, value, onChange, className, onKeyDown, ...p
   return <label className={`flex min-h-11 w-full max-w-80 items-center gap-2 rounded-pill border border-line-strong bg-surface-1 px-4 text-ink-muted focus-within:border-accent ${className ?? ''}`}>
     <Icon name="search" size={16} />
     <span className="sr-only">{label}</span>
-    <input {...props} type="search" aria-label={label} placeholder={label} value={value} onChange={handleChange} onKeyDown={handleKeyDown} className="search-field-input min-h-10 min-w-0 flex-1 border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-subtle" />
+    <input {...props} ref={ref} type="search" aria-label={label} placeholder={label} value={value} onChange={handleChange} onKeyDown={handleKeyDown} className="search-field-input min-h-10 min-w-0 flex-1 border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-subtle" />
     {value && <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="grid size-8 shrink-0 place-items-center rounded-pill text-ink-muted hover:bg-hover hover:text-ink focus-visible:focus-ring motion-reduce:transition-none"><Icon name="close" size={16} /></button>}
   </label>
-}
+})

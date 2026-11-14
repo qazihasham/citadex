@@ -1,6 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, session } from 'electron'
 import { createReadStream, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { Readable } from 'node:stream'
 import { openDatabase } from './database'
 import { registerArtifactThemeHandlers, registerChatHandlers, registerDuplicatesHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
@@ -35,6 +36,7 @@ import { artifactsChannels } from '../shared/citadex'
 import { registerArtifactsHandlers } from './ipc'
 import { resolveArtifactMediaPath } from './media'
 import { installCloseWarning } from './close-warning'
+import { canUseLocalFonts } from './local-fonts-permission'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -58,6 +60,19 @@ function createWindow(jobs: ReturnType<typeof createJobs>): void {
 
 void app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('Citadex.Notebook')
+  const rendererOrigin = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+    ? new URL(process.env.ELECTRON_RENDERER_URL).origin
+    : 'null'
+  const packagedRendererPage = pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const requestingUrl = details.requestingUrl || webContents.getURL()
+    callback(permission === 'local-fonts' && canUseLocalFonts(requestingUrl, rendererOrigin, app.isPackaged, packagedRendererPage))
+  })
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    if (permission !== 'local-fonts') return false
+    const requestingUrl = webContents?.getURL() ?? requestingOrigin
+    return canUseLocalFonts(requestingUrl, rendererOrigin, app.isPackaged, packagedRendererPage)
+  })
   const userData = app.getPath('userData')
   mkdirSync(userData, { recursive: true })
   const database = openDatabase(join(userData, 'citadex.db'))
@@ -142,9 +157,6 @@ void app.whenReady().then(async () => {
   void library.recover().catch(() => {})
   void library.backfillBibliographicDetails().catch(() => {})
   // file: pages have an opaque origin, serialized as "null" in CORS.
-  const rendererOrigin = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
-    ? new URL(process.env.ELECTRON_RENDERER_URL).origin
-    : 'null'
   protocol.handle('citadex-media', async (request) => {
     const path = resolveFigureMediaPath(storageRoot, request.url, figureId => library.figureMediaPath?.(figureId) ?? null)
       ?? resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId))
