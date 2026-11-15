@@ -37,7 +37,7 @@ import { artifactsChannels } from '../shared/citadex'
 import { registerArtifactsHandlers } from './ipc'
 import { resolveArtifactMediaPath } from './media'
 import { installCloseWarning } from './close-warning'
-import { canUseLocalFonts } from './local-fonts-permission'
+import { canUseRendererPermission } from './local-fonts-permission'
 import { IllustrationEngine, sdServerRelativePath } from './illustration-engine'
 import { modelManifest } from './setup'
 import { createZImageTurboDownloader } from './model-download'
@@ -71,12 +71,11 @@ void app.whenReady().then(async () => {
   const packagedRendererPage = pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const requestingUrl = details.requestingUrl || webContents.getURL()
-    callback(permission === 'local-fonts' && canUseLocalFonts(requestingUrl, rendererOrigin, app.isPackaged, packagedRendererPage))
+    callback(canUseRendererPermission(permission, requestingUrl, rendererOrigin, app.isPackaged, packagedRendererPage))
   })
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-    if (permission !== 'local-fonts') return false
     const requestingUrl = webContents?.getURL() ?? requestingOrigin
-    return canUseLocalFonts(requestingUrl, rendererOrigin, app.isPackaged, packagedRendererPage)
+    return canUseRendererPermission(permission, requestingUrl, rendererOrigin, app.isPackaged, packagedRendererPage)
   })
   const userData = app.getPath('userData')
   mkdirSync(userData, { recursive: true })

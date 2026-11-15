@@ -1,4 +1,9 @@
 export function canUseLocalFonts(requestingUrl: string, rendererOrigin: string, isPackaged: boolean, packagedPageUrl?: string): boolean {
+  return canUseRendererPermission('local-fonts', requestingUrl, rendererOrigin, isPackaged, packagedPageUrl)
+}
+
+export function canUseRendererPermission(permission: string, requestingUrl: string, rendererOrigin: string, isPackaged: boolean, packagedPageUrl?: string): boolean {
+  if (!['local-fonts', 'fullscreen'].includes(permission)) return false
   if (isPackaged) return Boolean(packagedPageUrl && requestingUrl === packagedPageUrl)
   if (!rendererOrigin || rendererOrigin === 'null') return false
   try {
