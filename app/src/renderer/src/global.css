@@ -37,6 +37,11 @@
   pointer-events: none;
   color: var(--ink-subtle);
 }
+
+@utility w-player-volume { width: var(--player-volume-w); }
+
+.podcast-player-volume-slider { display: none; }
+.podcast-player-volume-slider.is-visible { display: block; }
 .note-toolbar { animation: tooltip-fade var(--dur-tooltip) var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .note-toolbar { animation: none; } }
 
@@ -568,6 +573,7 @@ html body[data-scroll-locked] {
   --video-max-h: 60vh;
   --drop-line: 2px;
   --chapter-gap: 2px;
+  --player-volume-w: 88px;
   --video-well: #05070b;
 
   /* Motion, type and component geometry from the design-system reference. */

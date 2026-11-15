@@ -1,15 +1,16 @@
 import {
-  ArrowLeft, BookOpen, Check, CircleCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleX, Clapperboard, Download, Ellipsis, Expand, FileSpreadsheet, FileSymlink, FileText, GripVertical, Image, ListOrdered, Maximize2, NotebookPen, NotebookText, Palette, PanelLeft, PanelRight,
+  ArrowLeft, BookOpen, Check, CircleCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleX, Clapperboard, Download, Ellipsis, Expand, FileSpreadsheet, FileSymlink, FileText, GripVertical, Image, ListOrdered, Maximize2, NotebookPen, NotebookText, Palette, PanelLeft, PanelRight, SkipBack, RotateCcw, RotateCw, Volume2, Volume1, VolumeX, ScrollText, Shrink,
   ArrowUp, CircleDashed, LoaderCircle, Pause, Pencil, Play, Plus, Presentation, RefreshCw, Scissors, Search, Settings, Square, Trash2, TriangleAlert, Upload, X, ZoomIn, ZoomOut,
   Bold, Italic, Link, Heading, Quote, type LucideIcon,
 } from 'lucide-react'
 
-export const ICON_NAMES = ['plus', 'close', 'check', 'check-circle', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'arrow-up', 'loader', 'notebook', 'note', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload', 'pending', 'scissors', 'zoom-in', 'zoom-out', 'bold', 'italic', 'link', 'heading', 'quote', 'queue', 'drag', 'expand', 'video', 'palette', 'download', 'fullscreen'] as const
+export const ICON_NAMES = ['plus', 'close', 'check', 'check-circle', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up', 'more', 'play', 'pause', 'stop', 'add', 'edit', 'img', 'trash', 'panel-left', 'panel-right', 'alert-triangle', 'x-circle', 'settings', 'arrow-left', 'arrow-up', 'loader', 'notebook', 'note', 'book', 'search', 'doc', 'slides', 'spreadsheet', 'notebook-only', 'retry', 'upload', 'pending', 'scissors', 'zoom-in', 'zoom-out', 'bold', 'italic', 'link', 'heading', 'quote', 'queue', 'drag', 'expand', 'video', 'palette', 'download', 'fullscreen', 'fullscreen-exit', 'skip-start', 'back-10', 'forward-10', 'volume', 'volume-low', 'volume-mute', 'transcript'] as const
 export type IconName = typeof ICON_NAMES[number]
 
 const icons: Record<IconName, LucideIcon> = {
   bold: Bold, italic: Italic, link: Link, heading: Heading, quote: Quote,
   add: Plus, plus: Plus, 'alert-triangle': TriangleAlert, 'arrow-left': ArrowLeft, 'arrow-up': ArrowUp, check: Check, 'check-circle': CircleCheck,
+  'fullscreen-exit': Shrink, 'skip-start': SkipBack, 'back-10': RotateCcw, 'forward-10': RotateCw, volume: Volume2, 'volume-low': Volume1, 'volume-mute': VolumeX, transcript: ScrollText,
   'chevron-left': ChevronLeft, queue: ListOrdered, drag: GripVertical, expand: Maximize2, video: Clapperboard, palette: Palette, download: Download, fullscreen: Expand,
   'chevron-down': ChevronDown, 'chevron-right': ChevronRight, close: X, edit: Pencil, img: Image,
   'chevron-up': ChevronUp, 'zoom-in': ZoomIn, 'zoom-out': ZoomOut,

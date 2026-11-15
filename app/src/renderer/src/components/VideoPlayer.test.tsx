@@ -23,7 +23,7 @@ test('plays the video and seeks with the keyboard', () => {
 
   const seek = screen.getByRole('slider', { name: 'Seek' })
   fireEvent.keyDown(seek, { key: 'ArrowRight' })
-  expect(video.currentTime).toBe(5)
+  expect(video.currentTime).toBe(10)
 
   fireEvent.click(screen.getByRole('button', { name: 'Pause Research overview' }))
   expect(pause).toHaveBeenCalledOnce()
@@ -57,7 +57,7 @@ test('tracks chapter playback and changes speed from the shared menu', async () 
   expect(screen.getByRole('heading', { name: 'Methods' })).toBeDefined()
 
   await user.click(screen.getByRole('button', { name: /Playback speed/ }))
-  await user.click(await screen.findByRole('menuitemradio', { name: /^2/ }))
+  await user.click(await screen.findByRole('menuitemradio', { name: /^2×$/ }))
   expect(video.playbackRate).toBe(2)
 })
 

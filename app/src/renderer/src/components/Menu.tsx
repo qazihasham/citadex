@@ -1,4 +1,4 @@
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
@@ -8,6 +8,7 @@ import { useRef, useState, type ReactElement, type Ref } from 'react'
 export type MenuItem =
   | { type: 'header'; label: string }
   | { type: 'separator' }
+  | { type: 'submenu'; label: string; items: Exclude<MenuItem, { type: 'submenu' }>[] }
   | { label: string; icon?: IconName; onSelect?: () => void; checked?: boolean; shortcut?: string; danger?: boolean; disabled?: boolean }
 type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; triggerContext?: string; align?: 'start' | 'end'; selection?: 'single'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
 
@@ -22,8 +23,12 @@ export function Menu({ label, items, trigger: customTrigger, triggerIcon, trigge
     ? <IconButton icon={triggerIcon} label={isMoreTrigger ? 'More options' : triggerLabel || label} context={isMoreTrigger ? triggerContext : undefined} aria-haspopup="menu" onClick={() => changeOpen(true)} />
     : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>)
 
-  const renderItem = (item: MenuItem, index: number) => {
+  const renderItem = (item: MenuItem, index: number, itemSelection = selection) => {
     if ('type' in item && item.type === 'header') return <DropdownMenuLabel key={`header-${index}`}>{item.label}</DropdownMenuLabel>
+    if ('type' in item && item.type === 'submenu') return <DropdownMenuSub key={`submenu-${index}`}>
+      <DropdownMenuSubTrigger><span className="min-w-0 flex-1 truncate">{item.label}</span><Icon name="chevron-right" size="menu" className="text-ink-muted" /></DropdownMenuSubTrigger>
+      <DropdownMenuSubContent aria-label={item.label}><DropdownMenuRadioGroup value={item.items.find((child): child is Extract<MenuItem, { label: string }> => !('type' in child) && child.checked === true)?.label}>{item.items.map((child, childIndex) => renderItem(child, childIndex, 'single'))}</DropdownMenuRadioGroup></DropdownMenuSubContent>
+    </DropdownMenuSub>
     if ('type' in item) return <DropdownMenuSeparator key={`separator-${index}`} />
     const content = <>
       {item.icon && <Icon name={item.icon} size="menu" className="text-ink-muted" />}
@@ -36,11 +41,11 @@ export function Menu({ label, items, trigger: customTrigger, triggerIcon, trigge
     const checkedContent = <>
       <span className="menu-icon-slot">{item.checked && <Icon name="check" size="menu" className="text-accent" />}</span>{content}
     </>
-    return selection === 'single'
+    return itemSelection === 'single'
       ? <DropdownMenuRadioItem key={key} value={item.label} disabled={item.disabled} className={className} onSelect={item.onSelect}>{checkedContent}</DropdownMenuRadioItem>
       : <DropdownMenuCheckboxItem key={key} checked={item.checked} disabled={item.disabled} className={className} onSelect={event => { item.onSelect?.(); event.preventDefault() }}>{checkedContent}</DropdownMenuCheckboxItem>
   }
-  const rows = items.map(renderItem)
+  const rows = items.map((item, index) => renderItem(item, index))
 
   return <DropdownMenu open={menuOpen} onOpenChange={changeOpen}>
     <DropdownMenuTrigger asChild ref={triggerRef} onPointerDown={() => { openMethod.current = 'pointer' }} onKeyDown={event => {

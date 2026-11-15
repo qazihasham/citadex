@@ -5,6 +5,7 @@ A small floating list of actions or toggles anchored to its trigger. Its list is
 - Provide `label`, `items` (`{label, icon?, onSelect?, checked?, shortcut?, danger?, disabled?}`, `{type:'header', label}`, `{type:'separator'}`), and a trigger: `triggerIcon` (an IconButton) or `triggerLabel` (a tonal Button). With `triggerIcon: 'more'` the trigger is the standard ⋯ button: tooltip "More options", accessible name "More options for {triggerContext}", and the Menu's own `label` is the same accessible name. `align: 'end'` for triggers at the right edge.
 - It grows out of its trigger and closes on outside click, Escape or picking an action. Checkable rows stay open.
 - `selection: 'single'` makes the checkable rows a single choice (`menuitemradio`, like a speed picker): exactly one row is checked, and picking a row closes the Menu.
+- `{type:'submenu', label, items}` opens a nested list of rows (one level only), single-choice like `selection: 'single'`; its row ends in a `chevron-right` Icon in `ink-muted`, and the nested list uses the same list and row styles. Used by a player's narrow ⋯ menu for "Speed · 1.5×" (PodcastPlayer.md).
 - Put destructive items last, after a separator, with `danger`.
 - Labels are short verbs or nouns in sentence case, with no trailing "…", even when the item opens a dialog (owner, 2026-11-11). "…" only ends a cut-off name (TruncatedText) or a status in progress ("Saving…").
 

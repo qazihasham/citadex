@@ -6,6 +6,7 @@ type PodcastViewProps = { podcast: Podcast; sources: Source[]; actions: ReactNod
 
 export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }: PodcastViewProps) {
   const [time, setTime] = useState(0)
+  const [transcriptShown, setTranscriptShown] = useState(true)
   const [seekTo, setSeekTo] = useState<{ time: number; play?: boolean }>()
   const onTime = useCallback((value: number) => { setTime(value); setSeekTo(undefined) }, [])
   const activeLine = podcast.lines.findIndex(line => line.start <= time && time < line.end)
@@ -44,14 +45,14 @@ export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }:
       check: check?.check === 'semantic' ? 'semantic' : 'deterministic', sourceTitle: source?.title, yourNote: evidence?.yourNote ?? source?.yourNote }
   })
 
-  return <>
+  return <div data-player-shortcut-scope className="contents">
     <PanelHeader headingId="podcast-title" title={<TruncatedText text={podcast.title} />} actions={<><IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />{actions}</>} />
     <div className="shrink-0 px-4 pt-4">
       <div className="mx-auto w-full min-w-0 max-w-measure">
-        <PodcastPlayer src={podcast.audioUrl} title={podcast.title} onTime={onTime} seekTo={seekTo} />
+        <PodcastPlayer src={podcast.audioUrl} title={podcast.title} onTime={onTime} seekTo={seekTo} transcriptShown={transcriptShown} onTranscriptToggle={setTranscriptShown} />
       </div>
     </div>
-    <div className="min-h-0 flex-1 overflow-y-auto p-4" onWheel={markManualScroll} onTouchMove={markManualScroll} onPointerDown={event => { if (event.target === event.currentTarget) markManualScroll() }} onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) markManualScroll() }}>
+    {transcriptShown && <div className="min-h-0 flex-1 overflow-y-auto p-4" onWheel={markManualScroll} onTouchMove={markManualScroll} onPointerDown={event => { if (event.target === event.currentTarget) markManualScroll() }} onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) markManualScroll() }}>
       <div className="mx-auto flex w-full min-w-0 max-w-measure flex-col gap-4">
         <ol ref={transcript} aria-label="Transcript" className="m-0 list-none p-0">
           {lines.map((line, index) => <TranscriptLine key={index} host={line.voiceName} start={line.start} active={index === activeLine} units={line.units} onSeek={time => setSeekTo({ time, play: true })} onOpenCitation={citation => {
@@ -61,6 +62,6 @@ export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }:
         </ol>
         <VerificationReport counts={counts} items={items} checked={podcast.report.checked ?? true} />
       </div>
-    </div>
-  </>
+    </div>}
+  </div>
 }

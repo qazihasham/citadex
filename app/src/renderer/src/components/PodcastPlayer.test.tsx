@@ -16,6 +16,95 @@ test('shows a disabled loading play control until audio metadata is ready', () =
   expect(screen.getByRole('img', { name: 'Loading audio' })).toBeDefined()
 })
 
+test('shows skip, volume, and transcript controls with the full speed list', async () => {
+  const user = userEvent.setup()
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+
+  expect(screen.getByRole('button', { name: 'Back to start' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Back 10 seconds' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Forward 10 seconds' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Mute' })).toBeDefined()
+  expect(screen.getByRole('slider', { name: 'Volume' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Hide transcript' })).toBeDefined()
+
+  await user.click(screen.getByRole('button', { name: /Playback speed/ }))
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(10)
+  expect(screen.getByRole('menuitemradio', { name: '0.25×' })).toBeDefined()
+  expect(screen.getByRole('menuitemradio', { name: '2.5×' })).toBeDefined()
+})
+
+test('puts the compact controls in the More menu and nests the speed choices', async () => {
+  const user = userEvent.setup()
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  await user.click(screen.getByRole('button', { name: 'More options' }))
+  expect(screen.getByRole('menuitem', { name: 'Back to start' })).toBeDefined()
+  await user.hover(screen.getByRole('menuitem', { name: 'Speed · 1×' }))
+  expect(await screen.findByRole('menu', { name: 'Speed · 1×' })).toBeDefined()
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(10)
+})
+
+test('shortcut tooltips render Kbd and shortcut controls expose aria-keyshortcuts', () => {
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const back = screen.getByRole('button', { name: 'Back 10 seconds' })
+  expect(back.getAttribute('aria-keyshortcuts')).toBe('ArrowLeft J')
+  fireEvent.focus(back)
+  const hint = screen.getByText(String.fromCharCode(0x2190) + ' / J')
+  expect(hint.tagName).toBe('KBD')
+  expect(screen.getByRole('slider', { name: 'Seek' }).getAttribute('aria-keyshortcuts')).toContain('ArrowLeft')
+  expect(screen.getByRole('slider', { name: 'Volume' }).getAttribute('aria-keyshortcuts')).toBe('ArrowUp ArrowDown')
+})
+
+test('applies view shortcuts and leaves text fields and modified keys alone', () => {
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const player = screen.getByRole('region', { name: 'Podcast player: Research overview' })
+  const audio = document.querySelector('audio')!
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 120 })
+  fireEvent.loadedMetadata(audio)
+
+  fireEvent.keyDown(player, { key: 'l' })
+  expect(audio.currentTime).toBe(10)
+  fireEvent.keyDown(player, { key: '5' })
+  expect(audio.currentTime).toBe(60)
+  fireEvent.keyDown(player, { key: 'ArrowUp' })
+  expect(screen.getByRole('slider', { name: 'Volume' }).getAttribute('aria-valuenow')).toBe('1')
+  fireEvent.keyDown(player, { key: 'm' })
+  expect(audio.muted).toBe(true)
+  fireEvent.keyDown(player, { key: 't' })
+  expect(screen.getByRole('button', { name: 'Show transcript' }).getAttribute('aria-pressed')).toBe('false')
+
+  const input = document.createElement('input')
+  player.append(input)
+  fireEvent.keyDown(input, { key: 'l' })
+  expect(audio.currentTime).toBe(60)
+  fireEvent.keyDown(player, { key: 'l', ctrlKey: true })
+  expect(audio.currentTime).toBe(60)
+})
+
+test('restores and saves speed, volume, and transcript preferences through Settings', async () => {
+  const settings = {
+    get: vi.fn(async (key: string) => ({ 'player.speed': '1.5', 'player.volume': '0.65', 'player.transcriptShown': 'false' }[key] ?? null)),
+    set: vi.fn(async () => {}),
+  }
+  Object.defineProperty(window, 'citadex', { configurable: true, value: { settings } })
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const audio = document.querySelector('audio')!
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 120 })
+  fireEvent.loadedMetadata(audio)
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Playback speed 1.5×. Change speed' })).toBeDefined())
+  await waitFor(() => expect(audio.playbackRate).toBe(1.5))
+  expect(screen.getByRole('slider', { name: 'Volume' }).getAttribute('aria-valuetext')).toBe('65%')
+  expect(screen.getByRole('button', { name: 'Show transcript' }).getAttribute('aria-pressed')).toBe('false')
+  expect(settings.get).toHaveBeenCalledWith('player.speed')
+  expect(settings.get).toHaveBeenCalledWith('player.volume')
+  expect(settings.get).toHaveBeenCalledWith('player.transcriptShown')
+
+  fireEvent.keyDown(screen.getByRole('region', { name: 'Podcast player: Research overview' }), { key: 'l' })
+  await waitFor(() => expect(settings.set).toHaveBeenCalledWith('player.speed', '1.5'))
+  expect(settings.set).toHaveBeenCalledWith('player.volume', '0.65')
+  Object.defineProperty(window, 'citadex', { configurable: true, value: undefined })
+})
+
 test('reads metadata already available on mount and when the audio source changes', () => {
   vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4)
   const duration = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(6.8)
@@ -67,7 +156,7 @@ test('plays, pauses, changes playback speed, and seeks with the keyboard', async
   await user.click(screen.getByRole('button', { name: 'Playback speed 1×. Change speed' }))
   const speedMenu = screen.getByRole('menu')
   expect(speedMenu).toBeDefined()
-  expect(screen.getAllByRole('menuitemradio')).toHaveLength(8)
+  expect(screen.getAllByRole('menuitemradio')).toHaveLength(10)
   expect(screen.getByRole('menuitemradio', { name: '1×' }).getAttribute('aria-checked')).toBe('true')
   await user.click(screen.getByRole('menuitemradio', { name: '1.75×' }))
   expect(audio.playbackRate).toBe(1.75)
@@ -75,8 +164,8 @@ test('plays, pauses, changes playback speed, and seeks with the keyboard', async
 
   const seek = screen.getByRole('slider', { name: 'Seek' })
   fireEvent.keyDown(seek, { key: 'ArrowRight' })
-  expect(seek.getAttribute('aria-valuenow')).toBe('5')
-  expect(audio.currentTime).toBe(5)
+  expect(seek.getAttribute('aria-valuenow')).toBe('10')
+  expect(audio.currentTime).toBe(10)
 })
 
 test('updates the play button when audio pauses outside the button', () => {
