@@ -4,6 +4,8 @@ export const artifactThemeCss = `/* Artifact themes: how videos and slide decks 
 [data-artifact-theme] {
   --at-laser: #E5322D;
   --at-laser-halo: rgba(229,50,45,0.28);
+  --at-source-matte: #000000;
+  --at-source-highlight: rgba(255,214,64,0.45);
   --at-text-bullet: 40px;
   --at-text-caption: 26px;
   --at-text-kicker: 28px;

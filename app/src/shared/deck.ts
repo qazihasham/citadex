@@ -69,3 +69,26 @@ export type Deck = {
   slides: DeckSlide[];
 };
 
+export type SourceDeckTextSpan = {
+  id: string;
+  text: string;
+  box: { x: number; y: number; width: number; height: number };
+};
+
+export type SourceDeckPage = {
+  image: string;
+  width: number;
+  height: number;
+  text: string;
+  spans: SourceDeckTextSpan[];
+  imageOnly: boolean;
+};
+
+/** A deck imported from a Source, preserving its original page image and text geometry. */
+export type SourceDeck = {
+  kind: 'source';
+  id: string;
+  title: string;
+  pages: SourceDeckPage[];
+};
+

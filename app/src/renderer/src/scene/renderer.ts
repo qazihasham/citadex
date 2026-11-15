@@ -1,4 +1,4 @@
-import type { Deck, DeckPicture, DeckSlide, ThemeValues } from '../../../shared/deck'
+import type { Deck, DeckPicture, DeckSlide, SourceDeckPage, ThemeValues } from '../../../shared/deck'
 import type { Aspect, Bullet, SceneState, Slide } from './timeline'
 import { canvasSize, columnWidths, emphasisRingGeometry, fitImage, type Size } from './layout'
 import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
@@ -7,6 +7,8 @@ import { codeRangeBox, fitCodeListing, tokenizeCodeListing } from './code'
 
 const imageSizes = new Map<string, Size>()
 export type ScenePageOptions = { aspect: Aspect }
+export type SourceDeckCue = { type: 'laser' | 'emphasis' | 'highlight'; spanId: string }
+export type SourceDeckPageOptions = { aspect: Aspect; cues?: SourceDeckCue[] }
 
 /** The same markup for deck pages, previews, PDF pages and timeline frames. */
 export function renderDeckPage(deck: Deck, pageIndex: number, options: ScenePageOptions, documentRef: Document = document): HTMLElement {
@@ -14,6 +16,80 @@ export function renderDeckPage(deck: Deck, pageIndex: number, options: ScenePage
   if (!page) throw new Error(`No slide at index ${pageIndex}`)
   const slide = deckScene(page, pageIndex)
   return buildScene(slide, stillState(slide, options.aspect), deck.theme, documentRef)
+}
+
+/** Draw an imported Source page without applying an Artifact theme or illustrations. */
+export function renderSourceDeckPage(page: SourceDeckPage, options: SourceDeckPageOptions, documentRef: Document = document): HTMLElement {
+  installSceneStyles(documentRef)
+  const canvas = canvasSize(options.aspect)
+  const section = documentRef.createElement('section')
+  section.className = 'scene-source-page'
+  section.dataset.aspect = options.aspect
+  section.dataset.artifactTheme = 'source'
+  section.style.width = `${canvas.width}px`
+  section.style.height = `${canvas.height}px`
+  const image = documentRef.createElement('img')
+  image.className = 'scene-source-image'
+  image.src = page.image
+  image.alt = ''
+  image.setAttribute('aria-hidden', 'true')
+  section.append(image)
+
+  const rendered = fitImage({ width: page.width, height: page.height }, { x: 0, y: 0, ...canvas })
+  const scaleX = rendered.width / page.width
+  const scaleY = rendered.height / page.height
+  for (const cue of options.cues ?? []) {
+    const span = page.spans.find(candidate => candidate.id === cue.spanId)
+    if (!span) continue
+    const box = { x: rendered.x + span.box.x * scaleX, y: rendered.y + span.box.y * scaleY,
+      width: span.box.width * scaleX, height: span.box.height * scaleY }
+    if (cue.type === 'laser') {
+      const pointer = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      pointer.classList.add('scene-code-pointer')
+      pointer.setAttribute('data-span-id', span.id)
+      pointer.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`)
+      pointer.setAttribute('aria-hidden', 'true')
+      const centerX = box.x + box.width / 2
+      const centerY = box.y + box.height / 2
+      for (const className of ['scene-code-laser-halo', 'scene-code-laser']) {
+        const dot = documentRef.createElementNS(pointer.namespaceURI, 'circle')
+        dot.setAttribute('class', className)
+        dot.setAttribute('cx', String(centerX))
+        dot.setAttribute('cy', String(centerY))
+        dot.setAttribute('r', className === 'scene-code-laser-halo' ? 'var(--at-laser-size)' : 'calc(var(--at-laser-size) / 2)')
+        pointer.append(dot)
+      }
+      section.append(pointer)
+    } else if (cue.type === 'emphasis') {
+      const pointer = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      pointer.classList.add('scene-code-pointer')
+      pointer.setAttribute('data-span-id', span.id)
+      pointer.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`)
+      pointer.setAttribute('aria-hidden', 'true')
+      const geometry = emphasisRingGeometry([span.box.x / page.width, span.box.y / page.height,
+        span.box.width / page.width, span.box.height / page.height], { width: page.width, height: page.height },
+      { x: 0, y: 0, width: canvas.width, height: canvas.height },
+      parseFloat(token(section, '--at-emphasis-size')), parseFloat(token(section, '--at-emphasis-clearance')), parseFloat(token(section, '--at-stroke')))
+      const ring = documentRef.createElementNS(pointer.namespaceURI, 'ellipse')
+      ring.classList.add('scene-code-emphasis')
+      ring.setAttribute('data-span-id', span.id)
+      ring.setAttribute('cx', String(geometry.x))
+      ring.setAttribute('cy', String(geometry.y))
+      ring.setAttribute('rx', String(geometry.width / 2))
+      ring.setAttribute('ry', String(geometry.height / 2))
+      ring.setAttribute('pathLength', '1')
+      ring.setAttribute('stroke-dasharray', '1')
+      pointer.append(ring)
+      section.append(pointer)
+    } else {
+      const highlight = documentRef.createElement('span')
+      highlight.className = 'scene-code-highlight'
+      highlight.dataset.spanId = span.id
+      Object.assign(highlight.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` })
+      section.append(highlight)
+    }
+  }
+  return section
 }
 
 /** Draw only the supplied state. The caller owns time, playback and capture. */

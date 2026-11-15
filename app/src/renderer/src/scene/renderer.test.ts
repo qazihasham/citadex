@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { within } from '@testing-library/react'
 import type { Deck } from '../../../shared/deck'
-import { renderDeckPage, renderSceneState } from './renderer'
+import { renderDeckPage, renderSceneState, renderSourceDeckPage } from './renderer'
 import { createTimeline } from './timeline'
 
 afterEach(() => document.body.replaceChildren())
@@ -46,4 +46,33 @@ it('draws the supplied timeline state deterministically when seeking backwards',
   expect(within(host).getByText('finding', { selector: 'strong' })).toBeTruthy()
   renderSceneState(host, timeline.stateAt(0), { id: 'paper', tokens: {} })
   expect(host.innerHTML).toBe(beginning)
+})
+
+it.each([
+  ['16:9 source page fills the landscape canvas', 1920, 1080, 240, 270, 360, 108],
+  ['4:3 source page is letterboxed in a 16:9 canvas', 1440, 1080, 600, 270, 360, 108],
+] as const)('%s and maps every span cue to the displayed page box', (_name, width, height, expectedX, expectedY, expectedWidth, expectedHeight) => {
+  const page = { image: 'page.png', width, height, text: 'Target', imageOnly: false,
+    spans: [{ id: 'page-1-span-1', text: 'Target', box: { x: width === 1920 ? 240 : 360, y: 270, width: 360, height: 108 } }] }
+  const scene = renderSourceDeckPage(page, { aspect: 'landscape', cues: [
+    { type: 'laser', spanId: 'page-1-span-1' },
+    { type: 'emphasis', spanId: 'page-1-span-1' },
+    { type: 'highlight', spanId: 'page-1-span-1' },
+  ] })
+  document.body.append(scene)
+
+  expect(scene.querySelector('img')?.getAttribute('src')).toBe('page.png')
+  expect(scene.dataset.artifactTheme).toBe('source')
+  expect(scene.querySelector('.scene-code-pointer[data-span-id="page-1-span-1"]')).toBeTruthy()
+  expect(scene.querySelector('.scene-code-emphasis[data-span-id="page-1-span-1"]')).toBeTruthy()
+  expect(scene.querySelector('.scene-code-highlight[data-span-id="page-1-span-1"]')).toBeTruthy()
+  const highlight = scene.querySelector<HTMLElement>('.scene-code-highlight')!
+  expect(highlight.style.left).toBe(`${expectedX}px`)
+  expect(highlight.style.top).toBe(`${expectedY}px`)
+  expect(highlight.style.width).toBe(`${expectedWidth}px`)
+  expect(highlight.style.height).toBe(`${expectedHeight}px`)
+  const laser = scene.querySelector('.scene-code-pointer circle.scene-code-laser')!
+  expect(laser.getAttribute('cx')).toBe(String(expectedX + expectedWidth / 2))
+  expect(laser.getAttribute('cy')).toBe(String(expectedY + expectedHeight / 2))
+  expect(scene.querySelector('.scene-code-emphasis')?.getAttribute('cx')).toBe(String(expectedX + expectedWidth / 2))
 })

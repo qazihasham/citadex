@@ -28,6 +28,8 @@ The same tokens as `tokens.css.md`, with a usage note for each, and for each the
     "shared": [
       {"name": "at-laser", "group": "colour", "value": "#E5322D", "usage": "Laser pointer dot: the bright red point the Presenter 'holds' on what they are talking about. Replaces a mouse cursor (owner, 2026-11-14)."},
       {"name": "at-laser-halo", "group": "colour", "value": "rgba(229,50,45,0.28)", "usage": "Soft halo around the laser dot, so it reads on dark figure cells as well as on paper. The halo is translucent and never hides what is under it."},
+      {"name": "at-source-matte", "group": "colour", "value": "#000000", "usage": "Letterbox around a page from a deck Source (Slides to video) whose shape differs from the video's. Source pages have no Artifact theme."},
+      {"name": "at-source-highlight", "group": "colour", "value": "rgba(255,214,64,0.45)", "usage": "Highlight sweep over text on a page from a deck Source, which has no Artifact theme to supply at-highlight."},
       {"name": "at-text-bullet", "group": "type", "value": "40px", "portrait": "40px", "usage": "Bullet text."},
       {"name": "at-text-caption", "group": "type", "value": "26px", "portrait": "26px", "usage": "Figure caption and Source credit."},
       {"name": "at-text-kicker", "group": "type", "value": "28px", "portrait": "28px", "usage": "Small label above a title, such as the section name."},
