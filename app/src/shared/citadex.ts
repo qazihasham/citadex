@@ -273,6 +273,7 @@ export interface Citadex {
     list(notebookId: string): Promise<Artifact[]>
     getPodcast(id: string): Promise<Podcast>
     getSlides(id: string): Promise<SlidesArtifact>
+    exportSlides(id: string, format: 'pptx' | 'pdf'): Promise<string | null>
     rename(id: string, title: string): Promise<void>
     trash(id: string): Promise<void>
     onChanged(listener: (notebookId: string) => void): () => void
@@ -431,6 +432,7 @@ export type ViewerSource =
   | { kind: 'missing'; title: string; fileName: string; message: string }
 
 export const artifactsChannels = {
+  exportSlides: 'artifacts:export-slides',
   list: 'artifacts:list', getPodcast: 'artifacts:get-podcast', getSlides: 'artifacts:get-slides', rename: 'artifacts:rename', trash: 'artifacts:trash', changed: 'artifacts:changed',
 } as const
 

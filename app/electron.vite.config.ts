@@ -22,6 +22,14 @@ export default defineConfig(({ command }) => {
       },
     },
     renderer: {
+      build: {
+        rolldownOptions: {
+          input: {
+            index: fileURLToPath(new URL('./src/renderer/index.html', import.meta.url)),
+            scene: fileURLToPath(new URL('./src/renderer/scene.html', import.meta.url)),
+          },
+        },
+      },
       server: {
         fs: {
           allow: [

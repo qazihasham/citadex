@@ -11,6 +11,124 @@ import { assertSceneSafeArea } from './stills'
 import { fixtureDeck } from './fixture'
 import type { Deck } from '../../../shared/deck'
 
+it.each(['landscape', 'portrait'] as const)('prepares every PDF page with local fonts and the %s canvas print size', async aspect => {
+  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  const measuredZooms: string[] = []
+  const load = vi.fn(async () => {
+    const page = document.querySelector<HTMLElement>('.scene-print-page > .scene')
+    if (page) measuredZooms.push(getComputedStyle(page).zoom)
+    return []
+  })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load, ready: Promise.resolve() } })
+  const saved: Deck = { id: 'print', title: 'Findings', theme: { id: 'paper', tokens: {} }, style: {}, slides: [
+    { layout: 'Title', title: 'First page', notes: '', citations: [], bullets: [] },
+    { layout: 'Closing', title: 'Last page', takeaway: 'Review the evidence.', notes: '', citations: [], bullets: [] },
+  ] }
+  try {
+    await window.sceneStills.prepareDeck(saved, aspect)
+    load.mockClear()
+    expect(await window.sceneStills.print()).toBe(2)
+    const pages = document.querySelectorAll<HTMLElement>('.scene-print-page')
+    expect(pages).toHaveLength(2)
+    expect(parseFloat(pages[0].style.width)).toBeCloseTo(aspect === 'landscape' ? 13.333333333333334 : 7.5, 3)
+    expect(parseFloat(pages[0].style.height)).toBeCloseTo(aspect === 'landscape' ? 7.5 : 13.333333333333334, 3)
+    expect(pages[0].textContent).toContain('First page')
+    expect(pages[1].textContent).toContain('Review the evidence.')
+    expect(document.getElementById('scene-print-style')?.textContent).toContain('@page')
+    expect(document.getElementById('scene-print-style')?.textContent).toContain('margin: 0')
+    const sheet = document.getElementById('scene-print-style') as HTMLStyleElement
+    const pageRule = [...sheet.sheet!.cssRules].find(rule => rule.cssText.startsWith('@page'))!
+    expect(pageRule.cssText).toContain(`size: ${pages[0].style.width} ${pages[0].style.height}`)
+    expect(getComputedStyle(pages[0]).breakAfter).toBe('page')
+    expect(getComputedStyle(pages[1]).breakAfter).toBe('auto')
+    for (const wrapper of pages) {
+      const canvas = wrapper.querySelector<HTMLElement>('.scene')!
+      expect(canvas.style.width).toBe(aspect === 'landscape' ? '1920px' : '1080px')
+      expect(canvas.style.height).toBe(aspect === 'landscape' ? '1080px' : '1920px')
+      // The prepared print document must already match the physical page, without a media switch.
+      // Print fragmentation must see the scaled layout, including its pictures and background.
+      expect(getComputedStyle(canvas).zoom).toBe('0.666667')
+      expect(getComputedStyle(canvas).transform).toBe('none')
+      expect(getComputedStyle(canvas).printColorAdjust).toBe('exact')
+    }
+    expect(load.mock.calls.length).toBeGreaterThanOrEqual(6)
+    expect(measuredZooms.length).toBeGreaterThan(0)
+    expect(measuredZooms.every(zoom => !zoom || zoom === '1')).toBe(true)
+  } finally {
+    if (fonts) Object.defineProperty(document, 'fonts', fonts)
+    else Reflect.deleteProperty(document, 'fonts')
+    document.querySelectorAll('.scene-print-page, #scene-print-style').forEach(element => element.remove())
+    document.body.style.overflow = 'hidden'
+  }
+})
+
+it.each(['picture', 'text font', 'font set'])('waits for the PDF %s before returning, even when the other assets are ready', async pending => {
+  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  const decode = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode')
+  const computed = window.getComputedStyle.bind(window)
+  const styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    if (element.matches('.scene-closing-takeaway')) {
+      const style = document.createElement('span').style
+      Object.assign(style, { fontFamily: 'Closing Font', fontSize: '80px', fontWeight: '500' })
+      return style
+    }
+    return computed(element, pseudo)
+  })
+  let releasePicture!: () => void
+  let releaseTextFont!: () => void
+  let releaseFonts!: () => void
+  const pictureReady = new Promise<void>(resolve => { releasePicture = resolve })
+  const textFontReady = new Promise<void>(resolve => { releaseTextFont = resolve })
+  const fontsReady = new Promise<void>(resolve => { releaseFonts = resolve })
+  let printing = false
+  const load = vi.fn(async (font: string) => {
+    if (printing && font.includes('Closing Font')) await textFontReady
+    return []
+  })
+  const fontSet = { load, ready: Promise.resolve() }
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fontSet })
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async function (this: HTMLImageElement) {
+    if (printing) await pictureReady
+    Object.defineProperties(this, { naturalWidth: { configurable: true, value: 1024 }, naturalHeight: { configurable: true, value: 1024 } })
+  } })
+  const saved: Deck = { id: 'print-assets', title: 'Findings', theme: { id: 'paper', tokens: {} }, style: {}, slides: [
+    { layout: 'Text and picture', title: 'Evidence', notes: '', citations: [], bullets: [],
+      picture: { kind: 'source-figure', src: 'data:image/png;base64,fixture', alt: 'Results', credit: 'Figure 1', reason: 'Evidence' } },
+    { layout: 'Full picture', title: '', notes: '', citations: [], bullets: [],
+      picture: { kind: 'illustration', src: 'data:image/png;base64,fixture', alt: 'Orchard' } },
+    { layout: 'Closing', title: 'Closing', takeaway: 'Review the evidence.', notes: '', citations: [], bullets: [] },
+  ] }
+  let result: Promise<number> | undefined
+  try {
+    await window.sceneStills.prepareDeck(saved, 'landscape')
+    load.mockClear()
+    printing = true
+    fontSet.ready = fontsReady
+    if (pending !== 'picture') releasePicture()
+    if (pending !== 'text font') releaseTextFont()
+    if (pending !== 'font set') releaseFonts()
+    let returned = false
+    result = window.sceneStills.print().then(count => { returned = true; return count })
+    // Let already-ready assets settle: each case must still wait for its one pending asset.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(returned).toBe(false)
+    releasePicture(); releaseTextFont(); releaseFonts()
+    expect(await result).toBe(3)
+    expect(load.mock.calls.some(([font]) => font === '500 80px Closing Font')).toBe(true)
+    expect(document.querySelectorAll('.scene-print-page img')).toHaveLength(2)
+  } finally {
+    releasePicture(); releaseTextFont(); releaseFonts()
+    await result
+    styleSpy.mockRestore()
+    if (fonts) Object.defineProperty(document, 'fonts', fonts)
+    else Reflect.deleteProperty(document, 'fonts')
+    if (decode) Object.defineProperty(HTMLImageElement.prototype, 'decode', decode)
+    else Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
+    document.querySelectorAll('.scene-print-page, #scene-print-style').forEach(element => element.remove())
+    document.body.style.overflow = 'hidden'
+  }
+})
+
 it.each(['Text and picture', 'Full picture'] as const)('loads and decodes a real PNG Illustration in %s before capturing the scene', async layout => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-scene-illustration-'))
   const imagePath = join(directory, 'clockwork lantern.png')

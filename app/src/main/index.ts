@@ -42,6 +42,8 @@ import { drawIllustration, IllustrationEngine, sdServerRelativePath } from './il
 import { modelManifest } from './setup'
 import { createZImageTurboDownloader } from './model-download'
 import { registerModelDownloadHandlers } from './model-download-ipc'
+import { createSlidesExporter } from './slides-export'
+import { registerSlidesExportHandlers } from './ipc'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -115,6 +117,13 @@ void app.whenReady().then(async () => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(artifactsChannels.changed, notebookId)
   } })
   registerArtifactsHandlers(ipcMain, artifacts)
+  registerSlidesExportHandlers(ipcMain, createSlidesExporter({
+    artifacts, databasePath: join(userData, 'citadex.db'), createWindow: options => new BrowserWindow(options),
+    player: !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+      ? { url: `${process.env.ELECTRON_RENDERER_URL.replace(/\/$/, '')}/scene.html` }
+      : { file: join(import.meta.dirname, '../renderer/scene.html') },
+    showSaveDialog: options => dialog.showSaveDialog(options),
+  }))
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot, scheduler,

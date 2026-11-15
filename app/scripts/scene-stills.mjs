@@ -2,7 +2,7 @@ import process from 'node:process'
 import { spawn } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { fileURLToPath, URL } from 'node:url'
+import { fileURLToPath, pathToFileURL, URL } from 'node:url'
 import path from 'node:path'
 import { log, error } from 'node:console'
 
@@ -35,6 +35,13 @@ if (!process.versions.electron) {
       lib: { entry: path.join(appRoot, 'src/renderer/src/scene/stills.ts'), formats: ['iife'], name: 'SceneStills', fileName: () => 'player.js' },
     },
   })
+  await build({
+    root: appRoot, configFile: false, logLevel: 'error',
+    build: {
+      outDir: player, emptyOutDir: false, minify: false,
+      lib: { entry: path.join(appRoot, 'src/main/scene-capture.ts'), formats: ['es'], fileName: () => 'capture.mjs' },
+    },
+  })
   await writeFile(path.join(player, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Citadex Scene stills</title></head><body><script src="./player.js"></script></body></html>')
   const { default: electron } = await import('electron')
   const env = { ...process.env }
@@ -64,6 +71,7 @@ if (!process.versions.electron) {
         })
         await window.loadFile(path.join(player, 'index.html'))
         log('Scene capture: player loaded')
+        const { captureScene } = await import(pathToFileURL(path.join(player, 'capture.mjs')).href)
         const manifest = []
         const payload = values.deck ? JSON.parse(await readFile(path.resolve(values.deck), 'utf8')) : undefined
         const saved = payload?.deck ?? payload
@@ -71,20 +79,15 @@ if (!process.versions.electron) {
         if (values.deck && (!saved || !Array.isArray(saved.slides) || !saved.slides.length)) throw new Error('The stills input must contain a finished deck')
         for (const theme of saved ? [saved.theme.id ?? 'custom'] : themes) {
           for (const aspect of saved ? ['landscape'] : ['landscape', 'portrait']) {
-            const size = aspect === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }
-            window.setContentSize(size.width, size.height)
-            const prepare = saved ? `window.sceneStills.prepareDeck(${JSON.stringify(saved)}, ${JSON.stringify(aspect)}, ${JSON.stringify(figureFiles)})`
-              : `window.sceneStills.prepare(${JSON.stringify(theme)}, ${JSON.stringify(aspect)})`
-            const count = await window.webContents.executeJavaScript(prepare)
-            log(`Scene capture: ${theme}/${aspect}, ${count} pages`)
-            for (let page = 0; page < count; page++) {
-              const status = await window.webContents.executeJavaScript(`window.sceneStills.show(${page})`)
+            const result = await captureScene(window, { ...(saved ? { deck: saved, figureFiles } : { theme }), aspect }, { onPage: async (page, layout, overflow) => {
+              const size = { width: layout.width, height: layout.height }
               const image = await window.webContents.capturePage({ x: 0, y: 0, ...size })
               if (image.getSize().width !== size.width || image.getSize().height !== size.height) throw new Error('Capture size differs from Scene canvas')
               const filename = saved ? `slide-${String(page + 1).padStart(3, '0')}.png` : `${theme}-${aspect}-${page + 1}.png`
               await writeFile(path.join(output, filename), image.toPNG())
-              manifest.push({ filename, theme, aspect, page: page + 1, ...size, ...(status?.overflow?.length ? { overflow: status.overflow } : {}) })
-            }
+              manifest.push({ filename, theme, aspect, page: page + 1, ...size, layoutManifest: layout, ...(overflow.length ? { overflow } : {}) })
+            } })
+            log(`Scene capture: ${theme}/${aspect}, ${result.pages.length} pages`)
           }
         }
         await writeFile(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')

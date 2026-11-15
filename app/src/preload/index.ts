@@ -21,6 +21,7 @@ const citadex: Citadex = {
     list: notebookId => ipcRenderer.invoke(artifactsChannels.list, notebookId),
     getPodcast: id => ipcRenderer.invoke(artifactsChannels.getPodcast, id),
     getSlides: id => ipcRenderer.invoke(artifactsChannels.getSlides, id),
+    exportSlides: (id, format) => ipcRenderer.invoke(artifactsChannels.exportSlides, id, format),
     rename: (id, title) => ipcRenderer.invoke(artifactsChannels.rename, id, title),
     trash: id => ipcRenderer.invoke(artifactsChannels.trash, id),
     onChanged: listener => {

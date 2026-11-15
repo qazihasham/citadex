@@ -22,6 +22,14 @@ import type { EngineScheduler } from './engine-scheduler'
 
 export const illustrationSampleSubject = 'A small paper boat sailing beneath a crescent moon'
 
+export function registerSlidesExportHandlers(ipcMain: IpcMainLike, exporter: (id: string, format: 'pptx' | 'pdf') => Promise<string | null>): void {
+  ipcMain.handle(artifactsChannels.exportSlides, (_event, ...args) => {
+    const [id, format] = args
+    if (args.length !== 2 || typeof id !== 'string' || !id.trim() || (format !== 'pptx' && format !== 'pdf')) throw new TypeError('Artifact id and export format are invalid')
+    return exporter(id, format)
+  })
+}
+
 export function registerIllustrationHandlers(ipcMain: IpcMainLike, store: ArtifactThemes, scheduler: EngineScheduler, engine: IllustrationEngine): void {
   const themeId = (value: unknown) => { if (typeof value !== 'string' || !value.trim()) throw new TypeError('Artifact theme id must be a non-empty string'); return value }
   ipcMain.handle(artifactThemeChannels.drawSample, async (_event, value) => {

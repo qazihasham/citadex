@@ -108,6 +108,7 @@ test.each([true, false])('startup registers services and serves media for the re
 
   try {
     await import('./index')
+    expect(handlers.has('artifacts:export-slides')).toBe(true)
 
     expect(registerSchemes).toHaveBeenCalledWith([
       { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },

@@ -8,7 +8,35 @@ import { SlidesView } from './SlidesView'
 
 vi.mock('./components/SlideViewer', () => ({ SlideViewer: ({ onOpenCitation, page, onPageChange }: { onOpenCitation: (citation: { n: number }) => void; page: number; onPageChange: (page: number) => void }) => <section aria-label="Slides: Methods"><span>Page {page + 1}</span><button onClick={() => onPageChange(page + 1)}>Next page</button><button onClick={() => onOpenCitation({ n: 1, id: 'source-1-1' } as never)}>Open citation</button></section> }))
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals() })
+
+test.each(['PPTX', 'PDF'])('exports the saved deck as %s from the header download menu', async format => {
+  const exportSlides = vi.fn(async () => null)
+  vi.stubGlobal('citadex', { artifacts: { exportSlides } })
+  const artifact = { id: 'deck-id', title: 'Methods', deck: { slides: [], theme: { tokens: {} } }, report: { units: [], checked: true } } as unknown as SlidesArtifact
+  const user = userEvent.setup()
+  render(<SlidesView artifact={artifact} sources={[]} onBack={() => {}} onOpenSource={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(screen.getByRole('menuitem', { name: `Export as ${format}` }))
+  expect(exportSlides).toHaveBeenCalledWith('deck-id', format.toLowerCase())
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('shows an export failure and allows retrying from the menu', async () => {
+  const exportSlides = vi.fn().mockRejectedValueOnce(new Error('Cannot save the file. Choose another location.')).mockResolvedValueOnce(null)
+  vi.stubGlobal('citadex', { artifacts: { exportSlides } })
+  const artifact = { id: 'deck-id', title: 'Methods', deck: { slides: [], theme: { tokens: {} } }, report: { units: [], checked: true } } as unknown as SlidesArtifact
+  const user = userEvent.setup()
+  render(<SlidesView artifact={artifact} sources={[]} onBack={() => {}} onOpenSource={() => {}} />)
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Export as PPTX' }))
+  expect(await screen.findByRole('alert')).toBeDefined()
+  expect(screen.getByText('Cannot save the file. Choose another location.')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Export as PDF' }))
+  expect(exportSlides).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
 
 test('shows the deck title and not-checked verification report and opens its cited Source', async () => {
   const onBack = vi.fn()
