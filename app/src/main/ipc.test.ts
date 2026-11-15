@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import type { Citadex } from '../shared/citadex'
 import { openDatabase } from './database'
-import { registerArtifactThemeHandlers, registerDuplicatesHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
+import { registerArtifactThemeHandlers, registerDuplicatesHandlers, registerJobsHandlers, registerLibraryHandlers, registerLineUpHandlers, registerRolesHandlers, registerSettingsHandlers, registerSetupHandlers, registerTagsHandlers, registerWorkspaceHandlers } from './ipc'
 import { createSettings } from './settings'
 import { createLineUp } from './line-up'
 import { createWorkspace } from './workspace'
@@ -54,6 +54,33 @@ test('Artifact theme IPC exposes theme and Illustration style operations with ar
     expect(handlers.get('artifact-themes:get')!({}, created.id)).toMatchObject({ name: 'IPC copy' })
     const style = handlers.get('illustration-styles:create')!({}, 'vector', 'IPC style') as { id: string }
     expect(handlers.get('artifact-themes:snapshot')!({}, 'paper', style.id)).toMatchObject({ style: { id: style.id } })
+  } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
+})
+
+test('Slides Job IPC validates renderer input and creates the Artifact theme snapshot in main', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-slides-job-ipc-'))
+  const database = openDatabase(join(directory, 'citadex.db'))
+  try {
+    const themes = createArtifactThemes(database)
+    const enqueue = vi.fn((input: unknown) => input)
+    const jobs = { enqueue } as never
+    registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, jobs, undefined,
+      (_notebookId, sourceId) => sourceId === 'source-1', undefined, themes)
+    const startSlides = handlers.get('jobs:start-slides')!
+    const illustrationStyleId = themes.listStyles()[0].id
+    const input = { sourceIds: ['source-1'], slideCount: 12, focus: 'Compare the methods', slideInstructions: 'Use concise bullets.', themeId: 'paper', illustrationStyleId }
+    startSlides({}, 'notebook-1', input)
+    expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'slides', title: 'Slides', input: {
+      sourceIds: ['source-1'], slideCount: 12, focus: 'Compare the methods', slideInstructions: 'Use concise bullets.', snapshot: themes.snapshot('paper', illustrationStyleId),
+    } })
+    expect(() => startSlides({}, 'notebook-1', { ...input, snapshot: { theme: {}, style: {} } })).toThrow(TypeError)
+    expect(() => startSlides({}, 'notebook-1', { ...input, themeId: 'missing' })).toThrow()
+    expect(() => startSlides({}, 'notebook-1', { ...input, illustrationStyleId: 'missing' })).toThrow()
+    expect(() => startSlides({}, 'notebook-1', { ...input, focus: 'x'.repeat(2001) })).toThrow(TypeError)
+    expect(() => startSlides({}, 'notebook-1', { ...input, slideInstructions: 'x'.repeat(2001) })).toThrow(TypeError)
+    expect(() => startSlides({}, 'notebook-1', { ...input, slideInstructions: undefined })).toThrow(TypeError)
+    expect(() => startSlides({}, 'notebook-1', { ...input, sourceIds: ['other-source'] })).toThrow(TypeError)
   } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
 })
 

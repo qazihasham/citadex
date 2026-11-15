@@ -4,9 +4,10 @@ import type { DeepDiveInput } from '../../shared/deep-dive'
 type ToolIdentity = { label: string; color: StudioToolHue; icon: IconName }
 
 const deepDive: ToolIdentity = { label: 'Deep Dive Audio', color: 'cobalt', icon: 'play' }
+const slides: ToolIdentity = { label: 'Slides', color: 'teal', icon: 'slides' }
 
 export function toolForJobType(type: string): ToolIdentity {
-  return type === 'deep-dive' ? deepDive : { label: type, color: 'slate', icon: 'doc' }
+  return type === 'deep-dive' ? deepDive : type === 'slides' ? slides : { label: type, color: 'slate', icon: 'doc' }
 }
 
 function displayId(value: string): string {

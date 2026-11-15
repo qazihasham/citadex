@@ -7,7 +7,10 @@ import type { Artifact, BibliographicDetails, Chat, DuplicatePair, Note, Noteboo
 import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
+import type { SlidesArtifact } from '../../shared/slides'
 import type { NoteEditorProps } from './components/NoteEditor'
+
+vi.mock('./components/SlideViewer', () => ({ SlideViewer: ({ onOpenCitation }: { onOpenCitation: (citation: { n: number; id: string }) => void }) => <section aria-label="Slides: Methods deck"><button onClick={() => onOpenCitation({ n: 1, id: 'source-1-1' })}>Open deck citation</button></section> }))
 
 // Notebook tests cover bridge wiring; NoteEditor tests cover TipTap and debounce.
 let noteEditorProps: NoteEditorProps | undefined
@@ -486,12 +489,23 @@ beforeEach(() => {
   vi.stubGlobal('citadex', { artifacts: {
     list: vi.fn(async () => notebookArtifacts),
     getPodcast: vi.fn(async () => podcast()),
+    getSlides: vi.fn(async () => slidesArtifact()),
     rename: vi.fn(async (id: string, title: string) => { notebookArtifacts = notebookArtifacts.map(item => item.id === id ? { ...item, title } : item); artifactListener?.(notebook.id) }),
     trash: vi.fn(async (id: string) => { notebookArtifacts = notebookArtifacts.filter(item => item.id !== id); artifactListener?.(notebook.id) }),
     onChanged: (listener: (notebookId: string) => void) => { artifactListener = listener; return () => { artifactListener = undefined } },
-  }, settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}) }, jobs: {
+  }, artifactThemes: {
+    list: vi.fn(async () => [{ id: 'paper', name: 'Paper', description: '', tokens: {}, defaultIllustrationStyle: 'soft-3d-clay', illustrationPalette: '', builtin: true }]),
+    getDefault: vi.fn(async () => ({ id: 'paper', name: 'Paper', description: '', tokens: {}, defaultIllustrationStyle: 'soft-3d-clay', illustrationPalette: '', builtin: true })),
+    listStyles: vi.fn(async () => [{ id: 'soft-3d-clay', name: 'Soft 3D Clay', phrase: 'soft clay', sheet: null, builtin: true }]),
+    snapshot: vi.fn(async () => ({ theme: { id: 'paper', name: 'Paper', tokens: {}, illustrationStyle: 'soft-3d-clay', illustrationPalette: '' }, style: { id: 'soft-3d-clay', name: 'Soft 3D Clay', phrase: 'soft clay', sheet: null } })),
+  }, setup: { illustrationModelsAvailable: vi.fn(async () => true) }, settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}), slidesDefaults: vi.fn(async () => ({ slideCount: 12 as const, instructions: 'Use concise bullets.' })) }, jobs: {
     startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
       const job = outputJob({ type: 'deep-dive', title: 'Deep Dive Audio', input })
+      jobListener?.(job)
+      return job
+    }),
+    startSlides: vi.fn(async (_id: string, input: unknown) => {
+      const job = outputJob({ type: 'slides', title: 'Slides', input })
       jobListener?.(job)
       return job
     }),
@@ -542,6 +556,48 @@ function podcast(): Podcast {
     lineUp: { hosts: [{ slot: 1, voiceId: 'maya', voiceName: 'Maya', roleId: 'lead', roleName: 'Lead', roleInstructions: 'Lead the conversation.' }] },
     audioUrl: 'citadex-media://artifacts/podcast-1/audio.wav', lines: [], report: { units: [], cuts: [], passedAfterRepair: [] } }
 }
+
+function slidesArtifact(): SlidesArtifact {
+  return { id: 'slides-1', notebookId: notebook.id, kind: 'slides', title: 'Methods deck', created: '2026-11-11T12:00:00.000Z', durationSeconds: 0, sourceIds: ['source-1'],
+    settings: { sourceIds: ['source-1'], slideCount: 12, snapshot: { theme: { id: 'paper', name: 'Paper', tokens: {}, illustrationStyle: 'soft-3d-clay', illustrationPalette: '' }, style: { id: 'soft-3d-clay', name: 'Soft 3D Clay', phrase: '', sheet: null } } },
+    deck: { id: 'slides-1', title: 'Methods deck', theme: { id: 'paper', tokens: {} }, style: {}, slides: [{ title: 'Methods', layout: 'Bullets', bullets: [], citations: [{ marker: '1', sourceId: 'source-1', label: 'Methods', citation: { sourceId: 'source-1', passage: { page: 4, text: 'A cited passage from the Source.' }, quote: 'A cited passage from the Source.' } }], notes: '' }] },
+    report: { checked: false, units: [], cuts: [], passedAfterRepair: [] } }
+}
+
+test('Slides tile is disabled without Sources and opens the Slides sheet when Sources exist', async () => {
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const slidesTile = await screen.findByRole('button', { name: 'Slides' })
+  expect((slidesTile as HTMLButtonElement).disabled).toBe(true)
+
+  cleanup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  studioSourceSelection = ['source-1']
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('checkbox', { name: 'Include Methods' })
+  await user.click(await screen.findByRole('button', { name: 'Slides' }))
+  expect(await screen.findByRole('dialog', { name: 'Slides' })).toBeDefined()
+})
+
+test('Slides Artifact opens its deck view and a cited Source returns to that deck', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [slidesArtifact()]
+  vi.mocked(window.citadex.artifacts.getSlides).mockResolvedValue(slidesArtifact())
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = within(await screen.findByRole('region', { name: 'Artifacts' }))
+  const rowElement = await outputs.findByRole('group', { name: 'Methods deck' })
+  const row = within(rowElement)
+  expect(rowElement.textContent).toContain('1 Source')
+  await user.click(row.getByRole('button', { name: 'Open Methods deck' }))
+  expect(await screen.findByRole('region', { name: 'Slides' })).toBeDefined()
+  expect(window.citadex.artifacts.getSlides).toHaveBeenCalledWith('slides-1')
+  await user.click(screen.getByRole('button', { name: 'Open deck citation' }))
+  const sourceViewer = await screen.findByRole('region', { name: 'Source viewer' })
+  expect(within(sourceViewer).getByRole('button', { name: 'Back to slides' })).toBeDefined()
+  await user.click(within(sourceViewer).getByRole('button', { name: 'Back to slides' }))
+  expect(await screen.findByRole('region', { name: 'Slides' })).toBeDefined()
+})
 
 test('a podcast opens in the centre with playback, active transcript lines, repeatable seeking and Back', async () => {
   const user = userEvent.setup()

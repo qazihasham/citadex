@@ -201,7 +201,7 @@ void app.whenReady().then(async () => {
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,
-    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp)
+    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp, artifactThemes)
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
   createWindow(jobs)

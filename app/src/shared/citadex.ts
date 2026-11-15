@@ -2,6 +2,7 @@ import type { ChatMessage, ChatProgress } from './chat'
 import type { JobsApi } from './jobs'
 import type { Unit, VerificationReport } from '../main/grounding'
 import type { ArtifactSnapshot, ArtifactTheme, IllustrationStyle } from './artifact-themes'
+import type { SlidesArtifact } from './slides'
 
 export const closeWarningChannels = { request: 'window:close-warning', resolve: 'window:close-warning-resolve' } as const
 
@@ -271,6 +272,7 @@ export interface Citadex {
   artifacts: {
     list(notebookId: string): Promise<Artifact[]>
     getPodcast(id: string): Promise<Podcast>
+    getSlides(id: string): Promise<SlidesArtifact>
     rename(id: string, title: string): Promise<void>
     trash(id: string): Promise<void>
     onChanged(listener: (notebookId: string) => void): () => void
@@ -429,7 +431,7 @@ export type ViewerSource =
   | { kind: 'missing'; title: string; fileName: string; message: string }
 
 export const artifactsChannels = {
-  list: 'artifacts:list', getPodcast: 'artifacts:get-podcast', rename: 'artifacts:rename', trash: 'artifacts:trash', changed: 'artifacts:changed',
+  list: 'artifacts:list', getPodcast: 'artifacts:get-podcast', getSlides: 'artifacts:get-slides', rename: 'artifacts:rename', trash: 'artifacts:trash', changed: 'artifacts:changed',
 } as const
 
 export const settingsChannels = {

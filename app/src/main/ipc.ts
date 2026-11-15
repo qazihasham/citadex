@@ -14,6 +14,7 @@ import type { BibliographicFieldsPartial } from './bibliography'
 import { duplicatesChannels, type Duplicates } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import type { Artifacts } from './artifacts'
+import type { SlidesInput, SlidesJobInput } from '../shared/slides'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import type { ArtifactThemes } from './artifact-themes'
 import { drawIllustration, type IllustrationEngine } from './illustration-engine'
@@ -34,6 +35,7 @@ export function registerArtifactsHandlers(ipcMain: IpcMainLike, artifacts: Artif
   for (const [method, action] of [
     ['list', (id: string) => artifacts.listArtifacts(id)],
     ['getPodcast', (id: string) => artifacts.getPodcast(id)],
+    ['getSlides', (id: string) => artifacts.getSlides(id)],
     ['trash', (id: string) => artifacts.trashArtifact(id)],
   ] as const) {
     ipcMain.handle(artifactsChannels[method], (_event, ...args) => {
@@ -63,7 +65,7 @@ export function registerDuplicatesHandlers(ipcMain: IpcMainLike, duplicates: Dup
   }
 }
 
-export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>): void {
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>, artifactThemes?: Pick<ArtifactThemes, 'snapshot'>): void {
   const register = (channel: string, action: (id: string) => unknown) => {
     ipcMain.handle(channel, (_event, ...args) => {
       const [id] = args
@@ -87,6 +89,24 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     return jobs.move(id, toIndex)
   })
   if (startDemo) register(jobsChannels.startDemo, startDemo)
+  if (isNotebookSource && artifactThemes) ipcMain.handle(jobsChannels.startSlides, (_event, ...args) => {
+    const [notebookId, rawInput] = args
+    if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be non-empty')
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Slides input is invalid')
+    const input = rawInput as Partial<SlidesJobInput>
+    const allowedKeys = new Set(['sourceIds', 'slideCount', 'focus', 'slideInstructions', 'themeId', 'illustrationStyleId'])
+    if (Object.keys(rawInput).some(key => !allowedKeys.has(key))) throw new TypeError('Slides input contains an unsupported field')
+    if (![8, 12, 20].includes(input.slideCount as number)) throw new TypeError('Slide count is invalid')
+    if (!Array.isArray(input.sourceIds) || input.sourceIds.length === 0 || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Slides Sources are invalid')
+    if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
+    if (input.focus !== undefined && (typeof input.focus !== 'string' || input.focus.length > 2000)) throw new TypeError('Slides Focus is invalid')
+    if (typeof input.slideInstructions !== 'string' || input.slideInstructions.length > 2000) throw new TypeError('Slide instructions are invalid')
+    if (typeof input.themeId !== 'string' || !input.themeId.trim() || typeof input.illustrationStyleId !== 'string' || !input.illustrationStyleId.trim()) throw new TypeError('Slides Artifact theme and Illustration style are required')
+    const snapshot = artifactThemes.snapshot(input.themeId, input.illustrationStyleId)
+    const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
+    const jobInput: SlidesInput = { sourceIds: input.sourceIds, slideCount: input.slideCount as SlidesInput['slideCount'], ...(focus ? { focus } : {}), slideInstructions: input.slideInstructions, snapshot }
+    return jobs.enqueue({ notebookId, type: 'slides', title: 'Slides', input: jobInput })
+  })
   if (isNotebookSource) ipcMain.handle(jobsChannels.startDeepDive, (_event, ...args) => {
     const [notebookId, rawInput] = args
     if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be a non-empty string')

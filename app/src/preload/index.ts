@@ -5,6 +5,7 @@ import { closeWarningChannels } from '../shared/citadex'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import { duplicatesChannels } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
+import type { SlidesJobInput } from '../shared/slides'
 import { illustrationModelChannels, libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
@@ -19,6 +20,7 @@ const citadex: Citadex = {
   artifacts: {
     list: notebookId => ipcRenderer.invoke(artifactsChannels.list, notebookId),
     getPodcast: id => ipcRenderer.invoke(artifactsChannels.getPodcast, id),
+    getSlides: id => ipcRenderer.invoke(artifactsChannels.getSlides, id),
     rename: (id, title) => ipcRenderer.invoke(artifactsChannels.rename, id, title),
     trash: id => ipcRenderer.invoke(artifactsChannels.trash, id),
     onChanged: listener => {
@@ -58,6 +60,7 @@ const citadex: Citadex = {
     },
     ...(import.meta.env.DEV ? { startDemo: (notebookId: string) => ipcRenderer.invoke(jobsChannels.startDemo, notebookId) } : {}),
     startDeepDive: (notebookId, input) => ipcRenderer.invoke(jobsChannels.startDeepDive, notebookId, input),
+    startSlides: (notebookId: string, input: SlidesJobInput) => ipcRenderer.invoke(jobsChannels.startSlides, notebookId, input),
   },
   setup: {
     paths: () => ipcRenderer.invoke(setupChannels.paths),

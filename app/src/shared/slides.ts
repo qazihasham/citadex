@@ -11,6 +11,12 @@ export type SlidesInput = {
   snapshot: ArtifactSnapshot
 }
 
+export type SlidesJobInput = Omit<SlidesInput, 'snapshot' | 'slideInstructions'> & {
+  slideInstructions: string
+  themeId: string
+  illustrationStyleId: string
+}
+
 export interface SlidesArtifact extends Artifact {
   kind: 'slides'
   deck: Deck

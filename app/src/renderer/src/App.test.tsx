@@ -13,7 +13,7 @@ beforeEach(() => {
   vi.stubGlobal('citadex', {
     artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), restoreIllustrationPalette: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(), setDefault: vi.fn(), listStyles: vi.fn(async () => []), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn(), canDrawSample: vi.fn(async () => ({ available: false, reason: "No Illustration model" })), drawSample: vi.fn(async () => "") },
     artifacts: {
-      list: vi.fn(async () => []), getPodcast: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
+      list: vi.fn(async () => []), getPodcast: vi.fn(), getSlides: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
     },
     duplicates: { forSource: vi.fn(async () => null), keepBoth: vi.fn(async () => {}), replace: vi.fn(async () => {}) },
     setup: {
@@ -108,7 +108,7 @@ beforeEach(() => {
       restoreAll: vi.fn(async () => {}),
     },
     tags: { list: vi.fn(async () => []), create: vi.fn(), rename: vi.fn(), delete: vi.fn(async () => {}), usage: vi.fn(async () => 0), sourceTags: vi.fn(async () => []), setSourceTags: vi.fn(async () => {}), addTagToSources: vi.fn(async () => {}), removeTagFromSources: vi.fn(async () => {}), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}) },
-    jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(),
+    jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(), startSlides: vi.fn(),
       listAll: vi.fn(async () => []), queueState: vi.fn(async () => ({ paused: false })), move: vi.fn(), runNext: vi.fn(), pause: vi.fn(), resume: vi.fn(),
       pauseQueue: vi.fn(async () => {}), resumeQueue: vi.fn(async () => {}), remove: vi.fn(async () => {}), undoRemove: vi.fn(), onQueueChange: vi.fn(() => () => {}) },
     closeWarning: { onRequest: vi.fn(() => () => {}), resolve: vi.fn() },

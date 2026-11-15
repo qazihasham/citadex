@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { Artifact, Chat, LibrarySearchSource, Note, NoteCitation, Notebook, Podcast, Source, SourceImportOutcome, ViewerSource } from '../../shared/citadex'
 import type { ChatMessage as StoredChatMessage, ChatProgress } from '../../shared/chat'
 import type { Job } from '../../shared/jobs'
+import type { SlidesArtifact } from '../../shared/slides'
 import { DeepDiveSheet } from './DeepDiveSheet'
+import { SlidesSheet } from './SlidesSheet'
+import { SlidesView } from './SlidesView'
 import { toolForJobType } from './tools'
 import { PodcastView } from './PodcastView'
 import { useSourceTagPicker } from './useSourceTagPicker'
@@ -14,6 +17,7 @@ import { useDuplicateCompare } from './useDuplicateCompare'
 import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 const deepDiveTool = toolForJobType('deep-dive')
+const slidesTool = toolForJobType('slides')
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -53,6 +57,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [notes, setNotes] = useState<Note[]>([])
   const [artifacts, setArtifacts] = useState<Artifact[]>([])
   const [openedPodcast, setOpenedPodcast] = useState<Podcast>()
+  const [openedSlides, setOpenedSlides] = useState<SlidesArtifact>()
+  const [slidesOpen, setSlidesOpen] = useState(false)
   const [podcastToRename, setPodcastToRename] = useState<Artifact>()
   const [podcastTitle, setPodcastTitle] = useState('')
   const [podcastToDelete, setPodcastToDelete] = useState<Artifact>()
@@ -184,7 +190,18 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       setOpenedSource(undefined)
       setOpenedNote(undefined)
       setOpenedPodcast(loaded)
+      setOpenedSlides(undefined)
     } catch { showToast({ message: 'Could not open this podcast. Try again.', tone: 'danger' }) }
+  }
+
+  async function openSlides(id: string) {
+    try {
+      const loaded = await window.citadex.artifacts.getSlides(id)
+      setOpenedSource(undefined)
+      setOpenedNote(undefined)
+      setOpenedPodcast(undefined)
+      setOpenedSlides(loaded)
+    } catch { showToast({ message: 'Could not open this slide deck. Try again.', tone: 'danger' }) }
   }
 
   useEffect(() => {
@@ -291,6 +308,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       setOpenedSource(undefined)
       setOpenedNote(loaded)
       setOpenedPodcast(undefined)
+      setOpenedSlides(undefined)
     } catch { showToast({ message: 'Could not open this Note. Try again.', tone: 'danger' }) }
   }
 
@@ -679,8 +697,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   }
 
   const conversation = (
-      <section className="flex h-full min-h-72 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg min-panel-stack:min-h-0" aria-label={openedSource ? 'Source viewer' : openedPodcast ? 'Podcast' : 'Chat'} data-area="conversation-panel">
-        {openedSource && viewerData ? <SourceViewer backLabel={openedPodcast ? 'Back to podcast' : undefined} title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : openedPodcast ? <PodcastView key={openedPodcast.id} podcast={openedPodcast} actions={podcastMenu(openedPodcast)} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedPodcast(undefined)} /> : <>
+      <section className="flex h-full min-h-72 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg min-panel-stack:min-h-0" aria-label={openedSource ? 'Source viewer' : openedPodcast ? 'Podcast' : openedSlides ? 'Slides' : 'Chat'} data-area="conversation-panel">
+        {openedSource && viewerData ? <SourceViewer backLabel={openedSlides ? 'Back to slides' : openedPodcast ? 'Back to podcast' : undefined} title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : openedPodcast ? <PodcastView key={openedPodcast.id} podcast={openedPodcast} actions={podcastMenu(openedPodcast)} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedPodcast(undefined)} /> : openedSlides ? <SlidesView key={openedSlides.id} artifact={openedSlides} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedSlides(undefined)} /> : <>
         <PanelHeader headingId="chat-header-title" dataArea="chat-header" title={<TruncatedText className="block min-w-0" text={chat?.title ?? 'Chat'} />} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div ref={chatLog} role="log" aria-label="Chat messages" data-area="messages" className="min-h-0 flex-1 overflow-y-auto">
@@ -732,9 +750,9 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const visibleJobs = jobs.filter(job => job.state !== 'cancelled' && !(job.type === 'deep-dive' && job.state === 'done'))
   const studioPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" area="studio-panel" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
-        <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile {...deepDiveTool} description="A conversation between Hosts about your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /></StudioGrid></PanelSection>
+        <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile {...deepDiveTool} description="A conversation between Hosts about your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /><StudioTile {...slidesTool} description="A slide deck from your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setSlidesOpen(true)} /></StudioGrid></PanelSection>
         <PanelSection area="artifacts-list" title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
-          {(notes.length > 0 || artifacts.length > 0) && <div className="-ml-3 flex flex-col">{[...notes, ...artifacts].sort((a, b) => b.created.localeCompare(a.created)).map(note => 'kind' in note ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={deepDiveTool.icon} color={deepDiveTool.color} job={{ state: 'done' }} onOpen={() => void openPodcast(note.id)} actions={podcastMenu(note)} /> : <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`More options for ${note.title}`} triggerIcon="more" triggerContext={note.title} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
+          {(notes.length > 0 || artifacts.length > 0) && <div className="-ml-3 flex flex-col">{[...notes, ...artifacts].sort((a, b) => b.created.localeCompare(a.created)).map(note => 'kind' in note ? note.kind === 'podcast' ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={deepDiveTool.icon} color={deepDiveTool.color} job={{ state: 'done' }} onOpen={() => void openPodcast(note.id)} actions={podcastMenu(note)} /> : <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${note.sourceIds.length} ${note.sourceIds.length === 1 ? 'Source' : 'Sources'}`} icon={slidesTool.icon} color={slidesTool.color} job={{ state: 'done' }} onOpen={() => void openSlides(note.id)} /> : <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`More options for ${note.title}`} triggerIcon="more" triggerContext={note.title} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
           {visibleJobs.length ? <div className="-ml-3 flex flex-col">{visibleJobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={toolForJobType(job.type).icon} color={toolForJobType(job.type).color}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
@@ -812,6 +830,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
     </Dialog>}
     {deepDiveOpen && <DeepDiveSheet notebookId={notebook.id} sources={sources} onClose={() => setDeepDiveOpen(false)} onRetrySource={id => void retrySource(id)} />}
+    {slidesOpen && <SlidesSheet notebookId={notebook.id} sources={sources} onClose={() => setSlidesOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {searchingLibrary && <Dialog size="lg" open title="Search your Library" onClose={() => setSearchingLibrary(false)}>
       <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />
       <p className="m-0 text-meta text-ink-muted">Search by title or tag.</p>

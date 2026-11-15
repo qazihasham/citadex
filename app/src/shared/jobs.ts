@@ -51,6 +51,7 @@ export interface JobsApi {
   onStateChange(listener: (job: Job) => void): () => void
   startDemo?(notebookId: string): Promise<Job>
   startDeepDive(notebookId: string, input: DeepDiveInput): Promise<Job>
+  startSlides(notebookId: string, input: SlidesJobInput): Promise<Job>
 }
 
 export const jobsChannels = {
@@ -58,7 +59,8 @@ export const jobsChannels = {
   pause: 'jobs:pause', resume: 'jobs:resume', pauseQueue: 'jobs:pause-queue', resumeQueue: 'jobs:resume-queue',
   remove: 'jobs:remove', undoRemove: 'jobs:undo-remove', queueChanged: 'jobs:queue-changed',
   list: 'jobs:list', cancel: 'jobs:cancel', retry: 'jobs:retry',
-  stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo', startDeepDive: 'jobs:start-deep-dive',
+  stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo', startDeepDive: 'jobs:start-deep-dive', startSlides: 'jobs:start-slides',
 } as const
 import type { DeepDiveInput } from './deep-dive'
+import type { SlidesJobInput } from './slides'
 
