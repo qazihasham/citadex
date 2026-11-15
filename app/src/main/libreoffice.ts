@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
@@ -6,6 +6,38 @@ import { createEngineEnvironment, killWindowsTree } from './engine-process'
 import { deferred } from './engine-deferred'
 
 const defaultRuntimeRoot = 'C:/Citadex/runtimes/libreoffice/26.8.3'
+let profileLocked = false
+const profileWaiters: Array<() => void> = []
+
+async function withProfileLock<T>(operation: () => Promise<T>): Promise<T> {
+  if (profileLocked) await new Promise<void>(resolveWaiter => profileWaiters.push(resolveWaiter))
+  else profileLocked = true
+  try { return await operation() } finally {
+    const next = profileWaiters.shift()
+    if (next) next()
+    else profileLocked = false
+  }
+}
+
+function configureProfile(profile: string): void {
+  const userDirectory = join(profile, 'user')
+  const settingsPath = join(userDirectory, 'registrymodifications.xcu')
+  mkdirSync(userDirectory, { recursive: true })
+  const existing = existsSync(settingsPath) ? readFileSync(settingsPath, 'utf8') : '<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema"></oor:items>'
+  const path = '/org.openoffice.Office.Common/Save/Document'
+  const itemPattern = new RegExp(`<item\\s+oor:path=["']${path.replaceAll('/', '\\/')}["'][^>]*>([\\s\\S]*?)<\\/item>`)
+  const propertyPattern = /<prop\s+oor:name=["']LoadPrinter["'][^>]*>[\s\S]*?<\/prop>/
+  const property = '<prop oor:name="LoadPrinter" oor:op="fuse"><value>false</value></prop>'
+  let updated = existing
+  const item = itemPattern.exec(updated)
+  if (item) {
+    const body = propertyPattern.test(item[1]) ? item[1].replace(propertyPattern, property) : `${item[1]}${property}`
+    updated = updated.replace(item[0], item[0].replace(item[1], body))
+  } else {
+    updated = updated.replace('</oor:items>', `<item oor:path="${path}">${property}</item></oor:items>`)
+  }
+  writeFileSync(settingsPath, updated, 'utf8')
+}
 
 /** MSI admin installs can add intermediate directories above program/soffice.exe. */
 export function resolveLibreOfficeExecutable(runtimeRoot = defaultRuntimeRoot): string {
@@ -28,6 +60,7 @@ export function resolveLibreOfficeExecutable(runtimeRoot = defaultRuntimeRoot): 
 
 interface LibreOfficeOptions {
   runtimeRoot?: string
+  appDataDirectory: string
   spawnProcess?: (command: string, args: string[], options: SpawnOptions) => ChildProcess
   timeoutMs?: number
   killTree?: (pid: number) => Promise<void>
@@ -37,7 +70,7 @@ interface LibreOfficeOptions {
 }
 
 /** Reuses a non-empty PDF at least as new as the PPTX in the caller's Job work folder. */
-export async function convertPptxToPdf(pptxPath: string, workDir: string, options: LibreOfficeOptions = {}): Promise<string> {
+export async function convertPptxToPdf(pptxPath: string, workDir: string, options: LibreOfficeOptions): Promise<string> {
   if (options.signal?.aborted) throw Object.assign(new Error('LibreOffice conversion aborted'), { name: 'AbortError' })
   if (extname(pptxPath).toLowerCase() !== '.pptx') throw new Error('LibreOffice conversion requires a PPTX deck')
   const outputDirectory = resolve(workDir).replaceAll('\\', '/')
@@ -51,14 +84,25 @@ export async function convertPptxToPdf(pptxPath: string, workDir: string, option
   const executable = resolveLibreOfficeExecutable(options.runtimeRoot)
   mkdirSync(outputDirectory, { recursive: true })
   rmSync(pdfPath, { force: true })
-  const profile = mkdtempSync(join(outputDirectory, 'libreoffice-profile-'))
-  let profileInUse = false
-  try {
+  const appDataDirectory = options.appDataDirectory
+  const profile = join(appDataDirectory, 'libreoffice-profile')
+  const inProgressPath = join(profile, '.citadex-in-progress')
+  mkdirSync(appDataDirectory, { recursive: true })
+  return withProfileLock(async () => {
+    if (options.signal?.aborted) throw Object.assign(new Error('LibreOffice conversion aborted'), { name: 'AbortError' })
+    // A previous failed process can leave profile lock files or partial registry data.
+    // Removing it before the next launch gives LibreOffice one clean retry.
+    if (existsSync(join(profile, '.citadex-invalid')) || existsSync(inProgressPath)) rmSync(profile, { recursive: true, force: true })
+    configureProfile(profile)
+    let profileInUse = false
+    let profileInvalid = false
+    try {
+    writeFileSync(inProgressPath, '')
     await new Promise<void>((done, fail) => {
       const child = (options.spawnProcess ?? spawn)(executable, [
         '--headless', '--norestore', '--nolockcheck', `-env:UserInstallation=${pathToFileURL(profile).href}`,
         '--convert-to', 'pdf', '--outdir', outputDirectory, inputPath,
-      ], { cwd: dirname(executable), env: createEngineEnvironment(executable), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      ], { cwd: dirname(executable), env: createEngineEnvironment(executable), windowsHide: true, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
       profileInUse = Boolean(child.pid)
       let closed = false
       let settled = false
@@ -76,6 +120,7 @@ export async function convertPptxToPdf(pptxPath: string, workDir: string, option
       const terminate = (reason: Error) => {
         if (settled || terminating) return
         terminating = true
+        profileInvalid = true
         clearTimeout(timer)
         void (async () => {
           try {
@@ -103,12 +148,17 @@ export async function convertPptxToPdf(pptxPath: string, workDir: string, option
       child.once('close', (code, signal) => {
         closed = true
         profileInUse = false
+        if (code !== 0) profileInvalid = true
         exit.resolve()
         if (settled || terminating) return
         if (code !== 0) { finish(new Error(`LibreOffice exited (${signal ?? code}): ${stderr.trim()}`)); return }
         try {
           const pdf = statSync(pdfPath, { throwIfNoEntry: false })
-          if (!pdf?.isFile() || pdf.size === 0) throw new Error(`LibreOffice produced no PDF at ${pdfPath}`)
+          if (!pdf?.isFile() || pdf.size === 0) {
+            profileInvalid = true
+            throw new Error(`LibreOffice produced no PDF at ${pdfPath}`)
+          }
+          rmSync(inProgressPath, { force: true })
           finish()
         } catch (error) { finish(error) }
       })
@@ -119,6 +169,8 @@ export async function convertPptxToPdf(pptxPath: string, workDir: string, option
     })
     return pdfPath
   } finally {
-    if (!profileInUse) rmSync(profile, { recursive: true, force: true })
+    if (!profileInUse && profileInvalid) rmSync(profile, { recursive: true, force: true })
+    else if (profileInUse && profileInvalid) writeFileSync(join(profile, '.citadex-invalid'), '')
   }
+  })
 }
