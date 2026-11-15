@@ -124,6 +124,23 @@ test('converts a PPTX with a private file-URL profile and keeps the PDF in the J
   expect(existsSync(pdfPath)).toBe(true)
 })
 
+test('disables printer discovery and default printer lookup in the soffice environment', async () => {
+  const { root, runtimeRoot } = fixture()
+  const { child, spawnProcess } = fakeRunner()
+  spawnProcess.mockImplementation(() => {
+    queueMicrotask(() => {
+      writeFileSync(join(root, 'deck.pdf'), '%PDF-1.7 converted deck')
+      child.emit('close', 0, null)
+    })
+    return child
+  })
+  await convertPptxToPdf('deck.pptx', root, { runtimeRoot, spawnProcess, appDataDirectory: root })
+  expect(spawnProcess.mock.calls[0][2].env).toMatchObject({
+    SAL_DISABLE_PRINTERLIST: '1',
+    SAL_DISABLE_DEFAULTPRINTER: '1',
+  })
+})
+
 test('writes LoadPrinter=false before launch and reuses the app data profile', async () => {
   const { root, runtimeRoot } = fixture()
   const appDataDirectory = join(root, 'app-data')

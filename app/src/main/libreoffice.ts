@@ -102,7 +102,14 @@ export async function convertPptxToPdf(pptxPath: string, workDir: string, option
       const child = (options.spawnProcess ?? spawn)(executable, [
         '--headless', '--norestore', '--nolockcheck', `-env:UserInstallation=${pathToFileURL(profile).href}`,
         '--convert-to', 'pdf', '--outdir', outputDirectory, inputPath,
-      ], { cwd: dirname(executable), env: createEngineEnvironment(executable), windowsHide: true, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      ], {
+        cwd: dirname(executable),
+        // Avoid the first-run printer delay when the default printer is powered off.
+        env: { ...createEngineEnvironment(executable), SAL_DISABLE_PRINTERLIST: '1', SAL_DISABLE_DEFAULTPRINTER: '1' },
+        windowsHide: true,
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
       profileInUse = Boolean(child.pid)
       let closed = false
       let settled = false
