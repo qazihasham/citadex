@@ -1,0 +1,355 @@
+import type { Deck, DeckSlide } from '../shared/deck'
+import { videoTargets, videoSentenceCues, type VideoTarget } from '../shared/video-targets'
+import type { VideoNarration, VideoSentence } from '../shared/video'
+import type { VideoInput } from '../shared/video'
+import type { LlamaChatRequest } from './llama-server'
+import type { LedgerClaim } from './source-ledger'
+import type { Citation } from './grounding'
+
+export const wordCount = (text: string) => text.match(/\S+/g)?.length ?? 0
+export const citationKey = (citation: Pick<Citation, 'sourceId' | 'quote'>) => JSON.stringify([citation.sourceId, citation.quote])
+export function welcomeText(title: string, jobId: string): string {
+  const subject = title.replace(/[.!?]+$/, '')
+  const openings = [`Today we're looking at ${subject}.`, `Welcome to this video on ${subject}.`, `In this video, we'll explore ${subject}.`]
+  return openings[(parseInt(jobId.replaceAll('-', '').slice(0, 8), 16) || 0) % openings.length]
+}
+export type PlannedTarget = VideoTarget & { claimIds: string[] }
+export type PlannedSlide = { slideIndex: number; slide: DeckSlide; targets: PlannedTarget[]; claims: LedgerClaim[]; budget: number }
+export type NarrationPlan = { slides: PlannedSlide[]; fixedWords: number; welcomeWords: number; targetWords: number }
+
+function localizeSpans(slide: DeckSlide, slideIndex: number): void {
+  const spanMap = new Map<string, string>(), used = new Set<string>()
+  const localSpan = (id: string) => {
+    if (spanMap.has(id)) return spanMap.get(id)!
+    const stem = id.replace(/^slide-\d+-/, `slide-${slideIndex}-`)
+    let spanId = stem
+    for (let suffix = 2; used.has(spanId); suffix++) spanId = `${stem}-${suffix}`
+    used.add(spanId)
+    spanMap.set(id, spanId)
+    return spanId
+  }
+  for (const bullet of slide.bullets) {
+    bullet.spanId = localSpan(bullet.spanId ?? bullet.id)
+    for (const sub of bullet.subBullets) sub.spanId = localSpan(sub.spanId ?? sub.id)
+  }
+  for (const citation of slide.citations) if (citation.spanId) citation.spanId = localSpan(citation.spanId)
+  if (slide.spanIds) for (const path of Object.keys(slide.spanIds)) slide.spanIds[path] = localSpan(slide.spanIds[path])
+}
+
+/** A Target's own citations (by span or marker), or an empty list when the slide gives none for it. */
+function specificEvidence(slide: DeckSlide, target: VideoTarget) {
+  const bullet = slide.bullets.flatMap(bullet => [bullet, ...bullet.subBullets]).find(bullet => bullet.spanId === target.spanId)
+  const path = Object.keys(slide.spanIds ?? {}).find(path => slide.spanIds![path] === target.spanId) ?? ''
+  const markers = bullet?.citationMarkers ?? slide.fieldCitationMarkers?.[path]
+  const direct = slide.citations.filter(citation => citation.spanId === target.spanId)
+  return direct.length ? direct : markers?.length ? slide.citations.filter(citation => markers.includes(citation.marker)) : []
+}
+const supports = (evidence: DeckSlide['citations'], claim: LedgerClaim) => evidence.some(citation => citation.citation && citationKey(citation.citation) === citationKey(claim))
+/** The Target's text says what the claim says: two or more shared content words, half or more of the shorter one's. */
+function matchesText(target: VideoTarget, claim: LedgerClaim): boolean {
+  const left = contentWords(target.text), right = contentWords(claim.claim), shared = [...left].filter(word => right.has(word)).length
+  return shared >= 2 && shared / Math.min(left.size, right.size) >= 0.5
+}
+
+export function mapTargets(slide: DeckSlide, slideIndex: number, claims: LedgerClaim[]): PlannedTarget[] {
+  return videoTargets(slide, slideIndex).map(target => {
+    const specific = specificEvidence(slide, target)
+    if (specific.length) return { ...target, claimIds: claims.filter(claim => supports(specific, claim)).map(claim => claim.id) }
+    const cited = claims.filter(claim => supports(slide.citations, claim))
+    const matched = cited.filter(claim => matchesText(target, claim))
+    return { ...target, claimIds: (matched.length ? matched : cited).map(claim => claim.id) }
+  })
+}
+
+/** How strongly a slide shows a claim: 2 a Target cites it, 1 a Target's text states it, 0 only the slide cites it. */
+function affinity(slide: DeckSlide, slideIndex: number, claim: LedgerClaim): number {
+  const targets = videoTargets(slide, slideIndex)
+  if (targets.some(target => supports(specificEvidence(slide, target), claim))) return 2
+  return targets.some(target => matchesText(target, claim)) ? 1 : 0
+}
+
+/** Ownership and budgets are decided once, before the first narration request. */
+export function planNarration(deck: Pick<Deck, 'title' | 'slides'>, claims: LedgerClaim[], minutes: number, jobId: string): NarrationPlan {
+  deck.slides.forEach(localizeSpans)
+  const isContent = (slide: DeckSlide) => !['Title', 'Recap', 'Closing', 'Sources'].includes(slide.layout ?? '')
+  const cites = (slide: DeckSlide, claim: LedgerClaim) => slide.citations.some(citation => citation.citation && citationKey(citation.citation) === citationKey(claim))
+  // Each claim belongs to one slide: among the content slides citing it, the one that shows it most directly,
+  // then the one owning the fewest claims so far, then the earliest.
+  // Claims sharing one quote travel together, so the slide that shows the quote can narrate each of them.
+  const owned = deck.slides.map(() => [] as LedgerClaim[])
+  const owners = new Map<string, number>()
+  for (const claim of claims) {
+    if (!claim.claim.trim()) continue
+    const key = citationKey(claim)
+    if (!owners.has(key)) {
+      const candidates = deck.slides.map((_slide, index) => index).filter(index => isContent(deck.slides[index]) && cites(deck.slides[index], claim))
+      if (!candidates.length) continue
+      const rank = (index: number) => [affinity(deck.slides[index], index, claim), -owned[index].length]
+      owners.set(key, candidates.reduce((best, index) => {
+        const [a, b] = [rank(index), rank(best)]
+        return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]) ? index : best
+      }))
+    }
+    owned[owners.get(key)!].push(claim)
+  }
+  const slides = deck.slides.map((slide, slideIndex): PlannedSlide =>
+    ({ slideIndex, slide, claims: owned[slideIndex], targets: mapTargets(slide, slideIndex, owned[slideIndex]), budget: 0 }))
+  const welcomeWords = wordCount(welcomeText(deck.title, jobId))
+  const fixedWords = welcomeWords + slides.reduce((sum, { slide }) => sum
+    + (slide.layout === 'Recap' ? slide.bullets.slice(0, 4).reduce((n, point) => n + wordCount(point.text) + 5, 0)
+      : slide.layout === 'Closing' ? wordCount(deck.title) + 8 : 0), 0)
+  const content = slides.filter(({ slide }) => isContent(slide))
+  allocateBudgets(content, Math.max(0, minutes * 150 - fixedWords))
+  return { slides, fixedWords, welcomeWords, targetWords: minutes * 150 }
+}
+
+/**
+ * Budgets sum to the words available. A slide with claims gets 0.6–1.4× the average share, weighted by its claims and
+ * Targets; a slide without claims can only name its Targets, so it gets a short budget and its words go to the others.
+ */
+export function allocateBudgets(content: PlannedSlide[], available: number): void {
+  if (!content.length) return
+  const share = available / content.length
+  const bare = content.filter(item => !item.claims.length)
+  for (const item of bare) item.budget = Math.min(Math.round(share * 0.4), 8 + item.targets.reduce((sum, target) => sum + wordCount(target.text) + 3, 0))
+  const supported = content.filter(item => item.claims.length)
+  if (!supported.length) return
+  const pool = available - bare.reduce((sum, item) => sum + item.budget, 0)
+  const mean = pool / supported.length
+  const weights = supported.map(item => item.claims.length + item.targets.length / 2)
+  const meanWeight = weights.reduce((a, b) => a + b, 0) / weights.length
+  const raw = weights.map(weight => mean * Math.min(1.4, Math.max(0.6, weight / meanWeight)))
+  const scale = pool / raw.reduce((a, b) => a + b, 0)
+  supported.forEach((item, index) => { item.budget = Math.floor(raw[index] * scale) })
+  supported[0].budget += Math.max(0, Math.floor(pool) - supported.reduce((sum, item) => sum + item.budget, 0))
+}
+
+const stopWords = new Set('a an the and or of to in on for with by from at as is are was were be been this that these those it its into than then there their which who what when where how also both each while using used use across over per via not no can could may might will would should our we us you your next finally first second third let lets'.split(' '))
+const contentWords = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).filter(word => word.length > 1 && !stopWords.has(word)))
+export function repeatsSentence(a: string, b: string): boolean {
+  const normalize = (text: string) => (text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).join(' ')
+  if (normalize(a) === normalize(b)) return true
+  const left = contentWords(a), right = contentWords(b), shorter = Math.min(left.size, right.size)
+  return shorter >= 3 && [...left].filter(word => right.has(word)).length / shorter >= 0.7
+}
+/** Share of the shorter sentence's content words that the other sentence also uses. */
+function overlap(a: string, b: string): number {
+  const left = contentWords(a), right = contentWords(b), shorter = Math.min(left.size, right.size)
+  return shorter ? [...left].filter(word => right.has(word)).length / shorter : 0
+}
+function stripClaimIds(text: string): string {
+  const hadId = /\bc\d+\b|\bclaim\s+c?\d+/i.test(text)
+  const stripped = text.replace(/\bclaim\s+c?\d+\s*(?:(?:states|notes|indicates|reports|suggests|shows|explains|says|describes|demonstrates|finds|confirms)\s+(?:that\s+)?|:\s*)?/gi, '')
+    .replace(/\bclaimIds?\b/g, '').replace(/^(?:pros|cons|note|details|summary)\s*:\s*/i, '')
+    .replace(/\bc\d+\b/gi, '').replace(/\(\s*\)|\[\s*\]/g, '').replace(/\s+([,.!?])/g, '$1').replace(/\s+/g, ' ').trim()
+  // An attribution left without its id ("as indicated by c3." or the model's own "as indicated by.") must not dangle.
+  const dangling = hadId ? /,?\s*(?:as (?:indicated|shown|noted|stated|reported|described|seen|supported) (?:by|in)|according to|per|see|from|in|by)\s*([.!?])$/i
+    : /,?\s*(?:as (?:indicated|shown|noted|stated|reported|described|seen|supported) (?:by|in)|according to|per)\s*([.!?])$/i
+  return stripped.replace(dangling, '$1').replace(/^\p{L}/u, letter => letter.toUpperCase())
+}
+export const claimCitation = (claim: LedgerClaim): Citation => ({ sourceId: claim.sourceId, quote: claim.quote,
+  passage: { page: claim.location.number, text: claim.passageText }, ...(claim.figureId ? { figureId: claim.figureId } : {}) })
+type DraftSentence = { kind: string; text: string; claimIds: string[]; cues?: unknown; revealSpanIds?: unknown }
+
+/** All generated and fallback text goes through the same deterministic checks. */
+export function checkNarration(value: unknown, plan: PlannedSlide, previous: VideoSentence[], sameSlide: VideoSentence[] = []): VideoSentence[] {
+  const draft = value as { sentences?: DraftSentence[] } | undefined
+  if (!Array.isArray(draft?.sentences)) return []
+  const kept: VideoSentence[] = []
+  let transitions = 0
+  for (const sentence of draft.sentences) {
+    if (!sentence || typeof sentence.text !== 'string' || !Array.isArray(sentence.claimIds)) continue
+    const text = stripClaimIds(sentence.text)
+    if (!text || !['factual', 'connective'].includes(sentence.kind)) continue
+    if (sentence.claimIds.some(id => !plan.claims.some(claim => claim.id === id))) continue
+    const citations = plan.claims.filter(claim => sentence.claimIds.includes(claim.id)).map(claimCitation)
+    if (sentence.kind === 'factual' && !citations.length) continue
+    const earlier = [...previous.filter(sentence => sentence.id !== 'narration-welcome'), ...kept]
+    if (earlier.some(sentence => repeatsSentence(sentence.text, text))) continue
+    // On one slide, restating the same evidence in other words (half the content words shared) adds length, not
+    // explanation. Across slides only near-duplicates count, since the Recap restates earlier points by design.
+    if (citations.length && [...sameSlide, ...kept].some(other => overlap(other.text, text) >= 0.5
+      && other.citations.some(cited => citations.some(citation => citationKey(cited) === citationKey(citation))))) continue
+    // The Presenter reports the Sources; a factual sentence in the first person reads as the Presenter's own work.
+    if (sentence.kind === 'factual' && /\b(?:we|we're|we've|our|ours|us)\b/i.test(text)) continue
+    if (/\b(?:our (?:model|study|work|approach|results|method)|we (?:trained|found|built|propose|developed|achieved|used))\b/i.test(text)) continue
+    let covered = plan.targets.filter(target => target.claimIds.some(id => sentence.claimIds.includes(id)))
+    if (sentence.kind === 'connective') {
+      if (/\p{N}/u.test(text) || transitions || wordCount(text) > 24 || sentence.claimIds.length) continue
+      const topic = text.match(/^(?:(?:now|next|finally)[,:]?\s+|let(?:'s| us) (?:consider|look at|turn to)\s+)(.+?)[.!]?$/i)?.[1]
+      const visible = contentWords([plan.slide.title, ...plan.targets.map(target => target.text)].join(' '))
+      if (!topic || wordCount(topic) > 6 || [...contentWords(topic)].some(word => !visible.has(word))) continue
+      const prefix = text.match(/^(\w+)/)?.[1].toLowerCase()
+      if (prefix === 'finally' && earlier.some(sentence => sentence.kind === 'connective' && /^finally\b/i.test(sentence.text))) continue
+      transitions++
+      covered = plan.targets.filter(target => [...contentWords(target.text)].some(word => contentWords(text).has(word)))
+    }
+    const cues = videoSentenceCues(sentence.cues, covered)
+    const range = covered.find(target => target.lineRange)
+    if (range && !cues.some(cue => cue.type === 'highlight')) cues.push({ type: 'highlight', spanId: range.spanId, lineRange: range.lineRange })
+    if (sentence.cues === undefined && !range && covered[0]) cues.push({ type: 'laser', spanId: covered[0].spanId })
+    kept.push({ id: '', text, kind: sentence.kind as VideoSentence['kind'], citations, cues, revealSpanIds: covered.map(target => target.spanId) })
+  }
+  return kept
+}
+
+export type NarrationWriter = (request: LlamaChatRequest) => Promise<unknown>
+const sentenceSchema = { type: 'object', additionalProperties: false, required: ['sentences'], properties: {
+  sentences: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'claimIds'], properties: {
+    text: { type: 'string' }, claimIds: { type: 'array', items: { type: 'string' } },
+  } } },
+} }
+const vocabulary = (style: VideoInput['teachingStyle']) => style === 'Simple' ? 'Use plain words and explain terms.' : style === 'Expert'
+  ? "Assume the field's vocabulary; do not explain familiar terms." : 'Use clear language with brief explanations where helpful.'
+/** The source text around a claim's quote: grounded detail an expansion can explain without inventing. */
+export function claimContext(claim: LedgerClaim): string {
+  const text = claim.passageText.replace(/\s+/g, ' ').trim()
+  const at = text.indexOf(claim.quote.replace(/\s+/g, ' ').trim())
+  return at < 0 ? text.slice(0, contextChars) : text.slice(Math.max(0, at - contextChars * 0.4), at + claim.quote.length + contextChars * 0.6).trim()
+}
+const contextChars = 500
+function narrationRequest(plan: PlannedSlide, style: VideoInput['teachingStyle'], previous: VideoSentence[], feedback = '', withContext = false): LlamaChatRequest {
+  return { messages: [{ role: 'user', content: [
+    `Write approximately ${plan.budget} words of Presenter narration. Spend this budget explaining the meaning of the claims in the order of the Targets, using complete sentences. Cite claim ids in claimIds. At most one transition sentence naming the slide subject, with no numbers and empty claimIds.`,
+    `Teaching style: ${style}. ${vocabulary(style)}`,
+    `Slide: ${JSON.stringify({ layout: plan.slide.layout, title: plan.slide.title, kicker: plan.slide.kicker })}`,
+    `Targets:\n${JSON.stringify(plan.targets)}`,
+    `Target words: ${plan.budget}.`,
+    `Previous sentences (continuity only): ${JSON.stringify(previous.slice(-2).map(sentence => sentence.text))}`,
+    ...(feedback ? [feedback] : []),
+    `Claims:\n${JSON.stringify(plan.claims.map(claim => withContext ? { id: claim.id, claim: claim.claim, sourceText: claimContext(claim) } : { id: claim.id, claim: claim.claim }))}`,
+  ].join('\n\n') }], temperature: 0.7, max_tokens: 3072,
+  response_format: { type: 'json_schema', json_schema: { name: 'video_narration', strict: true, schema: sentenceSchema } } }
+}
+function inferKinds(value: unknown): unknown {
+  const draft = value as { sentences?: DraftSentence[] } | undefined
+  return { sentences: Array.isArray(draft?.sentences) ? draft.sentences.map(sentence => ({ ...sentence,
+    kind: sentence.kind ?? (sentence.claimIds?.length ? 'factual' : 'connective'),
+  })) : [] }
+}
+const missingTargets = (plan: PlannedSlide, sentences: VideoSentence[]) => plan.targets.filter(target => !sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId)))
+
+function repairTargets(plan: PlannedSlide, sentences: VideoSentence[], previous: VideoSentence[]): VideoSentence[] {
+  for (const target of missingTargets(plan, sentences)) {
+    const supporting = plan.claims.filter(claim => target.claimIds.includes(claim.id))
+    for (const claim of supporting) {
+      const fallback = checkNarration({ sentences: [{ kind: 'factual', text: claim.claim.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? `${claim.claim}.`, claimIds: [claim.id] }] }, plan, [...previous, ...sentences])
+      if (fallback.length) { sentences.push(...fallback); break }
+    }
+    if (sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId))) continue
+    // If the evidence is already spoken on this slide, its sentence reveals the Target too.
+    const covered = sentences.find(sentence => sentence.citations.some(citation => supporting.some(claim => citationKey(claim) === citationKey(citation))))
+    if (covered) { covered.revealSpanIds.push(target.spanId); continue }
+    // One transition per slide: later uncovered Targets appear with the slide's last sentence.
+    if (sentences.some(sentence => sentence.kind === 'connective')) { sentences.at(-1)!.revealSpanIds.push(target.spanId); continue }
+    // A Target with numbers or more than a short phrase is a statement, and a transition must not state it uncited
+    // (or leave a dangling "The rate was"), so it is named by the slide title.
+    const named = /\p{N}/u.test(target.text) || contentWords(target.text).size < 2 || wordCount(target.text) > 4 ? plan.slide.title || target.text : target.text
+    const subject = named.replace(/\p{N}+(?:[.,]\p{N}+)*%?/gu, '').replace(/[.!?:]+$/, '').replace(/\s+/g, ' ').trim()
+      .replace(/^(The|A|An)\b/, article => article.toLowerCase())
+    const transitions = [`Next, ${subject}.`, `Now, ${subject}.`, `Let us consider ${subject}.`, `Finally, ${subject}.`]
+    for (const text of transitions) {
+      const fallback = checkNarration({ sentences: [{ kind: 'connective', text, claimIds: [] }] }, { ...plan, targets: [target] }, [...previous, ...sentences])
+      if (fallback.length) { fallback[0].revealSpanIds = [target.spanId]; sentences.push(...fallback); break }
+    }
+    if (!sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId))) sentences.at(-1)?.revealSpanIds.push(target.spanId)
+  }
+  return sentences
+}
+
+export async function writeNarration(plan: PlannedSlide, style: VideoInput['teachingStyle'], previous: VideoSentence[], write: NarrationWriter): Promise<VideoSentence[]> {
+  let sentences = checkNarration(inferKinds(await write(narrationRequest(plan, style, previous))), plan, previous)
+  const missing = missingTargets(plan, sentences)
+  if (missing.length) {
+    const feedback = `Missing Targets: ${JSON.stringify(missing.map(target => target.text))}. Write a replacement explaining these Targets as well.`
+    const retry = checkNarration(inferKinds(await write(narrationRequest(plan, style, previous, feedback))), plan, previous)
+    sentences = checkNarration({ sentences: [...sentences, ...retry].map(sentence => ({ ...sentence,
+      claimIds: plan.claims.filter(claim => sentence.citations.some(citation => citationKey(citation) === citationKey(claim))).map(claim => claim.id),
+    })) }, plan, previous)
+  }
+  return repairTargets(plan, sentences, previous)
+}
+
+const narrationWords = (sentences: VideoSentence[]) => sentences.reduce((sum, sentence) => sum + wordCount(sentence.text), 0)
+export function trimNarration(sentences: VideoSentence[], plan: PlannedSlide): VideoSentence[] {
+  const kept = [...sentences]
+  for (let i = kept.length - 1; i >= 0 && narrationWords(kept) > Math.floor(plan.budget * 1.5); i--) {
+    if (kept[i].revealSpanIds.every(id => kept.some((sentence, index) => index !== i && sentence.revealSpanIds.includes(id)))) kept.splice(i, 1)
+  }
+  if (narrationWords(kept) > Math.floor(plan.budget * 1.5)) throw new Error(`Video narration cannot fit the word budget while revealing every Target on slide ${plan.slideIndex}`)
+  return kept
+}
+
+export async function expandNarration(plan: NarrationPlan, narration: VideoNarration[], style: VideoInput['teachingStyle'], write: (slideIndex: number, request: LlamaChatRequest) => Promise<unknown>): Promise<void> {
+  const total = () => narration.reduce((sum, chapter) => sum + narrationWords(chapter.sentences), 0) + plan.welcomeWords
+  const shortfall = (item: PlannedSlide) => item.budget - narrationWords(narration[item.slideIndex].sentences)
+  const exhausted = new Set<number>()
+  for (let pass = 0; pass < expansionPasses; pass++) {
+    const candidates = plan.slides.filter(item => item.claims.length && shortfall(item) > 0 && !exhausted.has(item.slideIndex))
+      .sort((a, b) => shortfall(b) - shortfall(a))
+    for (const item of candidates) {
+      if (total() >= plan.targetWords * expansionGoal) return
+      const chapter = narration[item.slideIndex]
+      const remaining = shortfall(item)
+      if (remaining <= 0) continue
+      const previous = narration.flatMap(chapter => chapter.sentences)
+      const expansion = { ...item, budget: remaining }
+      // Expansion may explain the slide's own claims in more depth; near-duplicates are still dropped by the checks.
+      const request = narrationRequest(expansion, style, chapter.sentences, [
+        `Already said on this slide: ${JSON.stringify(chapter.sentences.map(sentence => sentence.text))}`,
+        `Write about ${remaining} more words that go deeper into these claims using only what each claim and its sourceText say: add the details, conditions, definitions and reasons the sourceText gives, and how the claims relate to each other and to the Targets. Cite the claim whose sourceText you use. Add no judgements (robust, effective, significant) and nothing the sourceText does not state. Say new things; do not restate the sentences already said.`,
+      ].join('\n\n'), true)
+      // The slide already has its one transition; an expansion adds explanation only.
+      const additions = checkNarration(inferKinds(await write(item.slideIndex, request)), expansion, previous, chapter.sentences).filter(sentence => sentence.kind === 'factual')
+      if (!additions.length) { exhausted.add(item.slideIndex); continue }
+      chapter.sentences = trimNarration(repairTargets(item, [...chapter.sentences, ...additions], narration.filter(other => other !== chapter).flatMap(chapter => chapter.sentences)), item)
+    }
+  }
+}
+const expansionPasses = 3
+const expansionGoal = 0.9
+
+/** Reframe a takeaway as a spoken sentence without adding a factual assertion. */
+function spokenTakeaway(text: string): string {
+  const point = stripClaimIds(text).replace(/[.!?]+$/, '')
+  const substitutions: [RegExp, string][] = [
+    [/\bused\b/gi, 'employed'], [/\buses\b/gi, 'employs'], [/\bshowed\b/gi, 'demonstrated'],
+    [/\bimproved\b/gi, 'enhanced'], [/\breduced\b/gi, 'lowered'], [/\bhelped\b/gi, 'was beneficial'],
+    [/\btraining\b/gi, 'practice'], [/\bresults\b/gi, 'findings'], [/\bparticipants\b/gi, 'people taking part'],
+  ]
+  const rephrased = substitutions.reduce((result, [pattern, replacement]) => result.replace(pattern, replacement), point)
+  return `The takeaway is that ${rephrased.replace(/^The /, 'the ')}.`
+}
+
+export async function writeEnding(plan: PlannedSlide, claims: LedgerClaim[], title: string, style: VideoInput['teachingStyle'], previous: VideoSentence[], jobId: string, write: NarrationWriter): Promise<VideoSentence[]> {
+  if (plan.slide.layout === 'Closing') {
+    const subject = stripClaimIds(title).replace(/\p{N}+(?:[.,]\p{N}+)*%?/gu, '').replace(/[.!?]+$/, '').trim()
+    const signOffs = [`Thank you for exploring ${subject} with me.`, `This concludes our look at ${subject}.`, `Thanks for joining this introduction to ${subject}.`]
+    const offset = (parseInt(jobId.replaceAll('-', '').slice(0, 8), 16) || 0) % signOffs.length
+    const text = [...signOffs.slice(offset), ...signOffs.slice(0, offset)].find(text => !previous.some(sentence => repeatsSentence(sentence.text, text)))
+    if (!text) throw new Error('Video Closing repeats earlier narration')
+    return [{ id: '', text, kind: 'connective', citations: [], cues: [], revealSpanIds: plan.targets.map(target => target.spanId) }]
+  }
+  const available = claims.filter(claim => plan.slide.citations.some(citation => citation.citation && citationKey(citation.citation) === citationKey(claim)))
+  const recap = { ...plan, claims: available, targets: mapTargets(plan.slide, plan.slideIndex, available).slice(0, 4) }
+  const request = narrationRequest(recap, style, previous)
+  request.messages[0].content = [
+    'Write 3–4 complete spoken sentences, one per Recap point in order. Summarise each point in new words. Cite its supporting claim ids in claimIds.',
+    `Teaching style: ${style}. ${vocabulary(style)}`,
+    `Slide: ${JSON.stringify({ layout: 'Recap', title: plan.slide.title })}`,
+    `Targets:\n${JSON.stringify(recap.targets)}`,
+    `Claims:\n${JSON.stringify(available.map(({ id, claim }) => ({ id, claim })))}`,
+  ].join('\n\n')
+  const draft = inferKinds(await write(request)) as { sentences: DraftSentence[] }
+  const kept: VideoSentence[] = []
+  for (const [index, target] of recap.targets.entries()) {
+    const point = { ...recap, targets: [target], claims: available.filter(claim => target.claimIds.includes(claim.id)) }
+    const candidate = draft.sentences[index]
+    const valid = candidate && /[.!?]$/.test(candidate.text) ? checkNarration({ sentences: [candidate] }, point, [...previous, ...kept]) : []
+    const accepted = valid.filter(sentence => sentence.kind === 'factual')
+    if (!accepted.length) accepted.push(...checkNarration({ sentences: [{ kind: 'factual', text: spokenTakeaway(target.text), claimIds: target.claimIds }] }, point, [...previous, ...kept]))
+    if (accepted[0]) { accepted[0].revealSpanIds = [target.spanId]; kept.push(accepted[0]) }
+  }
+  if (kept.length < Math.min(3, recap.targets.length)) throw new Error('Video Recap has fewer than three distinct supported takeaways after deterministic repair')
+  return kept
+}

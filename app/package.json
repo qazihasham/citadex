@@ -13,6 +13,7 @@
     "import:dev": "node scripts/import-dev.mjs",
     "chat:dev": "node scripts/chat-dev.mjs",
     "slides:dev": "node scripts/slides-dev.mjs",
+    "video:dev": "node scripts/video-dev.mjs",
     "scene:stills": "node scripts/scene-stills.mjs",
     "smoke:llm": "vite build --config smoke.vite.config.ts --logLevel error && node out/smoke/smoke-llm.js",
     "eval:grounding": "vite build --config grounding-eval.vite.config.ts --logLevel error && node out/eval/eval-grounding.js",

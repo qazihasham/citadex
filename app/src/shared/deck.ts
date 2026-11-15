@@ -28,6 +28,8 @@ export type DeckPicture =
   | { kind: "illustration"; src: string; alt: string };
 export type SlideLayout = 'Title' | 'Agenda' | 'Section divider' | 'Bullets' | 'Two columns' | 'Statement' | 'Quote' | 'Definition' | 'Question' | 'Big number' | 'Number row' | 'Text and picture' | 'Picture and text' | 'Full picture' | 'Picture with caption' | 'Two pictures' | 'Picture grid' | 'Comparison' | 'Pros and cons' | 'Steps' | 'Timeline' | 'Cards' | 'Cause and effect' | 'Code' | 'Recap' | 'Sources' | 'Closing';
 type SlideBase = { title: string; kicker?: string; bullets: DeckBullet[]; citations: DeckCitation[];
+  /** Stable span ids for layout fields, keyed by their path (e.g. cards.0 or code). */
+  spanIds?: Record<string, string>;
   /** Scene preparation diagnostics, retained per slide for the stills manifest. */
   overflow?: string[];
   /** Citation indices for individual layout fields, e.g. cards.0.text. */

@@ -1,0 +1,13 @@
+import { expect, test } from 'vitest'
+import { parseVideoDevArgs } from './video-dev'
+
+test('Video dev accepts Notebook and Sources, custom minutes, Teaching style and grounding overrides', () => {
+  expect(parseVideoDevArgs(['--list'])).toEqual({ list: true })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a,b'])).toMatchObject({ notebookId: 'n', sourceIds: ['a', 'b'], lengthMinutes: 10, teachingStyle: 'Standard' })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a,b', '--minutes', '60', '--teaching-style', 'Expert', '--grounding', 'off'])).toMatchObject({
+    lengthMinutes: 60, teachingStyle: 'Expert', grounding: false,
+  })
+  for (const flags of [['--minutes', '0'], ['--minutes', '61'], ['--minutes', '2.5'], ['--teaching-style', 'Beginner'], ['--grounding', 'maybe']]) {
+    expect(() => parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', ...flags])).toThrow('Usage: npm run video:dev')
+  }
+})

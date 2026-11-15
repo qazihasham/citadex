@@ -25,6 +25,15 @@ Ideas that are wanted but not planned yet. Nothing here is built until the owner
 - **BibTeX import check with a real Zotero export (CIT-108).** The code passed review; the owner's check with their own `.bib` export is deferred. Added 2026-11-11.
 - **Pointing into Source figures in videos (skipped for later, owner 2026-11-14).** In a video, the red laser and the emphasis ring would point at the exact part of a Source figure the Presenter is talking about, such as one cell of a confusion matrix or one curve on a chart. Positions would come from the vision model (Qwen3.5-9B with its image projector) finding the named region and returning a box. Cost measured in M1.5: about 1.3–2.7 s per figure, no extra model or VRAM. Its accuracy at placing boxes was never measured. Skipped in the M2 spikes (CIT-204) because hand-placed points sometimes landed in the wrong place and the extra step wasn't worth it yet. For now, pointing is used only on slide text, where positions are exact, and never on Illustrations. To pick it up: a small spike measuring box accuracy on golden-set figures. Added 2026-11-14.
 - **Cloud AI providers (opt-in).** API support for OpenRouter and other AI model providers for script generation, Chat and the other LLM work, including sending all of a Notebook's Source text to them; and API support for ElevenLabs and other voice generators for podcasts and the Presenter. All are cloud services, so they clash with the fully-offline rule and need an owner decision first (opt-in only, off by default). Added 2026-11-11, widened 2026-11-13.
+- **Video script writing overhaul (owner, 2026-11-16).** CIT-228 closed with a working script stage (plan, write, check, length, ending), and the owner will overhaul script writing as a whole. Known issues to start from:
+  - Length depends on how much material the deck has. A 5-minute deck with about 25 claims lands near the −25% floor (550–683 words in real runs). Decide whether a thin deck should give a shorter video rather than padding.
+  - Expansions use source text around each claim; with grounding off, nothing checks those sentences.
+  - The checks are word-pattern rules and thresholds (first-person drop, 50% same-slide rewording, 70% near-duplicate, label strip), tuned on one notebook at 5 minutes in Standard style. Other lengths, styles and decks are untested.
+  - A slide's uncovered Targets appear with its last sentence, so a bullet can appear without being spoken about.
+  - Extra model calls (up to three expansion passes) add script time; not measured.
+  - What the checks can't see (accuracy, flow, odd renderings such as "R 2 score") needs listening once CIT-229 records audio.
+
+  The shared checker is `C:\Citadex\scratch\check_video.py`. Added 2026-11-16.
 
 ## Phase 2 (carried over from the planning kit)
 

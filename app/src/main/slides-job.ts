@@ -21,10 +21,9 @@ import { createBibliography } from './bibliography'
 import type { IllustrationRequest } from './illustration-engine'
 import { resolvePictureMediaPath } from './media'
 
-interface SlidesDeps {
+export interface SlidesStageDeps {
   database: AppDatabase
   engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>
-  artifacts: Pick<Artifacts, 'saveSlides'>
   groundingEnabled?: boolean
   illustrate?: (request: IllustrationRequest, signal: AbortSignal) => Promise<Buffer>
 }
@@ -139,8 +138,8 @@ function parseSlide(value: unknown, kind: ScriptSlide['kind'], layout: SlideLayo
   return cleaned
 }
 
-export function createSlidesJobType(deps: SlidesDeps): JobType {
-  return { type: 'slides', stages: [{
+export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
+  return [{
     name: 'ledger', step: 'Reading your Sources',
     run: async ctx => {
       const input = ctx.input as SlidesInput
@@ -781,7 +780,11 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
       }
       return { json: { deck, report } }
     },
-  }, {
+  }]
+}
+
+export function createSlidesJobType(deps: SlidesStageDeps & { artifacts: Pick<Artifacts, 'saveSlides'> }): JobType {
+  return { type: 'slides', stages: [...createSlidesStages(deps), {
     name: 'save', step: 'Saving the deck',
     run: async ctx => {
       ctx.signal.throwIfAborted()

@@ -61,6 +61,28 @@ export async function fitSlidesSourceRequest(
     for (let index = messages.length - 1; index >= 0; index--) {
       const content = messages[index].content
       if (typeof content !== 'string') continue
+      // Narration keeps one offered claim, dropping extras in reverse ledger order,
+      // then oldest continuity sentences, then the final claim for connective-only
+      // narration. Slide fields and Targets are never trimmed.
+      if (request.response_format?.json_schema.name === 'video_narration') {
+        for (const { label, minimum, oldest, description } of [
+          { label: '\n\nClaims:\n', minimum: 1, oldest: false, description: 'offered claim (reverse ledger order)' },
+          { label: '\n\nPrevious sentences (continuity only): ', minimum: 0, oldest: true, description: 'previous sentence (oldest first)' },
+          { label: '\n\nClaims:\n', minimum: 0, oldest: false, description: 'final offered claim (connective narration only)' },
+        ]) {
+          const offset = content.lastIndexOf(label)
+          if (offset < 0) continue
+          const start = offset + label.length
+          const end = content.indexOf('\n\n', start)
+          const boundary = end < 0 ? content.length : end
+          const items = JSON.parse(content.slice(start, boundary)) as unknown[]
+          if (items.length <= minimum) continue
+          if (oldest) items.shift()
+          else items.pop()
+          messages[index] = { ...messages[index], content: content.slice(0, start) + JSON.stringify(items) + content.slice(boundary) }
+          return description
+        }
+      }
       const hints = content.indexOf('\n\nFigure hints (do not cite):')
       if (hints >= 0) { messages[index] = { ...messages[index], content: content.slice(0, hints) }; return 'Figure description discovery hints' }
       const label = content.includes('\n\nPassages:\n') ? '\n\nPassages:\n' : '\n\nQuotes:\n'
