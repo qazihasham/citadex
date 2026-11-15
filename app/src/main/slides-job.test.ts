@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { openDatabase } from './database'
 import { createWorkspace } from './workspace'
 import { createArtifacts } from './artifacts'
@@ -37,6 +37,59 @@ const layoutFields: Partial<Record<SlideLayout, Record<string, unknown>>> = {
   Cards: { cards: [0, 1, 2].map(i => ({ heading: text(['Rate', 'Training', 'Duration'][i]), text: text(facts[i], [`c${i + 1}`]) })) },
   'Cause and effect': { cause: text(facts[1], ['c2']), effects: [text(facts[0], ['c1']), text(facts[2], ['c3'])] },
 }
+
+test('matches Section dividers to every Agenda item in order and keeps content inside each section', async () => {
+  const { setPlan, setDraft, run } = setup(12)
+  setPlan(['Agenda', 'Section divider', 'Definition', 'Section divider', 'Cards', 'Section divider', 'Bullets', 'Definition', 'Cards', 'Bullets'], 3)
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const layout = prompt.split('Slide layout: ')[1].split('.')[0] as SlideLayout
+    return { title: text('Trial'), fields: layoutFields[layout] ?? {},
+      bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+      talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck } = await run()
+  const agenda = deck.slides.find(slide => slide.layout === 'Agenda')
+  expect(agenda?.layout).toBe('Agenda')
+  const dividers = deck.slides.filter(slide => slide.layout === 'Section divider')
+  expect(dividers.map(slide => ({ number: slide.sectionNumber, title: slide.sectionTitle, heading: slide.title }))).toEqual([
+    { number: 1, title: 'Methods', heading: 'Methods' },
+    { number: 2, title: 'Findings', heading: 'Findings' },
+    { number: 3, title: 'Discussion', heading: 'Discussion' },
+  ])
+  const positions = dividers.map(slide => deck.slides.indexOf(slide))
+  expect(positions[0]).toBeGreaterThan(deck.slides.indexOf(agenda!))
+  expect(deck.slides[positions[0] + 1].layout).toBe('Definition')
+  expect(deck.slides[positions[1] + 1].layout).toBe('Cards')
+  for (const position of positions) expect(['Agenda', 'Section divider', 'Recap', 'Sources', 'Closing']).not.toContain(deck.slides[position + 1].layout)
+})
+
+test.each(['no Agenda', 'missing divider', 'empty section', 'before Agenda', 'six Agenda items'] as const)('drops Section dividers with %s', async scenario => {
+  const { setPlan, setDraft, run } = setup(12)
+  const layouts: SlideLayout[] = scenario === 'empty section'
+    ? ['Agenda', 'Section divider', 'Definition', 'Cards', 'Bullets', 'Section divider', 'Cards', 'Bullets', 'Definition', 'Section divider']
+    : scenario === 'missing divider'
+      ? ['Agenda', 'Section divider', 'Definition', 'Section divider', 'Cards', 'Bullets', 'Definition', 'Cards', 'Bullets', 'Definition']
+      : scenario === 'before Agenda'
+        ? ['Section divider', 'Definition', 'Agenda', 'Section divider', 'Cards', 'Section divider', 'Bullets', 'Definition', 'Cards', 'Bullets']
+        : [scenario === 'no Agenda' ? 'Bullets' : 'Agenda', 'Section divider', 'Definition', 'Section divider', 'Cards', 'Section divider', 'Bullets', 'Definition', 'Cards', 'Bullets']
+  setPlan(layouts, 3)
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const layout = prompt.split('Slide layout: ')[1].split('.')[0] as SlideLayout
+    return { title: text('Trial'), fields: layout === 'Agenda' && scenario === 'six Agenda items'
+      ? { sections: ['Methods', 'Findings', 'Discussion', 'Training', 'Validation', 'Limitations'].map(title => ({ title: text(title) })) } : layoutFields[layout] ?? {},
+      bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+      talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck } = await run()
+  expect(deck.slides.some(slide => slide.layout === 'Section divider')).toBe(false)
+  expect(deck.slides.some(slide => slide.layout === 'Recap')).toBe(true)
+  if (scenario === 'six Agenda items') expect(deck.slides.find(slide => slide.layout === 'Agenda')).toMatchObject({ sections: [
+    { number: 1, title: 'Methods' }, { number: 2, title: 'Findings' }, { number: 3, title: 'Discussion' },
+    { number: 4, title: 'Training' }, { number: 5, title: 'Validation' }, { number: 6, title: 'Limitations' },
+  ] })
+})
 function setup(slideCount: 8 | 12 | 20 = 8) {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-slides-'))
   const database = openDatabase(join(directory, 'test.db'))
@@ -60,13 +113,13 @@ function setup(slideCount: 8 | 12 | 20 = 8) {
     const prompt = request.messages[0].content as string
     const kind = prompt.includes('Slide kind: title') ? 'title' : prompt.includes('Slide kind: recap') ? 'recap' : 'content'
     const layout = prompt.split('Slide layout: ')[1]?.split('.')[0] as SlideLayout
-    return { title: text(kind === 'title' ? 'Trial overview' : kind === 'recap' ? 'Key points' : 'Findings'), fields: layoutFields[layout] ?? {},
+    return { title: text(kind === 'title' ? 'Trial overview' : kind === 'recap' ? 'Key points' : 'Findings'), fields: layoutFields[layout] ?? (layout === 'Picture with caption' ? { caption: text(facts[0], ['c1']) } : {}),
       bullets: kind === 'title' ? [] : facts.slice(0, kind === 'recap' ? 3 : 4).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
       talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
   }
   const engine = {
     id: 'fake', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {},
-    countChatTokens: async () => 100,
+    countChatTokens: async (request: LlamaChatRequest) => request.messages.length * 100,
     chat: async (request: LlamaChatRequest) => {
       requests.push(request)
       const name = request.response_format?.json_schema.name
@@ -96,6 +149,435 @@ function setup(slideCount: 8 | 12 | 20 = 8) {
     setPlan: (layouts: SlideLayout[], sectionCount = 1) => { plan = layouts; sections = sectionCount },
     setEvidence: (values: string[]) => { evidence = values; database.run("UPDATE passages SET text = ? WHERE id = 'selected'", evidence.join(' ')) } }
 }
+
+test('fits the layout plan by dropping figures below six only when claims are already at the slide minimum', async () => {
+  const { database, engine, run } = setup()
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  cleanups.push(() => log.mockRestore())
+  for (let i = 0; i < 18; i++) database.run("INSERT INTO source_figures (id, source_id, sort_order, page, caption, image_path) VALUES (?, 'selected', ?, 2, ?, 'figure.png')",
+    `fig${i}`, i, `${i >= 16 ? 'Rate training trial sample participants' : 'Unrelated landscape'} ${Array<string>(22).fill('detail').join(' ')}`)
+  type Candidate = { id: string; page: number; caption: string }
+  const counted: Candidate[][] = []
+  engine.countChatTokens = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return 100
+    const figures = JSON.parse(String(request.messages[0].content).split('Figure catalogue candidates (id, Source, page, caption):\n')[1].split('\nClaims:\n')[0]) as Candidate[]
+    counted.push(figures)
+    return figures.length > 2 || figures.some(figure => figure.caption.split(/\s+/).length > 20) ? 8000 : 6000
+  }
+  const chat = engine.chat
+  engine.chat = async request => {
+    expect(await engine.countChatTokens(request) + request.max_tokens!).toBeLessThanOrEqual(8192)
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    const figures = counted.at(-1)!
+    expect(figures.map(figure => figure.id)).toEqual(['fig16', 'fig17'])
+    expect(figures.every(figure => figure.page === 2)).toBe(true)
+    return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId: figures[0].id, figureReason: 'Shows the trial results.' } : slide) })
+  }
+  const { deck } = await run()
+  expect(counted[0]).toHaveLength(6)
+  expect(counted.every(figures => figures.every(figure => figure.caption.split(/\s+/).length <= 20))).toBe(true)
+  expect(deck.slides.find(slide => slide.picture)?.picture?.src).toBe('citadex-media://figures/fig16')
+  expect(log.mock.calls.flat().join(' ')).toMatch(/trim/i)
+})
+
+test('keeps six relevant figures in the plan budget by trimming excess claims first', async () => {
+  const { database, engine, setEvidence, run } = setup()
+  setEvidence([...facts, ...Array.from({ length: 8 }, (_, i) => `Trial condition ${i} was measured.`)])
+  for (let i = 0; i < 18; i++) database.run("INSERT INTO source_figures (id, source_id, sort_order, page, caption, image_path) VALUES (?, 'selected', ?, 2, ?, 'figure.png')",
+    `fig${i}`, i, `${i >= 12 ? 'Trial rate training sample participants' : 'Unrelated landscape'} ${Array<string>(22).fill('detail').join(' ')}`)
+  const counts: { figures: { id: string; caption: string }[]; claims: unknown[] }[] = []
+  engine.countChatTokens = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return 100
+    const prompt = String(request.messages[0].content)
+    const figures = JSON.parse(prompt.split('Figure catalogue candidates (id, Source, page, caption):\n')[1].split('\nClaims:\n')[0])
+    const claims = JSON.parse(prompt.split('Claims:\n')[1].split('\n')[0])
+    counts.push({ figures, claims })
+    return figures.length > 6 || claims.length > 8 ? 8000 : 6000
+  }
+  await run()
+  expect(counts.at(-1)?.figures.map(figure => figure.id)).toEqual(['fig12', 'fig13', 'fig14', 'fig15', 'fig16', 'fig17'])
+  expect(counts.at(-1)?.claims).toHaveLength(8)
+  expect(counts.every(count => count.figures.length === 6 && count.figures.every(figure => figure.caption.split(/\s+/).length <= 20))).toBe(true)
+})
+
+test.each(['fill', 'retry'] as const)('fits slide evidence to the context budget for a %s', async scenario => {
+  const { database, engine, setDraft, run } = setup()
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  cleanups.push(() => log.mockRestore())
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('fig', 'selected', 2, 'Figure 3. Trial results.', 'figure.png')")
+  const counted: { retry: boolean; claims: number }[] = []
+  engine.countChatTokens = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_script') return 100
+    const prompt = String(request.messages[0].content)
+    const claims = JSON.parse(prompt.split('Claims:\n')[1].split('\n')[0]) as unknown[]
+    const retry = prompt.includes('Invalid layout fill')
+    counted.push({ retry, claims: claims.length })
+    return claims.length > (retry ? 2 : 3) ? 8000 : 6000
+  }
+  const chat = engine.chat
+  engine.chat = async request => {
+    expect(await engine.countChatTokens(request) + request.max_tokens!).toBeLessThanOrEqual(8192)
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId: 'fig', figureReason: 'Shows the trial results.' } : slide) })
+  }
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const offered = JSON.parse(prompt.split('Claims:\n')[1].split('\n')[0]) as { id: string; claim: string }[]
+    const needsRetry = scenario === 'retry' && prompt.includes('content slide 1 ') && !prompt.includes('Invalid layout fill')
+    return { title: text(needsRetry ? 'N/A' : 'Trial results'), fields: {},
+      bullets: prompt.includes('Slide kind: title') ? [] : offered.map(claim => ({ ...text(claim.claim, [claim.id]), subBullets: [] })),
+      talkingPoints: offered.slice(0, 2).map(claim => text(claim.claim, [claim.id])) }
+  })
+  const { deck } = await run()
+  expect(deck.slides.some(slide => slide.picture)).toBe(true)
+  expect(counted).toContainEqual({ retry: false, claims: 3 })
+  if (scenario === 'retry') expect(counted).toContainEqual({ retry: true, claims: 2 })
+})
+
+test.each(['slides_shorter', 'slides_restatement_verdict', 'slides_layout_verdict'] as const)('fits evidence for %s without sending an oversized request', async name => {
+  const { engine, setPlan, setEvidence, setDraft, run } = setup()
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  cleanups.push(() => log.mockRestore())
+  setPlan(name === 'slides_layout_verdict' ? ['Comparison', 'Bullets'] : name === 'slides_restatement_verdict' ? ['Bullets', 'Question', 'Definition'] : ['Definition', 'Bullets'])
+  if (name === 'slides_layout_verdict') setEvidence(relationFacts)
+  if (name === 'slides_shorter') setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    return { title: text('Trial results'), fields: prompt.includes('Slide layout: Definition.') ? { term: text('Rate', ['c1']), definition: text(`${facts.join(' ')} ${facts.join(' ')}`, ['c1', 'c2']) } : {},
+      bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })), talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  engine.countChatTokens = async request => {
+    if (request.response_format?.json_schema.name !== name) return 100
+    const label = name === 'slides_shorter' ? 'Quotes:' : name === 'slides_restatement_verdict' ? 'Previously stated points:' : 'Evidence:'
+    const items = JSON.parse(String(request.messages[0].content).split(label)[1].trim()) as unknown[]
+    return items.length > 1 ? 8200 : 6000
+  }
+  const chat = engine.chat
+  let calls = 0
+  engine.chat = async request => {
+    expect(await engine.countChatTokens(request) + request.max_tokens!).toBeLessThanOrEqual(8192)
+    if (request.response_format?.json_schema.name === name) {
+      calls++
+      if (name === 'slides_shorter') return reply({ text: facts[0] })
+    }
+    return chat(request)
+  }
+  const { deck } = await run()
+  expect(calls).toBeGreaterThan(0)
+  expect(deck.slides.some(slide => slide.layout === (name === 'slides_shorter' ? 'Definition' : name === 'slides_restatement_verdict' ? 'Question' : 'Comparison'))).toBe(true)
+  expect(log.mock.calls.flat().join(' ')).toMatch(/trim/)
+})
+
+test.each(['claim_ledger', 'grounding_verdict'] as const)('fits Source evidence in the Slides %s call', async name => {
+  const { database, engine, setDraft, run } = setup()
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  cleanups.push(() => log.mockRestore())
+  database.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES ('extra', 'selected', 'page', 3, 'Additional trial context.')")
+  setDraft(request => ({ title: text('Trial results'), fields: {},
+    bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, i === 0 ? ['c1', 'c2'] : [`c${i + 1}`]), subBullets: [] })),
+    talkingPoints: [text(facts[0], ['c1', 'c2']), text(facts[1], ['c2'])] }))
+  engine.countChatTokens = async request => request.response_format?.json_schema.name === name
+    && String(request.messages[0].content).includes(name === 'claim_ledger' ? '[p2]' : '[2]') ? 8000 : 6000
+  const chat = engine.chat
+  engine.chat = async request => {
+    expect(await engine.countChatTokens(request) + request.max_tokens!).toBeLessThanOrEqual(8192)
+    return chat(request)
+  }
+  const { deck } = await run()
+  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => bullet.text === facts[0])).toBe(true)
+  expect(log.mock.calls.flat().join(' ')).toContain(name)
+})
+
+test.each(['claims', 'retry'] as const)('fits the plan %s deterministically while retaining a contextual figure', async scenario => {
+  const { database, engine, setEvidence, run } = setup()
+  if (scenario === 'claims') setEvidence([...facts, ...Array.from({ length: 4 }, (_, i) => `Condition ${i} was measured.`)])
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  cleanups.push(() => log.mockRestore())
+  for (const [id, caption] of [['unrelated', 'Landscape.'], ['relevant', 'Trial rate and sample participants.']]) database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES (?, 'selected', 2, ?, 'figure.png')", id, caption)
+  const counted: { figures: string[]; claims: string[] }[] = []
+  engine.countChatTokens = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return 100
+    const prompt = String(request.messages[0].content)
+    const figures = JSON.parse(prompt.split('Figure catalogue candidates (id, Source, page, caption):\n')[1].split('\nClaims:\n')[0]) as { id: string }[]
+    const claims = JSON.parse(prompt.split('Claims:\n')[1].split('\n')[0]) as { id: string }[]
+    counted.push({ figures: figures.map(figure => figure.id), claims: claims.map(claim => claim.id) })
+    return (scenario === 'claims' ? figures.length > 1 || claims.length > 6 : prompt.includes('previous response') && figures.length > 1) ? 8000 : 6000
+  }
+  const chat = engine.chat
+  let plans = 0
+  engine.chat = async request => {
+    expect(await engine.countChatTokens(request) + request.max_tokens!).toBeLessThanOrEqual(8192)
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    if (scenario === 'retry' && plans++ === 0) return reply({})
+    const kept = counted.at(-1)!
+    expect(kept.figures).toEqual(['relevant'])
+    expect(JSON.stringify(request.response_format.json_schema.schema).includes('"c4"')).toBe(true)
+    return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => ({ ...slide, claimIds: kept.claims,
+      ...(i === 0 ? { figureId: 'relevant', figureReason: 'Shows the trial results.' } : {}) })) })
+  }
+  const { deck } = await run()
+  expect(deck.slides.some(slide => slide.picture?.src === 'citadex-media://figures/relevant')).toBe(true)
+  if (scenario === 'claims') {
+    const firstFigureReduction = counted.findIndex(value => value.figures.length < 2)
+    expect(counted.slice(0, firstFigureReduction).some(value => value.figures.length === 2 && value.claims.length === 6)).toBe(true)
+    expect(log.mock.calls.flat().join(' ')).toContain('claim c8')
+  }
+})
+
+test.each(['slides_layout_plan', 'slides_script'] as const)('uses a cited fallback when even the minimum %s request cannot fit', async name => {
+  const { engine, database, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {})
+  cleanups.push(() => log.mockRestore())
+  engine.countChatTokens = async request => request.response_format?.json_schema.name === name ? 9000 : 100
+  const chat = engine.chat
+  engine.chat = async request => {
+    expect(request.response_format?.json_schema.name).not.toBe(name)
+    return chat(request)
+  }
+  const { deck } = await run()
+  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => bullet.text === facts[0] && bullet.citationMarkers?.includes('1'))).toBe(true)
+  expect(log.mock.calls.flat().join(' ')).toContain('minimum request does not fit, using fallback')
+})
+
+test('plans a Source figure beside cited text with a reason and Bibliographic credit', async () => {
+  const { database, engine, requests, jobs, notebook, run } = setup()
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, description, image_path) VALUES ('fig3', 'selected', 2, 'Figure 3. Trial accuracy.', 'Discovery hint only.', 'figure.png')")
+  const chat = engine.chat
+  engine.chat = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    requests.push(request)
+    return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId: 'fig3', figureReason: 'Shows the trial results this slide states.' } : slide) })
+  }
+  const { deck } = await run()
+  const slide = deck.slides.find(slide => slide.layout === 'Text and picture')!
+  expect(slide?.picture).toEqual({ kind: 'source-figure', src: 'citadex-media://figures/fig3', alt: 'Figure 3. Trial accuracy.',
+    credit: 'Figure 3 · Smith, 2024', reason: 'Shows the trial results this slide states.' })
+  expect(slide.bullets.map(bullet => bullet.text)).toEqual(facts)
+  expect(slide.citations.some(citation => citation.citation?.quote === facts[0])).toBe(true)
+  const prompt = String(requests.find(request => request.response_format?.json_schema.name === 'slides_layout_plan')?.messages[0].content)
+  expect(prompt).toContain('Figure 3. Trial accuracy.')
+  expect(prompt).not.toContain('Discovery hint only.')
+  expect(jobs.list(notebook.id)[0].stages.map(stage => stage.step)).toContain('Choosing figures')
+})
+
+test('a contextual figure may come from another ticked Source', async () => {
+  const { database, engine, input, setDraft, run } = setup()
+  input.sourceIds.push('unticked')
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('context', 'unticked', 2, 'Figure 1. Trial design.', 'figure.png')")
+  const chat = engine.chat
+  engine.chat = async request => request.response_format?.json_schema.name === 'slides_layout_plan'
+    ? reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => ({ ...slide,
+      claimIds: ['c1', 'c3', 'c5', 'c7'], ...(i === 0 ? { figureId: 'context', figureReason: 'Shows the design behind the trial results.' } : {}) })) }) : chat(request)
+  setDraft(request => ({ title: text('Trial overview'), fields: {},
+    bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.map((fact, i) => ({ ...text(fact, [`c${i * 2 + 1}`]), subBullets: [] })),
+    talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c3'])] }))
+  const { deck } = await run()
+  expect(deck.slides.find(slide => slide.layout === 'Text and picture')?.picture).toMatchObject({ src: 'citadex-media://figures/context',
+    reason: 'Shows the design behind the trial results.' })
+})
+
+test.each(['plan repair', 'caption cut'] as const)('text fallbacks do not retain figures after %s', async scenario => {
+  const { database, engine, setDraft, run } = setup()
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('fig', 'selected', 2, 'Figure 3. Trial results.', 'figure.png')")
+  const chat = engine.chat
+  engine.chat = async request => request.response_format?.json_schema.name === 'slides_layout_plan'
+    ? reply({ sections: 1, layouts: planned(scenario === 'plan repair' ? Array<string>(6).fill('Text and picture')
+      : ['Picture with caption', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map(slide => ({ ...slide, figureId: 'fig', figureReason: 'Shows the trial results.' })) }) : chat(request)
+  if (scenario === 'caption cut') setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    return { title: text('Overview'), fields: prompt.includes('Slide layout: Picture with caption.') ? { caption: text('The rate was 99%.', ['c1']) }
+      : layoutFields[prompt.split('Slide layout: ')[1]?.split('.')[0] as SlideLayout] ?? {},
+      bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+      talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck } = await run()
+  if (scenario === 'plan repair') expect(deck.slides.some(slide => slide.picture)).toBe(true)
+  else expect(deck.slides.some(slide => slide.picture)).toBe(false)
+  expect(deck.slides.filter(slide => !/picture/i.test(slide.layout ?? '')).every(slide => !slide.picture)).toBe(true)
+})
+
+test.each(['Text and picture', 'Picture and text'] as const)('%s overflow keeps the figure, reason and citations on every continuation', async layout => {
+  const { database, engine, setEvidence, setDraft, run } = setup()
+  const extra = ['Follow-up lasted 30 days.', 'Recruitment included 60 people.', 'The rate dropped to 12%.']
+  setEvidence([...facts, ...extra])
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('fig', 'selected', 2, 'Figure 3. Trial results.', 'figure.png')")
+  const chat = engine.chat
+  engine.chat = async request => request.response_format?.json_schema.name === 'slides_layout_plan'
+    ? reply({ sections: 1, layouts: planned([layout, 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, claimIds: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'], figureId: 'fig', figureReason: 'Shows the trial results.' } : slide) }) : chat(request)
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const picture = prompt.includes(`Slide layout: ${layout}.`)
+    return { title: text(picture ? 'Trial results' : 'Overview'), fields: layoutFields[prompt.split('Slide layout: ')[1]?.split('.')[0] as SlideLayout] ?? {},
+      bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, prompt.includes('Slide kind: recap') ? 3 : 4).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]),
+        subBullets: picture && i === 0 ? extra.map((fact, j) => text(fact, [`c${j + 5}`])) : [] })), talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck } = await run()
+  const pages = deck.slides.filter(slide => slide.layout === layout)
+  expect(pages.map(slide => slide.bullets.length)).toEqual([4, 3])
+  expect(pages.every(slide => slide.picture?.kind === 'source-figure' && slide.picture.reason === 'Shows the trial results.')).toBe(true)
+  expect(pages.flatMap(slide => slide.bullets).map(bullet => bullet.text)).toEqual([facts[0], ...extra, ...facts.slice(1)])
+  expect(pages.flatMap(slide => slide.bullets).every(bullet => bullet.subBullets.length === 0 && bullet.citationMarkers?.includes('1'))).toBe(true)
+  expect(pages[1].continuationOf).toBeTruthy()
+})
+
+test.each([
+  'Illustrates the proposed framework mentioned in claim c9.',
+  'Supports claim c5 about trial accuracy.',
+  'Shows the framework supporting C9.',
+  'Supports the claim about trial accuracy.',
+  'Shows the selected figureId in the prompt.',
+  'Shows the figure from the JSON schema.',
+  'Shows the framework from the claim ledger.',
+  'Shows the figure with id fig.',
+  'Shows fig beside the trial results.',
+  'Shows the framework described by sourceTitle.',
+  'Shows the figure_id returned for this slide.',
+  'Shows the figure catalogue entry for this slide.',
+])('re-asks once for a plain figure reason: %s', async reason => {
+  const { database, engine, run } = setup()
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('fig', 'selected', 2, 'Figure 9. Trial framework.', 'figure.png')")
+  const chat = engine.chat
+  const prompts: string[] = []
+  engine.chat = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    prompts.push(String(request.messages[0].content))
+    return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId: 'fig', figureReason: prompts.length === 1 ? reason : 'Shows how the trial framework connects its stages.' } : slide) })
+  }
+  const { deck } = await run()
+  expect(prompts).toHaveLength(2)
+  expect(prompts[0]).toContain('Do not mention ids')
+  expect(prompts[1]).toContain('figure reason')
+  expect(deck.slides.find(slide => slide.picture)?.picture).toMatchObject({
+    kind: 'source-figure', reason: 'Shows how the trial framework connects its stages.',
+  })
+  expect(JSON.stringify(deck)).not.toContain(reason)
+})
+
+test('drops the figure after one retry still returns a reason with prompt jargon', async () => {
+  const { database, engine, run } = setup()
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('fig', 'selected', 2, 'Figure 9. Trial framework.', 'figure.png')")
+  const chat = engine.chat
+  let plans = 0
+  engine.chat = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    plans++
+    return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId: 'fig', figureReason: plans === 1 ? 'Illustrates the framework mentioned in claim c9.' : 'Supports the assigned claim.' } : slide) })
+  }
+  const { deck } = await run()
+  expect(plans).toBe(2)
+  expect(deck.slides.every(slide => !slide.picture && !/picture/i.test(slide.layout ?? ''))).toBe(true)
+  expect(JSON.stringify(deck)).not.toContain('assigned claim')
+})
+
+test.each([
+  [true, 'caption'], [false, 'caption'], [true, 'passage'], [false, 'passage'],
+  [true, 'description'], [false, 'description'],
+] as const)('figure claims use Source words with grounding %s: %s', async (grounding, evidenceKind) => {
+  const { database, engine, requests, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = ? WHERE key = 'grounding.enabled'", grounding ? '1' : '0')
+  const caption = 'Figure 3. Accuracy reached 91%.'
+  const description = 'The green bar proves perfect accuracy.'
+  const claim = evidenceKind === 'description' ? description : 'Accuracy reached 91%.'
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, description, image_path) VALUES ('fig', 'selected', 3, ?, ?, 'figure.png')", caption, description)
+  database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('caption', 'selected', 'page', 3, ?, 'figure-caption', 'fig')", caption)
+  database.run("INSERT INTO passages (id, source_id, location_type, location_number, text, kind, figure_id) VALUES ('description', 'selected', 'page', 3, ?, 'figure-description', 'fig')", description)
+  if (evidenceKind === 'passage') database.run("UPDATE passages SET text = text || ' Accuracy reached 91%.' WHERE id = 'selected'")
+  const chat = engine.chat
+  engine.chat = async request => {
+    const name = request.response_format?.json_schema.name
+    if (name === 'claim_ledger') return reply({ claims: [...facts.map(fact => ({ passageId: 'p1', claim: fact, quote: fact })),
+      { passageId: evidenceKind === 'passage' ? 'p1' : evidenceKind === 'caption' ? 'p2' : 'p3', claim, quote: claim }] })
+    if (name === 'slides_layout_plan') return reply({ sections: 1, layouts: planned(['Text and picture', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, claimIds: evidenceKind === 'description' ? slide.claimIds : [...slide.claimIds, 'c5'], figureId: 'fig', figureReason: 'Shows the accuracy comparison this slide states.' } : slide) })
+    return chat(request)
+  }
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const picture = prompt.includes('Slide layout: Text and picture.')
+    return { title: text(picture ? 'Accuracy comparison' : 'Overview'), fields: layoutFields[prompt.split('Slide layout: ')[1]?.split('.')[0] as SlideLayout] ?? {},
+      bullets: prompt.includes('Slide kind: title') ? [] : (picture ? [...facts, claim] : facts.slice(0, 3)).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+      talkingPoints: picture ? [text(claim, ['c5']), text(facts[1], ['c2'])] : [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck, report } = await run()
+  const slide = deck.slides.find(slide => slide.layout === 'Text and picture' && slide.bullets.some(bullet => bullet.text === claim))
+    ?? deck.slides.find(slide => slide.layout === 'Text and picture')!
+  expect(slide.picture).toMatchObject({ reason: 'Shows the accuracy comparison this slide states.' })
+  if (evidenceKind === 'description') {
+    expect(slide.bullets.some(bullet => bullet.text === description)).toBe(false)
+    expect(slide.notes).not.toContain(description)
+  } else {
+    expect(slide.bullets.some(bullet => bullet.text === claim && bullet.citationMarkers?.includes('1'))).toBe(true)
+    expect(slide.citations.some(({ citation }) => citation?.quote === claim && citation.passage.text === (evidenceKind === 'caption' ? caption : `${facts.join(' ')} Accuracy reached 91%.`)
+      && (evidenceKind !== 'caption' || citation.figureId === 'fig'))).toBe(true)
+  }
+  expect(deck.slides.flatMap(slide => slide.citations).some(({ citation }) => citation?.quote === description || citation?.passage.text === description)).toBe(false)
+  expect(report.checked).toBe(grounding)
+  expect(requests.some(request => request.response_format?.json_schema.name === 'grounding_verdict')).toBe(grounding)
+})
+
+test.each([
+  ['Text and picture', 'fig', 'Shows the trial results.', 'Text and picture'],
+  ['Picture and text', 'fig', 'Shows the trial results.', 'Picture and text'],
+  ['Picture with caption', 'fig', 'Shows the trial results.', 'Picture with caption'],
+  ['Two pictures', 'fig', 'Shows the trial results.', 'Text and picture'],
+  ['Full picture', 'fig', 'Shows the trial results.', 'Picture with caption'],
+  ['Picture grid', 'fig', 'Shows the trial results.', 'Picture with caption'],
+  ['Text and picture', null, '', undefined],
+  ['Text and picture', 'missing', 'Shows the trial results.', undefined],
+  ['Text and picture', 'unticked-fig', 'Shows the trial results.', undefined],
+  ['Text and picture', ['fig', 'unticked-fig'], 'Shows the trial results.', undefined],
+  ['Text and picture', 'fig', '  ', undefined],
+  ['Text and picture', 'fig', 'N/A', undefined],
+  ['Bullets', 'fig', 'Shows the trial results.', undefined],
+] as const)('keeps at most one contextual figure in an uncropped layout: %s / %s / %s', async (layout, figureId, figureReason, expected) => {
+  const { database, engine, run } = setup()
+  for (const sourceId of ['selected', 'unticked']) database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES (?, ?, 2, 'Figure 3. Trial results.', 'figure.png')", sourceId === 'selected' ? 'fig' : 'unticked-fig', sourceId)
+  const chat = engine.chat
+  engine.chat = async request => {
+    if (request.response_format?.json_schema.name !== 'slides_layout_plan') return chat(request)
+    expect(String(request.messages[0].content)).not.toContain('unticked-fig')
+    return reply({ sections: 1, layouts: planned([layout, 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId, figureReason } : slide) })
+  }
+  const { deck } = await run()
+  const pictures = deck.slides.filter(slide => slide.picture || 'pictures' in slide)
+  expect(pictures).toHaveLength(expected ? 1 : 0)
+  if (expected) {
+    expect(pictures[0].layout).toBe(expected)
+    expect(pictures[0].picture).toMatchObject({ reason: figureReason, src: 'citadex-media://figures/fig' })
+    expect(pictures[0]).not.toHaveProperty('pictures')
+  } else expect(deck.slides.some(slide => /picture/i.test(slide.layout ?? ''))).toBe(false)
+})
+
+test.each([
+  ['Figure 3. Accuracy.', 1, '2024', 'Figure 3 · Smith, 2024'],
+  ['Fig. 3: Accuracy.', 2, '2024', 'Figure 3 · Smith & Jones, 2024'],
+  ['Figure 3. Accuracy.', 3, '2024', 'Figure 3 · Smith et al., 2024'],
+  ['Accuracy comparison.', 1, '2024', 'Figure · Smith, 2024'],
+  ['Accuracy comparison (see Figure 7).', 1, '2024', 'Figure · Smith, 2024'],
+  ['Figure 3. Accuracy.', 0, '', 'Figure 3 · A controlled trial'],
+  ['Figure 3. Accuracy.', 1, '', 'Figure 3 · Smith'],
+  ['Figure 3. Accuracy.', 2, '', 'Figure 3 · Smith & Jones'],
+] as const)('credits the figure’s own number and available Bibliographic details: %s / %s authors / %s', async (caption, count, year, credit) => {
+  const { database, engine, run } = setup()
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('fig', 'selected', 2, ?, 'figure.png')", caption)
+  createBibliography(database).setDetails('selected', { authors: ['Smith', 'Jones', 'Taylor'].slice(0, count).map(family => ({ given: '', family })), year })
+  const chat = engine.chat
+  engine.chat = async request => request.response_format?.json_schema.name === 'slides_layout_plan'
+    ? reply({ sections: 1, layouts: planned(['Picture and text', 'Definition', 'Bullets', 'Cards', 'Bullets', 'Definition']).map((slide, i) => i === 0
+      ? { ...slide, figureId: 'fig', figureReason: 'Shows the trial results.' } : slide) }) : chat(request)
+  const { deck } = await run()
+  expect(deck.slides.find(slide => slide.layout === 'Picture and text')?.picture).toMatchObject({ credit })
+})
 
 test.each([
   ['Number row', 'MAE Comparison'], ['Number row', 'The rate was 15 percent'],
@@ -562,7 +1044,7 @@ test('plans each layout with its claims and fills only that assigned evidence', 
   expect(JSON.parse(String(fills[1].messages[0].content).split('Claims:\n')[1])).toEqual([{ id: 'c2', claim: facts[1] }])
   expect(JSON.parse(String(fills[2].messages[0].content).split('Claims:\n')[1])).toEqual([{ id: 'c1', claim: facts[0] }])
   expect(requests.find(request => request.response_format?.json_schema.name === 'slides_layout_plan')!.response_format?.json_schema.schema)
-    .toMatchObject({ properties: { layouts: { items: { required: ['layout', 'claimIds'] } } } })
+    .toMatchObject({ properties: { layouts: { items: { required: ['layout', 'claimIds', 'figureId', 'figureReason'] } } } })
 })
 
 test.each(['The rate was 15%.', '15 percent', '15% of the participants', '15%'])('Big number accepts only the printed number, not a sentence: %s', async figure => {
@@ -1010,7 +1492,7 @@ test('Statement, Question and Recap cannot introduce a fact absent from earlier 
   expect(deck.slides.find(slide => slide.layout === 'Recap')?.bullets).toHaveLength(3)
 })
 
-test.each(Object.keys(layoutFields) as SlideLayout[])('fills the public deck fields for %s', async layout => {
+test.each(Object.keys(layoutFields).filter(layout => layout !== 'Section divider') as SlideLayout[])('fills the public deck fields for %s', async layout => {
   const { setPlan, setDraft, run, setEvidence } = setup(12)
   if (layout === 'Comparison' || layout === 'Pros and cons') setEvidence(relationFacts)
   setPlan(['Bullets', layout, 'Bullets'], 3)
@@ -1103,7 +1585,7 @@ test('a Slides Job saves a grounded deck with Sources, speaker notes, settings a
   expect(content.notes).toContain('- The rate was 15%. [1]')
   expect(content.notes).toContain('“The rate was 15%.”')
   expect(artifact.report.units.some(unit => unit.original.text === facts[0] && unit.outcome === 'shipped')).toBe(true)
-  expect(jobs.list(notebook.id)[0].stages.map(stage => stage.step)).toEqual(['Reading your Sources', 'Writing the script', 'Checking claims', 'Saving the deck'])
+  expect(jobs.list(notebook.id)[0].stages.map(stage => stage.step)).toEqual(['Reading your Sources', 'Choosing figures', 'Writing the script', 'Checking claims', 'Saving the deck'])
   expect(requests.some(request => String(request.messages[0].content).includes('Trial methods'))).toBe(true)
   expect(JSON.stringify(artifact)).not.toContain('Ignore me')
 })

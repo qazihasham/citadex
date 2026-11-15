@@ -6,6 +6,34 @@ import { assertSceneSafeArea } from './stills'
 import { fixtureDeck } from './fixture'
 import type { Deck } from '../../../shared/deck'
 
+it('loads a finished deck’s Source figure from the catalogue file URL before measuring and showing it', async () => {
+  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [], ready: Promise.resolve() } })
+  const decoded: string[] = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async function (this: HTMLImageElement) { decoded.push(this.src) } })
+  const src = 'citadex-media://figures/figure-1'
+  const file = 'file:///D:/Citadex/Library/source/figure%201.png'
+  const saved: Deck = { id: 'figures', title: 'Findings', theme: { id: 'paper', tokens: {} }, style: {}, slides: [{
+    layout: 'Text and picture', title: 'Findings', bullets: [], citations: [], notes: '',
+    picture: { kind: 'source-figure', src, alt: 'Trial results', credit: 'Figure 1 · Yu & Masum', reason: 'Shows the results.' },
+  }] }
+  try {
+    await window.sceneStills.prepareDeck(saved, 'landscape', { [src]: file })
+    const status = await window.sceneStills.show(0)
+    expect(status.overflow).toEqual([])
+    expect(within(document.body).getByRole('img', { name: 'Figure 1 · Yu & Masum' }).getAttribute('src')).toBe(file)
+    expect(decoded.length).toBeGreaterThan(0)
+    expect(decoded.every(url => url === file)).toBe(true)
+    expect(saved.slides[0].picture?.src).toBe(src)
+  } finally {
+    if (fonts) Object.defineProperty(document, 'fonts', fonts)
+    else Reflect.deleteProperty(document, 'fonts')
+    Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
+    vi.unstubAllGlobals()
+  }
+})
+
 function scene(layout: string, aspect: Aspect) {
   const width = aspect === 'landscape' ? 1920 : 1080
   const height = aspect === 'landscape' ? 1080 : 1920

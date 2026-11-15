@@ -1,0 +1,52 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { afterEach, expect, test } from 'vitest'
+import { openDatabase } from './database'
+import { resolveStillsFigureFiles } from './scene-stills-media'
+import type { Deck } from '../shared/deck'
+
+const cleanups: (() => void)[] = []
+afterEach(() => { for (const cleanup of cleanups.splice(0).reverse()) cleanup() })
+
+function setup() {
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-stills-media-'))
+  const databasePath = join(directory, 'test.db')
+  const database = openDatabase(databasePath)
+  cleanups.push(() => rmSync(directory, { recursive: true, force: true }), () => database.close())
+  database.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('storage.root', ?)", directory)
+  database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('source', 'hash', 'study.pdf', 'study.pdf', 'pdf', 'Study', 'ready', 'now')")
+  const imagePath = join(directory, 'Library', 'source', 'figure with spaces.png')
+  mkdirSync(join(directory, 'Library', 'source'), { recursive: true })
+  writeFileSync(imagePath, Buffer.alloc(1024 * 1024))
+  database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('figure-1', 'source', 2, 'Figure 1.', ?)", imagePath)
+  const deck: Deck = { id: 'deck', title: 'Findings', theme: { tokens: {} }, style: {}, slides: [{ layout: 'Text and picture', title: 'Findings', bullets: [], citations: [], notes: '',
+    picture: { kind: 'source-figure', src: 'citadex-media://figures/figure-1', alt: 'Study figure', credit: 'Figure 1 · Yu & Masum', reason: 'Shows the trial design.' } }] }
+  return { directory, database, databasePath, imagePath, deck }
+}
+
+test('resolves stills figure URLs through the catalogue to file URLs without embedding image bytes', () => {
+  const { databasePath, imagePath, deck } = setup()
+  const original = JSON.stringify(deck)
+  const files = resolveStillsFigureFiles(databasePath, deck)
+  expect(files).toEqual({ 'citadex-media://figures/figure-1': pathToFileURL(imagePath).href })
+  expect(JSON.stringify(files).length).toBeLessThan(512)
+  expect(JSON.stringify(deck)).toBe(original)
+})
+
+test.each(['outside', 'missing', 'traversal'] as const)('rejects %s stills figures with the app protocol’s Library boundary', scenario => {
+  const { directory, database, databasePath, deck } = setup()
+  if (scenario === 'outside') {
+    const outside = join(directory, 'outside.png')
+    writeFileSync(outside, 'private')
+    database.run("UPDATE source_figures SET image_path = ? WHERE id = 'figure-1'", outside)
+  } else deck.slides[0].picture!.src = scenario === 'missing' ? 'citadex-media://figures/unknown' : 'citadex-media://figures/../figure-1'
+  expect(() => resolveStillsFigureFiles(databasePath, deck)).toThrow('Cannot resolve Source figure for stills')
+})
+
+test('does not open a database for a deck without Source figures', () => {
+  const { deck } = setup()
+  delete deck.slides[0].picture
+  expect(resolveStillsFigureFiles('not-a-database.db', deck)).toEqual({})
+})

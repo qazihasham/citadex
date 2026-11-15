@@ -13,9 +13,21 @@ const player = path.join(output, '.player')
 const themes = ['paper', 'vivid', 'bold', 'calm', 'whiteboard', 'cozy', 'academic', 'night']
 
 if (!process.versions.electron) {
-  const { build } = await import('vite')
+  const { build, createServer } = await import('vite')
   await mkdir(player, { recursive: true })
   await mkdir(path.join(output, '.electron-user-data'), { recursive: true })
+  let figureFiles = {}
+  if (values.deck) {
+    const payload = JSON.parse(await readFile(path.resolve(values.deck), 'utf8'))
+    const saved = payload?.deck ?? payload
+    const server = await createServer({ root: appRoot, configFile: false, appType: 'custom', server: { middlewareMode: true } })
+    try {
+      const { resolveStillsFigureFiles } = await server.ssrLoadModule('/src/main/scene-stills-media.ts')
+      const databasePath = process.env.CITADEX_DATABASE_PATH ?? path.join(process.env.APPDATA, 'citadex-notebook', 'citadex.db')
+      figureFiles = resolveStillsFigureFiles(databasePath, saved)
+    } finally { await server.close() }
+  }
+  await writeFile(path.join(player, 'figure-files.json'), JSON.stringify(figureFiles))
   await build({
     root: appRoot, configFile: false, logLevel: 'error',
     build: {
@@ -55,12 +67,13 @@ if (!process.versions.electron) {
         const manifest = []
         const payload = values.deck ? JSON.parse(await readFile(path.resolve(values.deck), 'utf8')) : undefined
         const saved = payload?.deck ?? payload
+        const figureFiles = JSON.parse(await readFile(path.join(player, 'figure-files.json'), 'utf8'))
         if (values.deck && (!saved || !Array.isArray(saved.slides) || !saved.slides.length)) throw new Error('The stills input must contain a finished deck')
         for (const theme of saved ? [saved.theme.id ?? 'custom'] : themes) {
           for (const aspect of saved ? ['landscape'] : ['landscape', 'portrait']) {
             const size = aspect === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }
             window.setContentSize(size.width, size.height)
-            const prepare = saved ? `window.sceneStills.prepareDeck(${JSON.stringify(saved)}, ${JSON.stringify(aspect)})`
+            const prepare = saved ? `window.sceneStills.prepareDeck(${JSON.stringify(saved)}, ${JSON.stringify(aspect)}, ${JSON.stringify(figureFiles)})`
               : `window.sceneStills.prepare(${JSON.stringify(theme)}, ${JSON.stringify(aspect)})`
             const count = await window.webContents.executeJavaScript(prepare)
             log(`Scene capture: ${theme}/${aspect}, ${count} pages`)

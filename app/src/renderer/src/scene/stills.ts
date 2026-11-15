@@ -42,16 +42,22 @@ declare global {
   interface Window {
     sceneStills: {
       prepare: (theme: string, format: Aspect) => Promise<number>
-      prepareDeck: (saved: Deck, format: Aspect) => Promise<number>
+      prepareDeck: (saved: Deck, format: Aspect, figureFiles?: Record<string, string>) => Promise<number>
       show: (index: number) => Promise<{ overflow: string[] }>
     }
   }
 }
 
 window.sceneStills = {
-  async prepareDeck(saved, format) {
+  async prepareDeck(saved, format, figureFiles = {}) {
     aspect = format
-    deck = await paginateDeck(saved, aspect, host)
+    const resolved = structuredClone(saved)
+    for (const slide of resolved.slides) {
+      for (const picture of [slide.picture, ...('pictures' in slide ? slide.pictures.map(item => item.picture) : [])]) {
+        if (picture?.kind === 'source-figure' && figureFiles[picture.src]) picture.src = figureFiles[picture.src]
+      }
+    }
+    deck = await paginateDeck(resolved, aspect, host)
     return deck.slides.length
   },
   async prepare(theme, format) {

@@ -113,8 +113,10 @@ const sceneCss = `
 .scene[data-aspect="portrait"][data-layout="Section divider"] .scene-heading { grid-row: 2; text-align: center; }
 .scene[data-layout="Statement"], .scene[data-layout="Question"], .scene[data-layout="Quote"], .scene[data-layout="Closing"] { grid-template-rows: minmax(0, 1fr); align-items: stretch; align-content: stretch; }
 .scene-layout-text-and-picture, .scene-layout-picture-and-text { display: contents; }
-.scene[data-layout="Picture and text"] .scene-media { grid-column: 1; grid-row: 1; }
-.scene[data-layout="Picture and text"] .scene-copy { grid-column: 2; grid-row: 1; }
+.scene[data-aspect="landscape"][data-layout="Text and picture"] .scene-copy { grid-column: 1; grid-row: 1; }
+.scene[data-aspect="landscape"][data-layout="Text and picture"] .scene-media { grid-column: 2; grid-row: 1; }
+.scene[data-aspect="landscape"][data-layout="Picture and text"] .scene-media { grid-column: 1; grid-row: 1; }
+.scene[data-aspect="landscape"][data-layout="Picture and text"] .scene-copy { grid-column: 2; grid-row: 1; }
 .scene[data-layout="Text and picture"] .scene-media, .scene[data-layout="Picture and text"] .scene-media { align-self: center; }
 .scene[data-aspect="portrait"][data-layout="Picture and text"] .scene-media { grid-column: 1; grid-row: 2; }
 .scene-layout-picture-with-caption { display: contents; }

@@ -160,7 +160,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
   if (state.aspect === 'landscape') {
     const safeWidth = canvas.width - parseFloat(token(section, '--at-safe-x')) * 2
     const columns = columnWidths(safeWidth, parseFloat(token(section, '--at-gap-column')), Boolean(media), layout)
-    section.style.gridTemplateColumns = media ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
+    section.style.gridTemplateColumns = media ? layout === 'Picture and text' ? `${columns.media}px ${columns.text}px` : `${columns.text}px ${columns.media}px` : `${columns.text}px`
   }
   const copy = documentRef.createElement('div')
   copy.className = 'scene-copy'
@@ -550,7 +550,7 @@ function layoutScene(section: HTMLElement): void {
   const portrait = section.dataset.aspect === 'portrait'
   const frame = section.querySelector<HTMLElement>('.scene-media')
   const columns = columnWidths(safeWidth, value('--at-gap-column'), Boolean(frame), section.dataset.layout)
-  if (!portrait) section.style.gridTemplateColumns = frame ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
+  if (!portrait) section.style.gridTemplateColumns = frame ? section.dataset.layout === 'Picture and text' ? `${columns.media}px ${columns.text}px` : `${columns.text}px ${columns.media}px` : `${columns.text}px`
   fitTitle(section)
   section.dataset.numberOverflow = String(Array.from(section.querySelectorAll<HTMLElement>('.scene-number, .scene-number-row-value'))
     .some(figure => figure.scrollWidth > figure.clientWidth + 1))
@@ -673,7 +673,9 @@ export async function paginateDeck(deck: Deck, aspect: Aspect, host: HTMLElement
           if (section.dataset.titleOverflow === 'true' && isDeckSlideTitleDrawn(page)) return Infinity
           const frame = section.querySelector<HTMLElement>('.scene-media')
           const credit = section.querySelector<HTMLElement>('.scene-credit')
-          return copyHeight(section) + (aspect === 'portrait' && frame ? parseFloat(token(section, '--at-gap-column')) + (credit?.offsetHeight ?? 0) + 1 : 0)
+          const textHeight = copyHeight(section)
+          if (frame && aspect === 'landscape') return Math.max(textHeight, frame.offsetHeight)
+          return textHeight + (frame ? parseFloat(token(section, '--at-gap-column')) + (credit?.offsetHeight ?? 0) + 1 : 0)
         }
         slides.push(...splitOverflow(slide, measure, maxHeight, { aspect, bulletLimit: deck.style.bulletLimit }))
       } catch (cause) {

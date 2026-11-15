@@ -5,7 +5,9 @@ import type { Engine } from './engine-scheduler'
 import type { LlamaChatRequest, LlamaServer } from './llama-server'
 import type { Artifacts } from './artifacts'
 import type { SlidesInput } from '../shared/slides'
-import type { Deck, DeckBullet, DeckSlide, SlideLayout } from '../shared/deck'
+import type { Deck, DeckBullet, DeckPicture, DeckSlide, SlideLayout } from '../shared/deck'
+import { readFigureCatalogue, chooseSourceFigures, isPlainFigureReason } from './slides-figures'
+import { fitSlidesRequest, fitSlidesJsonEvidence, fitSlidesSourceRequest, figureRelevance } from './slides-context'
 import { layoutSpecs, fieldsSchema, mapFields, checkedFields, withFields, fallbackSlide, availableLayoutPlan, layoutPlanIssues, repairLayoutPlan, arrangeSlideGroups, isPrintedNumber, isPlaceholderText, invalidFieldPaths, deduplicateFields, repeatsContentWords, sameSlideWords, repeatsSlideFact, slideContentText, type LayoutPlan } from './slides-layouts'
 import { codeFieldsSchema, readCodePassages, sourceCodeSlide, type CodeFields } from './slides-code'
 import { splitOverflow } from '../shared/slide-overflow'
@@ -23,6 +25,8 @@ interface SlidesDeps {
 }
 interface DraftText { kind: Unit['kind']; text: string; claimIds: string[] }
 interface DraftSlide {
+  offeredClaimIds?: string[]
+  contextFallback?: boolean
   rejectedPaths?: string[]
   fields?: Record<string, unknown>
   title: DraftText
@@ -30,6 +34,7 @@ interface DraftSlide {
   talkingPoints: DraftText[]
 }
 interface ScriptSlide {
+  picture?: DeckPicture
   rejectedIds?: string[]
   layout: SlideLayout
   fields?: Record<string, unknown>
@@ -78,7 +83,7 @@ function shorterSlideTitle(text: string): string {
   return words.slice(0, end).join(' ').replace(/[,;:–—-]+$/, '').trim()
 }
 function slideSchema(kind: ScriptSlide['kind'], layout: SlideLayout) {
-  const usesBullets = layout === 'Bullets' || layout === 'Recap'
+  const usesBullets = ['Bullets', 'Recap', 'Text and picture', 'Picture and text'].includes(layout)
   return { type: 'object', additionalProperties: false, required: ['title', 'talkingPoints', 'fields', ...(usesBullets ? ['bullets'] : [])], properties: {
     fields: layout === 'Code' ? codeFieldsSchema : fieldsSchema(layout),
     title: { ...textSchema, properties: { ...textSchema.properties, kind: { type: 'string', enum: ['heading'] },
@@ -106,7 +111,7 @@ function parseSlide(value: unknown, kind: ScriptSlide['kind'], layout: SlideLayo
     return (unit.kind === 'factual' || unit.kind === 'connective' || heading && unit.kind === 'heading') && typeof unit.text === 'string'
       && Array.isArray(unit.claimIds) && unit.claimIds.every(id => typeof id === 'string')
   }
-  const slide = value && typeof value === 'object' ? { ...value, bullets: layout === 'Bullets' || layout === 'Recap' ? (value as DraftSlide).bullets : [] } as DraftSlide : null
+  const slide = value && typeof value === 'object' ? { ...value, bullets: ['Bullets', 'Recap', 'Text and picture', 'Picture and text'].includes(layout) ? (value as DraftSlide).bullets : [] } as DraftSlide : null
   if (!slide || !validText(slide.title, true) || !Array.isArray(slide.bullets)
     || slide.bullets.some(bullet => !validText(bullet) || !Array.isArray(bullet.subBullets) || bullet.subBullets.some(sub => !validText(sub)))
     || !Array.isArray(slide.talkingPoints) || slide.talkingPoints.length < 2 || slide.talkingPoints.length > 4 || slide.talkingPoints.some(point => !validText(point))
@@ -128,80 +133,125 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
     run: async ctx => {
       const input = ctx.input as SlidesInput
       const groundingEnabled = deps.groundingEnabled ?? deps.database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")?.value === '1'
-      const claims = (await readSourceLedger(deps, ctx, { ...input, maxClaims: input.slideCount * 5 }))
+      const claims = (await readSourceLedger({ ...deps, fitRequest: (engine, request) => fitSlidesSourceRequest(engine, ctx.signal, request) }, ctx, { ...input, maxClaims: input.slideCount * 5 }))
         .map(claim => ({ ...claim, claim: cleanSlideText(claim.claim) }))
       return { json: { claims, groundingEnabled } }
     },
   }, {
-    name: 'script', step: 'Writing the script',
+    name: 'figures', step: 'Choosing figures',
     run: async ctx => {
       const input = ctx.input as SlidesInput
       const { claims, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[]; groundingEnabled?: boolean }
-      const slides: ScriptSlide[] = []
       const contentSlideTarget = input.slideCount - 2
       const codePassages = readCodePassages(deps.database, input.sourceIds)
+      const figures = readFigureCatalogue(deps.database, input.sourceIds)
       const planPath = await ctx.piece('layout-plan.json', async () => {
-        let request: LlamaChatRequest = {
+        const planClaims = [...claims]
+        const leastRelevant = figures.map((figure, index) => ({ id: figure.id, index, score: figureRelevance(figure.caption, claims.map(claim => claim.claim)) }))
+          .sort((a, b) => a.score - b.score || a.index - b.index)
+        const kept = new Set([...leastRelevant].sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 6).map(figure => figure.id))
+        let candidates = figures.filter(figure => kept.has(figure.id)).map(figure => ({ ...figure, caption: figure.caption.trim().split(/\s+/).slice(0, 20).join(' ') }))
+        let feedback = ''
+        const buildRequest = (): LlamaChatRequest => ({
           messages: [{ role: 'user', content: [
             `Choose ${contentSlideTarget} content Slide layouts for a target of ${input.slideCount}. Title is first; Recap, Sources and Closing are last.`,
-            'Plan each slide as {layout, claimIds}. Choose the claims first, then a layout that suits those claims. Use only the listed claim ids. A Big number needs a printed number. Pros and cons requires actual benefits and drawbacks of the same subject, not neutral methods or unrelated facts. Comparison requires matched alternatives and a shared subject and measure; never force unrelated results from different papers into sides. Use Bullets for evidence that does not fit a specialised layout.',
-            'Never use equal layouts on adjacent planned slides; overflow continuations count as one slide. A 12-slide target needs at least 5 layouts. Agenda requires 10 slides; Section divider requires 3 sections. Statement and Question each at most once per 6 slides. Picture layouts fall back until pictures exist.',
+            'Plan each slide as {layout, claimIds, figureId, figureReason}. Choose the claims first, then a layout that suits those claims. Use only the listed claim ids. A Big number needs a printed number. Pros and cons requires actual benefits and drawbacks of the same subject, not neutral methods or unrelated facts. Comparison requires matched alternatives and a shared subject and measure; never force unrelated results from different papers into sides. Use Bullets for evidence that does not fit a specialised layout.',
+            'Choose at most one Source figure per slide, only where it gives the assigned claims context. Set figureId to a listed candidate id and figureReason to a specific one-line reason explaining the context it gives; otherwise use null and an empty reason. Use Text and picture, Picture and text, or Picture with caption for a Source figure. Two pictures uses one figure in Text and picture. Never crop Source figures: Full picture and Picture grid switch to Picture with caption. A picture layout without a chosen figure falls back to text. Captions and Source passages may support claims; Figure descriptions never do.',
+            'The figure reason is shown to the reader under "Why this figure?". Write a plain sentence about what the figure shows for this slide. Do not mention ids, claim ids, the word "claim", field names, the prompt, JSON, schemas, candidates or other internal jargon.',
+            'Never use equal layouts on adjacent planned slides; overflow continuations count as one slide. A 12-slide target needs at least 5 layouts. Agenda requires 10 slides; Section divider requires an Agenda with at least 3 sections. Use one divider per Agenda section in order, with exactly its number and title, followed by at least one content slide before the next divider or Recap; otherwise omit dividers. Statement and Question each at most once per 6 slides.',
             ...Object.entries(layoutSpecs).map(([name, spec]) => `${name}: ${spec.use}`),
             `Focus: ${input.focus ?? ''}`, `Slide instructions: ${input.slideInstructions ?? ''}`,
             `Code listings available: ${codePassages.map(passage => passage.id).join(', ') || 'none'}`,
-            `Claims:\n${JSON.stringify(claims.map(({ id, claim, sourceId, sourceTitle }) => ({ id, claim, sourceId, sourceTitle })))}`,
+            `Figure catalogue candidates (id, Source, page, caption):\n${JSON.stringify(candidates)}`,
+            `Claims:\n${JSON.stringify(planClaims.map(({ id, claim, sourceId, sourceTitle }) => ({ id, claim, sourceId, sourceTitle })))}`,
+            ...(feedback ? [feedback] : []),
           ].join('\n') }], temperature: 0.7, max_tokens: 1024,
           response_format: { type: 'json_schema', json_schema: { name: 'slides_layout_plan', strict: true, schema: {
             type: 'object', additionalProperties: false, required: ['sections', 'layouts'], properties: {
               sections: { type: 'integer', minimum: 1, maximum: contentSlideTarget },
               layouts: { type: 'array', minItems: contentSlideTarget, maxItems: contentSlideTarget, items: {
-                type: 'object', additionalProperties: false, required: ['layout', 'claimIds'], properties: {
+                type: 'object', additionalProperties: false, required: ['layout', 'claimIds', 'figureId', 'figureReason'], properties: {
+                  figureId: { type: ['string', 'null'] }, figureReason: { type: 'string' },
                   layout: { type: 'string', enum: Object.keys(layoutSpecs).filter(name => !['Title', 'Recap', 'Sources', 'Closing'].includes(name)) },
-                  claimIds: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string', enum: claims.map(claim => claim.id) } },
+                  claimIds: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string', enum: planClaims.map(claim => claim.id) } },
                 },
               } },
             },
           } } },
+        })
+        const trimPlan = (): string | undefined => {
+          if (planClaims.length > Math.min(claims.length, contentSlideTarget)) return `claim ${planClaims.pop()!.id} (reverse ledger order)`
+          if (candidates.length) {
+            const removed = leastRelevant.find(figure => candidates.some(candidate => candidate.id === figure.id))!
+            candidates = candidates.filter(figure => figure.id !== removed.id)
+            return `figure ${removed.id} (shared content words: ${removed.score})`
+          }
+          if (feedback) { feedback = ''; return 'layout retry history' }
+          return undefined
         }
         const fallback: LayoutPlan = { sections: 1, layouts: Array.from({ length: contentSlideTarget }, (_, index) => ({ layout: 'Bullets',
           claimIds: (claims.length <= 8 ? claims : claims.slice(Math.floor(index * claims.length / contentSlideTarget), Math.floor((index + 1) * claims.length / contentSlideTarget))).slice(0, 8).map(claim => claim.id),
         })) }
         for (let attempt = 0; attempt < 2; attempt++) {
           const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
-            if (await engine.countChatTokens(request) + request.max_tokens! > 8192) throw new Error('Slides layout plan exceeds the 8192-token context')
+            const request = await fitSlidesRequest(engine, ctx.signal, buildRequest, trimPlan)
+            if (!request) return { json: fallback, finishReason: null }
             return engine.chat(request)
           } })
           ctx.signal.throwIfAborted()
           const value = response.json as LayoutPlan
           if (response.finishReason === 'length' || !value || !Number.isInteger(value.sections) || value.sections < 1 || value.sections > contentSlideTarget || !Array.isArray(value.layouts)
             || value.layouts.length !== contentSlideTarget || value.layouts.some(slide => !slide || !Object.hasOwn(layoutSpecs, slide.layout) || ['Title', 'Recap', 'Sources', 'Closing'].includes(slide.layout)
-              || !Array.isArray(slide.claimIds) || !slide.claimIds.length || slide.claimIds.length > 12 || slide.claimIds.some(id => !claims.some(claim => claim.id === id)))) {
+              || !Array.isArray(slide.claimIds) || !slide.claimIds.length || slide.claimIds.length > 12 || slide.claimIds.some(id => !planClaims.some(claim => claim.id === id)))) {
             if (attempt === 1) return Buffer.from(JSON.stringify(fallback))
-            request = { ...request, messages: [{ role: 'user', content: `${request.messages[0].content}\n\nThe previous response was an invalid layout plan. Return a JSON object with sections between 1 and ${contentSlideTarget}, and exactly ${contentSlideTarget} content layouts from the allowed names.` }] }
+            feedback = `The previous response was an invalid layout plan. Return a JSON object with sections between 1 and ${contentSlideTarget}, and exactly ${contentSlideTarget} content layouts from the allowed names.`
             continue
           }
-          const plan = availableLayoutPlan(value, input.slideCount, codePassages.length > 0, claims)
+          const plan = availableLayoutPlan(chooseSourceFigures(deps.database, value, figures.filter(figure => candidates.some(candidate => candidate.id === figure.id))), input.slideCount, codePassages.length > 0, claims)
           const issues = layoutPlanIssues(plan, input.slideCount)
+          if (value.layouts.some(slide => /picture/i.test(slide.layout) && candidates.some(figure => figure.id === slide.figureId)
+            && !isPlainFigureReason(slide.figureReason, figures.flatMap(figure => [figure.id, figure.sourceId])))) {
+            issues.push('Each figure reason must be a plain sentence about what the figure shows for this slide, without claim ids, the word "claim", ids or prompt jargon. Rewrite the reason or omit the figure.')
+          }
           if (!issues.length || attempt === 1) return Buffer.from(JSON.stringify(attempt === 1 ? repairLayoutPlan(plan, input.slideCount) : plan))
-          request = { ...request, messages: [{ role: 'user', content: `${request.messages[0].content}\n\nThe previous layout plan broke these rules: ${issues.join(' ')}\nPrevious plan: ${JSON.stringify(plan)}\nReturn a new plan that satisfies these rules before any slide is filled.` }] }
+          feedback = `The previous layout plan broke these rules: ${issues.join(' ')}\nPrevious plan: ${JSON.stringify(value)}\nReturn a new plan that satisfies these rules before any slide is filled.`
         }
         return Buffer.from(JSON.stringify(fallback))
       })
       const plan = JSON.parse(await readFile(planPath, 'utf8')) as LayoutPlan
+      ctx.reportProgress(1, 'Choosing figures')
+      return { json: { claims, groundingEnabled, plan } }
+    },
+  }, {
+    name: 'script', step: 'Writing the script',
+    run: async ctx => {
+      const input = ctx.input as SlidesInput
+      const { claims, groundingEnabled = true, plan } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as { claims: LedgerClaim[]; groundingEnabled?: boolean; plan: LayoutPlan }
+      const slides: ScriptSlide[] = []
+      const contentSlideTarget = input.slideCount - 2
+      const codePassages = readCodePassages(deps.database, input.sourceIds)
       for (let index = 0; index < contentSlideTarget + 2; index++) {
         ctx.signal.throwIfAborted()
         const kind = index === 0 ? 'title' : index === contentSlideTarget + 1 ? 'recap' : 'content'
-        const layout = kind === 'title' ? 'Title' : kind === 'recap' ? 'Recap' : plan.layouts[index - 1].layout
+        let layout = kind === 'title' ? 'Title' : kind === 'recap' ? 'Recap' : plan.layouts[index - 1].layout
         // Each slide has a bounded evidence batch, keeping 20-slide decks inside the local context.
         const assigned = kind === 'content'
           ? plan.layouts[index - 1].claimIds.flatMap(id => claims.find(claim => claim.id === id) ?? [])
           : claims.filter((_claim, i) => i % Math.max(1, Math.ceil(claims.length / 8)) === 0).slice(0, 8)
-        const evidence = assigned.length ? assigned : claims.slice(0, 8)
-        const request: LlamaChatRequest = {
+        let evidence = assigned.length ? assigned : claims.slice(0, 8)
+        const originalEvidence = evidence
+        let listings = codePassages.slice(0, 8)
+        let pictureContext: Partial<DeckPicture> | undefined = kind === 'content' ? plan.layouts[index - 1].picture : undefined
+        let shortenedPicture = false
+        let fillFeedback = ''
+        let focus = input.focus ?? ''
+        let instructions = input.slideInstructions ?? ''
+        const buildRequest = (): LlamaChatRequest => ({
           messages: [{ role: 'user', content: [
             `Write one slide for a deck targeting about ${input.slideCount} slides (a target, not a limit). Slide kind: ${kind}.`,
             `Slide layout: ${layout}. ${layoutSpecs[layout].use} Fill fields for this layout with cited text objects.`,
-            ...(layout === 'Code' ? [`Select a passageId and ranges of printed line numbers; never supply code text. Speaker notes: first explain the code in general, then supply as many range explanations as needed in fields.explanations. Each explanation must cite the Source's text about the code, not code itself.\nCode listings:\n${JSON.stringify(codePassages.slice(0, 8))}`] : []),
+            ...(layout === 'Code' ? [`Select a passageId and ranges of printed line numbers; never supply code text. Speaker notes: first explain the code in general, then supply as many range explanations as needed in fields.explanations. Each explanation must cite the Source's text about the code, not code itself.\nCode listings:\n${JSON.stringify(listings)}`] : []),
+            ...(pictureContext ? [`Chosen Source figure: ${JSON.stringify(pictureContext)}. Write claims only from the supplied cited claims, never from a Figure description or the selection reason.`] : []),
             `Target content slides: ${contentSlideTarget} (a target, not a limit), in addition to one title slide and one recap. Sources and Closing are added by the app and do not count towards the target.${kind === 'content' ? ` Write content slide ${index} of ${contentSlideTarget}.` : ''}`,
             'Use only the supplied claims. Titles are short topic labels, not claims or spoken connective text, and need no citations: leave their claimIds empty. Every factual bullet, sub-bullet and talking point must list its claimIds. Connective text must contain no facts and no claimIds. Never use outside knowledge.',
             'Every bullet and sub-bullet is factual and must cite claimIds. Only spoken transitions in speaker notes may be connective.',
@@ -209,25 +259,57 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             'Each slide title, including the deck title and recap title, is a topic heading of at most 9 words and two lines at at-text-title. The opening Title uses at-text-hero and also fits two lines. Never write greetings or welcomes in titles. Rewrite any longer title as a short, neutral topic label.',
             'Use one idea per slide, short bullets, at most five bullets by default and no sub-bullets. Slide instructions may loosen this to about eight bullets with one sub-level. Overflow goes onto another slide; never shrink text.',
             'Use a title slide with no bullets, content slides, and a recap of 3–4 key points. Sources are added by the app. Supply 2–4 speaker talking points per slide; their cited quotes are added by the app.',
-            `Focus: ${input.focus ?? ''}`, `Slide instructions: ${input.slideInstructions ?? ''}`,
+            `Focus: ${focus}`, `Slide instructions: ${instructions}`,
             `Claims:\n${JSON.stringify(evidence.map(({ id, claim }) => ({ id, claim })))}`,
+            ...(fillFeedback ? [fillFeedback] : []),
           ].join('\n\n') }],
           temperature: 0.7, max_tokens: 2048,
           response_format: { type: 'json_schema', json_schema: { name: 'slides_script', strict: true, schema: slideSchema(kind, layout) } },
+        })
+        const trimFill = (): string | undefined => {
+          if (pictureContext && !shortenedPicture) {
+            shortenedPicture = true
+            pictureContext = { kind: pictureContext.kind, alt: pictureContext.alt?.split(/\s+/).slice(0, 20).join(' ') }
+            return 'figure caption to 20 words and figure credit/reason from fill context (deck retains originals)'
+          }
+          if (pictureContext) { pictureContext = undefined; return 'figure context from fill (deck retains figure)' }
+          if (layout === 'Code' && listings.length > 1) return `Code listing ${listings.pop()!.id}`
+          if (evidence.length > 1) { const removed = evidence.at(-1)!; evidence = evidence.slice(0, -1); return `claim ${removed.id} (reverse ledger order)` }
+          if (layout === 'Code' && listings.length) {
+            const listing = listings[0]
+            const rows = listing.text.split('\n')
+            if (rows.length > 1) {
+              const count = Math.ceil(rows.length / 2)
+              listings = [{ ...listing, text: rows.slice(0, count).join('\n'), lineNumbers: listing.lineNumbers.slice(0, count) }]
+              return `Code listing ${listing.id} to ${count} original lines`
+            }
+            listings = []; return `Code listing ${listing.id} from fill context`
+          }
+          if (focus) { focus = focus.split(/\s+/).slice(0, Math.floor(focus.split(/\s+/).length / 2)).join(' '); return 'Focus from fill context' }
+          if (instructions) { instructions = instructions.split(/\s+/).slice(0, Math.floor(instructions.split(/\s+/).length / 2)).join(' '); return 'Slide instructions from fill context' }
+          if (fillFeedback) { fillFeedback = ''; return 'fill retry history' }
+          return undefined
         }
         const path = await ctx.piece(`slide-${index}.json`, async () => {
-          const fill = async (fillRequest: LlamaChatRequest) => {
+          const fill = async (): Promise<DraftSlide> => {
             const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
-              const tokens = await engine.countChatTokens(fillRequest)
-              ctx.signal.throwIfAborted()
-              if (tokens + fillRequest.max_tokens! > 8192) throw new Error('Slides script batch exceeds the 8192-token context')
+              const fillRequest = await fitSlidesRequest(engine, ctx.signal, buildRequest, trimFill)
+              if (!fillRequest) return undefined
               return engine.chat(fillRequest)
             } })
             ctx.signal.throwIfAborted()
+            if (!response) {
+              const factual = originalEvidence.slice(0, kind === 'recap' ? 4 : 8).map(claim => ({ kind: 'factual' as const, text: claim.claim, claimIds: [claim.id] }))
+              return { contextFallback: true, offeredClaimIds: originalEvidence.map(claim => claim.id),
+                title: { kind: 'heading', text: shorterSlideTitle(originalEvidence[0]?.sourceTitle || 'Key points'), claimIds: [] }, fields: {},
+                bullets: kind === 'title' ? [] : factual.map(unit => ({ ...unit, subBullets: [] })),
+                talkingPoints: factual.length >= 2 ? factual.slice(0, 2) : [...factual, { kind: 'connective', text: 'Continue to the next point.', claimIds: [] }] }
+            }
             if (response.finishReason === 'length') throw new Error('Slides script response was truncated')
-            return parseSlide(response.json, kind, layout)
+            return { ...parseSlide(response.json, kind, layout), offeredClaimIds: evidence.map(claim => claim.id) }
           }
-          let draft = await fill(request)
+          let draft = await fill()
+          if (draft.contextFallback) return Buffer.from(JSON.stringify(draft))
           const originalTitle = draft.title.text
           const invalidParts = (draft: DraftSlide) => [
             ...invalidFieldPaths(layout, draft.title.text, draft.fields, evidence),
@@ -239,7 +321,11 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             ]),
           ]
           const invalid = invalidParts(draft)
-          if (invalid.length) draft = await fill({ ...request, messages: [{ role: 'user', content: `${request.messages[0].content}\n\nInvalid layout fill: ${invalid.join(', ')}. Rewrite once. Every heading, label and field must name its own content, never meta text or a repeat of the slide title.` }] })
+          if (invalid.length) {
+            fillFeedback = `Invalid layout fill: ${invalid.join(', ')}. Rewrite once. Every heading, label and field must name its own content, never meta text or a repeat of the slide title.`
+            draft = await fill()
+            if (draft.contextFallback) return Buffer.from(JSON.stringify(draft))
+          }
           draft.title = { ...draft.title, text: draft.title.text.split(/\s+/).length > 9 ? shorterSlideTitle(originalTitle) : draft.title.text, claimIds: [] }
           if (layout !== 'Code' && draft.fields && Object.keys(draft.fields).length) draft.fields = deduplicateFields(layout, draft.fields)
           const seenContent: string[] = []
@@ -250,18 +336,20 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           }))
           const shorten = async (text: DraftText, limit: number): Promise<DraftText> => {
             if (text.text.split(/\s+/).length <= limit) return text
+            const quotes = text.claimIds.flatMap(id => claims.find(claim => claim.id === id)?.quote ?? [])
             const shorterRequest: LlamaChatRequest = {
-              messages: [{ role: 'user', content: `Rewrite this text in at most ${limit} words, using only its cited evidence. Preserve the claim.\nText:\n${text.text}\nQuotes:\n${JSON.stringify(text.claimIds.flatMap(id => claims.find(claim => claim.id === id)?.quote ?? []))}` }],
+              messages: [{ role: 'user', content: `Rewrite this text in at most ${limit} words, using only its cited evidence. Preserve the claim.\nText:\n${text.text}\nQuotes:\n${JSON.stringify(quotes)}` }],
               temperature: 0, max_tokens: 512,
               response_format: { type: 'json_schema', json_schema: { name: 'slides_shorter', strict: true, schema: {
                 type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1 } },
               } } },
             }
             const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
-              if (await engine.countChatTokens(shorterRequest) + 512 > 8192) throw new Error('Slides shortening exceeds the 8192-token context')
-              return engine.chat(shorterRequest)
+              const fitted = await fitSlidesJsonEvidence(engine, ctx.signal, shorterRequest, 'Quotes:\n', quotes)
+              return fitted ? engine.chat(fitted) : undefined
             } })
             ctx.signal.throwIfAborted()
+            if (!response) return text
             const value = response.json as { text?: unknown }
             if (response.finishReason === 'length' || typeof value?.text !== 'string') return text
             return { ...text, text: value.text.trim() ? cleanSlideText(value.text) : '' }
@@ -278,7 +366,10 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           draft.rejectedPaths = [...invalidParts(draft), ...duplicates]
           return Buffer.from(JSON.stringify(draft))
         })
-        const draft = parseSlide(JSON.parse(await readFile(path, 'utf8')), kind, layout)
+        const saved = JSON.parse(await readFile(path, 'utf8')) as DraftSlide
+        if (saved.contextFallback) layout = kind === 'title' ? 'Title' : kind === 'recap' ? 'Recap' : plan.layouts[index - 1].picture ? 'Text and picture' : 'Bullets'
+        if (saved.offeredClaimIds) evidence = originalEvidence.filter(claim => saved.offeredClaimIds!.includes(claim.id))
+        const draft = parseSlide(saved, kind, layout)
         let sequence = 0
         const rejectedIds: string[] = []
         const unit = (text: DraftText, path = ''): Unit => {
@@ -313,7 +404,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             fieldUnits.push({ path, limit, unit: unit({ ...text, claimIds, text: layout === 'Quote' || !text.text.trim() ? text.text : cleanSlideText(text.text), kind: heading ? 'heading' : layout === 'Question' && !claimIds.length ? 'connective' : 'factual' }, path) })
           }
         }
-        slides.push({ kind, layout, fields: draft.fields, fieldUnits, rejectedIds, title: unit({ ...draft.title, kind: 'heading', claimIds: [] }, 'title'),
+        slides.push({ kind, layout, picture: kind === 'content' ? plan.layouts[index - 1].picture : undefined, fields: draft.fields, fieldUnits, rejectedIds, title: unit({ ...draft.title, kind: 'heading', claimIds: [] }, 'title'),
           bullets: draft.bullets.map((bullet, i) => ({ unit: factual(bullet, `bullets.${i}`), subBullets: bullet.subBullets.map((sub, j) => factual(sub, `bullets.${i}.subBullets.${j}`)) })), talkingPoints: draft.talkingPoints.map(text => unit(text)) })
         ctx.reportProgress((index + 1) / (contentSlideTarget + 2), 'Writing the script')
       }
@@ -323,7 +414,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
     name: 'grounding', step: 'Checking claims',
     run: async ctx => {
       const input = ctx.input as SlidesInput
-      const { slides, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as { slides: ScriptSlide[]; groundingEnabled?: boolean }
+      const { slides, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[2], 'utf8')) as { slides: ScriptSlide[]; groundingEnabled?: boolean }
       const bulletLimit = /\b(?:8|eight|detailed|sub[- ]?(?:bullets?|level))\b/i.test(input.slideInstructions ?? '') ? 8 : 5
       const report: VerificationReport = { checked: groundingEnabled, units: [], cuts: [], passedAfterRepair: [] }
       const deckSlides: DeckSlide[] = []
@@ -356,6 +447,8 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             : slide.bullets.some(bullet => bullet.unit.id === unit.id || bullet.subBullets.some(sub => sub.id === unit.id))
               || field && /^fields\.(?:(?:pros|cons|steps)\.\d+|(?:columns|sides)\.\d+\.(?:bullets|points)\.\d+|(?:cards|points)\.\d+\.text)$/.test(field.path) ? 'content' : undefined
           const path = await ctx.piece(`${unit.id}.json`, async () => {
+            // Figure claims always need Source words, even when optional grounding is off.
+            if (slide.picture?.kind === 'source-figure' && unit.kind === 'factual' && !unit.citations.length) return Buffer.from(JSON.stringify(cutSlideUnit(unit, 'A figure claim must cite a Source caption or passage, never a Figure description.')))
             if (!groundingEnabled || unit.id === slide.title.id) return Buffer.from(JSON.stringify(await checkArtifactUnits(deps.engine, ctx, [unit], { artifactName: 'Slides', step: 'Checking claims', enabled: false })))
             if (slide.rejectedIds?.includes(unit.id)) return Buffer.from(JSON.stringify(cutSlideUnit(unit, 'Invalid layout field or repeated content after the fill retry.')))
             if (group && seen.get(group)?.some(previous => repeatsSlideFact(itemIdentity(unit), itemIdentity(previous)))) return Buffer.from(JSON.stringify(cutSlideUnit(unit, 'Repeated claim or words within the slide.')))
@@ -374,6 +467,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             const result = await checkArtifactUnits(deps.engine, {
               ...ctx, reportProgress: fraction => ctx.reportProgress((index + (unitIndex + fraction) / draft.length) / slides.length, 'Checking claims'),
             }, [unit], { artifactName: 'Slides', step: 'Checking claims', enabled: groundingEnabled,
+              fitRequest: (engine, request) => fitSlidesSourceRequest(engine, ctx.signal, request),
               ...(slide.layout === 'Quote' && slide.fieldUnits.some(field => field.unit.id === unit.id) ? {} : { cleanText: cleanSlideText }) })
             for (const checked of [...result.units]) {
               if (isPlaceholderText(checked.text)) rejectCheckedUnit(result, checked.id, 'Repair returned placeholder text.')
@@ -384,15 +478,16 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             if ((slide.kind === 'recap' || slide.layout === 'Statement' || slide.layout === 'Question') && unit.kind !== 'heading') {
               for (const checked of [...result.units]) {
                 if ([...stated.values()].some(previous => previous.text === checked.text)) continue
+                const previousPoints = [...stated.values()].map(unit => unit.text)
                 const request: LlamaChatRequest = {
-                  messages: [{ role: 'user', content: `Does this text restate only the previously stated points, adding no new facts? A question or transition may contain no facts.\nText: ${checked.text}\nPreviously stated points:\n${JSON.stringify([...stated.values()].map(unit => unit.text))}` }],
+                  messages: [{ role: 'user', content: `Does this text restate only the previously stated points, adding no new facts? A question or transition may contain no facts.\nText: ${checked.text}\nPreviously stated points:\n${JSON.stringify(previousPoints)}` }],
                   temperature: 0, max_tokens: 128, response_format: { type: 'json_schema', json_schema: { name: 'slides_restatement_verdict', strict: true, schema: {
                     type: 'object', additionalProperties: false, required: ['supported'], properties: { supported: { type: 'boolean' } },
                   } } },
                 }
                 const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
-                  if (await engine.countChatTokens(request) + 128 > 8192) throw new Error('Slides restatement check exceeds the 8192-token context')
-                  return engine.chat(request)
+                  const fitted = await fitSlidesJsonEvidence(engine, ctx.signal, request, 'Previously stated points:\n', previousPoints)
+                  return fitted ? engine.chat(fitted) : { json: { supported: false }, finishReason: null }
                 } })
                 ctx.signal.throwIfAborted()
                 const supported = response.finishReason !== 'length' && (response.json as { supported?: unknown })?.supported === true && stated.size > 0
@@ -446,7 +541,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         const points = slide.talkingPoints.flatMap(point => kept.has(point.id) ? [kept.get(point.id)!] : [])
         if (kept.has(slide.title.id)) cite(kept.get(slide.title.id)!, citations)
         const fieldCitationMarkers: Record<string, string[]> = {}
-        const base: DeckSlide = { layout: 'Bullets', title, bullets, citations, notes: '', fieldCitationMarkers }
+        const base: DeckSlide = { layout: 'Bullets', title, bullets, citations, notes: '', fieldCitationMarkers, picture: slide.picture }
         const fieldBullets: DeckBullet[] = []
         const values = slide.layout !== 'Code' && slide.fields && Object.keys(slide.fields).length ? mapFields(slide.layout, slide.fields, (_text, path) => {
           const entry = slide.fieldUnits.find(field => field.path === path)
@@ -468,19 +563,20 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         let checkedSlide = fields ? withFields(base, slide.layout, fields) : fallbackSlide(base, slide.layout, [...fieldBullets, ...bullets], values)
         if (groundingEnabled && fields && (slide.layout === 'Comparison' || slide.layout === 'Pros and cons')) {
           const path = await ctx.piece(`slide-${index}-layout-meaning.json`, async () => {
+            const layoutEvidence = [...new Set(slide.fieldUnits.flatMap(({ unit }) => unit.citations.map(citation => JSON.stringify({ sourceId: citation.sourceId, quote: citation.quote }))))]
             const request: LlamaChatRequest = {
               messages: [{ role: 'user', content: [
                 `Check whether the ${slide.layout} layout fits these checked facts. Use only the supplied evidence.`,
                 'Pros and cons requires actual benefits and drawbacks of the same subject. A neutral method or data description is not a drawback. Comparison requires matched alternatives on a shared subject and measure; unrelated results from different papers are not matched alternatives. Headings must name the content they label.',
-                `Title: ${title}\nFields: ${JSON.stringify(fields)}\nEvidence: ${JSON.stringify([...new Set(slide.fieldUnits.flatMap(({ unit }) => unit.citations.map(citation => JSON.stringify({ sourceId: citation.sourceId, quote: citation.quote }))))])}`,
+                `Title: ${title}\nFields: ${JSON.stringify(fields)}\nEvidence: ${JSON.stringify(layoutEvidence)}`,
               ].join('\n\n') }], temperature: 0, max_tokens: 256,
               response_format: { type: 'json_schema', json_schema: { name: 'slides_layout_verdict', strict: true, schema: {
                 type: 'object', additionalProperties: false, required: ['supported', 'reason'], properties: { supported: { type: 'boolean' }, reason: { type: 'string' } },
               } } },
             }
             const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
-              if (await engine.countChatTokens(request) + 256 > 8192) return { json: { supported: false, reason: 'Layout evidence exceeds the context limit.' } }
-              return engine.chat(request)
+              const fitted = await fitSlidesJsonEvidence(engine, ctx.signal, request, 'Evidence: ', layoutEvidence)
+              return fitted ? engine.chat(fitted) : { json: { supported: false, reason: 'Layout evidence exceeds the context limit.' } }
             } })
             ctx.signal.throwIfAborted()
             const verdict = response.json as { supported?: unknown; reason?: unknown } | undefined
@@ -507,7 +603,6 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             report.units.push({ original: code.unit, attempts: groundingEnabled ? [{ text: code.unit.text, checks: [{ check: 'deterministic', passed: true, issues: [] }] }] : [], repairs: [], outcome: 'shipped' })
           }
         }
-        if (checkedSlide?.layout === 'Section divider') checkedSlide.sectionNumber = index
         if (checkedSlide?.layout === 'Quote') {
           const sourceId = slide.fieldUnits.find(field => field.path === 'fields.quote')!.unit.citations[0]?.sourceId
           if (!sourceId) continue
@@ -516,7 +611,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           checkedSlide.credit = [[authors, details.year].filter(Boolean).join(', '), deps.database.get('SELECT title FROM sources WHERE id = ?', sourceId)?.title].filter(Boolean).join(' · ')
         }
         if (!checkedSlide) continue
-        const built = checkedSlide.layout === 'Bullets' ? splitContentSlide(checkedSlide, bulletLimit)
+        const built = ['Bullets', 'Text and picture', 'Picture and text'].includes(checkedSlide.layout!) ? splitContentSlide(checkedSlide, bulletLimit)
           : splitOverflow(checkedSlide, () => 0, 1, { bulletLimit })
         built.forEach((page, i) => { if (i) page.continuationOf = slide.title.id })
         deckSlides.push(...built)
@@ -594,7 +689,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
     name: 'save', step: 'Saving the deck',
     run: async ctx => {
       ctx.signal.throwIfAborted()
-      const { deck, report } = JSON.parse(await readFile(ctx.outputPaths[2], 'utf8')) as { deck: Deck; report: VerificationReport }
+      const { deck, report } = JSON.parse(await readFile(ctx.outputPaths[3], 'utf8')) as { deck: Deck; report: VerificationReport }
       return { json: deps.artifacts.saveSlides({ jobId: ctx.jobId, notebookId: ctx.notebookId, settings: ctx.input as SlidesInput, deck, report }) }
     },
   }] }

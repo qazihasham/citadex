@@ -1,4 +1,4 @@
-import type { DeckBullet, DeckSlide, SlideLayout } from '../shared/deck'
+import type { DeckBullet, DeckPicture, DeckSlide, SlideLayout } from '../shared/deck'
 import type { Unit } from './grounding'
 import { sameFactSignals } from './grounding'
 import type { LedgerClaim } from './source-ledger'
@@ -6,7 +6,7 @@ import { splitOverflow } from '../shared/slide-overflow'
 import { describesFigure, isNumberFigure } from '../shared/numbers'
 
 export interface DraftText { kind: Unit['kind']; text: string; claimIds: string[] }
-export interface PlannedSlide { layout: SlideLayout; claimIds: string[] }
+export interface PlannedSlide { layout: SlideLayout; claimIds: string[]; figureId?: string | null; figureReason?: string; picture?: DeckPicture }
 export interface LayoutPlan { sections: number; layouts: PlannedSlide[] }
 
 export function isPlaceholderText(text: string): boolean {
@@ -67,7 +67,7 @@ export function deduplicateFields(layout: SlideLayout, value: unknown): Record<s
 export function slideContentText(slide: DeckSlide): string[] {
   const collect = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(collect)
     : value && typeof value === 'object' ? Object.values(value).flatMap(collect) : []
-  if (!slide.layout || slide.layout === 'Bullets' || slide.layout === 'Recap' || slide.layout === 'Sources') return slide.bullets.flatMap(bullet => [bullet.text, ...bullet.subBullets.map(sub => sub.text)])
+  if (!slide.layout || ['Bullets', 'Recap', 'Sources', 'Text and picture', 'Picture and text'].includes(slide.layout)) return slide.bullets.flatMap(bullet => [bullet.text, ...bullet.subBullets.map(sub => sub.text)])
   return Object.keys(layoutSpecs[slide.layout].fields).flatMap(key => collect((slide as unknown as Record<string, unknown>)[key]))
 }
 type Field = { words?: number; heading?: boolean } | { items: Field; min: number; max: number } | { properties: Record<string, Field> }
@@ -112,7 +112,9 @@ export const layoutSpecs: Record<SlideLayout, { use: string; fields: Record<stri
 export function availableLayoutPlan(plan: LayoutPlan, slideCount: number, hasCode: boolean, claims: LedgerClaim[]): LayoutPlan {
   return { ...plan, layouts: plan.layouts.map(slide => {
     let { layout } = slide
-    while (/picture/i.test(layout)) layout = layoutSpecs[layout].fallback ?? 'Bullets'
+    if (slide.picture && (layout === 'Full picture' || layout === 'Picture grid')) layout = 'Picture with caption'
+    if (slide.picture && layout === 'Two pictures') layout = 'Text and picture'
+    while (/picture/i.test(layout) && !slide.picture) layout = layoutSpecs[layout].fallback ?? 'Bullets'
     if (layout === 'Agenda' && slideCount < 10 || layout === 'Section divider' && plan.sections < 3 || layout === 'Code' && !hasCode) layout = 'Bullets'
     if (layout === 'Big number' && !claims.some(claim => slide.claimIds.includes(claim.id) && /\d/.test(claim.claim))) layout = 'Statement'
     if (layout === 'Timeline' && !claims.some(claim => slide.claimIds.includes(claim.id) && hasTimelineEvidence(claim.claim))) layout = 'Bullets'
@@ -163,11 +165,36 @@ export function repairLayoutPlan(plan: LayoutPlan, slideCount: number): LayoutPl
       layouts[i] = previous
     }
   }
-  return { ...plan, layouts: plan.layouts.map((slide, i) => ({ ...slide, layout: layouts[i] })) }
+  return { ...plan, layouts: plan.layouts.map((slide, i) => ({ ...slide, layout: layouts[i], picture: /picture/i.test(layouts[i]) ? slide.picture : undefined })) }
 }
 
 /** Move whole logical slides, including their continuations, without changing checked fields. */
 export function arrangeSlideGroups(groups: DeckSlide[][], bulletLimit: 5 | 8, onDuplicate?: (id: string) => void): DeckSlide[][] {
+  if (groups.some(group => group[0].layout === 'Agenda' || group[0].layout === 'Section divider')) {
+    const agendas = groups.filter(group => group[0].layout === 'Agenda')
+    const sections = agendas.flatMap(group => group.flatMap(slide => slide.layout === 'Agenda' ? slide.sections : []))
+    const dividers = groups.flatMap((group, index) => group[0].layout === 'Section divider' ? [index] : [])
+    const valid = agendas.length === 1 && sections.length >= 3 && dividers.length === sections.length
+      && dividers.every(index => index > groups.indexOf(agendas[0]) && groups[index + 1]
+        && !['Agenda', 'Section divider'].includes(groups[index + 1][0].layout!))
+    const ordered: DeckSlide[][] = []
+    let content: DeckSlide[][] = []
+    let section = 0
+    const flush = () => { ordered.push(...arrangeSlideGroups(content, bulletLimit, onDuplicate)); content = [] }
+    for (const group of groups) {
+      const first = group[0]
+      if (first.layout === 'Section divider' && !valid) continue
+      if (first.layout === 'Agenda' || first.layout === 'Section divider') {
+        flush()
+        if (first.layout === 'Section divider') {
+          const item = sections[section++]
+          ordered.push([{ ...first, title: item.title, sectionTitle: item.title, sectionNumber: item.number }])
+        } else ordered.push(group)
+      } else content.push(group)
+    }
+    flush()
+    return ordered
+  }
   const pending = [...groups]
   const ordered: DeckSlide[][] = []
   while (pending.length) {
@@ -315,7 +342,8 @@ export function checkedFields(layout: SlideLayout, value: unknown, markers?: Rec
 export function withFields(base: DeckSlide, layout: SlideLayout, fields: Record<string, unknown>): DeckSlide {
   if (layout === 'Agenda') fields = { ...fields, sections: (fields.sections as { title: string }[]).map((section, i) => ({ ...section, number: i + 1 })) }
   // Required fields were validated against the per-layout shape above.
-  return { ...base, layout, bullets: ['Bullets', 'Recap', 'Sources'].includes(layout) ? base.bullets : [], ...fields } as DeckSlide
+  return { ...base, layout, bullets: ['Bullets', 'Recap', 'Sources', 'Text and picture', 'Picture and text'].includes(layout) ? base.bullets : [], ...fields,
+    picture: /picture/i.test(layout) ? base.picture : undefined } as DeckSlide
 }
 
 export function fallbackSlide(base: DeckSlide, layout: SlideLayout, bullets: DeckBullet[], values?: unknown): DeckSlide | undefined {
@@ -331,5 +359,5 @@ export function fallbackSlide(base: DeckSlide, layout: SlideLayout, bullets: Dec
     const fields = checkedFields('Two columns', { columns })
     if (fields) return withFields({ ...base, bullets }, 'Two columns', fields)
   }
-  return { ...base, layout: 'Bullets', bullets }
+  return { ...base, layout: 'Bullets', bullets, picture: undefined }
 }

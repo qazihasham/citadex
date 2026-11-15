@@ -45,7 +45,8 @@ function parseClaims(value: unknown): DraftClaim[] {
   return value.claims as DraftClaim[]
 }
 
-export async function readSourceLedger(deps: { database: AppDatabase; engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'> }, ctx: StageContext, input: { sourceIds: string[]; focus?: string; maxClaims: number }): Promise<LedgerClaim[]> {
+export async function readSourceLedger(deps: { database: AppDatabase; engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>;
+  fitRequest?(engine: Pick<LlamaServer, 'countChatTokens'>, request: LlamaChatRequest): Promise<LlamaChatRequest | undefined> }, ctx: StageContext, input: { sourceIds: string[]; focus?: string; maxClaims: number }): Promise<LedgerClaim[]> {
   ctx.signal.throwIfAborted()
   const focus = input.focus?.trim()
   const claims: Omit<LedgerClaim, 'id'>[] = []
@@ -83,10 +84,12 @@ export async function readSourceLedger(deps: { database: AppDatabase; engine: En
     }
     const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
       ctx.signal.throwIfAborted()
-      const promptTokens = await engine.countChatTokens(request)
+      const fitted = deps.fitRequest ? await deps.fitRequest(engine, request) : request
+      if (!fitted) return { json: { claims: [] }, finishReason: null }
+      const promptTokens = deps.fitRequest ? 0 : await engine.countChatTokens(fitted)
       ctx.signal.throwIfAborted()
       if (promptTokens + request.max_tokens! > 8192) throw new Error('Claim ledger batch exceeds the 8192-token context')
-      return engine.chat(request)
+      return engine.chat(fitted)
     } })
     ctx.signal.throwIfAborted()
     if (response.finishReason === 'length') throw new Error('Claim ledger response was truncated')

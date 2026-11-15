@@ -25,9 +25,13 @@ function numberFallback(slide: DeckSlide): DeckSlide | undefined {
 
 /** Pure pagination. The adapter measures each candidate in its final browser window. */
 export function splitOverflow<T extends DeckSlide>(slide: T, measure: (candidate: T) => number, maxHeight: number, options: SplitOptions = {}): T[] {
-  const limit = options.aspect === 'portrait' ? 3 : options.bulletLimit ?? 5
+  const pictureColumns = slide.layout === 'Text and picture' || slide.layout === 'Picture and text'
+  const limit = options.aspect === 'portrait' ? 3 : pictureColumns ? 4 : options.bulletLimit ?? 5
   if (!Number.isFinite(maxHeight) || maxHeight <= 0) throw new Error('Available slide height must be positive')
   if (slide.layout === 'Title') return [slide]
+  if (pictureColumns && measure({ ...slide, bullets: [] }) > maxHeight) {
+    return splitOverflow({ ...slide, layout: 'Bullets', picture: undefined } as T, measure, maxHeight, options)
+  }
   const fallbackNumbers = () => {
     const fallback = numberFallback(slide)
     return fallback ? splitOverflow(fallback as T, measure, maxHeight, options) : []
