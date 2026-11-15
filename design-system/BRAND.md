@@ -188,6 +188,7 @@ The owner's standing choices (2026-11-10), from repeated feedback. Every new scr
 - `drawer-w` and `ease-drawer`: the side drawer Sheet only (Queue Sheet). Enters with `ease-drawer`, leaves faster with `ease-out`.
 - `dur-reorder` and `drop-line`: JobList reordering only.
 - `slide-thumb-w`: SlideViewer thumbnails only.
+- `player-volume-w`: the volume slider in PodcastPlayer and VideoPlayer only.
 - `video-well`, `video-max-h`, `chapter-gap` and `dur-controls-idle`: VideoPlayer only. `video-well` is the letterbox behind a picture, never chrome.
 
 ## Floating lists and layers

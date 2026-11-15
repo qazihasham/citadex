@@ -162,6 +162,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --ring-offset: 2px;
   --drop-line: 2px;
   --chapter-gap: 2px;
+  --player-volume-w: 88px;
   /* Motion (added 2026-11-10) */
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-standard: ease;

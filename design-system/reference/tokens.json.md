@@ -837,6 +837,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Gap cut into the VideoPlayer seek track at each chapter start."
       },
       {
+        "name": "player-volume-w",
+        "value": "88px",
+        "usage": "Width of the volume slider in PodcastPlayer and VideoPlayer."
+      },
+      {
         "name": "ring-offset",
         "value": "2px",
         "usage": "Gap between a control and its focus ring."

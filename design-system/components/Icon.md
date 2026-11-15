@@ -64,6 +64,14 @@ The one icon set, lucide-react, behind a small `Icon` component so stroke and si
 | `palette` | `Palette` (Artifact themes; M2) |
 | `download` | `Download` (model download, Export; M2) |
 | `fullscreen` | `Expand` (VideoPlayer full screen; M2) |
+| `fullscreen-exit` | `Shrink` (VideoPlayer, leave full screen; M2) |
+| `skip-start` | `SkipBack` (players: back to start; M2) |
+| `back-10` | `RotateCcw` (players: back 10 seconds; M2) |
+| `forward-10` | `RotateCw` (players: forward 10 seconds; M2) |
+| `volume` | `Volume2` (players: volume above half; M2) |
+| `volume-low` | `Volume1` (players: volume at or below half; M2) |
+| `volume-mute` | `VolumeX` (players: muted or volume 0; M2) |
+| `transcript` | `ScrollText` (players: show or hide the transcript; M2) |
 
 ## Reference
 
