@@ -42,12 +42,18 @@ declare global {
   interface Window {
     sceneStills: {
       prepare: (theme: string, format: Aspect) => Promise<number>
-      show: (index: number) => Promise<void>
+      prepareDeck: (saved: Deck, format: Aspect) => Promise<number>
+      show: (index: number) => Promise<{ overflow: string[] }>
     }
   }
 }
 
 window.sceneStills = {
+  async prepareDeck(saved, format) {
+    aspect = format
+    deck = await paginateDeck(saved, aspect, host)
+    return deck.slides.length
+  },
   async prepare(theme, format) {
     if (!artifactThemes.some(id => id === theme)) throw new Error(`Unknown Artifact theme: ${theme}`)
     aspect = format
@@ -62,10 +68,17 @@ window.sceneStills = {
     return deck.slides.length
   },
   async show(index) {
-    const page = renderDeckPage(deck, index, { aspect })
-    host.replaceChildren(page)
-    await prepareScene(page)
-    assertSceneSafeArea(page, deck.theme.id ?? 'custom', aspect, index + 1)
+    const overflow = [...deck.slides[index]?.overflow ?? []]
+    try {
+      const page = renderDeckPage(deck, index, { aspect })
+      host.replaceChildren(page)
+      await prepareScene(page)
+      if (page.dataset.titleOverflow === 'true') overflow.push(`Title cannot fit two lines at the minimum token size: ${deck.slides[index].title}`)
+      assertSceneSafeArea(page, deck.theme.id ?? 'custom', aspect, index + 1)
+    } catch (cause) {
+      overflow.push(cause instanceof Error ? cause.message : String(cause))
+    }
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    return { overflow: [...new Set(overflow)] }
   },
 }

@@ -33,7 +33,7 @@ A Slide layout is how one slide arranges its content (`docs/GLOSSARY.md` › Sli
 
 ## The layouts
 
-Limits are in words. "Title" means the slide title (`at-text-title`); "16:9" and "9:16" describe the arrangement inside the safe area.
+Limits are in words. "Title" means the slide title (`at-text-title`), at most 9 words and 2 lines; "16:9" and "9:16" describe the arrangement inside the safe area.
 
 ### Opening and structure
 

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { within } from '@testing-library/react'
 import type { Aspect } from './timeline'
 import { assertSceneSafeArea } from './stills'
 import { fixtureDeck } from './fixture'
+import type { Deck } from '../../../shared/deck'
 
 function scene(layout: string, aspect: Aspect) {
   const width = aspect === 'landscape' ? 1920 : 1080
@@ -65,4 +67,69 @@ it('includes a cited Code listing with an excerpt marker in the stills fixture',
   expect(slide.code.split('\n')).toHaveLength(12)
   expect(slide.lineNumbers).toContain('…')
   expect(slide.citations.length).toBeGreaterThan(0)
+})
+
+it('prepares and shows the finished deck in landscape with its saved content and theme', async () => {
+  const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [], ready: Promise.resolve() } })
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
+  const saved: Deck = { id: 'finished', title: 'Measured findings', theme: { id: 'paper', tokens: { 'at-safe-y': '24px', 'at-paper': '#abcdef' } }, style: {},
+    slides: [{ layout: 'Title', title: 'Measured findings', subtitle: 'The observed trial', notebookName: 'Research', bullets: [], citations: [], notes: '' }],
+  }
+  try {
+    expect(await window.sceneStills.prepareDeck(saved, 'landscape')).toBe(1)
+    await window.sceneStills.show(0)
+    const page = document.querySelector<HTMLElement>('.scene')!
+    expect(within(page).getByRole('heading', { name: 'Measured findings' })).toBeTruthy()
+    expect(within(page).getByText('The observed trial')).toBeTruthy()
+    expect(page.style.width).toBe('1920px')
+    expect(page.style.height).toBe('1080px')
+    expect(page.style.getPropertyValue('--at-paper')).toBe('#abcdef')
+  } finally {
+    if (originalFonts) Object.defineProperty(document, 'fonts', originalFonts)
+    else Reflect.deleteProperty(document, 'fonts')
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each(['landscape', 'portrait'] as const)('fits the exact WESAD Title using its hero font and full safe width in %s', async aspect => {
+  const title = 'Stress Classification Framework on WESAD Dataset'
+  const hero = aspect === 'landscape' ? 104 : 88
+  const safeWidth = aspect === 'landscape' ? 1696 : 920
+  const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  let heroLoaded = false
+  const load = vi.fn(async (font: string) => { if (font.includes(`${hero}px`) && font.includes('Kalam')) heroLoaded = true; return [] })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load, ready: Promise.resolve() } })
+  const computed = window.getComputedStyle.bind(window)
+  const styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation(element => {
+    if (!element.matches('.scene-title-title')) return computed(element)
+    const style = document.createElement('span').style
+    style.fontSize = `${hero}px`; style.lineHeight = `${hero * 1.1}px`; style.fontWeight = '700'; style.fontFamily = 'Kalam, sans-serif'
+    return style
+  })
+  const heightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    if (!this.matches('.scene-title-title')) return 0
+    const page = this.closest<HTMLElement>('.scene')!
+    const width = page.style.gridTemplateColumns ? parseFloat(page.style.gridTemplateColumns) : safeWidth
+    return Math.round(hero * 1.1 * (heroLoaded && width >= safeWidth ? 2 : 3))
+  })
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
+  const saved: Deck = { id: 'wesad', title, theme: { id: 'paper', tokens: {
+    'at-safe-x': aspect === 'landscape' ? '112px' : '80px', 'at-safe-y': '96px', 'at-text-hero': `${hero}px`,
+    'at-font-display': 'Kalam, sans-serif', 'at-weight-title': '700',
+  } }, style: {}, slides: [{ layout: 'Title', title, bullets: [], citations: [], notes: '' }] }
+  try {
+    expect(await window.sceneStills.prepareDeck(saved, aspect)).toBe(1)
+    await window.sceneStills.show(0)
+    const page = document.querySelector<HTMLElement>('.scene')!
+    expect(within(page).getByRole('heading', { name: title }).textContent).toBe(title)
+    if (aspect === 'landscape') expect(parseFloat(page.style.gridTemplateColumns)).toBe(1696)
+    expect(heroLoaded).toBe(true)
+    expect(load.mock.calls.some(call => call[0].includes(`${hero}px`))).toBe(true)
+  } finally {
+    styleSpy.mockRestore(); heightSpy.mockRestore()
+    if (originalFonts) Object.defineProperty(document, 'fonts', originalFonts)
+    else Reflect.deleteProperty(document, 'fonts')
+    vi.unstubAllGlobals()
+  }
 })

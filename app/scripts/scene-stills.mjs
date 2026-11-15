@@ -1,12 +1,14 @@
 import process from 'node:process'
 import { spawn } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
 import { fileURLToPath, URL } from 'node:url'
 import path from 'node:path'
 import { log, error } from 'node:console'
 
 const appRoot = fileURLToPath(new URL('..', import.meta.url))
-const output = 'C:/Citadex/scratch/cit-216-stills'
+const { values } = parseArgs({ options: { deck: { type: 'string' }, output: { type: 'string' } } })
+const output = values.output ? path.resolve(values.output) : values.deck ? path.join(path.dirname(path.resolve(values.deck)), 'stills') : 'C:/Citadex/scratch/cit-216-stills'
 const player = path.join(output, '.player')
 const themes = ['paper', 'vivid', 'bold', 'calm', 'whiteboard', 'cozy', 'academic', 'night']
 
@@ -26,7 +28,7 @@ if (!process.versions.electron) {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const code = await new Promise((resolve, reject) => {
-    const child = spawn(electron, [fileURLToPath(import.meta.url)], { env, stdio: 'inherit', windowsHide: true })
+    const child = spawn(electron, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], { env, stdio: 'inherit', windowsHide: true })
     child.once('error', reject)
     child.once('exit', resolve)
   })
@@ -51,24 +53,29 @@ if (!process.versions.electron) {
         await window.loadFile(path.join(player, 'index.html'))
         log('Scene capture: player loaded')
         const manifest = []
-        for (const theme of themes) {
-          for (const aspect of ['landscape', 'portrait']) {
+        const payload = values.deck ? JSON.parse(await readFile(path.resolve(values.deck), 'utf8')) : undefined
+        const saved = payload?.deck ?? payload
+        if (values.deck && (!saved || !Array.isArray(saved.slides) || !saved.slides.length)) throw new Error('The stills input must contain a finished deck')
+        for (const theme of saved ? [saved.theme.id ?? 'custom'] : themes) {
+          for (const aspect of saved ? ['landscape'] : ['landscape', 'portrait']) {
             const size = aspect === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }
             window.setContentSize(size.width, size.height)
-            const count = await window.webContents.executeJavaScript(`window.sceneStills.prepare(${JSON.stringify(theme)}, ${JSON.stringify(aspect)})`)
+            const prepare = saved ? `window.sceneStills.prepareDeck(${JSON.stringify(saved)}, ${JSON.stringify(aspect)})`
+              : `window.sceneStills.prepare(${JSON.stringify(theme)}, ${JSON.stringify(aspect)})`
+            const count = await window.webContents.executeJavaScript(prepare)
             log(`Scene capture: ${theme}/${aspect}, ${count} pages`)
             for (let page = 0; page < count; page++) {
-              await window.webContents.executeJavaScript(`window.sceneStills.show(${page})`)
+              const status = await window.webContents.executeJavaScript(`window.sceneStills.show(${page})`)
               const image = await window.webContents.capturePage({ x: 0, y: 0, ...size })
               if (image.getSize().width !== size.width || image.getSize().height !== size.height) throw new Error('Capture size differs from Scene canvas')
-              const filename = `${theme}-${aspect}-${page + 1}.png`
+              const filename = saved ? `slide-${String(page + 1).padStart(3, '0')}.png` : `${theme}-${aspect}-${page + 1}.png`
               await writeFile(path.join(output, filename), image.toPNG())
-              manifest.push({ filename, theme, aspect, page: page + 1, ...size })
+              manifest.push({ filename, theme, aspect, page: page + 1, ...size, ...(status?.overflow?.length ? { overflow: status.overflow } : {}) })
             }
           }
         }
         await writeFile(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-        log(`Wrote ${manifest.length} stills (8 themes, 2 formats) to ${output}`)
+        log(`Wrote ${manifest.length} stills ${saved ? '(finished deck, 16:9)' : '(8 themes, 2 formats)'} to ${output}`)
       } catch (cause) {
         error(cause)
         process.exitCode = 1

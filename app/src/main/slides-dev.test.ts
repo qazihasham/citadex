@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { parseSlidesDevArgs, runDevSlides } from './slides-dev'
 import { openDatabase } from './database'
@@ -49,12 +49,12 @@ test('--list prints Notebooks and their Source ids and titles without loading mo
   }
 })
 
-test('the dev command runs the real stages with a fake LLM and prints timings and deck totals', async () => {
+test.each(['on', 'off'] as const)('the dev command runs fake-LLM stages and stills handoff with --grounding %s', async mode => {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-slides-dev-'))
   const path = join(directory, 'test.db')
   const database = openDatabase(path)
   const notebook = createWorkspace(database).create('Review')
-  const facts = ['Training helped.', 'The rate was 15%.', 'The trial lasted 7 days.']
+  const facts = ['Training helped.', 'The rate was 15%.', 'The trial lasted 7 days.', 'Validation used held data.']
   database.run("INSERT INTO settings (key, value) VALUES ('storage.root', ?)", directory)
   database.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES ('golden', 'golden', 'study.pdf', 'study.pdf', 'pdf', 'Golden study', 'ready', 'now')")
   database.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, 'golden')
@@ -70,26 +70,37 @@ test('the dev command runs the real stages with a fake LLM and prints timings an
     const prompt = String(request.messages[0].content)
     const name = request.response_format?.json_schema.name
     const points = facts.map((fact, index) => ({ kind: 'factual', text: fact, claimIds: [`c${index + 1}`] }))
+    const heading = (text: string) => ({ kind: 'heading', text, claimIds: [] })
+    const fields = prompt.includes('Slide layout: Two columns.') ? { columns: [0, 1].map(i => ({ heading: heading(['Methods', 'Results'][i]), bullets: points.slice(i * 2, i * 2 + 2) })) }
+      : prompt.includes('Slide layout: Cards.') ? { cards: points.slice(0, 3).map((point, i) => ({ heading: heading(['Training', 'Rate', 'Trial'][i]), text: point })) } : {}
     const json = name === 'claim_ledger' ? { claims: facts.map(fact => ({ passageId: 'p1', claim: fact, quote: fact })) }
-      : name === 'slides_script' ? { title: { kind: 'connective', text: 'Overview', claimIds: [] },
-          bullets: prompt.includes('Slide kind: title') ? [] : points.map(point => ({ ...point, subBullets: [] })), talkingPoints: points.slice(0, 2) }
+      : name === 'slides_layout_plan' ? { sections: 1, layouts: ['Bullets', 'Bullets', 'Two columns', 'Bullets', 'Bullets', 'Cards', 'Bullets', 'Bullets', 'Two columns', 'Bullets'].map(layout => ({ layout, claimIds: ['c1', 'c2', 'c3', 'c4'] })) }
+      : name === 'slides_script' ? { title: { kind: 'connective', text: 'Overview', claimIds: [] }, fields,
+          bullets: prompt.includes('Slide kind: title') ? [] : points.slice(0, 3).map(point => ({ ...point, subBullets: [] })), talkingPoints: points.slice(0, 2) }
         : name === 'heading_verdict' ? { unsupportedFacts: [], reason: 'A topic label.' }
           : { claims: prompt.includes('Unit kind: connective') ? [] : [{ claim: 'Supported.', status: 'stated' }], reason: 'Quoted.' }
     return { json, responseText: '', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
   })
   try {
-    await runDevSlides(['--notebook', notebook.id, '--sources', 'golden', '--grounding', 'off'])
+    const result = await runDevSlides(['--notebook', notebook.id, '--sources', 'golden', '--grounding', mode])
+    expect(result).toMatchObject({ deckPath: expect.stringContaining('grounding.json'), stillsDirectory: expect.stringContaining('stills') })
+    if (!result) throw new Error('Missing deck for stills')
+    expect(result.stillsDirectory).toBe(join(dirname(result.deckPath), 'stills'))
+    expect(JSON.parse(readFileSync(result.deckPath, 'utf8')).deck.slides[0]).toMatchObject({ layout: 'Title', title: 'Overview' })
+    expect(JSON.parse(readFileSync(result.deckPath, 'utf8')).report.checked).toBe(mode === 'on')
     const output = log.mock.calls.map(args => args.join(' ')).join('\n')
     for (const stage of ['ledger', 'script', 'grounding', 'save']) expect(output).toMatch(new RegExp(`${stage}: \\d+\\.\\d+s`))
-    expect(output).toContain('Slides: 12')
+    expect(output).toContain('Slides: 14')
     expect(output).toContain('2. Bullets · Overview · bullets: 3 · citation markers: 3')
-    expect(output).toContain('Verification report: not checked')
+    if (mode === 'off') expect(output).toContain('Verification report: not checked')
+    else expect(output).toMatch(/Verification report: \d+ kept \/ 0 cut/)
+    expect(output).toContain(`Stills: ${result.stillsDirectory}`)
     expect(stop).toHaveBeenCalled()
     const reopened = openDatabase(path)
     try {
       const artifacts = createArtifacts(reopened, { storageRoot: directory, workspace: createWorkspace(reopened) })
       expect(artifacts.listArtifacts(notebook.id)).toHaveLength(1)
-      expect(artifacts.getSlides(artifacts.listArtifacts(notebook.id)[0].id).deck.slides).toHaveLength(12)
+      expect(artifacts.getSlides(artifacts.listArtifacts(notebook.id)[0].id).deck.slides).toHaveLength(14)
     } finally { reopened.close() }
   } finally {
     vi.restoreAllMocks()

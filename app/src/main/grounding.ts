@@ -188,6 +188,25 @@ function facts(value: string, knownNames?: ReadonlySet<string>): FactSignal[] {
   return [...new Map(signals.map((signal) => [`${signal.rule}:${signal.value}`, signal])).values()]
 }
 
+/** Repetition may change wording, but must preserve every quantity, unit, date and name. */
+export function sameFactSignals(left: string, right: string): boolean {
+  // Sentence-case activity words are content, rather than proper-name signals.
+  const nameText = [left, right].map(text => text.replace(/(^|[.!?]\s+)(Training|Testing|Validation|Evaluation)\b/g, (_match, start: string, word: string) => start + word.toLowerCase())).join(' ')
+  const names = new Set((nameText.match(/[\p{L}][\p{L}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu) ?? [])
+    .filter(word => /\p{Lu}/u.test(word) && !/^(?:a|an|the|this|that|these|those|it|its|we|our|i)$/i.test(word))
+    .map(word => word.toLocaleLowerCase()))
+  const signature = (text: string) => {
+    const words = new Set(text.toLocaleLowerCase().match(/[\p{L}][\p{L}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu) ?? [])
+    const dates = text.match(/\b\d{1,4}[-/]\d{1,2}[-/]\d{1,4}\b/g) ?? []
+    return [...new Set([
+      ...facts(text).filter(signal => signal.rule !== 'proper-name' && signal.rule !== 'quantifier').map(signal => `${signal.rule}:${signal.value}`),
+      ...[...names].filter(name => words.has(name)).map(name => `name:${name}`),
+      ...dates.map(date => `date:${date.replaceAll('/', '-')}`),
+    ])].sort().join('\n')
+  }
+  return signature(left) === signature(right)
+}
+
 function deterministicIssues(text: string, quotes: readonly string[]): DeterministicIssue[] {
   const evidence = new Set(quotes.flatMap((quote) => {
     const value = canonical(quote).toLowerCase()

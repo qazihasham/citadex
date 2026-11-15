@@ -9,6 +9,51 @@ const slide: DeckSlide = {
   bullets: Array.from({ length: 8 }, (_, index) => ({ id: `span-${index}`, text: `Point ${index}`, subBullets: [] })),
 }
 
+it.each(['landscape', 'portrait'] as const)('keeps the opening Title atomic even when a window reports overflow in %s', aspect => {
+  const opening: DeckSlide = { layout: 'Title', title: 'Stress Classification Framework on WESAD Dataset', bullets: [], citations: [], notes: '' }
+  expect(splitOverflow(opening, () => Infinity, 100, { aspect })).toEqual([opening])
+})
+
+it.each(['Cards', 'Timeline', 'Steps', 'Number row', 'Agenda'] as const)('reindexes item citations when %s overflows into portrait pages', layout => {
+  const common = { title: 'Results', notes: '', bullets: [], citations: [] }
+  const items = ['First', 'Second', 'Third', 'Fourth']
+  const input: DeckSlide = layout === 'Cards' ? { ...common, layout, cards: items.map(text => ({ heading: text, text })) }
+    : layout === 'Timeline' ? { ...common, layout, points: items.map(text => ({ date: '2024', text })) }
+    : layout === 'Steps' ? { ...common, layout, steps: items }
+    : layout === 'Number row' ? { ...common, layout, numbers: items.map(label => ({ label, value: '7' })) }
+    : { ...common, layout, sections: items.map((title, i) => ({ title, number: i + 1 })) }
+  const field = layout === 'Cards' ? 'cards' : layout === 'Timeline' ? 'points' : layout === 'Steps' ? 'steps' : layout === 'Number row' ? 'numbers' : 'sections'
+  const suffix = layout === 'Steps' ? '' : layout === 'Number row' ? '.value' : layout === 'Agenda' ? '.title' : '.text'
+  input.fieldCitationMarkers = Object.fromEntries(items.map((_, i) => [`${field}.${i}${suffix}`, [String(i + 1)]]))
+  const pages = splitOverflow(input, () => 0, 100, { aspect: 'portrait' })
+  expect(pages).toHaveLength(2)
+  expect(pages[1].fieldCitationMarkers).toEqual(layout === 'Number row' ? { [`${field}.0${suffix}`]: ['3'], [`${field}.1${suffix}`]: ['4'] } : { [`${field}.0${suffix}`]: ['4'] })
+  expect(input.fieldCitationMarkers[`${field}.0${suffix}`]).toEqual(['1'])
+})
+
+it.each([
+  { count: 4, aspect: 'portrait', sizes: [2, 2] },
+  { count: 5, aspect: 'landscape', sizes: [3, 2] },
+  { count: 7, aspect: 'portrait', sizes: [3, 2, 2] },
+] as const)('balances $count Number row figures into pages of at least two in $aspect', ({ count, aspect, sizes }) => {
+  const row: DeckSlide = { layout: 'Number row', title: 'Measurements', notes: '', bullets: [], citations: [],
+    numbers: Array.from({ length: count }, (_, i) => ({ value: String(i + 1), label: `Measure ${i + 1}` })),
+    fieldCitationMarkers: Object.fromEntries(Array.from({ length: count }, (_, i) => [`numbers.${i}.value`, [String(i + 1)]])) }
+  const pages = splitOverflow(row, () => 0, 100, { aspect })
+  expect(pages.map(page => page.layout === 'Number row' && page.numbers.length)).toEqual(sizes)
+  expect(pages.flatMap(page => page.layout === 'Number row' ? page.numbers.map(number => number.value) : [])).toEqual(Array.from({ length: count }, (_, i) => String(i + 1)))
+  expect(pages.at(-1)?.fieldCitationMarkers?.['numbers.0.value']).toEqual([String(count - sizes.at(-1)! + 1)])
+})
+
+it('falls back to Bullets if Number row figures fit only as a pair and a singleton', () => {
+  const row: DeckSlide = { layout: 'Number row', title: 'Measurements', notes: '', bullets: [], citations: [],
+    numbers: ['1', '2', '3'].map(value => ({ value, label: 'Rate', citationMarkers: ['1'] })) }
+  const pages = splitOverflow(row, page => page.layout === 'Number row' && page.numbers.length > 2 ? Infinity : 0, 100)
+  expect(pages.map(page => page.layout)).toEqual(['Bullets'])
+  expect(pages[0].bullets.map(bullet => bullet.text)).toEqual(['1 Rate', '2 Rate', '3 Rate'])
+  expect(pages[0].bullets.every(bullet => bullet.citationMarkers?.includes('1'))).toBe(true)
+})
+
 it('keeps the calm five-bullet default even when the window has room for more', () => {
   const pages = splitOverflow(slide, () => 1, 100)
   expect(pages.map(page => page.bullets.length)).toEqual([5, 3])
@@ -49,7 +94,7 @@ it('moves excess Agenda and Number row items to following portrait slides', () =
   const agenda: DeckSlide = { layout: 'Agenda', title: 'Plan', sections: Array.from({ length: 4 }, (_, index) => ({ number: index + 1, title: `Section ${index + 1}` })), bullets: [], citations: [], notes: '' }
   const numbers: DeckSlide = { layout: 'Number row', title: 'Measures', numbers: Array.from({ length: 4 }, (_, index) => ({ value: String(index + 1), label: `Measure ${index + 1}` })), bullets: [], citations: [], notes: '' }
   expect(splitOverflow(agenda, candidate => candidate.sections.length * 10, 100, { aspect: 'portrait' }).map(page => page.sections.length)).toEqual([3, 1])
-  expect(splitOverflow(numbers, candidate => candidate.numbers.length * 10, 100, { aspect: 'portrait' }).map(page => page.numbers.length)).toEqual([3, 1])
+  expect(splitOverflow(numbers, candidate => candidate.numbers.length * 10, 100, { aspect: 'portrait' }).map(page => page.numbers.length)).toEqual([2, 2])
 })
 
 it('caps picture grids, steps, timelines and cards at three portrait items and paginates excess', () => {

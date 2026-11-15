@@ -30,6 +30,23 @@ async function preparePictures(page: HTMLElement, headingHeight: number, labelHe
   }
 }
 
+it.each(['Big number', 'Number row'] as const)('keeps %s figures on one line and gives their markers the Bullets typography', layout => {
+  const common = { title: 'Measurements', bullets: [], notes: '', citations: [{ marker: '1', sourceId: 'source', label: 'Study' }] }
+  const slide: DeckSlide = layout === 'Big number' ? { ...common, layout, figure: '0.27 ± 0.00', label: 'Error', context: 'Mean absolute error', fieldCitationMarkers: { figure: ['1'] } }
+    : { ...common, layout, numbers: [{ value: '0.27 ± 0.00', label: 'Error' }], fieldCitationMarkers: { 'numbers.0.value': ['1'] } }
+  const page = pageFor(slide, 'landscape')
+  const figure = page.querySelector<HTMLElement>('.scene-number, .scene-number-row-value')!
+  const marker = figure.querySelector('.scene-citation')!
+  const bullets = pageFor({ ...common, layout: 'Bullets', bullets: [{ id: 'fact', text: 'Mean absolute error', citationMarkers: ['1'], subBullets: [] }] }, 'landscape')
+  const bulletMarker = getComputedStyle(bullets.querySelector('.scene-citation')!)
+  expect(getComputedStyle(figure).whiteSpace).toBe('nowrap')
+  expect(getComputedStyle(marker).fontFamily).toBe(getComputedStyle(page).fontFamily)
+  expect(getComputedStyle(marker).fontSize).toBe('26px')
+  expect(getComputedStyle(marker).fontFamily).toBe(bulletMarker.fontFamily)
+  expect(getComputedStyle(marker).fontSize).toBe(bulletMarker.fontSize)
+  expect(getComputedStyle(marker).fontWeight).toBe(bulletMarker.fontWeight)
+})
+
 it.each([{ count: 4, columns: 2, square: 284 }, { count: 3, columns: 3, square: 544 }])('centres $count landscape grid pictures in tracks matching their largest fitting square', async ({ count, columns, square }) => {
   const fixture = fixtureDeck('', '')
   const grid = fixture.slides.find(slide => slide.layout === 'Picture grid')!

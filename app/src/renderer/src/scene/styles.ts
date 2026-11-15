@@ -29,7 +29,7 @@ const sceneCss = `
 .scene-bullet::before { position: absolute; left: 0; top: calc(var(--at-text-bullet) / 2); width: calc(var(--at-bullet-indent) / 2); height: var(--at-stroke); background: var(--at-accent); clip-path: polygon(0 25%, 100% 0, 98% 75%, 3% 100%); content: ""; }
 .scene-sub-bullets { margin-top: var(--at-gap-bullet); }
 .scene strong { font-weight: var(--at-weight-strong); }
-.scene-citation { color: var(--at-ink-muted); font-size: var(--at-text-caption); vertical-align: baseline; }
+.scene-citation { color: var(--at-ink-muted); font-family: var(--at-font-body); font-size: var(--at-text-caption); font-weight: var(--at-weight-body); vertical-align: baseline; white-space: nowrap; }
 .scene-highlight { display: inline-block; position: relative; max-width: 100%; vertical-align: bottom; }
 .scene-highlight-sweep { position: absolute; inset: 0; background: var(--at-highlight); }
 .scene-highlight-text { position: relative; }
@@ -84,6 +84,7 @@ const sceneCss = `
 .scene-question-mark { z-index: 0; align-self: center; justify-self: center; margin: 0; color: var(--at-line); font-size: var(--at-text-divider); }
 .scene[data-layout="Question"] .scene-question { z-index: 1; max-width: var(--at-measure-centred); margin: 0; text-align: center; font-size: var(--at-text-statement); }
 .scene-number { margin: 0; font-size: var(--at-text-number); }
+.scene-number, .scene-number-row-value { white-space: nowrap; }
 .scene-label { margin: 0; font-size: var(--at-text-label); }
 .scene-context, .scene-hero-subtitle { font-size: var(--at-text-bullet); }
 .scene-layout-big-number { display: grid; align-items: center; gap: var(--at-gap-column); }

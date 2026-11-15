@@ -197,13 +197,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
     item.className = 'scene-bullet'
     if (bullet.id) item.dataset.spanId = bullet.spanId ?? bullet.id
     appendBulletText(item, bullet)
-    for (const marker of bullet.citationMarkers ?? []) {
-      const citation = documentRef.createElement('sup')
-      citation.className = 'scene-citation'
-      citation.textContent = `[${marker}]`
-      citation.title = slide.citations?.find(entry => entry.marker === marker)?.label ?? marker
-      item.append(citation)
-    }
+    appendCitations(item, bullet.citationMarkers ?? [], slide.citations)
     if (bullet.subBullets?.length) {
       const nested = documentRef.createElement('ul')
       nested.className = 'scene-bullets scene-sub-bullets'
@@ -212,6 +206,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
         child.className = 'scene-bullet'
         child.dataset.spanId = sub.spanId ?? sub.id
         child.textContent = sub.text
+        appendCitations(child, sub.citationMarkers ?? [], slide.citations)
         nested.append(child)
       }
       item.append(nested)
@@ -263,18 +258,19 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   const layout = slide.layout
   const content = documentRef.createElement('div')
   content.className = `scene-layout scene-layout-${String(layout).toLowerCase().replaceAll(' ', '-')}`
-  const add = (tag: string, className: string, text: string) => { const node = documentRef.createElement(tag); node.className = className; node.textContent = text; content.append(node); return node }
+  const cite = (node: HTMLElement, path: string) => appendCitations(node, slide.fieldCitationMarkers?.[path] ?? [], slide.citations)
+  const add = (tag: string, className: string, text: string, path?: string) => { const node = documentRef.createElement(tag); node.className = className; node.textContent = text; if (path) cite(node, path); content.append(node); return node }
   if (layout === 'Title') {
-    add('p', 'scene-hero-subtitle', String(slide.subtitle ?? ''))
+    add('p', 'scene-hero-subtitle', String(slide.subtitle ?? ''), 'subtitle')
     if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName))
   } else if (layout === 'Agenda') {
-    for (const item of (slide.sections as Array<{ number: number | string; title: string }> | undefined) ?? []) { const row = documentRef.createElement('p'); row.className = 'scene-agenda-item'; const number = documentRef.createElement('span'); number.textContent = String(item.number); const text = documentRef.createElement('span'); text.textContent = item.title; row.append(number, text); content.append(row) }
+    for (const [index, item] of ((slide.sections as Array<{ number: number | string; title: string }> | undefined) ?? []).entries()) { const row = documentRef.createElement('p'); row.className = 'scene-agenda-item'; const number = documentRef.createElement('span'); number.textContent = String(item.number); const text = documentRef.createElement('span'); text.textContent = item.title; cite(text, `sections.${index}.title`); row.append(number, text); content.append(row) }
   } else if (layout === 'Section divider') {
     add('p', 'scene-divider-number', String(slide.sectionNumber ?? ''))
-  } else if (layout === 'Statement') add('p', 'scene-statement', String(slide.statement ?? ''))
-  else if (layout === 'Quote') { add('p', 'scene-quote-mark', '“'); add('blockquote', 'scene-quote', String(slide.quote ?? '')); add('p', 'scene-quote-credit', String(slide.credit ?? '')) }
-  else if (layout === 'Definition') { add('p', 'scene-definition-term', String(slide.term ?? '')); add('p', 'scene-definition', String(slide.definition ?? '')) }
-  else if (layout === 'Question') { add('p', 'scene-question-mark', '?'); add('p', 'scene-question', String(slide.question ?? '')) }
+  } else if (layout === 'Statement') add('p', 'scene-statement', String(slide.statement ?? ''), 'statement')
+  else if (layout === 'Quote') { add('p', 'scene-quote-mark', '“'); add('blockquote', 'scene-quote', String(slide.quote ?? ''), 'quote'); add('p', 'scene-quote-credit', String(slide.credit ?? '')) }
+  else if (layout === 'Definition') { add('p', 'scene-definition-term', String(slide.term ?? ''), 'term'); add('p', 'scene-definition', String(slide.definition ?? ''), 'definition') }
+  else if (layout === 'Question') { add('p', 'scene-question-mark', '?'); add('p', 'scene-question', String(slide.question ?? ''), 'question') }
   else if (layout === 'Big number') {
     content.classList.add(`scene-big-number-${aspect}`)
     const primary = documentRef.createElement('div')
@@ -282,19 +278,22 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
     const figure = documentRef.createElement('p')
     figure.className = 'scene-number'
     figure.textContent = String(slide.figure ?? '')
+    cite(figure, 'figure')
     const label = documentRef.createElement('p')
     label.className = 'scene-label'
     label.textContent = String(slide.label ?? '')
+    cite(label, 'label')
     primary.append(figure, label)
     const context = documentRef.createElement('p')
     context.className = 'scene-context scene-big-number-context'
     context.textContent = String(slide.context ?? '')
+    cite(context, 'context')
     content.append(primary, context)
   }
   else if (layout === 'Number row') {
     const numbers = (slide.numbers as Array<{ value: string; label: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? numbers.slice(0, 3) : numbers
-    for (const number of visible) { const item = documentRef.createElement('div'); item.className = 'scene-number-item'; const value = documentRef.createElement('p'); value.className = 'scene-number-row-value'; value.textContent = number.value; const label = documentRef.createElement('p'); label.className = 'scene-label'; label.textContent = number.label; item.append(value, label); content.append(item) }
+    for (const [index, number] of visible.entries()) { const item = documentRef.createElement('div'); item.className = 'scene-number-item'; const value = documentRef.createElement('p'); value.className = 'scene-number-row-value'; value.textContent = number.value; cite(value, `numbers.${index}.value`); const label = documentRef.createElement('p'); label.className = 'scene-label'; label.textContent = number.label; cite(label, `numbers.${index}.label`); item.append(value, label); content.append(item) }
   } else if (layout === 'Text and picture' || layout === 'Picture and text') {
     content.classList.add(`scene-media-copy-${aspect}`)
   } else if (layout === 'Full picture') {
@@ -327,36 +326,36 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   } else if (layout === 'Comparison') {
     const sides = (slide.sides as Array<{ heading: string; points: string[] }> | undefined) ?? []
     content.classList.add(`scene-comparison-${aspect}`)
-    sides.forEach((side, index) => { const card = documentRef.createElement('section'); card.className = `scene-relation-card${index === 0 ? ' scene-comparison-first' : ' scene-comparison-second'}`; const heading = documentRef.createElement('h3'); heading.textContent = side.heading; card.append(heading); side.points.forEach(point => { const p = documentRef.createElement('p'); p.textContent = point; card.append(p) }); content.append(card) })
+    sides.forEach((side, index) => { const card = documentRef.createElement('section'); card.className = `scene-relation-card${index === 0 ? ' scene-comparison-first' : ' scene-comparison-second'}`; const heading = documentRef.createElement('h3'); heading.textContent = side.heading; cite(heading, `sides.${index}.heading`); card.append(heading); side.points.forEach((point, pointIndex) => { const p = documentRef.createElement('p'); p.textContent = point; cite(p, `sides.${index}.points.${pointIndex}`); card.append(p) }); content.append(card) })
   } else if (layout === 'Pros and cons') {
     content.classList.add(`scene-pros-cons-${aspect}`)
-    for (const [name, mark, values] of [['pros', '+', slide.pros], ['cons', '−', slide.cons]] as const) { const card = documentRef.createElement('section'); card.className = `scene-relation-card scene-${name}`; const heading = documentRef.createElement('h3'); const symbol = documentRef.createElement('span'); symbol.className = 'scene-pros-cons-mark'; symbol.textContent = mark; heading.append(symbol, documentRef.createTextNode(name === 'pros' ? 'Pros' : 'Cons')); card.append(heading); for (const value of (values as string[] | undefined) ?? []) { const p = documentRef.createElement('p'); p.textContent = value; card.append(p) } content.append(card) }
+    for (const [name, mark, values] of [['pros', '+', slide.pros], ['cons', '−', slide.cons]] as const) { const card = documentRef.createElement('section'); card.className = `scene-relation-card scene-${name}`; const heading = documentRef.createElement('h3'); const symbol = documentRef.createElement('span'); symbol.className = 'scene-pros-cons-mark'; symbol.textContent = mark; heading.append(symbol, documentRef.createTextNode(name === 'pros' ? 'Pros' : 'Cons')); card.append(heading); for (const [index, value] of ((values as string[] | undefined) ?? []).entries()) { const p = documentRef.createElement('p'); p.textContent = value; cite(p, `${name}.${index}`); card.append(p) } content.append(card) }
   } else if (layout === 'Steps') {
     const steps = (slide.steps as string[] | undefined) ?? []
     const visible = aspect === 'portrait' ? steps.slice(0, 3) : steps
     content.classList.add(`scene-steps-${aspect}`)
-    visible.forEach((step, index) => { const item = documentRef.createElement('div'); item.className = 'scene-step'; const number = documentRef.createElement('span'); number.className = 'scene-step-number'; number.textContent = String(index + 1); const text = documentRef.createElement('p'); text.textContent = step; item.append(number, text); if (index < visible.length - 1) { const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-step-connector'; arrow.setAttribute('aria-hidden', 'true'); item.append(arrow) } content.append(item) })
+    visible.forEach((step, index) => { const item = documentRef.createElement('div'); item.className = 'scene-step'; const number = documentRef.createElement('span'); number.className = 'scene-step-number'; number.textContent = String(index + 1); const text = documentRef.createElement('p'); text.textContent = step; cite(text, `steps.${index}`); item.append(number, text); if (index < visible.length - 1) { const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-step-connector'; arrow.setAttribute('aria-hidden', 'true'); item.append(arrow) } content.append(item) })
   } else if (layout === 'Timeline') {
     const points = (slide.points as Array<{ date: string; text: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? points.slice(0, 3) : points
     content.classList.add(`scene-timeline-${aspect}`)
     if (aspect === 'landscape') content.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`
-    visible.forEach((point, index) => { const item = documentRef.createElement('div'); item.className = 'scene-timeline-point'; if (aspect === 'landscape') item.style.gridColumn = String(index + 1); const dot = documentRef.createElement('span'); dot.className = 'scene-timeline-dot'; const date = documentRef.createElement('p'); date.className = 'scene-timeline-date'; date.textContent = point.date; const text = documentRef.createElement('p'); text.textContent = point.text; item.append(dot, date, text); content.append(item) })
+    visible.forEach((point, index) => { const item = documentRef.createElement('div'); item.className = 'scene-timeline-point'; if (aspect === 'landscape') item.style.gridColumn = String(index + 1); const dot = documentRef.createElement('span'); dot.className = 'scene-timeline-dot'; const date = documentRef.createElement('p'); date.className = 'scene-timeline-date'; date.textContent = point.date; cite(date, `points.${index}.date`); const text = documentRef.createElement('p'); text.textContent = point.text; cite(text, `points.${index}.text`); item.append(dot, date, text); content.append(item) })
   } else if (layout === 'Cards') {
     const cards = (slide.cards as Array<{ heading: string; text: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? cards.slice(0, 3) : cards
     content.classList.add(`scene-cards-${aspect}`)
-    visible.forEach(cardData => { const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-info-card'; const heading = documentRef.createElement('h3'); heading.textContent = cardData.heading; const text = documentRef.createElement('p'); text.textContent = cardData.text; card.append(heading, text); content.append(card) })
+    visible.forEach((cardData, index) => { const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-info-card'; const heading = documentRef.createElement('h3'); heading.textContent = cardData.heading; cite(heading, `cards.${index}.heading`); const text = documentRef.createElement('p'); text.textContent = cardData.text; cite(text, `cards.${index}.text`); card.append(heading, text); content.append(card) })
   } else if (layout === 'Cause and effect') {
     const effects = (slide.effects as string[] | undefined) ?? []
     const visible = aspect === 'portrait' ? effects.slice(0, 3) : effects
     content.classList.add(`scene-cause-effect-${aspect}`)
-    const cause = documentRef.createElement('section'); cause.className = 'scene-relation-card scene-cause'; cause.textContent = String(slide.cause ?? '')
+    const cause = documentRef.createElement('section'); cause.className = 'scene-relation-card scene-cause'; cause.textContent = String(slide.cause ?? ''); cite(cause, 'cause')
     const connector = documentRef.createElement('span'); connector.className = aspect === 'portrait' ? 'scene-connector scene-cause-connector' : 'scene-cause-connector'; connector.setAttribute('aria-hidden', 'true')
     const result = documentRef.createElement('div'); result.className = 'scene-effects'
-    for (const effect of visible) {
+    for (const [index, effect] of visible.entries()) {
       const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-effect-connector'; arrow.setAttribute('aria-hidden', 'true')
-      const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-effect'; card.textContent = effect
+      const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-effect'; card.textContent = effect; cite(card, `effects.${index}`)
       if (aspect === 'portrait') {
         const row = documentRef.createElement('div'); row.className = 'scene-effect-row'; row.append(arrow, card); result.append(row)
       } else { connector.append(arrow); result.append(card) }
@@ -389,18 +388,12 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
     card.append(lines)
     content.append(card)
     const credit = add('p', 'scene-code-credit', String(slide.credit))
-    for (const citation of slide.citations) {
-      const marker = documentRef.createElement('sup')
-      marker.className = 'scene-citation'
-      marker.textContent = `[${citation.marker}]`
-      marker.title = citation.label
-      credit.append(marker)
-    }
-  } else if (layout === 'Closing') { add('p', 'scene-closing-takeaway', String(slide.takeaway ?? '')); if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName)) }
+    appendCitations(credit, slide.citations.map(citation => citation.marker), slide.citations)
+  } else if (layout === 'Closing') { add('p', 'scene-closing-takeaway', String(slide.takeaway ?? ''), 'takeaway'); if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName)) }
   else if (layout === 'Two columns') {
     content.classList.add('scene-columns-wide')
     const columns = (slide.columns as Array<{ heading: string; bullets: string[] }> | undefined) ?? []
-    for (const column of columns) { const box = documentRef.createElement('section'); box.className = 'scene-column'; const heading = documentRef.createElement('h3'); heading.textContent = column.heading; box.append(heading); for (const text of column.bullets) { const p = documentRef.createElement('p'); p.textContent = text; box.append(p) } content.append(box) }
+    for (const [index, column] of columns.entries()) { const box = documentRef.createElement('section'); box.className = 'scene-column'; const heading = documentRef.createElement('h3'); heading.textContent = column.heading; cite(heading, `columns.${index}.heading`); box.append(heading); for (const [bulletIndex, text] of column.bullets.entries()) { const p = documentRef.createElement('p'); p.textContent = text; cite(p, `columns.${index}.bullets.${bulletIndex}`); box.append(p) } content.append(box) }
   }
   if (layout === 'Statement' || layout === 'Question' || layout === 'Quote' || layout === 'Closing') content.classList.add('scene-centered-layout')
   return content
@@ -458,10 +451,18 @@ export async function prepareScene(section: HTMLElement): Promise<void> {
   if (!section.isConnected) throw new Error('Mount the Scene in a window before measuring it')
   const documentRef = section.ownerDocument
   const fonts = documentRef.fonts
+  const title = section.querySelector<HTMLElement>('.scene-title')
+  const titleStyle = title ? documentRef.defaultView!.getComputedStyle(title) : undefined
+  const titleSize = titleStyle?.fontSize.endsWith('px') ? titleStyle.fontSize
+    : token(section, section.dataset.layout === 'Title' ? '--at-text-hero' : '--at-text-title')
   await Promise.all([
-    fonts.load(`${token(section, '--at-weight-title')} ${token(section, '--at-text-title')} ${token(section, '--at-font-display')}`),
+    fonts.load(`${titleStyle?.fontWeight || token(section, '--at-weight-title')} ${titleSize} ${titleStyle?.fontFamily || token(section, '--at-font-display')}`, title?.textContent ?? ''),
     fonts.load(`${token(section, '--at-weight-body')} ${token(section, '--at-text-bullet')} ${token(section, '--at-font-body')}`),
     fonts.load(`${token(section, '--at-weight-strong')} ${token(section, '--at-text-bullet')} ${token(section, '--at-font-body')}`),
+    ...Array.from(section.querySelectorAll<HTMLElement>('.scene-number, .scene-number-row-value'), figure => {
+      const style = documentRef.defaultView!.getComputedStyle(figure)
+      return fonts.load(`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, figure.textContent ?? '')
+    }),
     ...(section.dataset.layout === 'Code' ? [fonts.load(`${token(section, '--at-weight-body')} ${token(section, '--at-text-code')} ${token(section, '--at-font-code')}`)] : []),
     ...Array.from(section.querySelectorAll('img'), async image => {
       await image.decode()
@@ -519,6 +520,28 @@ function paintCodePointer(section: HTMLElement, state: SceneState): void {
   section.append(svg)
 }
 
+function fitTitle(section: HTMLElement): void {
+  const title = section.querySelector<HTMLElement>('.scene-title')
+  if (!title) return
+  title.style.fontSize = ''
+  const styles = () => section.ownerDocument.defaultView!.getComputedStyle(title)
+  const fits = () => {
+    const style = styles()
+    const size = parseFloat(style.fontSize)
+    const leading = parseFloat(style.lineHeight)
+    const lineHeight = leading < 5 ? leading * size : leading
+    return title.offsetHeight <= lineHeight * 2 + 1 && title.scrollWidth <= title.clientWidth + 1
+  }
+  const original = parseFloat(styles().fontSize)
+  const steps = ['--at-text-title', '--at-text-statement', '--at-text-quote', '--at-text-bullet']
+    .map(name => ({ name, size: parseFloat(token(section, name)) })).filter(step => step.size > 0 && step.size < original).sort((a, b) => b.size - a.size)
+  for (const step of steps) {
+    if (fits()) break
+    title.style.fontSize = `var(${step.name})`
+  }
+  section.dataset.titleOverflow = String(!fits())
+}
+
 function layoutScene(section: HTMLElement): void {
   const value = (name: string) => parseFloat(token(section, name)) || 0
   const canvas = canvasSize(section.dataset.aspect as Aspect)
@@ -528,6 +551,9 @@ function layoutScene(section: HTMLElement): void {
   const frame = section.querySelector<HTMLElement>('.scene-media')
   const columns = columnWidths(safeWidth, value('--at-gap-column'), Boolean(frame), section.dataset.layout)
   if (!portrait) section.style.gridTemplateColumns = frame ? `${columns.text}px ${columns.media}px` : `${columns.text}px`
+  fitTitle(section)
+  section.dataset.numberOverflow = String(Array.from(section.querySelectorAll<HTMLElement>('.scene-number, .scene-number-row-value'))
+    .some(figure => figure.scrollWidth > figure.clientWidth + 1))
   layoutCode(section, safeHeight, value)
   layoutPictureTiles(section, safeWidth, safeHeight, value)
   const image = frame?.querySelector('img')
@@ -628,26 +654,31 @@ export async function paginateDeck(deck: Deck, aspect: Aspect, host: HTMLElement
   const slides: DeckSlide[] = []
   try {
     for (const slide of deck.slides) {
-      const candidate = { ...deck, slides: [slide] }
-      const initial = renderDeckPage(candidate, 0, { aspect }, host.ownerDocument)
-      host.replaceChildren(initial)
-      await prepareScene(initial)
-      const maxHeight = canvasSize(aspect).height - parseFloat(token(initial, '--at-safe-y')) * 2
-      const measure = (page: DeckSlide) => {
-        const section = renderDeckPage({ ...candidate, slides: [page] }, 0, { aspect }, host.ownerDocument)
-        host.replaceChildren(section)
-        layoutScene(section)
-        if (section.dataset.codeOverflow === 'true') return Infinity
-        const title = section.querySelector<HTMLElement>('.scene-title')
-        if (title && isDeckSlideTitleDrawn(page)) {
-          const titleStyle = section.ownerDocument.defaultView!.getComputedStyle(title)
-          if (title.offsetHeight > parseFloat(titleStyle.lineHeight) * 2 + 1) return Infinity
+      try {
+        const candidate = { ...deck, slides: [slide] }
+        const initial = renderDeckPage(candidate, 0, { aspect }, host.ownerDocument)
+        host.replaceChildren(initial)
+        await prepareScene(initial)
+        if (initial.dataset.titleOverflow === 'true') {
+          slides.push({ ...slide, overflow: [...slide.overflow ?? [], `Title cannot fit two lines at the minimum token size: ${slide.title}`] })
+          continue
         }
-        const frame = section.querySelector<HTMLElement>('.scene-media')
-        const credit = section.querySelector<HTMLElement>('.scene-credit')
-        return copyHeight(section) + (aspect === 'portrait' && frame ? parseFloat(token(section, '--at-gap-column')) + (credit?.offsetHeight ?? 0) + 1 : 0)
+        const maxHeight = canvasSize(aspect).height - parseFloat(token(initial, '--at-safe-y')) * 2
+        const measure = (page: DeckSlide) => {
+          const section = renderDeckPage({ ...candidate, slides: [page] }, 0, { aspect }, host.ownerDocument)
+          host.replaceChildren(section)
+          layoutScene(section)
+          if (section.dataset.codeOverflow === 'true') return Infinity
+          if (section.dataset.numberOverflow === 'true') return Infinity
+          if (section.dataset.titleOverflow === 'true' && isDeckSlideTitleDrawn(page)) return Infinity
+          const frame = section.querySelector<HTMLElement>('.scene-media')
+          const credit = section.querySelector<HTMLElement>('.scene-credit')
+          return copyHeight(section) + (aspect === 'portrait' && frame ? parseFloat(token(section, '--at-gap-column')) + (credit?.offsetHeight ?? 0) + 1 : 0)
+        }
+        slides.push(...splitOverflow(slide, measure, maxHeight, { aspect, bulletLimit: deck.style.bulletLimit }))
+      } catch (cause) {
+        slides.push({ ...slide, overflow: [...slide.overflow ?? [], `${slide.title}: ${cause instanceof Error ? cause.message : String(cause)}`] })
       }
-      slides.push(...splitOverflow(slide, measure, maxHeight, { aspect, bulletLimit: deck.style.bulletLimit }))
     }
   } finally { host.replaceChildren() }
   return { ...deck, slides }
@@ -655,6 +686,19 @@ export async function paginateDeck(deck: Deck, aspect: Aspect, host: HTMLElement
 
 function token(section: HTMLElement, name: string): string {
   return section.ownerDocument.defaultView!.getComputedStyle(section).getPropertyValue(name).trim()
+}
+
+function appendCitations(node: HTMLElement, indices: string[], citations: DeckSlide['citations'] = []): void {
+  for (const index of indices) {
+    const marker = node.ownerDocument.createElement('sup')
+    marker.className = 'scene-citation'
+    marker.textContent = `[${index}]`
+    marker.title = citations.find(citation => citation.marker === index)?.label ?? index
+    const joiner = node.ownerDocument.createElement('span')
+    joiner.setAttribute('aria-hidden', 'true')
+    joiner.textContent = '\u2060'
+    node.append(joiner, marker)
+  }
 }
 
 function appendBulletText(item: HTMLElement, bullet: Bullet): void {

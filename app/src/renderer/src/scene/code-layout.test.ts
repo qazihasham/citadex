@@ -85,12 +85,17 @@ it('uses measured height to step down for a taller heading, and reports overflow
 
 it('reports Code overflow without splitting, cutting the exact text or blaming the title', async () => {
   const slide = codeSlide({ code: Array(21).fill('exact').join('\n'), lineNumbers: Array.from({ length: 21 }, (_, i) => i + 1) })
+  if (slide.layout !== 'Code') throw new Error('Missing Code fixture')
   expect(() => splitOverflow(slide, () => 0, 888)).toThrow('Code listing overflows')
   expect(() => splitOverflow(codeSlide(), () => 900, 888)).toThrow('Code listing overflows')
   const host = document.createElement('div')
   document.body.append(host)
   const deck: Deck = { id: 'overflow', title: 'Overflow', slides: [slide], style: {}, theme: { id: 'paper', tokens: {} } }
-  await withFonts(async () => { await expect(paginateDeck(deck, 'landscape', host)).rejects.toThrow('Code listing overflows') })
+  await withFonts(async () => {
+    const prepared = await paginateDeck(deck, 'landscape', host)
+    expect(prepared.slides[0]).toMatchObject({ code: slide.code })
+    expect(prepared.slides[0].overflow?.join(' ')).toContain('Code listing overflows')
+  })
   expect(host.childElementCount).toBe(0)
 })
 

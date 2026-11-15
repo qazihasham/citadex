@@ -7,6 +7,44 @@ import { createTimeline } from './timeline'
 
 afterEach(() => document.body.replaceChildren())
 
+const structuredBase = { title: 'Evidence', notes: '', bullets: [], citations: [{ marker: '1', sourceId: 'a', label: 'First paper' }, { marker: '2', sourceId: 'b', label: 'Second paper' }] }
+const structuredSlides: Deck['slides'] = [
+  { ...structuredBase, layout: 'Two columns', columns: [{ heading: 'Methods', bullets: ['Squared error', 'Held data'] }, { heading: 'Results', bullets: ['15 percent', 'Seven days'] }], fieldCitationMarkers: { 'columns.0.bullets.0': ['1'], 'columns.1.bullets.0': ['2'] } },
+  { ...structuredBase, layout: 'Comparison', sides: [{ heading: 'First', points: ['First result'] }, { heading: 'Second', points: ['Second result'] }], fieldCitationMarkers: { 'sides.0.points.0': ['1'], 'sides.1.points.0': ['2'] } },
+  { ...structuredBase, layout: 'Cards', cards: [{ heading: 'Rate', text: '15 percent' }, { heading: 'Trial', text: 'Seven days' }], fieldCitationMarkers: { 'cards.0.text': ['1'], 'cards.1.text': ['2'] } },
+  { ...structuredBase, layout: 'Number row', numbers: [{ value: '15%', label: 'Rate' }, { value: '7', label: 'Days' }], fieldCitationMarkers: { 'numbers.0.value': ['1'], 'numbers.1.value': ['2'] } },
+  { ...structuredBase, layout: 'Timeline', points: [{ date: '2024', text: 'First trial' }, { date: '2025', text: 'Second trial' }], fieldCitationMarkers: { 'points.0.text': ['1'], 'points.1.text': ['2'] } },
+  { ...structuredBase, layout: 'Big number', figure: '15%', label: 'Rate', context: 'Measured over seven days', fieldCitationMarkers: { figure: ['1'], context: ['2'] } },
+  { ...structuredBase, layout: 'Cause and effect', cause: 'Squared error', effects: ['First result', 'Second result'], fieldCitationMarkers: { cause: ['1'], 'effects.0': ['2'] } },
+  { ...structuredBase, layout: 'Steps', steps: ['Train', 'Evaluate'], fieldCitationMarkers: { 'steps.0': ['1'], 'steps.1': ['2'] } },
+  { ...structuredBase, layout: 'Pros and cons', pros: ['Faster'], cons: ['More expensive'], fieldCitationMarkers: { 'pros.0': ['1'], 'cons.0': ['2'] } },
+]
+
+it.each(['Bullets', 'Cards'] as const)('binds a %s citation to the preceding word without changing its marker label', layout => {
+  const common = { title: 'Evidence', notes: '', citations: [{ marker: '1', sourceId: 'source', label: 'Study' }] }
+  const slide: Deck['slides'][number] = layout === 'Bullets' ? { ...common, layout, bullets: [{ id: 'fact', text: 'Training used early stopping.', citationMarkers: ['1'], subBullets: [] }] }
+    : { ...common, layout, bullets: [], cards: [{ heading: 'Training', text: 'Training used early stopping.' }], fieldCitationMarkers: { 'cards.0.text': ['1'] } }
+  const page = renderDeckPage({ ...deck, slides: [slide] }, 0, { aspect: 'portrait' })
+  document.body.append(page)
+  const marker = within(page).getByText('[1]')
+  expect(marker.previousSibling?.textContent).toBe('\u2060')
+  expect(marker.previousSibling?.previousSibling?.textContent).toBe('Training used early stopping.')
+  expect(getComputedStyle(marker).whiteSpace).toBe('nowrap')
+  expect(marker.getAttribute('title')).toBe('Study')
+})
+
+it.each(structuredSlides)('places each $layout citation after its own field', slide => {
+  const page = renderDeckPage({ ...deck, slides: [slide] }, 0, { aspect: 'landscape' })
+  const markers = page.querySelectorAll('.scene-layout .scene-citation')
+  expect([...markers].map(marker => marker.textContent)).toEqual(['[1]', '[2]'])
+  expect(markers[0].getAttribute('title')).toBe('First paper')
+  for (const [path, indices] of Object.entries(slide.fieldCitationMarkers!)) {
+    const text = path.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown>)[key], slide)
+    const marker = [...markers].find(marker => marker.textContent === `[${indices[0]}]`)!
+    expect(marker.previousSibling?.previousSibling?.textContent).toBe(text)
+  }
+})
+
 const deck: Deck = {
   id: 'fixture', title: 'A deck', theme: { id: 'user-theme', tokens: { 'at-paper': 'peachpuff' } }, style: {},
   slides: [{ kind: 'content', title: 'Evidence', notes: 'Speaker notes are not slide text',

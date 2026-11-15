@@ -39,7 +39,7 @@ export function parseSlidesDevArgs(arguments_: string[]): SlidesDevArgs {
     ...(values.grounding === undefined ? {} : { grounding: values.grounding === 'on' }) }
 }
 
-export async function runDevSlides(arguments_: string[]): Promise<void> {
+export async function runDevSlides(arguments_: string[]): Promise<{ deckPath: string; stillsDirectory: string } | undefined> {
   const args = parseSlidesDevArgs(arguments_)
   const userData = process.env.APPDATA
   if (!userData && !process.env.CITADEX_DATABASE_PATH) throw new Error('APPDATA or CITADEX_DATABASE_PATH must identify the app database')
@@ -115,6 +115,9 @@ export async function runDevSlides(arguments_: string[]): Promise<void> {
     }
     console.log(artifact.report.checked === false ? 'Verification report: not checked'
       : `Verification report: ${artifact.report.units.filter(unit => unit.outcome === 'shipped').length} kept / ${artifact.report.cuts.length} cut`)
+    const stillsDirectory = join(directory, 'stills')
+    console.log(`Stills: ${stillsDirectory}`)
+    return { deckPath: join(directory, 'grounding.json'), stillsDirectory }
   } finally {
     try { await scheduler.stop() } finally { database.close() }
   }
