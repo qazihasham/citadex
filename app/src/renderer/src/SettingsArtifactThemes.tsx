@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ArtifactTheme, IllustrationStyle } from '../../shared/artifact-themes'
 import builtinThemeData from '../../../resources/artifact-themes.json'
-import { Button, CardGrid, ColorField, Dialog, FontPicker, Icon, List, ListRow, Menu, Select, TextField, ThemeCard } from './components'
+import { Button, CardGrid, ColorField, Dialog, FontPicker, Icon, List, ListRow, Menu, SegmentedControl, Select, TextField, ThemeCard } from './components'
 import type { ThemeCardAction, ThemeCardTheme } from './components'
 import { ThemeSample } from './components/ThemeCard'
+import { themeSampleLayouts, themeSampleSlide } from './scene/fixture'
+import type { ThemeSampleLayout } from './scene/fixture'
 
 type DialogMode = 'new' | 'duplicate' | 'rename' | 'delete' | 'restore' | 'new-style' | 'rename-style' | 'delete-style' | null
 type ContrastError = { key: string; label: string; contrast: number; minimum: number }
@@ -81,6 +83,7 @@ export function SettingsArtifactThemes() {
   const [drawingSample, setDrawingSample] = useState(false)
   const [sampleImage, setSampleImage] = useState<string>()
   const [sampleThemeId, setSampleThemeId] = useState<string>()
+  const [sampleLayout, setSampleLayout] = useState<ThemeSampleLayout>('Bullets')
 
   const selected = themes.find(theme => theme.id === selectedId)
   const actionTheme = themes.find(theme => theme.id === actionThemeId)
@@ -216,6 +219,8 @@ export function SettingsArtifactThemes() {
   }
 
   const selectedStyle = selected ? stylesById.get(selected.defaultIllustrationStyle) : undefined
+  const selectedThemeId = selected?.id
+  const sampleSlide = selectedThemeId ? themeSampleSlide(sampleLayout, sampleThemeId === selectedThemeId ? sampleImage : undefined) : undefined
   const cardTheme = (theme: ArtifactTheme): ThemeCardTheme => {
     const original = builtinThemes.find(builtin => builtin.id === theme.id)
     const originalTokens = original ? Object.fromEntries(original.tokens.map(token => [token.name, token.value])) : undefined
@@ -253,7 +258,10 @@ export function SettingsArtifactThemes() {
         <Button variant="ghost" onClick={() => setSelectedId(undefined)}>Back to themes</Button>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-6 medium:grid-cols-2">
-        <ThemeSample theme={{ id: selected.id, name: selected.name, tokens: selected.tokens }} className="w-full self-start" />
+        <div className="flex min-w-0 flex-col gap-4">
+          <ThemeSample theme={{ id: selected.id, name: selected.name, tokens: selected.tokens }} className="w-full self-start" slide={sampleSlide} />
+          <SegmentedControl label="Sample layout" value={sampleLayout} onChange={value => setSampleLayout(value as ThemeSampleLayout)} options={themeSampleLayouts.map(layout => ({ value: layout, label: layout }))} />
+        </div>
         <div className="grid min-w-0 grid-cols-1 gap-4 compact:grid-cols-2">
           {colourFields.map(field => <ColorField key={field.key} label={field.label} value={selected.tokens[field.key] ?? ''} error={validationErrors.find(item => item.key === field.key) ? `${field.label} needs more contrast with the background (${validationErrors.find(item => item.key === field.key)!.contrast.toFixed(1)}:1; at least ${validationErrors.find(item => item.key === field.key)!.minimum}:1)` : undefined} onChange={value => saveColor(field.key, value)} />)}
           <FontPicker label="Display font" value={familyName(selected.tokens['at-font-display'] ?? '')} originalFont={familyName(selected.tokens['at-font-display'] ?? '')} onChange={family => void saveTheme({ tokens: { 'at-font-display': withFamily(selected.tokens['at-font-display'] ?? '', family) } })} />

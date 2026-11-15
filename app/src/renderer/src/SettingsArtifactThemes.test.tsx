@@ -7,7 +7,7 @@ import { SettingsArtifactThemes } from './SettingsArtifactThemes'
 import { TooltipProvider } from './components/ui/tooltip'
 
 vi.mock('./components/ThemeCard', () => ({
-  ThemeSample: () => <div role="img" aria-label="Sample slide" />,
+  ThemeSample: ({ slide }: { slide?: { layout?: string; picture?: { src: string } } }) => <div role="img" aria-label="Sample slide" data-layout={slide?.layout ?? 'fixed'} data-picture-src={slide?.picture?.src} />,
   ThemeCard: ({ theme, onOpen, onAction }: { theme: ArtifactTheme & { builtIn?: boolean; isDefault?: boolean }; onOpen: () => void; onAction: (action: string) => void }) => <article aria-label={theme.name}>
     {theme.isDefault && <span>Default</span>}
     <button onClick={onOpen}>Edit {theme.name} theme</button>
@@ -63,6 +63,25 @@ it('loads themes and marks the stored default', async () => {
   expect(await screen.findByRole('heading', { name: 'Artifact themes' })).toBeTruthy()
   expect(await screen.findByText('Default')).toBeTruthy()
   expect(api.getDefault).toHaveBeenCalled()
+})
+
+it('switches the live sample between the four sample layouts', async () => {
+  bridge()
+  const user = userEvent.setup()
+  renderThemes()
+  await user.click(await screen.findByRole('button', { name: 'Edit Paper theme' }))
+
+  const editor = within(screen.getByRole('region', { name: 'Edit Paper' }))
+  const sample = editor.getByRole('img', { name: 'Sample slide' })
+  expect(sample.getAttribute('data-layout')).toBe('Bullets')
+
+  for (const layout of ['Statement', 'Big number', 'Text and picture', 'Bullets']) {
+    await user.click(editor.getByRole('button', { name: layout }))
+    await waitFor(() => expect(sample.getAttribute('data-layout')).toBe(layout))
+  }
+  await user.click(editor.getByRole('button', { name: 'Text and picture' }))
+  expect(sample.getAttribute('data-picture-src')).toContain('data:image/svg+xml')
+  expect(editor.getByRole('group', { name: 'Sample layout' })).toBeTruthy()
 })
 
 it('adds a theme by copying a selected theme and a new name', async () => {
@@ -181,6 +200,8 @@ it('draws and shows an Illustration sample while reporting missing Illustration 
   expect(editor.getByRole('img', { name: 'Working' })).toBeTruthy()
   finishDrawing('data:image/png;base64,ZmFrZQ==')
   expect(await editor.findByRole('img', { name: 'Illustration sample for Paper' })).toBeTruthy()
+  await user.click(editor.getByRole('button', { name: 'Text and picture' }))
+  await waitFor(() => expect(editor.getByRole('img', { name: 'Sample slide' }).getAttribute('data-picture-src')).toBe('data:image/png;base64,ZmFrZQ=='))
 
   api.canDrawSample.mockResolvedValue({ available: false, reason: 'No Illustration model. Run Setup.' })
   cleanup()

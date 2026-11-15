@@ -1,4 +1,36 @@
-import type { Deck, DeckSlide } from '../../../shared/deck'
+import type { Deck, DeckSlide, SlideLayout } from '../../../shared/deck'
+
+export const themeSampleLayouts = ['Bullets', 'Statement', 'Big number', 'Text and picture'] as const satisfies readonly SlideLayout[]
+export type ThemeSampleLayout = typeof themeSampleLayouts[number]
+
+const emptySamplePicture = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/%3E'
+const themeSampleSlides: Record<ThemeSampleLayout, DeckSlide> = {
+  Bullets: {
+    layout: 'Bullets', title: 'Keep evidence in view', notes: '', citations: [],
+    bullets: [
+      { id: 'evidence', text: 'Show the Source figure in full.', subBullets: [] },
+      { id: 'credit', text: 'Keep the credit beside the evidence.', subBullets: [] },
+      { id: 'clarity', text: 'Give each finding room to read.', subBullets: [] },
+    ],
+  },
+  Statement: {
+    layout: 'Statement', title: 'A central finding', statement: 'One idea can change the whole picture.', notes: '', citations: [], bullets: [],
+  },
+  'Big number': {
+    layout: 'Big number', title: 'A measurable change', figure: '15%', label: 'Observed rate', context: 'Reported across the selected study.', notes: '', citations: [], bullets: [],
+  },
+  'Text and picture': {
+    layout: 'Text and picture', title: 'Evidence beside the idea',
+    bullets: [{ id: 'picture-text', text: 'A picture keeps its full proportions.', subBullets: [] }],
+    picture: { kind: 'illustration', src: emptySamplePicture, alt: '' }, notes: '', citations: [],
+  },
+}
+
+export function themeSampleSlide(layout: ThemeSampleLayout, pictureSrc?: string): DeckSlide {
+  const slide = structuredClone(themeSampleSlides[layout])
+  if (slide.layout === 'Text and picture' && pictureSrc) slide.picture = { kind: 'illustration', src: pictureSrc, alt: 'Sample Illustration' }
+  return slide
+}
 
 /** Covers all M2 layouts in each theme and aspect ratio. */
 export function fixtureDeck(paperShade: string, accent: string): Deck {

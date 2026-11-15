@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ThemeSnapshot } from '../../../shared/artifact-themes'
-import { renderSceneState } from '../scene/renderer'
+import type { Deck, DeckSlide } from '../../../shared/deck'
+import { renderDeckPage, renderSceneState } from '../scene/renderer'
 import type { SceneState } from '../scene/timeline'
 import { Badge } from './Badge'
 import { Button } from './Button'
@@ -33,7 +34,7 @@ const sampleSlide: SceneState = {
   laser: null, reveal: null, transition: null,
 }
 
-export function ThemeSample({ theme, className = '' }: { theme: Pick<ThemeSnapshot, 'id' | 'name' | 'tokens'>; className?: string }) {
+export function ThemeSample({ theme, className = '', slide }: { theme: Pick<ThemeSnapshot, 'id' | 'name' | 'tokens'>; className?: string; slide?: DeckSlide }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
@@ -52,7 +53,12 @@ export function ThemeSample({ theme, className = '' }: { theme: Pick<ThemeSnapsh
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene) return
-    renderSceneState(scene, sampleSlide, { id: theme.id, tokens: theme.tokens })
+    if (slide) {
+      const deck: Deck = { id: `theme-sample-${theme.id}`, title: slide.title, theme: { id: theme.id, tokens: theme.tokens }, style: {}, slides: [slide] }
+      scene.replaceChildren(renderDeckPage(deck, 0, { aspect: 'landscape' }, scene.ownerDocument))
+    } else {
+      renderSceneState(scene, sampleSlide, { id: theme.id, tokens: theme.tokens })
+    }
     const fonts = scene.ownerDocument.fonts
     if (!fonts) { setFontsReady(true); return }
     const loads = ([
@@ -67,7 +73,7 @@ export function ThemeSample({ theme, className = '' }: { theme: Pick<ThemeSnapsh
     setFontsReady(false)
     void Promise.all([...loads, fonts.ready]).then(() => { if (!cancelled) setFontsReady(true) })
     return () => { cancelled = true }
-  }, [theme.id, theme.tokens])
+  }, [theme.id, theme.tokens, slide])
 
   return <div ref={boxRef} role="img" aria-label={`Sample slide in ${theme.name ?? 'theme'}`} className={`relative min-w-0 overflow-hidden rounded-lg border border-line ${className}`} style={{ aspectRatio: '16 / 9' }}>
     <div ref={sceneRef} aria-hidden="true" className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${scale})`, width: 1920, height: 1080 }} />
