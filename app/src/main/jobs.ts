@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import type { AppDatabase } from './database'
 import type { Engine, EngineScheduler, ModelWork } from './engine-scheduler'
 import type { Job, JobStage, JobState, QueueState } from '../shared/jobs'
+import { jobStageDirectoryName } from './job-stage-paths'
 
 export interface StageContext {
   jobId: string
@@ -123,7 +124,7 @@ export function createJobs(database: AppDatabase, options: JobsOptions) {
           unfinished = true
           if (stopped) return
           if (!/^[a-zA-Z0-9_-]+$/.test(stage.name)) throw new Error('Invalid stage filename')
-          const workDirectory = join(directory, `${String(index + 1).padStart(2, '0')}-${stage.name}`)
+          const workDirectory = join(directory, jobStageDirectoryName(index, stage.name))
           mkdirSync(workDirectory, { recursive: true })
           database.run("UPDATE job_stages SET state = 'running', started_at = COALESCE(started_at, ?), finished_at = NULL WHERE job_id = ? AND sort_order = ?", new Date().toISOString(), job.id, index)
           changed(job.id)

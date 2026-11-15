@@ -1,5 +1,7 @@
-import { readFile } from 'node:fs/promises'
-import type { JobType } from './jobs'
+import { appendFile, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { JobType, StageContext } from './jobs'
 import type { AppDatabase } from './database'
 import type { Engine } from './engine-scheduler'
 import type { LlamaChatRequest, LlamaServer } from './llama-server'
@@ -8,7 +10,7 @@ import type { SlidesInput } from '../shared/slides'
 import type { Deck, DeckBullet, DeckPicture, DeckSlide, SlideLayout } from '../shared/deck'
 import { readFigureCatalogue, chooseSourceFigures, isPlainFigureReason } from './slides-figures'
 import { fitSlidesRequest, fitSlidesJsonEvidence, fitSlidesSourceRequest, figureRelevance } from './slides-context'
-import { layoutSpecs, fieldsSchema, mapFields, checkedFields, withFields, fallbackSlide, availableLayoutPlan, layoutPlanIssues, repairLayoutPlan, arrangeSlideGroups, isPrintedNumber, isPlaceholderText, invalidFieldPaths, deduplicateFields, repeatsContentWords, sameSlideWords, repeatsSlideFact, slideContentText, type LayoutPlan } from './slides-layouts'
+import { layoutSpecs, fieldsSchema, mapFields, checkedFields, withFields, fallbackSlide, availableLayoutPlan, layoutPlanIssues, repairLayoutPlan, arrangeSlideGroups, deduplicateSlideBullets, isPrintedNumber, isPlaceholderText, invalidFieldPaths, deduplicateFields, repeatsContentWords, sameSlideWords, repeatsSlideFact, slideContentText, type LayoutPlan } from './slides-layouts'
 import { codeFieldsSchema, readCodePassages, sourceCodeSlide, type CodeFields } from './slides-code'
 import { splitOverflow } from '../shared/slide-overflow'
 import type { GroundingResult, Unit, VerificationReport } from './grounding'
@@ -16,12 +18,15 @@ import { headingIssues } from './grounding'
 import { readSourceLedger, type LedgerClaim } from './source-ledger'
 import { checkArtifactUnits } from './artifact-grounding'
 import { createBibliography } from './bibliography'
+import type { IllustrationRequest } from './illustration-engine'
+import { resolvePictureMediaPath } from './media'
 
 interface SlidesDeps {
   database: AppDatabase
   engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>
   artifacts: Pick<Artifacts, 'saveSlides'>
   groundingEnabled?: boolean
+  illustrate?: (request: IllustrationRequest, signal: AbortSignal) => Promise<Buffer>
 }
 interface DraftText { kind: Unit['kind']; text: string; claimIds: string[] }
 interface DraftSlide {
@@ -35,6 +40,7 @@ interface DraftSlide {
 }
 interface ScriptSlide {
   picture?: DeckPicture
+  illustrationSubjects?: string[]
   rejectedIds?: string[]
   layout: SlideLayout
   fields?: Record<string, unknown>
@@ -47,6 +53,12 @@ interface ScriptSlide {
 
 function cutSlideUnit(unit: Unit, reason: string): GroundingResult {
   return { units: [], text: '', report: { units: [{ original: unit, attempts: [{ text: unit.text, checks: [{ check: 'deterministic', passed: false, issues: [reason] }] }], repairs: [], outcome: 'cut' }], cuts: [unit.id], passedAfterRepair: [] } }
+}
+
+async function logSlidesJob(ctx: StageContext, message: string): Promise<void> {
+  const line = `[Slides] ${message}`
+  await appendFile(resolve(ctx.workDirectory, '../job.log'), `${line}\n`, 'utf8')
+  console.info(line)
 }
 
 function rejectCheckedUnit(result: GroundingResult, id: string, reason: string): void {
@@ -155,8 +167,8 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         const buildRequest = (): LlamaChatRequest => ({
           messages: [{ role: 'user', content: [
             `Choose ${contentSlideTarget} content Slide layouts for a target of ${input.slideCount}. Title is first; Recap, Sources and Closing are last.`,
-            'Plan each slide as {layout, claimIds, figureId, figureReason}. Choose the claims first, then a layout that suits those claims. Use only the listed claim ids. A Big number needs a printed number. Pros and cons requires actual benefits and drawbacks of the same subject, not neutral methods or unrelated facts. Comparison requires matched alternatives and a shared subject and measure; never force unrelated results from different papers into sides. Use Bullets for evidence that does not fit a specialised layout.',
-            'Choose at most one Source figure per slide, only where it gives the assigned claims context. Set figureId to a listed candidate id and figureReason to a specific one-line reason explaining the context it gives; otherwise use null and an empty reason. Use Text and picture, Picture and text, or Picture with caption for a Source figure. Two pictures uses one figure in Text and picture. Never crop Source figures: Full picture and Picture grid switch to Picture with caption. A picture layout without a chosen figure falls back to text. Captions and Source passages may support claims; Figure descriptions never do.',
+            'Plan each slide as {layout, claimIds, figureId, figureReason, illustrationSubject, illustrationSubjects}. Choose the claims first, then a layout that suits those claims. Use only the listed claim ids. A Big number needs a printed number. Pros and cons requires actual benefits and drawbacks of the same subject, not neutral methods or unrelated facts. Comparison requires matched alternatives and a shared subject and measure; never force unrelated results from different papers into sides. Use Bullets for evidence that does not fit a specialised layout.',
+            'Choose at most one Source figure per slide, only where it gives the assigned claims context. Set figureId to a listed candidate id and figureReason to a specific one-line reason explaining the context it gives; otherwise use null and an empty reason. If a Source figure is chosen, both Illustration fields must be empty. Otherwise choose an Illustration only where a picture helps, for no more than about half the slides; text-heavy slides can have none. illustrationSubject is one concept of objects, metaphors or scenes, with no data, words or numbers, charts, graphs, axes or trend arrows. For Picture grid, provide 3–4 concepts in illustrationSubjects and leave illustrationSubject empty. Title and recap slides may have one. A content slide assigned claims cannot use Full picture; use Text and picture or Picture and text so its claims stay on screen. Full picture may appear at most once. Use Picture grid only for Illustrations. Captions and Source passages may support claims; Figure descriptions never do.',
             'The figure reason is shown to the reader under "Why this figure?". Write a plain sentence about what the figure shows for this slide. Do not mention ids, claim ids, the word "claim", field names, the prompt, JSON, schemas, candidates or other internal jargon.',
             'Never use equal layouts on adjacent planned slides; overflow continuations count as one slide. A 12-slide target needs at least 5 layouts. Agenda requires 10 slides; Section divider requires an Agenda with at least 3 sections. Use one divider per Agenda section in order, with exactly its number and title, followed by at least one content slide before the next divider or Recap; otherwise omit dividers. Statement and Question each at most once per 6 slides.',
             ...Object.entries(layoutSpecs).map(([name, spec]) => `${name}: ${spec.use}`),
@@ -165,13 +177,15 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             `Figure catalogue candidates (id, Source, page, caption):\n${JSON.stringify(candidates)}`,
             `Claims:\n${JSON.stringify(planClaims.map(({ id, claim, sourceId, sourceTitle }) => ({ id, claim, sourceId, sourceTitle })))}`,
             ...(feedback ? [feedback] : []),
-          ].join('\n') }], temperature: 0.7, max_tokens: 1024,
+          ].join('\n') }], temperature: 0.7, max_tokens: contentSlideTarget * 256,
           response_format: { type: 'json_schema', json_schema: { name: 'slides_layout_plan', strict: true, schema: {
             type: 'object', additionalProperties: false, required: ['sections', 'layouts'], properties: {
               sections: { type: 'integer', minimum: 1, maximum: contentSlideTarget },
               layouts: { type: 'array', minItems: contentSlideTarget, maxItems: contentSlideTarget, items: {
-                type: 'object', additionalProperties: false, required: ['layout', 'claimIds', 'figureId', 'figureReason'], properties: {
+                type: 'object', additionalProperties: false, required: ['layout', 'claimIds', 'figureId', 'figureReason', 'illustrationSubject', 'illustrationSubjects'], properties: {
                   figureId: { type: ['string', 'null'] }, figureReason: { type: 'string' },
+                  illustrationSubject: { type: ['string', 'null'] },
+                  illustrationSubjects: { type: 'array', maxItems: 4, items: { type: 'string' } },
                   layout: { type: 'string', enum: Object.keys(layoutSpecs).filter(name => !['Title', 'Recap', 'Sources', 'Closing'].includes(name)) },
                   claimIds: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string', enum: planClaims.map(claim => claim.id) } },
                 },
@@ -189,34 +203,61 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           if (feedback) { feedback = ''; return 'layout retry history' }
           return undefined
         }
-        const fallback: LayoutPlan = { sections: 1, layouts: Array.from({ length: contentSlideTarget }, (_, index) => ({ layout: 'Bullets',
-          claimIds: (claims.length <= 8 ? claims : claims.slice(Math.floor(index * claims.length / contentSlideTarget), Math.floor((index + 1) * claims.length / contentSlideTarget))).slice(0, 8).map(claim => claim.id),
-        })) }
         for (let attempt = 0; attempt < 2; attempt++) {
           const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
             const request = await fitSlidesRequest(engine, ctx.signal, buildRequest, trimPlan)
-            if (!request) return { json: fallback, finishReason: null }
-            return engine.chat(request)
+            return request ? engine.chat(request) : undefined
           } })
           ctx.signal.throwIfAborted()
+          if (!response) {
+            const reason = 'Layout plan failed: minimum request exceeds the 8192-token context budget.'
+            await logSlidesJob(ctx, reason)
+            throw new Error(reason)
+          }
           const value = response.json as LayoutPlan
-          if (response.finishReason === 'length' || !value || !Number.isInteger(value.sections) || value.sections < 1 || value.sections > contentSlideTarget || !Array.isArray(value.layouts)
-            || value.layouts.length !== contentSlideTarget || value.layouts.some(slide => !slide || !Object.hasOwn(layoutSpecs, slide.layout) || ['Title', 'Recap', 'Sources', 'Closing'].includes(slide.layout)
-              || !Array.isArray(slide.claimIds) || !slide.claimIds.length || slide.claimIds.length > 12 || slide.claimIds.some(id => !planClaims.some(claim => claim.id === id)))) {
-            if (attempt === 1) return Buffer.from(JSON.stringify(fallback))
-            feedback = `The previous response was an invalid layout plan. Return a JSON object with sections between 1 and ${contentSlideTarget}, and exactly ${contentSlideTarget} content layouts from the allowed names.`
+          const reason = response.finishReason === 'length' ? `response was truncated (finish_reason=length, predicted tokens=${response.predictedTokens ?? 'unknown'}, response budget=${contentSlideTarget * 256})`
+            : !value || typeof value !== 'object' ? 'response was not valid JSON'
+              : !Number.isInteger(value.sections) || value.sections < 1 || value.sections > contentSlideTarget ? 'invalid section count'
+                : !Array.isArray(value.layouts) || value.layouts.length !== contentSlideTarget ? `expected ${contentSlideTarget} content slides`
+                  : value.layouts.some(slide => !slide || !Object.hasOwn(layoutSpecs, slide.layout) || ['Title', 'Recap', 'Sources', 'Closing'].includes(slide.layout)) ? 'invalid layout'
+                    : value.layouts.some(slide => !Array.isArray(slide.claimIds) || !slide.claimIds.length || slide.claimIds.length > 12) ? 'invalid claim ids'
+                      : value.layouts.some(slide => slide.claimIds.some(id => !planClaims.some(claim => claim.id === id))) ? 'unknown or trimmed claim in claim ids' : undefined
+          if (reason) {
+            await logSlidesJob(ctx, `Layout plan attempt ${attempt + 1} rejected: ${reason}.`)
+            if (attempt === 1) throw new Error(`Layout plan failed after two attempts: ${reason}.`)
+            feedback = `The previous response was an invalid layout plan: ${reason}. Return a JSON object with sections between 1 and ${contentSlideTarget}, and exactly ${contentSlideTarget} content layouts from the allowed names.`
             continue
           }
-          const plan = availableLayoutPlan(chooseSourceFigures(deps.database, value, figures.filter(figure => candidates.some(candidate => candidate.id === figure.id))), input.slideCount, codePassages.length > 0, claims)
+          const withFigures = chooseSourceFigures(deps.database, value, figures.filter(figure => candidates.some(candidate => candidate.id === figure.id)))
+          const illustrationLimit = Math.floor(contentSlideTarget / 2)
+          let illustrations = 0
+          const selected = { ...withFigures, layouts: withFigures.layouts.map(slide => {
+            const subject = typeof slide.illustrationSubject === 'string' ? slide.illustrationSubject.trim() : ''
+            const subjects = slide.layout === 'Picture grid'
+              ? (Array.isArray(slide.illustrationSubjects) ? slide.illustrationSubjects.filter(value => typeof value === 'string' && value.trim()).slice(0, 4) : [])
+              : subject ? [subject] : []
+            if (!deps.illustrate || slide.picture || !subjects.length || slide.layout === 'Picture grid' && subjects.length < 3 || illustrations >= illustrationLimit) return { ...slide, illustrationSubject: undefined, illustrationSubjects: undefined }
+            illustrations++
+            return { ...slide, picture: { kind: 'illustration' as const, src: '', alt: subjects[0] } }
+          }) }
+          const plan = availableLayoutPlan(selected, input.slideCount, codePassages.length > 0, claims)
           const issues = layoutPlanIssues(plan, input.slideCount)
           if (value.layouts.some(slide => /picture/i.test(slide.layout) && candidates.some(figure => figure.id === slide.figureId)
             && !isPlainFigureReason(slide.figureReason, figures.flatMap(figure => [figure.id, figure.sourceId])))) {
             issues.push('Each figure reason must be a plain sentence about what the figure shows for this slide, without claim ids, the word "claim", ids or prompt jargon. Rewrite the reason or omit the figure.')
           }
-          if (!issues.length || attempt === 1) return Buffer.from(JSON.stringify(attempt === 1 ? repairLayoutPlan(plan, input.slideCount) : plan))
+          if (!issues.length) return Buffer.from(JSON.stringify(plan))
+          await logSlidesJob(ctx, `Layout plan attempt ${attempt + 1} broke rules: ${issues.join(' ')}`)
+          if (attempt === 1) {
+            await logSlidesJob(ctx, `Layout plan fallback: repairing layout variety after two attempts. Reason: ${issues.join(' ')}`)
+            const repaired = repairLayoutPlan(plan, input.slideCount)
+            const remaining = layoutPlanIssues(repaired, input.slideCount)
+            if (remaining.length) throw new Error(`Layout plan repair failed: ${remaining.join(' ')}`)
+            return Buffer.from(JSON.stringify(repaired))
+          }
           feedback = `The previous layout plan broke these rules: ${issues.join(' ')}\nPrevious plan: ${JSON.stringify(value)}\nReturn a new plan that satisfies these rules before any slide is filled.`
         }
-        return Buffer.from(JSON.stringify(fallback))
+        throw new Error('Layout plan failed without a valid plan.')
       })
       const plan = JSON.parse(await readFile(planPath, 'utf8')) as LayoutPlan
       ctx.reportProgress(1, 'Choosing figures')
@@ -299,6 +340,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             } })
             ctx.signal.throwIfAborted()
             if (!response) {
+              await logSlidesJob(ctx, `Script fallback for ${kind} slide ${index}: minimum request exceeds the 8192-token context budget; using cited text.`)
               const factual = originalEvidence.slice(0, kind === 'recap' ? 4 : 8).map(claim => ({ kind: 'factual' as const, text: claim.claim, claimIds: [claim.id] }))
               return { contextFallback: true, offeredClaimIds: originalEvidence.map(claim => claim.id),
                 title: { kind: 'heading', text: shorterSlideTitle(originalEvidence[0]?.sourceTitle || 'Key points'), claimIds: [] }, fields: {},
@@ -334,6 +376,19 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             if (seenContent.some(previous => repeatsContentWords(previous, part.text))) duplicates.push(j ? `bullets.${i}.subBullets.${j - 1}` : `bullets.${i}`)
             else seenContent.push(part.text)
           }))
+          // Compare every factual field, including scalars, before layout fallback or pagination.
+          // Numeric pairs are atomic; a Timeline date distinguishes otherwise identical events.
+          // A Big number's display value accompanies its context; prefer the context over a repeated label.
+          if (layout === 'Big number' && draft.fields && Object.keys(draft.fields).length) seenContent.push((draft.fields.context as DraftText).text)
+          if (layout !== 'Code' && layout !== 'Number row' && draft.fields && Object.keys(draft.fields).length) mapFields(layout, draft.fields, (text, path, _limit, heading) => {
+            if (heading || layout === 'Timeline' && path.endsWith('.date')) return text
+            if (layout === 'Big number' && path !== 'fields.label') return text
+            const point = layout === 'Timeline' ? (draft.fields as { points: { date: DraftText }[] }).points[Number(path.split('.')[2])] : undefined
+            const identity = point ? `${point.date.text}\n${text.text}` : text.text
+            if (seenContent.some(previous => repeatsContentWords(previous, identity))) duplicates.push(path)
+            else seenContent.push(identity)
+            return text
+          })
           const shorten = async (text: DraftText, limit: number): Promise<DraftText> => {
             if (text.text.split(/\s+/).length <= limit) return text
             const quotes = text.claimIds.flatMap(id => claims.find(claim => claim.id === id)?.quote ?? [])
@@ -404,7 +459,9 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
             fieldUnits.push({ path, limit, unit: unit({ ...text, claimIds, text: layout === 'Quote' || !text.text.trim() ? text.text : cleanSlideText(text.text), kind: heading ? 'heading' : layout === 'Question' && !claimIds.length ? 'connective' : 'factual' }, path) })
           }
         }
-        slides.push({ kind, layout, picture: kind === 'content' ? plan.layouts[index - 1].picture : undefined, fields: draft.fields, fieldUnits, rejectedIds, title: unit({ ...draft.title, kind: 'heading', claimIds: [] }, 'title'),
+        slides.push({ kind, layout, picture: kind === 'content' ? plan.layouts[index - 1].picture : undefined,
+          illustrationSubjects: kind === 'content' ? plan.layouts[index - 1].illustrationSubjects : undefined,
+          fields: draft.fields, fieldUnits, rejectedIds, title: unit({ ...draft.title, kind: 'heading', claimIds: [] }, 'title'),
           bullets: draft.bullets.map((bullet, i) => ({ unit: factual(bullet, `bullets.${i}`), subBullets: bullet.subBullets.map((sub, j) => factual(sub, `bullets.${i}.subBullets.${j}`)) })), talkingPoints: draft.talkingPoints.map(text => unit(text)) })
         ctx.reportProgress((index + 1) / (contentSlideTarget + 2), 'Writing the script')
       }
@@ -541,6 +598,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         const points = slide.talkingPoints.flatMap(point => kept.has(point.id) ? [kept.get(point.id)!] : [])
         if (kept.has(slide.title.id)) cite(kept.get(slide.title.id)!, citations)
         const fieldCitationMarkers: Record<string, string[]> = {}
+        if (slide.layout === 'Picture grid') slide.picture = undefined
         const base: DeckSlide = { layout: 'Bullets', title, bullets, citations, notes: '', fieldCitationMarkers, picture: slide.picture }
         const fieldBullets: DeckBullet[] = []
         const values = slide.layout !== 'Code' && slide.fields && Object.keys(slide.fields).length ? mapFields(slide.layout, slide.fields, (_text, path) => {
@@ -611,6 +669,20 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           checkedSlide.credit = [[authors, details.year].filter(Boolean).join(', '), deps.database.get('SELECT title FROM sources WHERE id = ?', sourceId)?.title].filter(Boolean).join(' · ')
         }
         if (!checkedSlide) continue
+        if (checkedSlide.layout !== slide.layout) await logSlidesJob(ctx, `Layout fallback for slide ${index}: ${slide.layout} could not retain valid checked fields; using ${checkedSlide.layout}.`)
+        checkedSlide.bullets = deduplicateSlideBullets(checkedSlide, id => checkedUnits.get(id)?.text, groundingEnabled ? id => {
+          const entry = report.units.find(unit => unit.original.id === id)
+          if (!entry || entry.outcome === 'cut') return
+          entry.outcome = 'cut'
+          entry.attempts.at(-1)?.checks.push({ check: 'deterministic', passed: false, issues: ['Repeated claim within the slide before overflow.'] })
+          report.cuts.push(id)
+          report.passedAfterRepair = report.passedAfterRepair.filter(value => value !== id)
+        } : undefined)
+        if (checkedSlide.layout === 'Picture grid' && slide.illustrationSubjects && slide.illustrationSubjects.length >= 3) {
+          Object.assign(checkedSlide, { pictures: slide.illustrationSubjects.slice(0, 4).map(subject => ({
+            picture: { kind: 'illustration' as const, src: '', alt: subject }, label: subject.split(/\s+/).slice(0, 5).join(' '),
+          })) })
+        }
         const built = ['Bullets', 'Text and picture', 'Picture and text'].includes(checkedSlide.layout!) ? splitContentSlide(checkedSlide, bulletLimit)
           : splitOverflow(checkedSlide, () => 0, 1, { bulletLimit })
         built.forEach((page, i) => { if (i) page.continuationOf = slide.title.id })
@@ -656,15 +728,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
         slide.notes = [...notes, '', ...quotes].join('\n')
       }
       const contentGroups = pendingNotes.map(pending => pending.slides).filter(group => group.length && group[0].layout !== 'Title' && group[0].layout !== 'Recap')
-      const onDuplicate = groundingEnabled ? (id: string) => {
-        const entry = report.units.find(unit => unit.original.id === id)
-        if (!entry || entry.outcome === 'cut') return
-        entry.outcome = 'cut'
-        entry.attempts.at(-1)?.checks.push({ check: 'deterministic', passed: false, issues: ['Repeated claim after combining overflow continuations.'] })
-        report.cuts.push(id)
-        report.passedAfterRepair = report.passedAfterRepair.filter(value => value !== id)
-      } : undefined
-      deckSlides.splice(1, deckSlides.length - 2, ...arrangeSlideGroups(contentGroups, bulletLimit, onDuplicate).flat())
+      deckSlides.splice(1, deckSlides.length - 2, ...arrangeSlideGroups(contentGroups).flat())
       const bibliography = createBibliography(deps.database)
       const sourcesSlide: DeckSlide = { layout: 'Sources', title: 'Sources', citations: [], notes: '- Review the cited Sources.\n- Consult the cited passages.',
         bullets: input.sourceIds.map(sourceId => {
@@ -686,10 +750,42 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
       return { json: { deck, report } }
     },
   }, {
+    name: 'illustrations', step: 'Drawing Illustrations',
+    run: async ctx => {
+      const input = ctx.input as SlidesInput
+      const { deck, report } = JSON.parse(await readFile(ctx.outputPaths[3], 'utf8')) as { deck: Deck; report: VerificationReport }
+      const selected = new Map<string, { subject: string; pictures: DeckPicture[] }>()
+      for (const slide of deck.slides) {
+        const pictures = [slide.picture, ...('pictures' in slide && Array.isArray(slide.pictures) ? slide.pictures.map(item => item.picture) : [])]
+        for (const picture of pictures) {
+          if (picture?.kind !== 'illustration') continue
+          const key = createHash('sha256').update(picture.alt).digest('hex').slice(0, 16)
+          const entry = selected.get(key) ?? { subject: picture.alt, pictures: [] }
+          entry.pictures.push(picture)
+          selected.set(key, entry)
+        }
+      }
+      if (!deps.illustrate) {
+        deck.illustrationNotice = 'Made without Illustrations'
+        for (const { pictures } of selected.values()) for (const picture of pictures) picture.src = ''
+      } else for (const [position, [key, item]] of [...selected.entries()].entries()) {
+        const filename = `illustration-${key}.png`
+        await ctx.piece(filename, () => deps.illustrate!({
+          subject: item.subject, styleSheet: input.snapshot.style.sheet ?? input.snapshot.style.phrase,
+          palette: input.snapshot.theme.illustrationPalette, seed: parseInt(ctx.jobId.replace(/-/g, '').slice(0, 8), 16),
+        }, ctx.signal))
+        const src = `citadex-media://illustrations/${ctx.jobId}/${filename}`
+        if (!resolvePictureMediaPath(resolve(ctx.workDirectory, '../../..'), src, () => null)) throw new Error(`Cannot resolve Illustration: ${src}`)
+        for (const picture of item.pictures) picture.src = src
+        ctx.reportProgress((position + 1) / selected.size, `Illustration ${position + 1} of ${selected.size}`)
+      }
+      return { json: { deck, report } }
+    },
+  }, {
     name: 'save', step: 'Saving the deck',
     run: async ctx => {
       ctx.signal.throwIfAborted()
-      const { deck, report } = JSON.parse(await readFile(ctx.outputPaths[3], 'utf8')) as { deck: Deck; report: VerificationReport }
+      const { deck, report } = JSON.parse(await readFile(ctx.outputPaths[4], 'utf8')) as { deck: Deck; report: VerificationReport }
       return { json: deps.artifacts.saveSlides({ jobId: ctx.jobId, notebookId: ctx.notebookId, settings: ctx.input as SlidesInput, deck, report }) }
     },
   }] }

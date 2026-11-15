@@ -10,7 +10,7 @@ const deck = (layout: 'Text and picture' | 'Picture and text'): Deck => ({
   id: 'figures', title: 'Trial results', theme: { id: 'paper', tokens: {} }, style: { bulletLimit: 8 },
   slides: [{ layout, title: 'Trial results', notes: '', citations: [],
     bullets: Array.from({ length: 5 }, (_, i) => ({ id: `b${i}`, text: `Finding ${i}`, subBullets: [] })),
-    picture: { kind: 'source-figure', src: 'file:///trial.png', alt: 'Trial', credit: 'Figure 9 · Almadhor et al., 2025', reason: 'Shows the results.' },
+    picture: { kind: 'source-figure', src: 'file:///trial.png', alt: 'Trial', credit: 'Figure 9 · Rivera et al., 2024', reason: 'Shows the results.' },
   }],
 })
 
@@ -46,7 +46,7 @@ it.each(['Text and picture', 'Picture and text'] as const)('puts a loaded figure
     expect(tracks[layout === 'Text and picture' ? 1 : 0]).toBeCloseTo(699.2)
     expect(frame.style.width).toBe('699.2px')
     expect(page.querySelector<HTMLImageElement>('img')!.style.objectFit).toBe('contain')
-    expect(frame.lastElementChild?.textContent).toBe('Figure 9 · Almadhor et al., 2025')
+    expect(frame.lastElementChild?.textContent).toBe('Figure 9 · Rivera et al., 2024')
     const result = await paginateDeck(saved, 'landscape', host)
     expect(result.slides.map(slide => slide.bullets.length)).toEqual([4, 1])
   })

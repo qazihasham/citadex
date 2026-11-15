@@ -20,6 +20,13 @@ test('builds sd-server arguments for FLUX.2 klein with CPU text encoder', () => 
   ])
 })
 
+test('keeps charts, graph marks and all text out of Illustration subjects and styles', () => {
+  const prompt = buildIllustrationPrompt('A rising trend', 'technical marker style', 'navy and gold')
+  for (const forbidden of ['no charts', 'no graphs', 'no axes', 'no trend arrows', 'no numbers', 'no letters', 'no words']) {
+    expect(prompt).toContain(forbidden)
+  }
+})
+
 test('builds sd-server and generation settings for Z-Image Turbo', async () => {
   const zImagePaths = { ...paths, diffusionModel: 'C:/models/z-image.gguf', vae: 'C:/models/z-vae.safetensors', steps: 8 }
   expect(buildSdServerArgs(zImagePaths, 43123)).toContain('8')
@@ -55,7 +62,7 @@ test('switching an active Illustration engine restarts it with the selected mode
 })
 
 test('builds theme prompt in order with the fixed grounding ending', () => {
-  expect(buildIllustrationPrompt('A neuron', 'simple flat forms', 'navy and coral')).toBe('A neuron, simple flat forms, colours: navy and coral, clean composition, plain background, no text, no letters, no numbers, no charts')
+  expect(buildIllustrationPrompt('A neuron', 'simple flat forms', 'navy and coral')).toBe('subject concept: A neuron; no charts, no graphs, no axes, no trend arrows, no numbers, no letters, no words, style: simple flat forms; no charts, no graphs, no axes, no trend arrows, no numbers, no letters, no words, colours: navy and coral, clean composition, plain background, no charts, no graphs, no axes, no trend arrows, no numbers, no letters, no words')
 })
 
 test('draws a 1024 square PNG through the GPU scheduler and polls completed job', async () => {

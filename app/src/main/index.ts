@@ -17,7 +17,7 @@ import { EngineScheduler } from './engine-scheduler'
 import { LlamaServer, readLlamaPaths } from './llama-server'
 import { libraryChannels } from '../shared/citadex'
 import { readGpuMemoryMiB } from './gpu-memory'
-import { createMediaResponse, mediaCorsHeaders, resolveFigureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
+import { createMediaResponse, mediaCorsHeaders, resolvePictureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
 import { createWorkspace } from './workspace'
@@ -38,7 +38,7 @@ import { registerArtifactsHandlers } from './ipc'
 import { resolveArtifactMediaPath } from './media'
 import { installCloseWarning } from './close-warning'
 import { canUseRendererPermission } from './local-fonts-permission'
-import { IllustrationEngine, sdServerRelativePath } from './illustration-engine'
+import { drawIllustration, IllustrationEngine, sdServerRelativePath } from './illustration-engine'
 import { modelManifest } from './setup'
 import { createZImageTurboDownloader } from './model-download'
 import { registerModelDownloadHandlers } from './model-download-ipc'
@@ -120,7 +120,9 @@ void app.whenReady().then(async () => {
     storageRoot, scheduler,
     types: [...(devJobs ? [demoJobType] : []), createDeepDiveJobType({
       database, scheduler, engine: chatEngine, retrieve: request => retriever.retrieve(request), audioEngine, voicesDirectory, artifacts,
-    }), createSlidesJobType({ database, engine: chatEngine, artifacts })],
+    }), createSlidesJobType({ database, engine: chatEngine, artifacts,
+      ...(illustrationEngine.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
+    })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
     },
@@ -179,7 +181,7 @@ void app.whenReady().then(async () => {
   void library.backfillBibliographicDetails().catch(() => {})
   // file: pages have an opaque origin, serialized as "null" in CORS.
   protocol.handle('citadex-media', async (request) => {
-    const path = resolveFigureMediaPath(storageRoot, request.url, figureId => library.figureMediaPath?.(figureId) ?? null)
+    const path = resolvePictureMediaPath(storageRoot, request.url, figureId => library.figureMediaPath?.(figureId) ?? null)
       ?? resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId))
       ?? resolveArtifactMediaPath(request.url, id => artifacts.audioMediaPath(id))
       ?? resolveVoiceMediaPath(voicesDirectory, request.url)

@@ -1,4 +1,5 @@
 import { createServer } from 'node:net'
+import { existsSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Engine } from './engine-scheduler'
 import { EngineScheduler } from './engine-scheduler'
@@ -17,9 +18,11 @@ export interface IllustrationRuntime {
   pollIntervalMs: number
 }
 
-const ending = 'clean composition, plain background, no text, no letters, no numbers, no charts'
+const ending = 'clean composition, plain background, no charts, no graphs, no axes, no trend arrows, no numbers, no letters, no words'
 export function buildIllustrationPrompt(subject: string, styleSheet: string, palette: string): string {
-  return [subject, styleSheet, `colours: ${palette}`, ending].map(value => value.trim()).filter(Boolean).join(', ')
+  const exclusions = 'no charts, no graphs, no axes, no trend arrows, no numbers, no letters, no words'
+  return [`subject concept: ${subject}; ${exclusions}`, `style: ${styleSheet}; ${exclusions}`, `colours: ${palette}`, ending]
+    .map(value => value.trim()).filter(Boolean).join(', ')
 }
 
 export function buildSdServerArgs(paths: IllustrationPaths, port: number): string[] {
@@ -61,6 +64,10 @@ export class IllustrationEngine implements Engine {
 
   getModel(): IllustrationModelChoice {
     return { diffusionModel: this.paths.diffusionModel, vae: this.paths.vae, steps: this.paths.steps ?? 4, cfgScale: this.paths.cfgScale ?? 1.0 }
+  }
+
+  isAvailable(): boolean {
+    return [this.paths.executablePath, this.paths.diffusionModel, this.paths.vae, this.paths.llm].every(existsSync)
   }
 
   isRunning(): boolean { return this.ready && (this.process?.isRunning() ?? false) }

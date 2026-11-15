@@ -70,6 +70,7 @@ export type Deck = {
   id: string;
   title: string;
   theme: ThemeValues;
+  illustrationNotice?: 'Made without Illustrations';
   style: { illustrationStyle?: string; illustrationPalette?: string; bulletLimit?: 5 | 8 };
   slides: DeckSlide[];
 };

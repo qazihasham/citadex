@@ -1,10 +1,62 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import { within } from '@testing-library/react'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
 import type { Aspect } from './timeline'
 import { assertSceneSafeArea } from './stills'
 import { fixtureDeck } from './fixture'
 import type { Deck } from '../../../shared/deck'
+
+it.each(['Text and picture', 'Full picture'] as const)('loads and decodes a real PNG Illustration in %s before capturing the scene', async layout => {
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-scene-illustration-'))
+  const imagePath = join(directory, 'clockwork lantern.png')
+  const canvas = createCanvas(1024, 1024)
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#315b73'
+  context.fillRect(0, 0, 1024, 1024)
+  writeFileSync(imagePath, canvas.toBuffer('image/png'))
+  const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
+  const decode = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'decode')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [], ready: Promise.resolve() } })
+  // jsdom has no image decoder. At that platform boundary, decode the actual local PNG.
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async function (this: HTMLImageElement) {
+    let path: string
+    try { path = fileURLToPath(this.src) } catch { throw new DOMException('The source image cannot be decoded.', 'EncodingError') }
+    const decoded = await loadImage(path)
+    Object.defineProperties(this, {
+      naturalWidth: { configurable: true, value: decoded.width },
+      naturalHeight: { configurable: true, value: decoded.height },
+    })
+  } })
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
+  const src = 'citadex-media://illustrations/synthetic-job/illustration-0123456789abcdef.png'
+  const file = pathToFileURL(imagePath).href
+  const saved: Deck = { id: 'synthetic-job', title: 'Clockwork orchard', theme: { id: 'paper', tokens: {} }, style: {}, slides: [{
+    layout, title: layout === 'Full picture' ? '' : 'Clockwork orchard', notes: '', citations: [],
+    bullets: layout === 'Full picture' ? [] : [{ id: 'lantern', text: 'Lanterns guide the orchard ferry.', subBullets: [] }],
+    picture: { kind: 'illustration', src, alt: 'A clockwork orchard lantern' },
+  }] }
+  try {
+    expect(await window.sceneStills.prepareDeck(saved, 'landscape', { [src]: file })).toBe(1)
+    expect(await window.sceneStills.show(0)).toEqual({ overflow: [] })
+    const image = within(document.body).getByRole<HTMLImageElement>('img', { name: 'A clockwork orchard lantern' })
+    expect(image.src).toBe(file)
+    expect([image.naturalWidth, image.naturalHeight]).toEqual([1024, 1024])
+    expect(saved.slides[0].picture?.src).toBe(src)
+  } finally {
+    if (fonts) Object.defineProperty(document, 'fonts', fonts)
+    else Reflect.deleteProperty(document, 'fonts')
+    if (decode) Object.defineProperty(HTMLImageElement.prototype, 'decode', decode)
+    else Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
+    vi.unstubAllGlobals()
+    document.querySelectorAll('.scene').forEach(page => page.remove())
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
 
 it('loads a finished deck’s Source figure from the catalogue file URL before measuring and showing it', async () => {
   const fonts = Object.getOwnPropertyDescriptor(document, 'fonts')
@@ -16,13 +68,13 @@ it('loads a finished deck’s Source figure from the catalogue file URL before m
   const file = 'file:///D:/Citadex/Library/source/figure%201.png'
   const saved: Deck = { id: 'figures', title: 'Findings', theme: { id: 'paper', tokens: {} }, style: {}, slides: [{
     layout: 'Text and picture', title: 'Findings', bullets: [], citations: [], notes: '',
-    picture: { kind: 'source-figure', src, alt: 'Trial results', credit: 'Figure 1 · Yu & Masum', reason: 'Shows the results.' },
+    picture: { kind: 'source-figure', src, alt: 'Trial results', credit: 'Figure 1 · Okafor & Lind', reason: 'Shows the results.' },
   }] }
   try {
     await window.sceneStills.prepareDeck(saved, 'landscape', { [src]: file })
     const status = await window.sceneStills.show(0)
     expect(status.overflow).toEqual([])
-    expect(within(document.body).getByRole('img', { name: 'Figure 1 · Yu & Masum' }).getAttribute('src')).toBe(file)
+    expect(within(document.body).getByRole('img', { name: 'Figure 1 · Okafor & Lind' }).getAttribute('src')).toBe(file)
     expect(decoded.length).toBeGreaterThan(0)
     expect(decoded.every(url => url === file)).toBe(true)
     expect(saved.slides[0].picture?.src).toBe(src)

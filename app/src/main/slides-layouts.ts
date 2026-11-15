@@ -2,11 +2,10 @@ import type { DeckBullet, DeckPicture, DeckSlide, SlideLayout } from '../shared/
 import type { Unit } from './grounding'
 import { sameFactSignals } from './grounding'
 import type { LedgerClaim } from './source-ledger'
-import { splitOverflow } from '../shared/slide-overflow'
 import { describesFigure, isNumberFigure } from '../shared/numbers'
 
 export interface DraftText { kind: Unit['kind']; text: string; claimIds: string[] }
-export interface PlannedSlide { layout: SlideLayout; claimIds: string[]; figureId?: string | null; figureReason?: string; picture?: DeckPicture }
+export interface PlannedSlide { layout: SlideLayout; claimIds: string[]; figureId?: string | null; figureReason?: string; illustrationSubject?: string | null; illustrationSubjects?: string[]; picture?: DeckPicture }
 export interface LayoutPlan { sections: number; layouts: PlannedSlide[] }
 
 export function isPlaceholderText(text: string): boolean {
@@ -36,7 +35,7 @@ export function repeatsContentWords(left: string, right: string): boolean {
   return sameSlideWords(left, right) || shared >= 2 && shared / Math.min(a.size, b.size) >= 0.85
 }
 
-/** Compare content wording while preserving facts in the item's date and heading too. */
+/** Compare content wording; dates and numeric labels remain part of a fact's identity. */
 export function deduplicateFields(layout: SlideLayout, value: unknown): Record<string, unknown> {
   const seen: { content: string; identity: string }[] = []
   const itemText = (value: unknown): string => {
@@ -52,7 +51,7 @@ export function deduplicateFields(layout: SlideLayout, value: unknown): Record<s
         if (!atomic) return true
         const content = item.text?.text ?? (item.value ? `${item.value.text} ${item.label?.text ?? ''}` : item.title?.text ?? item.text)
         if (typeof content !== 'string') return true
-        const identity = itemText(item)
+        const identity = properties && ('date' in properties || 'value' in properties) ? itemText(item) : content
         if (seen.some(previous => sameFactSignals(previous.identity, identity) && repeatsContentWords(previous.content, content))) return false
         seen.push({ content, identity })
         return true
@@ -110,10 +109,15 @@ export const layoutSpecs: Record<SlideLayout, { use: string; fields: Record<stri
 }
 
 export function availableLayoutPlan(plan: LayoutPlan, slideCount: number, hasCode: boolean, claims: LedgerClaim[]): LayoutPlan {
+  let fullPictures = 0
   return { ...plan, layouts: plan.layouts.map(slide => {
     let { layout } = slide
-    if (slide.picture && (layout === 'Full picture' || layout === 'Picture grid')) layout = 'Picture with caption'
+    if (slide.picture?.kind === 'source-figure' && (layout === 'Full picture' || layout === 'Picture grid')) layout = 'Picture with caption'
     if (slide.picture && layout === 'Two pictures') layout = 'Text and picture'
+    if (layout === 'Full picture') {
+      if (slide.claimIds.length || fullPictures >= 1) layout = slide.picture ? 'Text and picture' : 'Bullets'
+      else fullPictures++
+    }
     while (/picture/i.test(layout) && !slide.picture) layout = layoutSpecs[layout].fallback ?? 'Bullets'
     if (layout === 'Agenda' && slideCount < 10 || layout === 'Section divider' && plan.sections < 3 || layout === 'Code' && !hasCode) layout = 'Bullets'
     if (layout === 'Big number' && !claims.some(claim => slide.claimIds.includes(claim.id) && /\d/.test(claim.claim))) layout = 'Statement'
@@ -169,7 +173,7 @@ export function repairLayoutPlan(plan: LayoutPlan, slideCount: number): LayoutPl
 }
 
 /** Move whole logical slides, including their continuations, without changing checked fields. */
-export function arrangeSlideGroups(groups: DeckSlide[][], bulletLimit: 5 | 8, onDuplicate?: (id: string) => void): DeckSlide[][] {
+export function arrangeSlideGroups(groups: DeckSlide[][]): DeckSlide[][] {
   if (groups.some(group => group[0].layout === 'Agenda' || group[0].layout === 'Section divider')) {
     const agendas = groups.filter(group => group[0].layout === 'Agenda')
     const sections = agendas.flatMap(group => group.flatMap(slide => slide.layout === 'Agenda' ? slide.sections : []))
@@ -180,7 +184,7 @@ export function arrangeSlideGroups(groups: DeckSlide[][], bulletLimit: 5 | 8, on
     const ordered: DeckSlide[][] = []
     let content: DeckSlide[][] = []
     let section = 0
-    const flush = () => { ordered.push(...arrangeSlideGroups(content, bulletLimit, onDuplicate)); content = [] }
+    const flush = () => { ordered.push(...arrangeSlideGroups(content)); content = [] }
     for (const group of groups) {
       const first = group[0]
       if (first.layout === 'Section divider' && !valid) continue
@@ -209,48 +213,34 @@ export function arrangeSlideGroups(groups: DeckSlide[][], bulletLimit: 5 | 8, on
     let index = pending.findIndex((group, i) => allowed(group) && canFinish(i))
     if (index < 0) index = pending.findIndex(allowed)
     const next = pending.splice(index < 0 ? 0 : index, 1)[0]
-    const previous = ordered.at(-1)
-    if (index < 0 && previous?.[0].layout === 'Bullets' && next[0].layout === 'Bullets') {
-      const pages = [...previous, ...next]
-      const lines = [...new Set(pages.flatMap(page => page.notes.split('\n')))]
-      const points = lines.filter(line => line.startsWith('- '))
-      const others = lines.filter(line => line && !line.startsWith('- '))
-      const extraTitles = [...new Set(next.map(page => page.title).filter(title => title !== previous[0].title))]
-      const combined: DeckSlide = { ...previous[0], layout: 'Bullets', bullets: pages.flatMap(page => page.bullets),
-        citations: [...new Map(pages.flatMap(page => page.citations).map(citation => [JSON.stringify(citation), citation])).values()],
-        notes: [...points.slice(0, 3), ...(points.length > 3 ? [`- ${points.slice(3).map(point => point.slice(2)).join(' ')}`] : []), '', ...extraTitles, ...others].join('\n'),
-      }
-      if (onDuplicate) {
-        const seen: { unit: Unit; bullet: DeckBullet | DeckBullet['subBullets'][number] }[] = []
-        const bullets: DeckBullet[] = []
-        const existing = (bullet: DeckBullet | DeckBullet['subBullets'][number]) => {
-          const unit: Unit = { id: bullet.spanId ?? bullet.id, kind: 'factual', text: bullet.text,
-            citations: combined.citations.flatMap(citation => citation.spanId === (bullet.spanId ?? bullet.id) && citation.citation ? [citation.citation] : []) }
-          const match = seen.find(previous => repeatsSlideFact(previous.unit, unit))
-          if (match && match.unit.id !== unit.id) onDuplicate(unit.id)
-          if (!match) seen.push({ unit, bullet })
-          return match?.bullet
-        }
-        for (const original of combined.bullets) {
-          const bullet = { ...original, subBullets: [] as DeckBullet['subBullets'] }
-          const match = existing(bullet)
-          if (!match) bullets.push(bullet)
-          const parent = match ? 'subBullets' in match ? match : undefined : bullet
-          for (const sub of original.subBullets) if (!existing(sub)) {
-            if (parent) parent.subBullets.push(sub)
-            else bullets.push({ ...sub, subBullets: [] })
-          }
-        }
-        combined.bullets = bullets
-      }
-      delete combined.continuationOf
-      const origin = previous[1]?.continuationOf ?? previous[0].citations.find(citation => citation.spanId)?.spanId ?? `overflow-${ordered.length}`
-      const merged = splitOverflow(combined, candidate => candidate.bullets.reduce((count, bullet) => count + 1 + bullet.subBullets.length, 0), bulletLimit, { bulletLimit })
-      merged.forEach((page, i) => { if (i) page.continuationOf = origin })
-      ordered[ordered.length - 1] = merged
-    } else ordered.push(next)
+    ordered.push(next)
   }
   return ordered
+}
+
+/** Compare checked wording before fallback heading prefixes, within one planned slide only. */
+export function deduplicateSlideBullets(slide: DeckSlide, contentText: (id: string) => string | undefined, onDuplicate?: (id: string) => void): DeckBullet[] {
+  const seen: { id: string; text: string; bullet: DeckBullet | DeckBullet['subBullets'][number] }[] = []
+  const bullets: DeckBullet[] = []
+  const existing = (bullet: DeckBullet | DeckBullet['subBullets'][number]) => {
+    const id = bullet.spanId ?? bullet.id
+    const text = contentText(id) ?? bullet.text
+    const match = seen.find(previous => repeatsContentWords(previous.text, text))
+    if (match && match.id !== id) onDuplicate?.(id)
+    if (!match) seen.push({ id, text, bullet })
+    return match?.bullet
+  }
+  for (const original of slide.bullets) {
+    const bullet = { ...original, subBullets: [] as DeckBullet['subBullets'] }
+    const match = existing(bullet)
+    if (!match) bullets.push(bullet)
+    const parent = match ? 'subBullets' in match ? match : undefined : bullet
+    for (const sub of original.subBullets) if (!existing(sub)) {
+      if (parent) parent.subBullets.push(sub)
+      else bullets.push({ ...sub, subBullets: [] })
+    }
+  }
+  return bullets
 }
 
 export const draftTextSchema = { type: 'object', additionalProperties: false, required: ['kind', 'text', 'claimIds'], properties: {

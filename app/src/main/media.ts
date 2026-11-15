@@ -1,5 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { jobStageDirectoryName } from './job-stage-paths'
 
 const contentTypes: Record<string, string> = {
   '.wav': 'audio/wav',
@@ -79,4 +80,24 @@ export function resolveFigureMediaPath(storageRoot: string, url: string, figureP
     if (!pathFromLibrary || pathFromLibrary === '..' || pathFromLibrary.startsWith(`..${sep}`) || isAbsolute(pathFromLibrary)) return null
     return image
   } catch { return null }
+}
+
+export function resolveIllustrationMediaPath(storageRoot: string, url: string): string | null {
+  const match = /^citadex-media:\/\/illustrations\/([a-z0-9-]+)\/(illustration-(?:[a-f0-9]{16}|\d+-\d+)\.png)$/.exec(url)
+  if (!match) return null
+  try {
+    const jobs = realpathSync(resolve(storageRoot, 'Jobs'))
+    const job = realpathSync(resolve(jobs, match[1]))
+    if (relative(jobs, job).startsWith('..') || isAbsolute(relative(jobs, job))) return null
+    const stage = realpathSync(resolve(job, jobStageDirectoryName(4, 'illustrations')))
+    if (relative(job, stage).startsWith('..') || isAbsolute(relative(job, stage))) return null
+    const image = realpathSync(resolve(stage, match[2]))
+    const fromStage = relative(stage, image)
+    return !fromStage || fromStage.startsWith('..') || isAbsolute(fromStage) ? null : image
+  } catch { return null }
+}
+
+/** Resolve deck picture URLs with the same Library and Job boundaries in every consumer. */
+export function resolvePictureMediaPath(storageRoot: string, url: string, figurePath: (figureId: string) => string | null): string | null {
+  return resolveFigureMediaPath(storageRoot, url, figurePath) ?? resolveIllustrationMediaPath(storageRoot, url)
 }

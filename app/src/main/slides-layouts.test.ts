@@ -6,7 +6,7 @@ const base: DeckSlide = {
   layout: 'Text and picture', title: 'Trial results', notes: 'The results of the trial.', citations: [],
   bullets: [{ id: 'rate', text: 'The rate was 15%.', subBullets: [], citationMarkers: ['1'] }],
   picture: { kind: 'source-figure', src: 'citadex-media://figures/fig9', alt: 'Trial results',
-    credit: 'Figure 9 · Almadhor et al., 2025', reason: 'Shows the trial results.' },
+    credit: 'Figure 9 · Rivera et al., 2024', reason: 'Shows the trial results.' },
 }
 
 test.each(['Text and picture', 'Picture and text', 'Picture with caption'] as const)('drops the picture when %s falls back to Bullets', layout => {

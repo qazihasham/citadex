@@ -1,0 +1,725 @@
+{
+    "claims":  [
+                   {
+                       "id":  "c1",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  1
+                                    },
+                       "passageText":  "This entirely invented account describes the Amber clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Amber cloud orchard, clockwork lantern carriers delivered 14 glowseeds before the westward ferry returned to its brass landing gate. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "In the Amber cloud orchard, clockwork lantern carriers delivered 14 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Amber cloud orchard, clockwork lantern carriers delivered 14 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c2",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  1
+                                    },
+                       "passageText":  "This entirely invented account describes the Copper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Copper cloud orchard, clockwork lantern carriers delivered 21 glowseeds before the westward ferry returned to its brass landing gate. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Copper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "In the Copper cloud orchard, clockwork lantern carriers delivered 21 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Copper cloud orchard, clockwork lantern carriers delivered 21 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c3",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  1
+                                    },
+                       "passageText":  "This entirely invented account describes the Ivory clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Ivory cloud orchard, clockwork lantern carriers delivered 28 glowseeds before the westward ferry returned to its brass landing gate. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Ivory gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "In the Ivory cloud orchard, clockwork lantern carriers delivered 28 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Ivory cloud orchard, clockwork lantern carriers delivered 28 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c4",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  1
+                                    },
+                       "passageText":  "This entirely invented account describes the Juniper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Juniper cloud orchard, clockwork lantern carriers delivered 35 glowseeds before the westward ferry returned to its brass landing gate. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The.",
+                       "quote":  "In the Juniper cloud orchard, clockwork lantern carriers delivered 35 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Juniper cloud orchard, clockwork lantern carriers delivered 35 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c5",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  1
+                                    },
+                       "passageText":  "This entirely invented account describes the Saffron clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Saffron cloud orchard, clockwork lantern carriers delivered 42 glowseeds before the westward ferry returned to its brass landing gate. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals.",
+                       "quote":  "In the Saffron cloud orchard, clockwork lantern carriers delivered 42 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Saffron cloud orchard, clockwork lantern carriers delivered 42 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c6",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  1
+                                    },
+                       "passageText":  "This entirely invented account describes the Silver clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Silver cloud orchard, clockwork lantern carriers delivered 49 glowseeds before the westward ferry returned to its brass landing gate. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to.",
+                       "quote":  "In the Silver cloud orchard, clockwork lantern carriers delivered 49 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Silver cloud orchard, clockwork lantern carriers delivered 49 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c7",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  2
+                                    },
+                       "passageText":  "This entirely invented account describes the Violet clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Violet cloud orchard, clockwork lantern carriers delivered 56 glowseeds before the westward ferry returned to its brass landing gate. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "In the Violet cloud orchard, clockwork lantern carriers delivered 56 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Violet cloud orchard, clockwork lantern carriers delivered 56 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c8",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  2
+                                    },
+                       "passageText":  "This entirely invented account describes the Willow clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Willow cloud orchard, clockwork lantern carriers delivered 63 glowseeds before the westward ferry returned to its brass landing gate. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Willow gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "In the Willow cloud orchard, clockwork lantern carriers delivered 63 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Willow cloud orchard, clockwork lantern carriers delivered 63 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c9",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  2
+                                    },
+                       "passageText":  "This entirely invented account describes the Cobalt clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Cobalt cloud orchard, clockwork lantern carriers delivered 17 glowseeds before the westward ferry returned to its brass landing gate. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Cobalt gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "In the Cobalt cloud orchard, clockwork lantern carriers delivered 17 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Cobalt cloud orchard, clockwork lantern carriers delivered 17 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c10",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  2
+                                    },
+                       "passageText":  "This entirely invented account describes the Coral clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Coral cloud orchard, clockwork lantern carriers delivered 24 glowseeds before the westward ferry returned to its brass landing gate. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper.",
+                       "quote":  "In the Coral cloud orchard, clockwork lantern carriers delivered 24 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Coral cloud orchard, clockwork lantern carriers delivered 24 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c11",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  2
+                                    },
+                       "passageText":  "This entirely invented account describes the Indigo clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Indigo cloud orchard, clockwork lantern carriers delivered 31 glowseeds before the westward ferry returned to its brass landing gate. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and.",
+                       "quote":  "In the Indigo cloud orchard, clockwork lantern carriers delivered 31 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Indigo cloud orchard, clockwork lantern carriers delivered 31 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c12",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  2
+                                    },
+                       "passageText":  "This entirely invented account describes the Pearl clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. In the Pearl cloud orchard, clockwork lantern carriers delivered 38 glowseeds before the westward ferry returned to its brass landing gate. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "In the Pearl cloud orchard, clockwork lantern carriers delivered 38 glowseeds before the westward ferry returned to its brass landing gate.",
+                       "claim":  "In the Pearl cloud orchard, clockwork lantern carriers delivered 38 glowseeds before the westward ferry returned to its brass landing gate."
+                   },
+                   {
+                       "id":  "c13",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  3
+                                    },
+                       "passageText":  "This entirely invented account describes the Amber clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Amber gardeners opened the blossom gates 45 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns.",
+                       "quote":  "The Amber gardeners opened the blossom gates 45 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Amber gardeners opened the blossom gates 45 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c14",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  3
+                                    },
+                       "passageText":  "This entirely invented account describes the Copper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Copper gardeners opened the blossom gates 52 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Copper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "The Copper gardeners opened the blossom gates 52 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Copper gardeners opened the blossom gates 52 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c15",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  3
+                                    },
+                       "passageText":  "This entirely invented account describes the Ivory clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Ivory gardeners opened the blossom gates 59 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Ivory gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "The Ivory gardeners opened the blossom gates 59 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Ivory gardeners opened the blossom gates 59 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c16",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  3
+                                    },
+                       "passageText":  "This entirely invented account describes the Juniper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Juniper gardeners opened the blossom gates 66 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The.",
+                       "quote":  "The Juniper gardeners opened the blossom gates 66 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Juniper gardeners opened the blossom gates 66 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c17",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  3
+                                    },
+                       "passageText":  "This entirely invented account describes the Saffron clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Saffron gardeners opened the blossom gates 20 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals.",
+                       "quote":  "The Saffron gardeners opened the blossom gates 20 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Saffron gardeners opened the blossom gates 20 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c18",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  3
+                                    },
+                       "passageText":  "This entirely invented account describes the Silver clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Silver gardeners opened the blossom gates 27 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "The Silver gardeners opened the blossom gates 27 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Silver gardeners opened the blossom gates 27 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c19",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  4
+                                    },
+                       "passageText":  "This entirely invented account describes the Violet clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Violet gardeners opened the blossom gates 34 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "The Violet gardeners opened the blossom gates 34 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Violet gardeners opened the blossom gates 34 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c20",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  4
+                                    },
+                       "passageText":  "This entirely invented account describes the Willow clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Willow gardeners opened the blossom gates 41 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Willow gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "The Willow gardeners opened the blossom gates 41 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Willow gardeners opened the blossom gates 41 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c21",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  4
+                                    },
+                       "passageText":  "This entirely invented account describes the Cobalt clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Cobalt gardeners opened the blossom gates 48 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Cobalt gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "The Cobalt gardeners opened the blossom gates 48 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Cobalt gardeners opened the blossom gates 48 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c22",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  4
+                                    },
+                       "passageText":  "This entirely invented account describes the Coral clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Coral gardeners opened the blossom gates 55 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper.",
+                       "quote":  "The Coral gardeners opened the blossom gates 55 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Coral gardeners opened the blossom gates 55 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c23",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  4
+                                    },
+                       "passageText":  "This entirely invented account describes the Indigo clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Indigo gardeners opened the blossom gates 62 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and.",
+                       "quote":  "The Indigo gardeners opened the blossom gates 62 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Indigo gardeners opened the blossom gates 62 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c24",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  4
+                                    },
+                       "passageText":  "This entirely invented account describes the Pearl clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The Pearl gardeners opened the blossom gates 16 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "The Pearl gardeners opened the blossom gates 16 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy.",
+                       "claim":  "The Pearl gardeners opened the blossom gates 16 minutes after dawn, allowing the moonfruit baskets to travel beneath the floating canopy."
+                   },
+                   {
+                       "id":  "c25",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  5
+                                    },
+                       "passageText":  "This entirely invented account describes the Amber clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 23 windup moths guided the Amber harvest carts through the mist while every lantern remained attached to its original copper hook. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "A row of 23 windup moths guided the Amber harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 23 windup moths guided the Amber harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c26",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  5
+                                    },
+                       "passageText":  "This entirely invented account describes the Copper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 30 windup moths guided the Copper harvest carts through the mist while every lantern remained attached to its original copper hook. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Copper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "A row of 30 windup moths guided the Copper harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 30 windup moths guided the Copper harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c27",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  5
+                                    },
+                       "passageText":  "This entirely invented account describes the Ivory clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 37 windup moths guided the Ivory harvest carts through the mist while every lantern remained attached to its original copper hook. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Ivory gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "A row of 37 windup moths guided the Ivory harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 37 windup moths guided the Ivory harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c28",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  5
+                                    },
+                       "passageText":  "This entirely invented account describes the Juniper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 44 windup moths guided the Juniper harvest carts through the mist while every lantern remained attached to its original copper hook. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The.",
+                       "quote":  "A row of 44 windup moths guided the Juniper harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 44 windup moths guided the Juniper harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c29",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  5
+                                    },
+                       "passageText":  "This entirely invented account describes the Saffron clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 51 windup moths guided the Saffron harvest carts through the mist while every lantern remained attached to its original copper hook. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals.",
+                       "quote":  "A row of 51 windup moths guided the Saffron harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 51 windup moths guided the Saffron harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c30",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  5
+                                    },
+                       "passageText":  "This entirely invented account describes the Silver clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 58 windup moths guided the Silver harvest carts through the mist while every lantern remained attached to its original copper hook. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to.",
+                       "quote":  "A row of 58 windup moths guided the Silver harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 58 windup moths guided the Silver harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c31",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  6
+                                    },
+                       "passageText":  "This entirely invented account describes the Violet clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 65 windup moths guided the Violet harvest carts through the mist while every lantern remained attached to its original copper hook. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "A row of 65 windup moths guided the Violet harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 65 windup moths guided the Violet harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c32",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  6
+                                    },
+                       "passageText":  "This entirely invented account describes the Willow clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 19 windup moths guided the Willow harvest carts through the mist while every lantern remained attached to its original copper hook. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Willow gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "A row of 19 windup moths guided the Willow harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 19 windup moths guided the Willow harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c33",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  6
+                                    },
+                       "passageText":  "This entirely invented account describes the Cobalt clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 26 windup moths guided the Cobalt harvest carts through the mist while every lantern remained attached to its original copper hook. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Cobalt gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "A row of 26 windup moths guided the Cobalt harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 26 windup moths guided the Cobalt harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c34",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  6
+                                    },
+                       "passageText":  "This entirely invented account describes the Coral clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 33 windup moths guided the Coral harvest carts through the mist while every lantern remained attached to its original copper hook. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper.",
+                       "quote":  "A row of 33 windup moths guided the Coral harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 33 windup moths guided the Coral harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c35",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  6
+                                    },
+                       "passageText":  "This entirely invented account describes the Indigo clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 40 windup moths guided the Indigo harvest carts through the mist while every lantern remained attached to its original copper hook. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and.",
+                       "quote":  "A row of 40 windup moths guided the Indigo harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 40 windup moths guided the Indigo harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c36",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  6
+                                    },
+                       "passageText":  "This entirely invented account describes the Pearl clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. A row of 47 windup moths guided the Pearl harvest carts through the mist while every lantern remained attached to its original copper hook. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "A row of 47 windup moths guided the Pearl harvest carts through the mist while every lantern remained attached to its original copper hook.",
+                       "claim":  "A row of 47 windup moths guided the Pearl harvest carts through the mist while every lantern remained attached to its original copper hook."
+                   },
+                   {
+                       "id":  "c37",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  7
+                                    },
+                       "passageText":  "This entirely invented account describes the Amber clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Amber lantern rehearsal, the orchard keeper reserved 54 empty baskets beside the cloud ferry for the next moonfruit harvest. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns.",
+                       "quote":  "During the Amber lantern rehearsal, the orchard keeper reserved 54 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Amber lantern rehearsal, the orchard keeper reserved 54 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c38",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  7
+                                    },
+                       "passageText":  "This entirely invented account describes the Copper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Copper lantern rehearsal, the orchard keeper reserved 61 empty baskets beside the cloud ferry for the next moonfruit harvest. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Copper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "During the Copper lantern rehearsal, the orchard keeper reserved 61 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Copper lantern rehearsal, the orchard keeper reserved 61 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c39",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  7
+                                    },
+                       "passageText":  "This entirely invented account describes the Ivory clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Ivory lantern rehearsal, the orchard keeper reserved 15 empty baskets beside the cloud ferry for the next moonfruit harvest. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Ivory gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping.",
+                       "quote":  "During the Ivory lantern rehearsal, the orchard keeper reserved 15 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Ivory lantern rehearsal, the orchard keeper reserved 15 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c40",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  7
+                                    },
+                       "passageText":  "This entirely invented account describes the Juniper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Juniper lantern rehearsal, the orchard keeper reserved 22 empty baskets beside the cloud ferry for the next moonfruit harvest. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper.",
+                       "quote":  "During the Juniper lantern rehearsal, the orchard keeper reserved 22 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Juniper lantern rehearsal, the orchard keeper reserved 22 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c41",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  7
+                                    },
+                       "passageText":  "This entirely invented account describes the Saffron clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Saffron lantern rehearsal, the orchard keeper reserved 29 empty baskets beside the cloud ferry for the next moonfruit harvest. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and.",
+                       "quote":  "During the Saffron lantern rehearsal, the orchard keeper reserved 29 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Saffron lantern rehearsal, the orchard keeper reserved 29 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c42",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  7
+                                    },
+                       "passageText":  "This entirely invented account describes the Silver clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Silver lantern rehearsal, the orchard keeper reserved 36 empty baskets beside the cloud ferry for the next moonfruit harvest. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "During the Silver lantern rehearsal, the orchard keeper reserved 36 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Silver lantern rehearsal, the orchard keeper reserved 36 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c43",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  8
+                                    },
+                       "passageText":  "This entirely invented account describes the Violet clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Violet lantern rehearsal, the orchard keeper reserved 43 empty baskets beside the cloud ferry for the next moonfruit harvest. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns.",
+                       "quote":  "During the Violet lantern rehearsal, the orchard keeper reserved 43 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Violet lantern rehearsal, the orchard keeper reserved 43 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c44",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  8
+                                    },
+                       "passageText":  "This entirely invented account describes the Willow clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Willow lantern rehearsal, the orchard keeper reserved 50 empty baskets beside the cloud ferry for the next moonfruit harvest. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Willow gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "During the Willow lantern rehearsal, the orchard keeper reserved 50 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Willow lantern rehearsal, the orchard keeper reserved 50 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c45",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  8
+                                    },
+                       "passageText":  "This entirely invented account describes the Cobalt clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Cobalt lantern rehearsal, the orchard keeper reserved 57 empty baskets beside the cloud ferry for the next moonfruit harvest. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Cobalt gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "During the Cobalt lantern rehearsal, the orchard keeper reserved 57 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Cobalt lantern rehearsal, the orchard keeper reserved 57 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c46",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  8
+                                    },
+                       "passageText":  "This entirely invented account describes the Coral clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Coral lantern rehearsal, the orchard keeper reserved 64 empty baskets beside the cloud ferry for the next moonfruit harvest. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded.",
+                       "quote":  "During the Coral lantern rehearsal, the orchard keeper reserved 64 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Coral lantern rehearsal, the orchard keeper reserved 64 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c47",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  8
+                                    },
+                       "passageText":  "This entirely invented account describes the Indigo clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Indigo lantern rehearsal, the orchard keeper reserved 18 empty baskets beside the cloud ferry for the next moonfruit harvest. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and.",
+                       "quote":  "During the Indigo lantern rehearsal, the orchard keeper reserved 18 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Indigo lantern rehearsal, the orchard keeper reserved 18 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c48",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  8
+                                    },
+                       "passageText":  "This entirely invented account describes the Pearl clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. During the Pearl lantern rehearsal, the orchard keeper reserved 25 empty baskets beside the cloud ferry for the next moonfruit harvest. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "During the Pearl lantern rehearsal, the orchard keeper reserved 25 empty baskets beside the cloud ferry for the next moonfruit harvest.",
+                       "claim":  "During the Pearl lantern rehearsal, the orchard keeper reserved 25 empty baskets beside the cloud ferry for the next moonfruit harvest."
+                   },
+                   {
+                       "id":  "c49",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  9
+                                    },
+                       "passageText":  "This entirely invented account describes the Amber clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Amber orchard stayed open for 32 bell strokes, and all clockwork carriers returned before the evening lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "The brass gates of the Amber orchard stayed open for 32 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Amber orchard stayed open for 32 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c50",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  9
+                                    },
+                       "passageText":  "This entirely invented account describes the Copper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Copper orchard stayed open for 39 bell strokes, and all clockwork carriers returned before the evening lantern parade. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Copper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "The brass gates of the Copper orchard stayed open for 39 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Copper orchard stayed open for 39 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c51",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  9
+                                    },
+                       "passageText":  "This entirely invented account describes the Ivory clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Ivory orchard stayed open for 46 bell strokes, and all clockwork carriers returned before the evening lantern parade. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Ivory gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "The brass gates of the Ivory orchard stayed open for 46 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Ivory orchard stayed open for 46 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c52",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  9
+                                    },
+                       "passageText":  "This entirely invented account describes the Juniper clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Juniper orchard stayed open for 53 bell strokes, and all clockwork carriers returned before the evening lantern parade. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Juniper gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The.",
+                       "quote":  "The brass gates of the Juniper orchard stayed open for 53 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Juniper orchard stayed open for 53 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c53",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  9
+                                    },
+                       "passageText":  "This entirely invented account describes the Saffron clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Saffron orchard stayed open for 60 bell strokes, and all clockwork carriers returned before the evening lantern parade. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Saffron gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals.",
+                       "quote":  "The brass gates of the Saffron orchard stayed open for 60 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Saffron orchard stayed open for 60 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c54",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  9
+                                    },
+                       "passageText":  "This entirely invented account describes the Silver clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Silver orchard stayed open for 14 bell strokes, and all clockwork carriers returned before the evening lantern parade. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Silver gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to.",
+                       "quote":  "The brass gates of the Silver orchard stayed open for 14 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Silver orchard stayed open for 14 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c55",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  10
+                                    },
+                       "passageText":  "This entirely invented account describes the Violet clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Violet orchard stayed open for 21 bell strokes, and all clockwork carriers returned before the evening lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys.",
+                       "quote":  "The brass gates of the Violet orchard stayed open for 21 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Violet orchard stayed open for 21 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c56",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  10
+                                    },
+                       "passageText":  "This entirely invented account describes the Willow clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Willow orchard stayed open for 28 bell strokes, and all clockwork carriers returned before the evening lantern parade. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Willow gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass.",
+                       "quote":  "The brass gates of the Willow orchard stayed open for 28 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Willow orchard stayed open for 28 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c57",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  10
+                                    },
+                       "passageText":  "This entirely invented account describes the Cobalt clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Cobalt orchard stayed open for 35 bell strokes, and all clockwork carriers returned before the evening lantern parade. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Cobalt gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions.",
+                       "quote":  "The brass gates of the Cobalt orchard stayed open for 35 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Cobalt orchard stayed open for 35 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c58",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  10
+                                    },
+                       "passageText":  "This entirely invented account describes the Coral clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Coral orchard stayed open for 42 bell strokes, and all clockwork carriers returned before the evening lantern parade. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Coral gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper.",
+                       "quote":  "The brass gates of the Coral orchard stayed open for 42 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Coral orchard stayed open for 42 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c59",
+                       "sourceId":  "synthetic-bellora-lantern-atlas",
+                       "sourceTitle":  "An invented atlas of clockwork lantern routing through the floating orchards of Bellora and its neighboring cloud gardens",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  10
+                                    },
+                       "passageText":  "This entirely invented account describes the Indigo clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Indigo orchard stayed open for 49 bell strokes, and all clockwork carriers returned before the evening lantern parade. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Indigo gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and.",
+                       "quote":  "The brass gates of the Indigo orchard stayed open for 49 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Indigo orchard stayed open for 49 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   },
+                   {
+                       "id":  "c60",
+                       "sourceId":  "synthetic-bellora-orchard-manual",
+                       "sourceTitle":  "The imaginary Bellora orchard manual: A fictional comparison of windup lantern carriers, brass blossom gates, and cloud ferry schedules for seasonal moonfruit harvesting",
+                       "location":  {
+                                        "type":  "page",
+                                        "number":  10
+                                    },
+                       "passageText":  "This entirely invented account describes the Pearl clockwork orchard on Bellora, a floating island maintained by fictional cloud gardeners. The brass gates of the Pearl orchard stayed open for 56 bell strokes, and all clockwork carriers returned before the evening lantern parade. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this invented Bellora setting. The Pearl gatekeeper stored the rehearsal notes beside a brass blossom model and used the notes to prepare the next seasonal lantern parade. The keeper recorded each lantern journey on a wooden tally board, grouping the notes by blossom gate and by the sound of the nearest brass bell. Empty baskets waited on suspended platforms while windup moths followed painted ribbons between the orchard landing gates and the moonfruit trees. A fictional cloud ferry collected the baskets at regular intervals, and gardeners checked the copper hooks before releasing each clockwork carrier. The orchard crew compared morning and evening routes under the same imaginary mist conditions, keeping the canopy ropes and the ferry landing unchanged. No outside observations are described here; all orchards, journeys, lanterns, and harvest counts belong to this.",
+                       "quote":  "The brass gates of the Pearl orchard stayed open for 56 bell strokes, and all clockwork carriers returned before the evening lantern parade.",
+                       "claim":  "The brass gates of the Pearl orchard stayed open for 56 bell strokes, and all clockwork carriers returned before the evening lantern parade."
+                   }
+               ],
+    "groundingEnabled":  false
+}

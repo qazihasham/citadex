@@ -54,7 +54,7 @@ window.sceneStills = {
     const resolved = structuredClone(saved)
     for (const slide of resolved.slides) {
       for (const picture of [slide.picture, ...('pictures' in slide ? slide.pictures.map(item => item.picture) : [])]) {
-        if (picture?.kind === 'source-figure' && figureFiles[picture.src]) picture.src = figureFiles[picture.src]
+        if (picture && figureFiles[picture.src]) picture.src = figureFiles[picture.src]
       }
     }
     deck = await paginateDeck(resolved, aspect, host)

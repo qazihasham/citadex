@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, expect, test } from 'vitest'
 import { openDatabase } from './database'
 import { resolveStillsFigureFiles } from './scene-stills-media'
+import { jobStageDirectoryName } from './job-stage-paths'
 import type { Deck } from '../shared/deck'
 
 const cleanups: (() => void)[] = []
@@ -22,7 +23,7 @@ function setup() {
   writeFileSync(imagePath, Buffer.alloc(1024 * 1024))
   database.run("INSERT INTO source_figures (id, source_id, page, caption, image_path) VALUES ('figure-1', 'source', 2, 'Figure 1.', ?)", imagePath)
   const deck: Deck = { id: 'deck', title: 'Findings', theme: { tokens: {} }, style: {}, slides: [{ layout: 'Text and picture', title: 'Findings', bullets: [], citations: [], notes: '',
-    picture: { kind: 'source-figure', src: 'citadex-media://figures/figure-1', alt: 'Study figure', credit: 'Figure 1 · Yu & Masum', reason: 'Shows the trial design.' } }] }
+    picture: { kind: 'source-figure', src: 'citadex-media://figures/figure-1', alt: 'Study figure', credit: 'Figure 1 · Okafor & Lind', reason: 'Shows the trial design.' } }] }
   return { directory, database, databasePath, imagePath, deck }
 }
 
@@ -33,6 +34,19 @@ test('resolves stills figure URLs through the catalogue to file URLs without emb
   expect(files).toEqual({ 'citadex-media://figures/figure-1': pathToFileURL(imagePath).href })
   expect(JSON.stringify(files).length).toBeLessThan(512)
   expect(JSON.stringify(deck)).toBe(original)
+})
+
+test('resolves Illustration stills from the Job piece stage directory', () => {
+  const { directory, databasePath } = setup()
+  const jobId = '5c60b26c-40a8-4c9f-b83f-6cd17ffd7693'
+  const stageDirectory = jobStageDirectoryName(4, 'illustrations')
+  expect(stageDirectory).toBe('05-illustrations')
+  const imagePath = join(directory, 'Jobs', jobId, stageDirectory, 'illustration-1-1.png')
+  mkdirSync(join(directory, 'Jobs', jobId, stageDirectory), { recursive: true })
+  writeFileSync(imagePath, 'png')
+  const url = `citadex-media://illustrations/${jobId}/illustration-1-1.png`
+  const deck: Deck = { id: jobId, title: 'Findings', theme: { tokens: {} }, style: {}, slides: [{ layout: 'Full picture', title: '', bullets: [], citations: [], notes: '', picture: { kind: 'illustration', src: url, alt: 'A paper bridge' } }] }
+  expect(resolveStillsFigureFiles(databasePath, deck)).toEqual({ [url]: pathToFileURL(imagePath).href })
 })
 
 test.each(['outside', 'missing', 'traversal'] as const)('rejects %s stills figures with the app protocol’s Library boundary', scenario => {
