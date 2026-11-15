@@ -21,6 +21,10 @@ Binding. It says what must be true of everything Citadex generates, not how to b
 
 What the user writes themselves (Notes, cards they add to a Board) is not checked.
 
+## Exception: grounding is a Setting, off by default (owner, 2026-11-15)
+
+Until the grounding pass is reworked in a later phase, points 4 and 5 run only when the Setting "Check claims against Sources" is on. It is app-wide and off by default, and applies to new chat answers and new Jobs only. With it off, units ship as written and keep their citations (points 2 and 11 still hold); no checks, repairs or cuts run. Every Artifact still saves its verification report (point 9), recording that grounding was off, and its view says "Not checked", so unchecked Artifacts can be found and regenerated later. The eval runs whatever the Setting.
+
 ## Eval (must exist before M1 is accepted)
 
 - **Golden set:** at least 3 papers, each with a hand-checked list of true claims and their passages. Openly licensed papers are committed in `fixtures/`; the owner's own papers stay in `fixtures/private/` (gitignored).

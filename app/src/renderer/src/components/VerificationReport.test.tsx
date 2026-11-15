@@ -36,3 +36,9 @@ test('shows report counts and the repaired and cut units with reasons', () => {
   expect(screen.getByText(/The cited quote says 8%/)).toBeDefined()
   expect(screen.getByText(/The cited quote does not support this/)).toBeDefined()
 })
+
+test('shows the non-interactive Not checked state with unit and Citation counts', () => {
+  render(<VerificationReport checked={false} counts={{ units: 48, factual: 31, connective: 17, citations: 31, passed: 0, repaired: 0, cut: 0 }} items={[]} />)
+  expect(screen.getByText('Not checked · claims were not compared with their Sources · 48 units · 31 factual · 31 citations')).toBeDefined()
+  expect(screen.queryByRole('button')).toBeNull()
+})

@@ -78,6 +78,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
       const trace = (event: string) => options.log?.(JSON.stringify({ timestamp: new Date().toISOString(), component: 'chat', chatId, event, elapsedMs: Date.now() - began }))
       try {
         const { notebookId } = getChat(chatId)
+        const groundingEnabled = database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")?.value === '1'
         const text = question.trim()
         if (!text) throw new Error('Enter a question')
         trace('asked')
@@ -89,7 +90,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
           WHERE cs.chat_id = ? AND s.state = 'ready' ORDER BY s.id`, notebookId, chatId).map(row => row.id as string)
         let units: ChatUnit[] = [{ id: crypto.randomUUID(), kind: 'connective', text: 'No Sources are selected.', citations: [] }]
         let cutUnits: ChatUnit[] = []
-        let report: VerificationReport = { units: [], cuts: [], passedAfterRepair: [] }
+        let report: VerificationReport = { checked: groundingEnabled, units: [], cuts: [], passedAfterRepair: [] }
         const onEngineEvent = (event: EngineEvent) => {
           if (event.type === 'waiting') options.onProgress?.({ chatId, type: 'waiting', message: 'Waiting for the podcast to finish its current step' })
         }
@@ -124,7 +125,7 @@ export function createChat(database: AppDatabase, options: ChatOptions): ChatPip
               options.onProgress?.({ chatId, type: 'checking', count: draft.length })
               // This entire stage already owns the scheduler's GPU lane. Re-entering it would deadlock.
               const withinStage: Pick<EngineScheduler, 'run'> = { run: work => work.execute(work.engine, () => {}) }
-              const grounded = await groundUnits(draft, createGroundingLlm(withinStage, engine, 'claims'), { repair: true, knownNames: [] })
+              const grounded = await groundUnits(draft, createGroundingLlm(withinStage, engine, 'claims'), { enabled: groundingEnabled, repair: true, knownNames: [] })
               units = grounded.units.some(unit => unit.kind === 'factual')
                 ? grounded.units as ChatUnit[]
                 : [{ id: crypto.randomUUID(), kind: 'connective', text: "I couldn't find support for an answer in your selected Sources.", citations: [] }]

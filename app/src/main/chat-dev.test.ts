@@ -11,6 +11,7 @@ test('the reviewer command prints timed steps, Source titles, pages, exact quote
   const directory = mkdtempSync(join(tmpdir(), 'citadex-chat-dev-'))
   const path = join(directory, 'chat.db')
   const database = openDatabase(path)
+  database.run("UPDATE settings SET value = '1' WHERE key = 'grounding.enabled'")
   const workspace = createWorkspace(database)
   const notebook = workspace.create('Golden PDFs')
   database.run(`INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created)

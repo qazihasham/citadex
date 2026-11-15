@@ -18,6 +18,7 @@ function setup() {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-chat-'))
   const path = join(directory, 'chat.db')
   const database = openDatabase(path)
+  database.run("UPDATE settings SET value = '1' WHERE key = 'grounding.enabled'")
   cleanups.push(() => rmSync(directory, { recursive: true }), () => database.close())
   const workspace = createWorkspace(database)
   const notebook = workspace.create('Research')
@@ -92,6 +93,26 @@ test('a question matching a Figure description cites its caption and preserves f
   app.workspace.appendAnswerToNote(answer.id, otherNote.id)
   const appendedId = app.workspace.getNote(otherNote.id)!.markdown.match(/\[\[cite:([^\]]+)\]\]/)![1]
   expect(app.workspace.noteCitation(appendedId)?.figureId).toBe('figure-7')
+})
+
+test('Chat keeps unsupported draft Units and Citations without verification calls when grounding is off', async () => {
+  const { database, notebook, conversation, workspace, retrieve, engine, chat } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  addSource(database, notebook.id, 'selected')
+  workspace.setChatSourceSelection(conversation.id, ['selected'])
+  retrieve.mockResolvedValue([{ sourceId: 'selected', location: { type: 'page', number: 1 }, text: 'The study enrolled 15 people.' }])
+  vi.mocked(engine.chat).mockResolvedValue(reply({ units: [
+    { kind: 'factual', text: 'The study enrolled 150 people.', citations: [{ passageId: 'p1', quote: 'The study enrolled 15 people.' }] },
+    { kind: 'connective', text: 'That result supports the intervention.', citations: [] },
+  ] }))
+
+  const answer = await chat.ask(conversation.id, 'How many people enrolled?')
+  expect(answer.units.map(unit => unit.text)).toEqual(['The study enrolled 150 people.', 'That result supports the intervention.'])
+  expect(answer.units[0].citations).toMatchObject([{ quote: 'The study enrolled 15 people.' }])
+  expect(answer.report).toMatchObject({ checked: false, cuts: [], units: [
+    { outcome: 'shipped', attempts: [], repairs: [] }, { outcome: 'shipped', attempts: [], repairs: [] },
+  ] })
+  expect(engine.chat).toHaveBeenCalledTimes(1)
 })
 
 test('joining an identical Library Source preserves earlier Chat citation links', async () => {

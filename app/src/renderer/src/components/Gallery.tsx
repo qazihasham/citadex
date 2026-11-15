@@ -264,7 +264,7 @@ function GalleryContent() {
         <TranscriptLine host="Theo" units={[{ text: 'The evidence also points to a practical limit.' }]} start={12} active={false} onSeek={() => {}} />
       </ol>
       <VerificationReport counts={galleryVerificationCounts} items={galleryVerificationItems} />
-      <VerificationReport counts={{ units: 1, factual: 0, connective: 1, citations: 0, passed: 0, repaired: 0, cut: 0 }} items={[]} />
+      <VerificationReport counts={{ units: 1, factual: 0, connective: 1, citations: 0, passed: 0, repaired: 0, cut: 0 }} items={[]} checked={false} />
     </section>
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface-1 p-4" aria-labelledby="gallery-setup-check"><h2 className="m-0 text-panel-title font-semibold" id="gallery-setup-check">SetupCheck</h2><List>
       <SetupCheck title="Graphics card" status="waiting" detail="Waits for Model files" />

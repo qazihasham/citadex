@@ -22,6 +22,17 @@ let roleUsage: { slot: 1 | 2 | 3 | 4; fallbackRole: { id: string; name: string }
 const paperTheme: ArtifactTheme = { id: 'paper', name: 'Paper', builtin: true, description: '', tokens: {}, defaultIllustrationStyle: 'vector', illustrationPalette: '' }
 const vectorStyle: IllustrationStyle = { id: 'vector', name: 'Vector', phrase: '', sheet: null, builtin: true }
 
+test('the Grounding switch reads and saves the app-wide setting', async () => {
+  const user = userEvent.setup()
+  vi.mocked(window.citadex.settings.get).mockImplementation(async key => key === 'grounding.enabled' ? '0' : null)
+  render(<Settings onBack={() => {}} />)
+  const toggle = await screen.findByRole('switch', { name: 'Check claims against Sources' })
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  await user.click(toggle)
+  await waitFor(() => expect(window.citadex.settings.set).toHaveBeenCalledWith('grounding.enabled', '1'))
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+})
+
 class FakeAudio extends EventTarget {
   static instances: FakeAudio[] = []
   src = ''
@@ -401,11 +412,11 @@ test('Settings opens Setup again from its Setup section', async () => {
   expect(onRunSetup).toHaveBeenCalledOnce()
 })
 
-test('Settings opens on General with Setup, Tags and Library', async () => {
+test('Settings opens on General with Setup, Tags, Grounding and Library', async () => {
   render(<Settings onBack={() => {}} />)
   expect(screen.getByRole('navigation', { name: 'Settings' }).textContent).toBe('GeneralVoicesVideoSlidesArtifact themes')
   expect(screen.getByRole('button', { name: 'General' }).getAttribute('aria-pressed')).toBe('true')
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Illustration model', 'Setup', 'Tags', 'Library'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Illustration model', 'Setup', 'Tags', 'Grounding', 'Library'])
   expect(screen.queryByRole('region', { name: 'Default Line-up' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Roles' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Voice library' })).toBeNull()

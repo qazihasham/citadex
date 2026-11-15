@@ -56,6 +56,8 @@ export interface UnitVerification {
 }
 
 export interface VerificationReport {
+  /** Missing in reports saved before grounding became a Setting; treat those as checked. */
+  checked?: boolean
   units: UnitVerification[]
   cuts: string[]
   passedAfterRepair: string[]
@@ -68,6 +70,8 @@ export interface GroundingResult {
 }
 
 export interface GroundingOptions {
+  /** Skip every check and ship each Unit unchanged. Defaults to true for existing callers. */
+  enabled?: boolean
   /** Names allowed in connective Units; factual Units still require quoted evidence for them. */
   knownNames?: string[]
   /** When false, verify each Unit once and leave unsupported text unrepaired. */
@@ -240,7 +244,13 @@ function citationIssues(unit: Unit): string[] {
 export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, options: GroundingOptions = {}): Promise<GroundingResult> {
   const units: Unit[] = []
   const knownNames = new Set((options.knownNames ?? []).map((name) => canonical(name).toLowerCase().replaceAll('-', '').replace(/[’']s$/, '')))
-  const report: VerificationReport = { units: [], cuts: [], passedAfterRepair: [] }
+  const report: VerificationReport = { checked: options.enabled !== false, units: [], cuts: [], passedAfterRepair: [] }
+  if (options.enabled === false) {
+    report.units = draft.map(original => ({ original, attempts: [], repairs: [], outcome: 'shipped' }))
+    units.push(...draft)
+    options.onProgress?.(1)
+    return { units, text: units.map(unit => unit.text.trim()).join(' '), report }
+  }
   const earlierUnits: { kind: Unit['kind']; text: string }[] = []
   for (const [index, unit] of draft.entries()) {
     const entry: UnitVerification = { original: unit, attempts: [], repairs: [], outcome: 'cut' }

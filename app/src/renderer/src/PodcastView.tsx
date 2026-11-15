@@ -59,7 +59,7 @@ export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }:
             if (target) onOpenSource(target.sourceId, target.pageNumber, target.quote)
           }} />)}
         </ol>
-        <VerificationReport counts={counts} items={items} />
+        <VerificationReport counts={counts} items={items} checked={podcast.report.checked ?? true} />
       </div>
     </div>
   </>

@@ -467,6 +467,7 @@ const migrations = [
     INSERT INTO passages_fts(passages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
     INSERT INTO passages_fts(rowid, text) VALUES (new.rowid, new.text);
   END;`,
+  "INSERT OR IGNORE INTO settings (key, value) VALUES ('grounding.enabled', '0');",
 ]
 
 export interface AppDatabase {

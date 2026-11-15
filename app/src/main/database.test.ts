@@ -24,7 +24,8 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 33 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 34 })
+  expect(database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")).toEqual({ value: '0' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'notebooks'"))
@@ -92,7 +93,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 33 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 34 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -121,7 +122,7 @@ test('migration 27 maps old Voice ids in saved settings and preserves non-Voice 
     { slot: 4, voice_id: 'jarnathan' },
   ])
   expect(migrated.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')).toEqual({ value: '4' })
-  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 33 })
+  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 34 })
 })
 
 test('migration 27 maps the four original default Host Voices to their replacements', () => {

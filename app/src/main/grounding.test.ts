@@ -30,6 +30,16 @@ test('heading topic words in title case are allowed without relaxing podcast con
   expect(podcast.report.cuts).toEqual(['heading'])
 })
 
+test('leaves every Unit unchanged and records an unchecked report when grounding is disabled', async () => {
+  const units = [claimUnit('c10'), { id: 'line', kind: 'connective' as const, text: 'An unsupported connective.', citations: [] }]
+  const llm: GroundingLlm = { verify: async () => { throw new Error('must not verify') }, repair: async () => { throw new Error('must not repair') } }
+  const result = await groundUnits(units, llm, { enabled: false })
+
+  expect(result.units).toEqual(units)
+  expect(result.text).toBe(units.map(unit => unit.text).join(' '))
+  expect(result.report).toEqual({ checked: false, units: units.map(original => ({ original, attempts: [], repairs: [], outcome: 'shipped' })), cuts: [], passedAfterRepair: [] })
+})
+
 test.each(['DCCA', 'WESAD', '1D-CNN', 'OpenAI'])('a heading still requires evidence for the name %s at the start', async name => {
   const quote = 'Training used squared error.'
   const unit: Unit = { id: 'heading', kind: 'heading', text: `${name} Performance Evaluation`,
@@ -64,6 +74,7 @@ test('ships a supported golden Unit and records its Citation and checks', async 
   expect(result.units).toEqual([unit])
   expect(result.text).toBe(unit.text)
   expect(result.report).toEqual({
+    checked: true,
     units: [{ original: unit, attempts: [{ text: unit.text, checks: [
       { check: 'citations', passed: true, issues: [] },
       { check: 'deterministic', passed: true, issues: [] },

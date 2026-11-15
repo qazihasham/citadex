@@ -24,6 +24,7 @@ function reply(json: unknown): LlamaChatResponse {
 function setup() {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-ledger-'))
   const database = openDatabase(join(directory, 'citadex.db'))
+  database.run("UPDATE settings SET value = '1' WHERE key = 'grounding.enabled'")
   cleanups.push(() => rmSync(directory, { recursive: true, force: true }), () => database.close())
   const scheduler = new EngineScheduler()
   const engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'> = {
@@ -160,6 +161,19 @@ test.each([1, 3])('adds fixed greetings after grounding when Host %i speaks firs
     : [{ slot: 1, voiceName: 'Ada', units: [welcome] }, { slot: 3, voiceName: 'Sam', units: [fact, signOff] }])
   expect(report.units.map(unit => unit.original)).toEqual([fact])
   expect(engine.chat).toHaveBeenCalledTimes(1)
+})
+
+test('ships every Deep Dive Unit without verification calls when grounding is disabled', async () => {
+  const fact = factualUnit()
+  const { type, ctx, engine } = groundingSetup([{ slot: 1, voiceName: 'Ada', units: [fact] }])
+  const scriptPath = ctx.outputPaths[1]
+  writeFileSync(scriptPath, JSON.stringify({ groundingEnabled: false, turns: [{ slot: 1, voiceName: 'Ada', units: [fact] }] }))
+
+  const result = await type.stages[2].run(ctx)
+  const { turns, report } = ('json' in result ? result.json : null) as { turns: ScriptTurn[]; report: VerificationReport }
+  expect(turns.flatMap(turn => turn.units).filter(unit => unit.id === fact.id)).toEqual([fact])
+  expect(report).toMatchObject({ checked: false, cuts: [], units: [{ original: fact, attempts: [], repairs: [], outcome: 'shipped' }] })
+  expect(engine.chat).not.toHaveBeenCalled()
 })
 
 test('repairs an unsupported script Unit and keeps its Verification report', async () => {
@@ -848,7 +862,7 @@ test('the ledger returns self-contained claims with Source details and the origi
     { name: 'assembly', step: 'Putting the episode together' },
     { name: 'save', step: 'Saving the podcast' },
   ])
-  expect(await type.stages[0].run(ctx)).toEqual({ json: { claims: [{
+  expect(await type.stages[0].run(ctx)).toEqual({ json: { groundingEnabled: true, claims: [{
     id: 'c1', sourceId: 'selected', sourceTitle: 'Source selected', location: { type: 'page', number: 3 },
     passageText: 'Results: The inter-\nvention helped 15%.', quote: 'The inter-\nvention helped 15%', claim: 'The intervention helped 15%.',
   }] } })
@@ -1081,7 +1095,7 @@ test('keeps matching claims while dropping unmatched and unknown passage quotes'
     { passageId: 'p1', claim: 'The rate was 15%.', quote: 'The rate was 15%' },
     { passageId: 'missing', claim: 'The rate was 15%.', quote: 'The rate was 15%' },
   ] }))
-  await expect(type.stages[0].run(ctx)).resolves.toEqual({ json: { claims: [{
+  await expect(type.stages[0].run(ctx)).resolves.toEqual({ json: { groundingEnabled: true, claims: [{
     id: 'c1', sourceId: 'selected', sourceTitle: 'Source selected', location: { type: 'page', number: 1 },
     passageText: 'The rate was 15%.', quote: 'The rate was 15%', claim: 'The rate was 15%.',
   }] } })

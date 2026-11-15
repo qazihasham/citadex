@@ -45,7 +45,7 @@ function spokenWords(turns: DraftTurn[]): number {
   return turns.reduce((total, turn) => total + turn.units.reduce((words, unit) => words + (unit.text.match(/\S+/g)?.length ?? 0), 0), 0)
 }
 
-// Real runs measure Higgs at 125 spoken words/minute and grounding at an 85% shipped-script ratio.
+// Real runs measure Higgs at 125 spoken words/minute and checked grounding at an 85% shipped-script ratio.
 const SPOKEN_WORDS_PER_MINUTE = 125
 const EXPECTED_SHIP_RATIO = 0.85
 const MAX_VOICE_CHUNK_WORDS = 60
@@ -191,8 +191,9 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
       name: 'ledger', step: 'Reading your Sources',
       run: async ctx => {
         const input = ctx.input as DeepDiveInput
+        const groundingEnabled = deps.database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")?.value === '1'
         const claims = await readSourceLedger(deps, ctx, { ...input, maxClaims: input.minutes * 8 })
-        return { json: { claims } }
+        return { json: { claims, groundingEnabled } }
       },
     }, {
       name: 'script', step: 'Writing the script',
@@ -200,8 +201,8 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveJobInput
         const focus = input.focus?.trim()
-        const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
-        const target = Math.round(input.minutes * SPOKEN_WORDS_PER_MINUTE / EXPECTED_SHIP_RATIO)
+        const { claims, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[]; groundingEnabled?: boolean }
+        const target = Math.round(input.minutes * SPOKEN_WORDS_PER_MINUTE / (groundingEnabled ? EXPECTED_SHIP_RATIO : 1))
         const sectionCount = Math.ceil(target / 350)
         const sections: DraftTurn[][] = []
         const writeSection = async (index: number, words: number, retried = false, shortfall?: { words: number; claims: number }, firstDraft?: DraftTurn[]): Promise<DraftTurn[]> => {
@@ -273,7 +274,7 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
           if (!unusedClaims || written >= target) break
           sections.push(await writeSection(sections.length, Math.min(350, target - written)))
         }
-        return { json: { turns: sections.flat().map(turn => ({
+        return { json: { groundingEnabled, turns: sections.flat().map(turn => ({
           slot: turn.slot, voiceName: input.lineUp.hosts.find(host => host.slot === turn.slot)!.voiceName,
           units: turn.units.map(unit => ({
             id: randomUUID(), kind: unit.kind, text: unit.text,
@@ -289,11 +290,13 @@ export function createDeepDiveJobType(deps: DeepDiveDeps): JobType {
       run: async ctx => {
         ctx.signal.throwIfAborted()
         const input = ctx.input as DeepDiveJobInput
-        const { turns } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as {
+        const { turns, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as {
+          groundingEnabled?: boolean
           turns: { slot: number; voiceName: string; units: Unit[] }[]
         }
         const grounded = await checkArtifactUnits(deps.engine, ctx, turns.flatMap(turn => turn.units), {
           artifactName: 'Deep Dive', step: 'Checking the script', knownNames: ['Citadex', ...input.lineUp.hosts.map(host => host.voiceName)],
+          enabled: groundingEnabled,
         })
         if (!grounded.units.some(unit => unit.kind === 'factual')) {
           throw new Error('Every line was cut by the checks. Try more Sources or a shorter length.')

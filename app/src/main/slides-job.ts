@@ -16,6 +16,7 @@ interface SlidesDeps {
   database: AppDatabase
   engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>
   artifacts: Pick<Artifacts, 'saveSlides'>
+  groundingEnabled?: boolean
 }
 interface DraftText { kind: Unit['kind']; text: string; claimIds: string[] }
 interface DraftSlide {
@@ -100,15 +101,16 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
     name: 'ledger', step: 'Reading your Sources',
     run: async ctx => {
       const input = ctx.input as SlidesInput
+      const groundingEnabled = deps.groundingEnabled ?? deps.database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")?.value === '1'
       const claims = (await readSourceLedger(deps, ctx, { ...input, maxClaims: input.slideCount * 5 }))
         .map(claim => ({ ...claim, claim: cleanSlideText(claim.claim) }))
-      return { json: { claims } }
+      return { json: { claims, groundingEnabled } }
     },
   }, {
     name: 'script', step: 'Writing the script',
     run: async ctx => {
       const input = ctx.input as SlidesInput
-      const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
+      const { claims, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[]; groundingEnabled?: boolean }
       const slides: ScriptSlide[] = []
       const contentSlideTarget = input.slideCount - 3
       for (let index = 0; index < contentSlideTarget + 2; index++) {
@@ -161,15 +163,15 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           bullets: draft.bullets.map(bullet => ({ unit: factual(bullet), subBullets: bullet.subBullets.map(factual) })), talkingPoints: draft.talkingPoints.map(unit) })
         ctx.reportProgress((index + 1) / (contentSlideTarget + 2), 'Writing the script')
       }
-      return { json: { slides } }
+      return { json: { groundingEnabled, slides } }
     },
   }, {
     name: 'grounding', step: 'Checking claims',
     run: async ctx => {
       const input = ctx.input as SlidesInput
-      const { slides } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as { slides: ScriptSlide[] }
+      const { slides, groundingEnabled = true } = JSON.parse(await readFile(ctx.outputPaths[1], 'utf8')) as { slides: ScriptSlide[]; groundingEnabled?: boolean }
       const bulletLimit = input.slideInstructions?.trim() ? 8 : 5
-      const report: VerificationReport = { units: [], cuts: [], passedAfterRepair: [] }
+      const report: VerificationReport = { checked: groundingEnabled, units: [], cuts: [], passedAfterRepair: [] }
       const deckSlides: DeckSlide[] = []
       const checkedUnits = new Map<string, Unit>()
       const pendingNotes: { slides: DeckSlide[]; points: Unit[] }[] = []
@@ -188,7 +190,7 @@ export function createSlidesJobType(deps: SlidesDeps): JobType {
           const path = await ctx.piece(`${unit.id}.json`, async () => {
             const result = await checkArtifactUnits(deps.engine, {
               ...ctx, reportProgress: fraction => ctx.reportProgress((index + (unitIndex + fraction) / draft.length) / slides.length, 'Checking claims'),
-            }, [unit], { artifactName: 'Slides', step: 'Checking claims', cleanText: cleanSlideText })
+            }, [unit], { artifactName: 'Slides', step: 'Checking claims', cleanText: cleanSlideText, enabled: groundingEnabled })
             return Buffer.from(JSON.stringify(result))
           })
           const result = JSON.parse(await readFile(path, 'utf8')) as GroundingResult

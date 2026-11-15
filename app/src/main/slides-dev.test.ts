@@ -18,8 +18,10 @@ test('Slides dev arguments require a Notebook and Sources and apply or override 
     list: false, notebookId: 'notebook', sourceIds: ['first', 'second'], slideCount: 20,
     focus: 'Compare the methods', slideInstructions: 'Use short bullets', themeId: 'academic',
   })
+  expect(parseSlidesDevArgs(['--notebook', 'notebook', '--sources', 'first', '--grounding', 'on'])).toMatchObject({ grounding: true })
+  expect(parseSlidesDevArgs(['--notebook', 'notebook', '--sources', 'first', '--grounding', 'off'])).toMatchObject({ grounding: false })
   for (const args of [[], ['--notebook', 'notebook'], ['--notebook', 'notebook', '--sources', 'first,'],
-    ['--notebook', 'notebook', '--sources', 'first', '--slides', '0'], ['--unknown']]) {
+    ['--notebook', 'notebook', '--sources', 'first', '--slides', '0'], ['--notebook', 'notebook', '--sources', 'first', '--grounding', 'sometimes'], ['--unknown']]) {
     expect(() => parseSlidesDevArgs(args)).toThrow('Usage: npm run slides:dev')
   }
 })
@@ -76,12 +78,12 @@ test('the dev command runs the real stages with a fake LLM and prints timings an
     return { json, responseText: '', reasoningChars: 0, promptTokens: null, promptTokensPerSecond: null, predictedTokens: null, generationTokensPerSecond: null }
   })
   try {
-    await runDevSlides(['--notebook', notebook.id, '--sources', 'golden'])
+    await runDevSlides(['--notebook', notebook.id, '--sources', 'golden', '--grounding', 'off'])
     const output = log.mock.calls.map(args => args.join(' ')).join('\n')
     for (const stage of ['ledger', 'script', 'grounding', 'save']) expect(output).toMatch(new RegExp(`${stage}: \\d+\\.\\d+s`))
     expect(output).toContain('Slides: 12')
     expect(output).toContain('2. Bullets · Overview · bullets: 3 · citation markers: 3')
-    expect(output).toContain('Verification report: 63 kept / 0 cut')
+    expect(output).toContain('Verification report: not checked')
     expect(stop).toHaveBeenCalled()
     const reopened = openDatabase(path)
     try {

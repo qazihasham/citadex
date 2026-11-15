@@ -53,6 +53,10 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
   const [libraryError, setLibraryError] = useState<string>()
   const [autoEnrichment, setAutoEnrichment] = useState(true)
   const [enrichmentLoaded, setEnrichmentLoaded] = useState(false)
+  const [groundingEnabled, setGroundingEnabled] = useState(false)
+  const [groundingLoaded, setGroundingLoaded] = useState(false)
+  const [groundingSaving, setGroundingSaving] = useState(false)
+  const [groundingError, setGroundingError] = useState<string>()
   const [illustrationModel, setIllustrationModel] = useState<'flux2-klein' | 'z-image-turbo'>('flux2-klein')
   const [zImageAvailable, setZImageAvailable] = useState(false)
   const [illustrationModelLoaded, setIllustrationModelLoaded] = useState(false)
@@ -78,6 +82,9 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     void window.citadex.settings.get('enrichment.auto').then(value => {
       if (active) { setAutoEnrichment(value !== '0'); setEnrichmentLoaded(true) }
     }).catch(() => { if (active) setLibraryError('Could not load Library settings. Go Back and open Settings to try again.') })
+    void window.citadex.settings.get('grounding.enabled').then(value => {
+      if (active) { setGroundingEnabled(value === '1'); setGroundingLoaded(true) }
+    }).catch(() => { if (active) setGroundingError('Could not load Grounding settings. Go Back and open Settings to try again.') })
     void window.citadex.tags.list('notebook').then(tags => {
       if (active) { setNotebookTags(tags); setNotebookTagsLoaded(true) }
     }).catch(() => { if (active) setNotebookTagsError('Could not load Notebook tags. Go Back and open Settings to try again.') })
@@ -152,6 +159,17 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
       setAutoEnrichment(checked)
     } catch { setLibraryError('Could not save Library settings. Try again.') }
     finally { setLibrarySaving(false) }
+  }
+
+  async function changeGrounding(checked: boolean) {
+    if (groundingSaving) return
+    setGroundingSaving(true)
+    setGroundingError(undefined)
+    try {
+      await window.citadex.settings.set('grounding.enabled', checked ? '1' : '0')
+      setGroundingEnabled(checked)
+    } catch { setGroundingError('Could not save Grounding settings. Try again.') }
+    finally { setGroundingSaving(false) }
   }
 
   async function saveLineUp(change: () => Promise<void>) {
@@ -335,6 +353,11 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
           { label: 'Delete', danger: true, onSelect: () => void prepareTagDelete(tag, 'notebook') },
         ]} />} />)}</List> : <p className="cx-text-meta">No Notebook tags yet.</p>)}
       </section>
+    </section>
+    <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="grounding-settings-title">
+      <h2 className="cx-text-sheet-title m-0" id="grounding-settings-title">Grounding</h2>
+      <Switch label="Check claims against Sources" description="Compares each claim with its cited passage and repairs or removes what isn't supported. Slower. Applies to new answers and Artifacts." checked={groundingEnabled} disabled={!groundingLoaded || groundingSaving} onChange={checked => void changeGrounding(checked)} />
+      {groundingError && <p role="alert" className="m-0 text-meta text-danger">{groundingError}</p>}
     </section>
     <section className="mt-8 flex min-w-0 flex-col gap-6" aria-labelledby="library-settings-title">
       <h2 className="cx-text-sheet-title m-0" id="library-settings-title">Library</h2>

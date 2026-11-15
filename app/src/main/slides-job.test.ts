@@ -22,6 +22,7 @@ const text = (value: string, claimIds: string[] = []) => ({ kind: claimIds.lengt
 function setup(slideCount: 8 | 12 | 20 = 8) {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-slides-'))
   const database = openDatabase(join(directory, 'test.db'))
+  database.run("UPDATE settings SET value = '1' WHERE key = 'grounding.enabled'")
   cleanups.push(() => rmSync(directory, { recursive: true, force: true }), () => database.close())
   const workspace = createWorkspace(database)
   const notebook = workspace.create('Research')
@@ -88,6 +89,16 @@ test('a Slides Job saves a grounded deck with Sources, speaker notes, settings a
   expect(jobs.list(notebook.id)[0].stages.map(stage => stage.step)).toEqual(['Reading your Sources', 'Writing the script', 'Checking claims', 'Saving the deck'])
   expect(requests.some(request => String(request.messages[0].content).includes('Trial methods'))).toBe(true)
   expect(JSON.stringify(artifact)).not.toContain('Ignore me')
+})
+
+test('ships all Slides Units without grounding model calls when the Setting is off', async () => {
+  const { database, run, requests } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  const artifact = await run()
+  expect(artifact.report.checked).toBe(false)
+  expect(artifact.report.cuts).toEqual([])
+  expect(artifact.report.units.every(unit => unit.outcome === 'shipped' && unit.attempts.length === 0)).toBe(true)
+  expect(requests.some(request => request.response_format?.json_schema.name === 'grounding_verdict')).toBe(false)
 })
 
 test.each(['Methodology and Performance Evaluation', 'Deep Learning Classification on Biosignal Data'])('topic heading survives unchanged on deck, content and recap slides: %s', async heading => {

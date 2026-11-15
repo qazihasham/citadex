@@ -8,8 +8,14 @@ export async function checkArtifactUnits(
   engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>,
   ctx: StageContext,
   units: readonly Unit[],
-  options: { artifactName: string; step: string; knownNames?: string[]; cleanText?(text: string): string },
+  options: { artifactName: string; step: string; knownNames?: string[]; cleanText?(text: string): string; enabled?: boolean },
 ) {
+  if (options.enabled === false) {
+    const result = await groundUnits(units, { verify: async () => { throw new Error('Grounding is disabled') }, repair: async () => { throw new Error('Grounding is disabled') } }, { enabled: false })
+    ctx.reportProgress(1, options.step)
+    ctx.signal.throwIfAborted()
+    return result
+  }
   const result = await ctx.runEngine({ engine, execute: async engine => {
     ctx.signal.throwIfAborted()
     // The stage owns the GPU lane; grounding must not re-enter the scheduler.
