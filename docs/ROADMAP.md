@@ -69,7 +69,7 @@ Moved in from the Backlog and M3 on 2026-11-13 (owner). Each group gets its own 
 - Prompt editing for audio and video generation, and a Default prompts screen.
 - "Open in Windows Explorer" for Sources and Artifacts; bulk export of Sources as a zip.
 - A shared harness for the Chat and Studio agents.
-- Scripts to Podcasts in bulk, the Citadex MCP server and skill files for the Claude and ChatGPT desktop apps and Codex, as one group: the MCP server gives those apps the Host names and script format, they write the script and send it back to be rendered.
+- Scripts to Podcasts in bulk, the Citadex MCP server and skill files for the Claude and ChatGPT desktop apps and Codex, as one group: the MCP server gives those apps the Host names and script format, they write the script and send it back to be rendered. (The MCP server and skill files moved to M3 on 2026-11-16, owner; whether Scripts to Podcasts in bulk goes with them, since it relies on the MCP server, is still to be decided.)
 - Forced alignment (from M3), only if the render spike shows segment-level timing is not enough to keep the cursor and highlights in sync with the Presenter.
 
 Added 2026-11-14 (owner), each grilled with video:
@@ -121,8 +121,10 @@ Acceptance (owner, 2026-11-14), measured on the RTX 4070:
 
 ## M3 · Formats and study tools
 
-Scope: the other podcast formats (Brief, Critique, Debate, Lecture, Interview); forced alignment (unless M2 takes it) and pause-and-ask through each podcast's linked Chat; quiz and flashcards; Interactive Board (blank or made by the AI). Strong candidate: Data Table.
+Scope: the other podcast formats (Brief, Critique, Debate, Lecture, Interview); forced alignment (unless M2 takes it) and pause-and-ask through each podcast's linked Chat; pop-up quizzes in between podcasts and videos to check understanding, with a Settings switch to turn them off; a Teaching + Quizzing skill that teaches and quizzes on concepts; MCP support; skills for Claude, ChatGPT and other models; OpenRouter and other cloud model support.
+
+Changed 2026-11-16 (owner). Quiz and flashcards, the Interactive Board and the Data Table moved to M4. The MCP server and the skill files for the Claude and ChatGPT desktop apps and Codex moved here from M2. Cloud models came from the Backlog: opt-in and off by default, and they clash with the fully-offline rule, so the owner decides that first. Each group gets its own grilling before it is ticketed.
 
 ## M4 · Workspace and release
 
-Scope: Annotations, linked Markdown notes, knowledge graph, global search; first-run model downloader with resume and checksums for clean machines; public GitHub release.
+Scope: Annotations, linked Markdown notes, knowledge graph, global search; quiz and flashcards; Interactive Board (blank or made by the AI); Data Table (the literature matrix: rows and columns you define; strong candidate); first-run model downloader with resume and checksums for clean machines; public GitHub release. Quiz and flashcards, the Interactive Board and the Data Table moved here from M3 on 2026-11-16 (owner).
