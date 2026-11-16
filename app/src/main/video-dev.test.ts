@@ -11,3 +11,9 @@ test('Video dev accepts Notebook and Sources, custom minutes, Teaching style and
     expect(() => parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', ...flags])).toThrow('Usage: npm run video:dev')
   }
 })
+
+test('Video dev records narration unless switched off and accepts a Presenter Voice', () => {
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a'])).toMatchObject({ audio: true, voice: undefined })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--audio', 'off', '--voice', 'lauren'])).toMatchObject({ audio: false, voice: 'lauren' })
+  expect(() => parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--audio', 'maybe'])).toThrow('Usage: npm run video:dev')
+})

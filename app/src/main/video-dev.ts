@@ -13,24 +13,30 @@ import { drawIllustration } from './illustration-engine'
 import type { StageContext } from './jobs'
 import { jobStageDirectoryName } from './job-stage-paths'
 import { createVideoJobType } from './video-job'
+import { AudioCppEngine } from './higgs'
+import { defaultHiggsPaths } from './setup'
+import type { NarrationAudio } from './video-audio'
 
-const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off]'
+const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--audio on|off] [--voice <id>]'
 export function parseVideoDevArgs(arguments_: string[]) {
   try {
     const { values, tokens } = parseArgs({ args: arguments_, tokens: true, options: {
       list: { type: 'boolean' }, notebook: { type: 'string' }, sources: { type: 'string' },
       minutes: { type: 'string' }, 'teaching-style': { type: 'string' }, grounding: { type: 'string' },
       focus: { type: 'string' }, instructions: { type: 'string' }, theme: { type: 'string' }, illustrations: { type: 'string' },
+      audio: { type: 'string' }, voice: { type: 'string' },
     } })
     if (values.list && arguments_.length !== 1) throw new Error(usage)
-    const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style'].includes(token.name)
+    const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style', 'audio', 'voice'].includes(token.name)
       ? [token.rawName, ...(token.value === undefined ? [] : [token.value])] : [])
     const slides = parseSlidesDevArgs(forwarded)
     if (slides.list) return slides
     const lengthMinutes = Number(values.minutes ?? '10')
     const teachingStyle = values['teaching-style'] ?? 'Standard'
     if (!Number.isInteger(lengthMinutes) || lengthMinutes < 1 || lengthMinutes > 60 || !['Simple', 'Standard', 'Expert'].includes(teachingStyle)) throw new Error(usage)
-    return { ...slides, lengthMinutes, teachingStyle: teachingStyle as VideoInput['teachingStyle'] }
+    if (values.audio !== undefined && !['on', 'off'].includes(values.audio)) throw new Error(usage)
+    // Recording narration is on unless switched off, since it is the Job's next stage; script-only runs pass --audio off.
+    return { ...slides, lengthMinutes, teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio: values.audio !== 'off', voice: values.voice }
   } catch { throw new Error(usage) }
 }
 
@@ -48,10 +54,12 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
     const engine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath, mmprojPath: paths.mmprojPath })
     const illustrationEngine = args.illustrations ? createSlidesIllustrationEngine(settings) : undefined
     const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
+    const audioEngine = new AudioCppEngine(defaultHiggsPaths)
     const type = createVideoJobType({ database, engine, groundingEnabled: args.grounding,
+      ...(args.audio ? { audio: { audioEngine, voicesDirectory: join(process.cwd(), 'resources/voices') } } : {}),
       ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
     })
-    const input: VideoInput = { ...settings.videoDefaults(), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle,
+    const input: VideoInput = { ...settings.videoDefaults(), ...(args.voice ? { presenterVoiceId: args.voice } : {}), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle,
       sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false,
       snapshot: createArtifactThemes(database).snapshot(args.themeId) }
     const jobId = randomUUID()
@@ -82,7 +90,8 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
       renameSync(`${outputPath}.tmp`, outputPath)
       outputPaths.push(outputPath)
     }
-    const path = outputPaths.at(-1)!
+    // The script is the save stage's output; the audio stage, when present, comes after it.
+    const path = outputPaths[type.stages.findIndex(stage => stage.name === 'save')]!
     const script = JSON.parse(readFileSync(path, 'utf8')) as VideoScript
     for (const [index, slide] of script.deck.slides.entries()) {
       const sentences = script.narration[index].sentences
@@ -93,6 +102,11 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
     console.log(`Total estimated minutes: ${script.estimatedMinutes.toFixed(2)} (${script.wordCount} words)`)
     console.log(script.report.checked === false ? 'Verification report: Not checked' : `Verification report: ${script.report.units.filter(unit => unit.outcome === 'shipped').length} kept / ${script.report.cuts.length} cut`)
     console.log(`Video script: ${path}`)
+    if (args.audio) {
+      const audio = JSON.parse(readFileSync(outputPaths.at(-1)!, 'utf8')) as NarrationAudio
+      console.log(`Narration audio: ${audio.lines} lines, ${audio.totalSeconds.toFixed(1)} s (${(audio.totalSeconds / 60).toFixed(2)} min), voice ${input.presenterVoiceId}`)
+      console.log(`Narration timings: ${audio.timingsPath}`)
+    }
     return path
   } finally {
     try { await scheduler.stop() } finally { database.close() }

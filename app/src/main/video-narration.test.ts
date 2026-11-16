@@ -88,6 +88,43 @@ test('ending writes all Recap points together and chooses Closing without a mode
   expect(requests).toHaveLength(1)
 })
 
+function recapOf(count: number, pointClaims = claims4) {
+  const cited = pointClaims.map((claim, i) => ({ marker: String(i + 1), label: 'Practice', sourceId: claim.sourceId,
+    citation: { sourceId: claim.sourceId, quote: claim.quote, passage: { page: 1, text: claim.claim } } }))
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Practice', slides: [{ layout: 'Recap', title: 'Key points', notes: '', citations: cited,
+    bullets: pointClaims.slice(0, count).map((claim, i) => ({ id: `point-${i}`, text: claim.claim, subBullets: [], citationMarkers: [String(i + 1)] })) }] }
+  return { source, plan: planNarration(source, pointClaims, 1, '00000000') }
+}
+const claims4: LedgerClaim[] = ['Practice improved recall.', 'A separate group checked retention.', 'Spacing sessions kept memories longer.', 'Sleep consolidated the learned material.']
+  .map((claim, i) => ({ id: `r${i + 1}`, claim, quote: claim, sourceId: 'synthetic', sourceTitle: 'Practice', location: { type: 'page', number: 1 }, passageText: claim }))
+
+test('a Recap in the first person is rewritten once, then built from the points themselves, never failing the Job', async () => {
+  const { plan } = recapOf(4)
+  const requests: LlamaChatRequest[] = []
+  const firstPerson = { sentences: claims4.map(claim => ({ text: `We found that ${claim.claim.toLowerCase()}`, claimIds: [claim.id] })) }
+  const recap = await writeEnding(plan.slides[0], claims4, 'Practice', 'Standard', [], '00000000', async request => { requests.push(request); return firstPerson })
+  expect(requests).toHaveLength(2)
+  expect(String(requests[1].messages[0].content)).toContain('third person')
+  expect(recap.map(sentence => sentence.revealSpanIds)).toEqual([['point-0'], ['point-1'], ['point-2'], ['point-3']])
+  expect(recap.every(sentence => !/\b(?:we|our|us)\b/i.test(sentence.text))).toBe(true)
+})
+
+test('a Recap that restates earlier slides keeps its takeaways instead of failing', async () => {
+  const { plan } = recapOf(4)
+  const earlier = claims4.map((claim, i) => ({ id: `e${i}`, kind: 'factual' as const, text: `The takeaway is that ${claim.claim.toLowerCase().replace('.', '')}.`,
+    citations: [], cues: [], revealSpanIds: [] }))
+  const recap = await writeEnding(plan.slides[0], claims4, 'Practice', 'Standard', earlier, '00000000', async () => ({ sentences: [] }))
+  expect(recap.map(sentence => sentence.revealSpanIds)).toEqual([['point-0'], ['point-1'], ['point-2'], ['point-3']])
+})
+
+test('a Recap with no usable claim speaks one line that reveals every point', async () => {
+  const { plan } = recapOf(3)
+  const recap = await writeEnding({ ...plan.slides[0], claims: [] }, [], 'Practice', 'Standard', [], '00000000', async () => ({ sentences: [] }))
+  expect(recap).toHaveLength(1)
+  expect(recap[0].kind).toBe('connective')
+  expect(recap[0].revealSpanIds).toEqual(['point-0', 'point-1', 'point-2'])
+})
+
 test('length trims whole sentences from the end while preserving each Target', () => {
   const plan = planNarration(structuredClone(deck), claims, 5, '00000000').slides[1]
   plan.budget = 8
@@ -186,6 +223,29 @@ test('a slide without claims gets one transition that reveals all of its Targets
   expect(sentences).toHaveLength(1)
   expect(sentences[0].kind).toBe('connective')
   expect(sentences[0].revealSpanIds).toEqual(['part-0', 'part-1', 'part-2'])
+})
+
+test('a continuation page whose topic was just spoken still gets a transition and shows its Target', async () => {
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Fieldwork', slides: [{ layout: 'Bullets', title: 'Survey design', notes: '', citations: [],
+    bullets: [{ id: 'later', text: 'Consent forms', subBullets: [] }] }] }
+  const plan = planNarration(source, [], 1, '00000000')
+  const earlier = [{ id: 'e', kind: 'factual' as const, text: 'The survey design used consent forms and interview scripts.', citations: [], cues: [], revealSpanIds: [] }]
+  const sentences = await writeNarration(plan.slides[0], 'Standard', earlier, async () => ({ sentences: [] }))
+  expect(sentences).toHaveLength(1)
+  expect(sentences[0].kind).toBe('connective')
+  expect(sentences[0].revealSpanIds).toEqual(['later'])
+})
+
+test('a slide with every transition already spoken is never silent', async () => {
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Fieldwork', slides: [{ layout: 'Bullets', title: 'Survey design', notes: '', citations: [],
+    bullets: [{ id: 'later', text: 'Consent forms', subBullets: [] }] }] }
+  const plan = planNarration(source, [], 1, '00000000')
+  const spokenBefore = ['Next, Consent forms.', 'Now, Consent forms.', 'Let us consider Consent forms.', 'Finally, Consent forms.'].map((text, i) =>
+    ({ id: `e${i}`, kind: 'connective' as const, text, citations: [], cues: [], revealSpanIds: [] }))
+  const sentences = await writeNarration(plan.slides[0], 'Standard', spokenBefore, async () => ({ sentences: [] }))
+  expect(sentences).toHaveLength(1)
+  expect(sentences[0].text).toBe('Continuing with Consent forms.')
+  expect(sentences[0].revealSpanIds).toEqual(['later'])
 })
 
 test('a fallback transition names the slide title when the Target is a long statement', async () => {

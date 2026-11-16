@@ -9,9 +9,11 @@ import { fitSlidesSourceRequest } from './slides-context'
 import { videoTargets, orderVideoReveals } from '../shared/video-targets'
 import type { GroundingResult, VerificationReport } from './grounding'
 import type { LedgerClaim } from './source-ledger'
+import { createNarrationAudioStage, type NarrationAudioDeps } from './video-audio'
 import { planNarration, writeNarration, trimNarration, expandNarration, writeEnding, welcomeText, wordCount } from './video-narration'
 
-export function createVideoJobType(deps: SlidesStageDeps): JobType {
+/** `audio` adds the recording stage; without it the Job ends at the saved script (dev runs and script tests). */
+export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAudioDeps }): JobType {
   const slides = createSlidesStages(deps).map(stage => ({ ...stage, run: (ctx: Parameters<typeof stage.run>[0]) =>
     stage.run({ ...ctx, input: { ...ctx.input as VideoInput,
       slideCount: Math.max(5, Math.min(30, Math.round(2 * (ctx.input as VideoInput).lengthMinutes) + 2)) } }) }))
@@ -103,5 +105,5 @@ export function createVideoJobType(deps: SlidesStageDeps): JobType {
       const path = await ctx.piece('video-script.json', async () => Buffer.from(JSON.stringify(script)))
       return { json: JSON.parse(await readFile(path, 'utf8')) }
     },
-  }] }
+  }, ...(deps.audio ? [createNarrationAudioStage(deps.audio, slides.length + 2)] : [])] }
 }

@@ -624,7 +624,7 @@ test('video:dev runs with a fake LLM, prints word counts and span cues, and save
   vi.spyOn(LlamaServer.prototype, 'countChatTokens').mockResolvedValue(100)
   vi.spyOn(LlamaServer.prototype, 'chat').mockImplementation(engine.chat)
   try {
-    const path = await runDevVideo(['--notebook', notebook.id, '--sources', 'selected', '--minutes', '3', '--teaching-style', 'Simple', '--grounding', 'off', '--illustrations', 'off'])
+    const path = await runDevVideo(['--notebook', notebook.id, '--sources', 'selected', '--minutes', '3', '--teaching-style', 'Simple', '--grounding', 'off', '--illustrations', 'off', '--audio', 'off'])
     expect(path).toContain(join(directory, 'Jobs'))
     const script = JSON.parse(readFileSync(path!, 'utf8')) as VideoScript
     expect(script.settings).toMatchObject({ lengthMinutes: 3, teachingStyle: 'Simple' })

@@ -165,7 +165,10 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
     const citations = plan.claims.filter(claim => sentence.claimIds.includes(claim.id)).map(claimCitation)
     if (sentence.kind === 'factual' && !citations.length) continue
     const earlier = [...previous.filter(sentence => sentence.id !== 'narration-welcome'), ...kept]
-    if (earlier.some(sentence => repeatsSentence(sentence.text, text))) continue
+    // A transition is short and names the slide's topic, so it shares its words with any sentence on that topic;
+    // only an identical transition counts as a repeat.
+    const spoken = (value: string) => (value.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).join(' ')
+    if (earlier.some(other => sentence.kind === 'connective' ? spoken(other.text) === spoken(text) : repeatsSentence(other.text, text))) continue
     // On one slide, restating the same evidence in other words (half the content words shared) adds length, not
     // explanation. Across slides only near-duplicates count, since the Recap restates earlier points by design.
     if (citations.length && [...sameSlide, ...kept].some(other => overlap(other.text, text) >= 0.5
@@ -193,6 +196,7 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
   return kept
 }
 
+const thirdPerson = 'The Presenter reports on the Sources, so write in the third person ("the study", "the authors", "the classifier"); never say "we", "our" or "us" about the Sources’ work.'
 export type NarrationWriter = (request: LlamaChatRequest) => Promise<unknown>
 const sentenceSchema = { type: 'object', additionalProperties: false, required: ['sentences'], properties: {
   sentences: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'claimIds'], properties: {
@@ -210,7 +214,7 @@ export function claimContext(claim: LedgerClaim): string {
 const contextChars = 500
 function narrationRequest(plan: PlannedSlide, style: VideoInput['teachingStyle'], previous: VideoSentence[], feedback = '', withContext = false): LlamaChatRequest {
   return { messages: [{ role: 'user', content: [
-    `Write approximately ${plan.budget} words of Presenter narration. Spend this budget explaining the meaning of the claims in the order of the Targets, using complete sentences. Cite claim ids in claimIds. At most one transition sentence naming the slide subject, with no numbers and empty claimIds.`,
+    `Write approximately ${plan.budget} words of Presenter narration. Spend this budget explaining the meaning of the claims in the order of the Targets, using complete sentences. Cite claim ids in claimIds. At most one transition sentence naming the slide subject, with no numbers and empty claimIds. ${thirdPerson}`,
     `Teaching style: ${style}. ${vocabulary(style)}`,
     `Slide: ${JSON.stringify({ layout: plan.slide.layout, title: plan.slide.title, kicker: plan.slide.kicker })}`,
     `Targets:\n${JSON.stringify(plan.targets)}`,
@@ -252,6 +256,9 @@ function repairTargets(plan: PlannedSlide, sentences: VideoSentence[], previous:
       const fallback = checkNarration({ sentences: [{ kind: 'connective', text, claimIds: [] }] }, { ...plan, targets: [target] }, [...previous, ...sentences])
       if (fallback.length) { fallback[0].revealSpanIds = [target.spanId]; sentences.push(...fallback); break }
     }
+    // A slide is never silent: with nothing else to say it announces its own title, so its Targets still appear.
+    if (!sentences.length) sentences.push({ id: '', kind: 'connective', text: `Continuing with ${subject}.`, citations: [],
+      cues: [{ type: 'laser', spanId: target.spanId }], revealSpanIds: [target.spanId] })
     if (!sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId))) sentences.at(-1)?.revealSpanIds.push(target.spanId)
   }
   return sentences
@@ -332,24 +339,47 @@ export async function writeEnding(plan: PlannedSlide, claims: LedgerClaim[], tit
   }
   const available = claims.filter(claim => plan.slide.citations.some(citation => citation.citation && citationKey(citation.citation) === citationKey(claim)))
   const recap = { ...plan, claims: available, targets: mapTargets(plan.slide, plan.slideIndex, available).slice(0, 4) }
-  const request = narrationRequest(recap, style, previous)
-  request.messages[0].content = [
-    'Write 3–4 complete spoken sentences, one per Recap point in order. Summarise each point in new words. Cite its supporting claim ids in claimIds.',
-    `Teaching style: ${style}. ${vocabulary(style)}`,
-    `Slide: ${JSON.stringify({ layout: 'Recap', title: plan.slide.title })}`,
-    `Targets:\n${JSON.stringify(recap.targets)}`,
-    `Claims:\n${JSON.stringify(available.map(({ id, claim }) => ({ id, claim })))}`,
-  ].join('\n\n')
-  const draft = inferKinds(await write(request)) as { sentences: DraftSentence[] }
-  const kept: VideoSentence[] = []
-  for (const [index, target] of recap.targets.entries()) {
-    const point = { ...recap, targets: [target], claims: available.filter(claim => target.claimIds.includes(claim.id)) }
-    const candidate = draft.sentences[index]
-    const valid = candidate && /[.!?]$/.test(candidate.text) ? checkNarration({ sentences: [candidate] }, point, [...previous, ...kept]) : []
-    const accepted = valid.filter(sentence => sentence.kind === 'factual')
-    if (!accepted.length) accepted.push(...checkNarration({ sentences: [{ kind: 'factual', text: spokenTakeaway(target.text), claimIds: target.claimIds }] }, point, [...previous, ...kept]))
-    if (accepted[0]) { accepted[0].revealSpanIds = [target.spanId]; kept.push(accepted[0]) }
+  const recapRequest = (feedback = '') => {
+    const request = narrationRequest(recap, style, previous)
+    request.messages[0].content = [
+      `Write 3–4 complete spoken sentences, one per Recap point in order. Summarise each point in new words. Cite its supporting claim ids in claimIds. ${thirdPerson}`,
+      `Teaching style: ${style}. ${vocabulary(style)}`,
+      `Slide: ${JSON.stringify({ layout: 'Recap', title: plan.slide.title })}`,
+      `Targets:\n${JSON.stringify(recap.targets)}`,
+      ...(feedback ? [feedback] : []),
+      `Claims:\n${JSON.stringify(available.map(({ id, claim }) => ({ id, claim })))}`,
+    ].join('\n\n')
+    return request
   }
-  if (kept.length < Math.min(3, recap.targets.length)) throw new Error('Video Recap has fewer than three distinct supported takeaways after deterministic repair')
-  return kept
+  const kept = new Map<string, VideoSentence>()
+  const take = (target: PlannedTarget, text: string | undefined, earlier: VideoSentence[], cues?: unknown) => {
+    if (kept.has(target.spanId) || !text) return
+    const point = { ...recap, targets: [target], claims: available.filter(claim => target.claimIds.includes(claim.id)) }
+    const checked = checkNarration({ sentences: [{ kind: 'factual', text, claimIds: target.claimIds, cues }] }, point, [...earlier, ...kept.values()])
+      .filter(sentence => sentence.kind === 'factual')[0]
+    if (checked) kept.set(target.spanId, { ...checked, revealSpanIds: [target.spanId] })
+  }
+  const fromDraft = (value: unknown, missing: PlannedTarget[]) => {
+    const sentences = (inferKinds(value) as { sentences: DraftSentence[] }).sentences
+    // The model writes one sentence per point it was given, in order.
+    const asked = missing.length === recap.targets.length ? recap.targets : missing
+    for (const [index, target] of asked.entries()) {
+      const candidate = sentences[index]
+      take(target, candidate && /[.!?]$/.test(candidate.text) ? candidate.text : undefined, previous, candidate?.cues)
+    }
+  }
+  const missing = () => recap.targets.filter(target => !kept.has(target.spanId))
+  fromDraft(await write(recapRequest()), recap.targets)
+  if (missing().length && kept.size < Math.min(3, recap.targets.length)) {
+    const feedback = `Rewrite these points, ${JSON.stringify(missing().map(target => target.text))}, each as one complete sentence in the third person that says the point in new words.`
+    fromDraft(await write(recapRequest(feedback)), missing())
+  }
+  // A takeaway built from the point's own words: first against the whole video, then (a Recap restates earlier slides
+  // by design) against the Recap's own sentences only. A style problem never fails the Job.
+  for (const target of missing()) take(target, spokenTakeaway(target.text), previous)
+  for (const target of missing()) take(target, spokenTakeaway(target.text), [])
+  const sentences = recap.targets.flatMap(target => kept.get(target.spanId) ?? [])
+  if (!sentences.length) return [{ id: '', text: 'Let us recap the key points.', kind: 'connective', citations: [], cues: [],
+    revealSpanIds: recap.targets.map(target => target.spanId) }]
+  return sentences
 }
