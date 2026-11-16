@@ -25,14 +25,14 @@ export function repeatsSlideFact(left: Unit, right: Unit): boolean {
   return repeatsContentWords(left.text, right.text)
 }
 
-export function repeatsContentWords(left: string, right: string): boolean {
+export function repeatsContentWords(left: string, right: string, threshold = 0.85): boolean {
   if (!sameFactSignals(left, right)) return false
   const stop = new Set('a an the and or of in on at to for from by with as is are was were be been being has have had do does did will would can could should may might must it this that these those each which used uses using across reached reported'.split(' '))
   const words = (text: string) => new Set((text.normalize('NFKC').toLowerCase().replaceAll('%', ' percent ').match(/[\p{L}\p{N}]+/gu) ?? [])
     .filter(word => !stop.has(word)).map(word => word.length > 3 ? word.replace(/ies$/, 'y').replace(/(?:ing|ed)$/, '').replace(/([b-df-hj-np-tv-z])\1$/, '$1').replace(/s$/, '') : word))
   const a = words(left), b = words(right)
   const shared = [...a].filter(word => b.has(word)).length
-  return sameSlideWords(left, right) || shared >= 2 && shared / Math.min(a.size, b.size) >= 0.85
+  return sameSlideWords(left, right) || shared >= 2 && shared / Math.min(a.size, b.size) >= threshold
 }
 
 /** Compare content wording; dates and numeric labels remain part of a fact's identity. */
@@ -272,6 +272,19 @@ export function mapFields(layout: SlideLayout, value: unknown, visit: (text: Dra
   return walk(object(layoutSpecs[layout].fields), value, 'fields')
 }
 
+/** Vocabulary hint for one rewrite; an unrecognised verb is inconclusive. */
+export function hasStatementVerb(text: string): boolean {
+  const irregular = new Set('wore ran took gave made found led rose fell grew saw held kept left met put set won began became chose drew got knew read said sent spent stood told thought went wrote is are was were be been being has have had can could may might will would should must does do did shown'.split(' '))
+  const bases = 'replace excel surpass beat trail lag hold keep utilize utilise wear originate involve monitor highlight define incorporate depict feature employ adopt exhibit achieve obtain attain observe note state outline present list sample select split label annotate aggregate average normalize normalise filter segment window encode fuse merge balance weight tune optimize optimise improve use show predict capture contain include provide reduce increase enable rely perform outperform stabilize stabilise measure combine require depend support remain appear yield offer comprise consist lead help allow make take give produce record reach score rank map link track detect classify estimate assess evaluate compare apply integrate introduce propose collect divide save transform convert enhance lower raise drop fall rise vary differ exceed match lack fail struggle focus cover span analyze analyse examine investigate demonstrate indicate suggest reveal confirm find report describe explain represent serve run train test learn model process extract derive form generate create build design develop deliver identify retain'.split(' ')
+  const regular = new Set(bases.flatMap(verb => [verb, `${verb}s`, `${verb}es`, `${verb}d`, ...(verb.endsWith('y') ? [`${verb.slice(0, -1)}ies`] : [])]))
+  return (text.toLowerCase().match(/[a-z]+/g) ?? []).some(word => irregular.has(word) || regular.has(word) || word.length > 4 && /ed$/.test(word))
+    || /\b\w{3,}s (?:the|a|an|its|their|this|these|each|all|both|more|less|over|up)\b/i.test(text)
+}
+
+export function isStatementFieldPath(path: string): boolean {
+  return /^fields\.(?:(?:statement|caption|context|cause)$|(?:pros|cons|steps|effects)\.\d+$|(?:columns|sides)\.\d+\.(?:bullets|points)\.\d+$|cards\.\d+\.text$)/.test(path)
+}
+
 /** Invalid content is a fill error, independent of the optional claim check. */
 const month = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
 const temporalText = `(?:[12]\\d{3}(?:s|[-–/]\\d{1,4}(?:[-/]\\d{1,2})?)?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|${month}\\.? \\d{1,2}(?:,? \\d{4})?|\\d{1,2} ${month}\\.?(?: \\d{4})?|${month}\\.? \\d{4}|\\d+(?:\\.\\d+)? (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|decades?|centuries)|(?:step|stage|phase|week|day|month|year) \\d+|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?: (?:step|stage|phase))?|\\d+(?:st|nd|rd|th) (?:step|stage|phase))`
@@ -283,7 +296,7 @@ function isCitedTimelineDate(text: DraftText, claims: LedgerClaim[]): boolean {
     && [claim.quote, claim.passageText].some(passage => ` ${passage.toLowerCase().replace(/\s+/g, ' ')} `.includes(words)))
 }
 
-export function invalidFieldPaths(layout: SlideLayout, title: string, fields: unknown, claims: LedgerClaim[]): string[] {
+export function invalidFieldPaths(layout: SlideLayout, title: string, fields: unknown, claims: LedgerClaim[], afterRewrite = false): string[] {
   const invalid: string[] = []
   const labels: string[] = []
   const labelText = (text: string) => text.trim().toLocaleLowerCase().replace(/\s+/g, ' ')
@@ -292,6 +305,9 @@ export function invalidFieldPaths(layout: SlideLayout, title: string, fields: un
   if (fields && Object.keys(fields).length && layout !== 'Code') mapFields(layout, fields, (text, path) => {
     if (isPlaceholderText(text.text) || sameSlideWords(text.text, title)) invalid.push(path)
     if (invalidNumericField(layout, path.replace(/^fields\./, ''), text.text)) invalid.push(path)
+    if (layout === 'Pros and cons' && /\bno (?:specific |clear |reported )?(?:drawbacks?|benefits?|advantages?|disadvantages?|limitations?)\b|\bnot (?:cited|mentioned|stated|reported)\b/i.test(text.text)) invalid.push(path)
+    if (isStatementFieldPath(path)
+      && !hasStatementVerb(text.text) && (!afterRewrite || text.text.trim().split(/\s+/).length <= 3)) invalid.push(path)
     if (layout === 'Timeline' && /^fields\.points\.\d+\.date$/.test(path) && !isCitedTimelineDate(text, claims)) invalid.push(path)
     if (distinct?.test(path)) {
       if (labels.some(label => labelText(label) === labelText(text.text))) invalid.push(path)
@@ -338,6 +354,7 @@ export function withFields(base: DeckSlide, layout: SlideLayout, fields: Record<
 
 export function fallbackSlide(base: DeckSlide, layout: SlideLayout, bullets: DeckBullet[], values?: unknown): DeckSlide | undefined {
   if (!bullets.length || layout === 'Quote' || layout === 'Section divider' || layout === 'Question') return undefined
+  if (layout === 'Pros and cons' && /\b(?:pros|cons|benefits?|drawbacks?|advantages?|disadvantages?|trade[- ]?offs?|strengths?|weaknesses?|limitations?)\b/i.test(base.title)) base = { ...base, title: 'Findings' }
   if (layout === 'Big number') {
     const context = (values as { context?: unknown } | undefined)?.context
     const statement = typeof context === 'string' && describesFigure(context) && context.split(/\s+/).length <= 16 ? context : bullets.find(bullet => describesFigure(bullet.text) && bullet.text.split(/\s+/).length <= 16)?.text
@@ -349,5 +366,8 @@ export function fallbackSlide(base: DeckSlide, layout: SlideLayout, bullets: Dec
     const fields = checkedFields('Two columns', { columns })
     if (fields) return withFields({ ...base, bullets }, 'Two columns', fields)
   }
-  return { ...base, layout: 'Bullets', bullets, picture: undefined }
+  // Labels and display values may be phrases in their original layout, but
+  // cannot become standalone statement bullets when that layout is rejected.
+  const statements = bullets.filter(bullet => hasStatementVerb(bullet.text) || bullet.text.trim().split(/\s+/).length > 3)
+  return statements.length ? { ...base, layout: 'Bullets', bullets: statements, picture: undefined } : undefined
 }

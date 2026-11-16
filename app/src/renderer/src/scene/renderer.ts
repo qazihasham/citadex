@@ -568,14 +568,21 @@ function layoutScene(section: HTMLElement): void {
   }
   const natural = imageSizes.get(image.src)
   if (!natural) return
-  const availableHeight = portrait ? safeHeight - copyHeight(section) - value('--at-gap-column') : safeHeight
-  const maxWidth = portrait ? safeWidth : columns.media || safeWidth
+  const stackedPicture = !portrait && section.dataset.layout === 'Picture with caption'
+  const caption = section.querySelector<HTMLElement>(':scope > .scene-picture-caption')
+  const reservedCopy = stackedPicture
+    ? (section.querySelector<HTMLElement>('.scene-copy')?.getBoundingClientRect().height ?? 0)
+      + (caption ? caption.getBoundingClientRect().height + value('--at-gap-item') : 0)
+    : 0
+  const availableHeight = portrait ? safeHeight - copyHeight(section) - value('--at-gap-column') : safeHeight - reservedCopy
+  const maxWidth = portrait || section.dataset.layout === 'Picture with caption' ? safeWidth : columns.media || safeWidth
   const credit = frame.querySelector<HTMLElement>('.scene-credit')
   const box = frame.querySelector<HTMLElement>('.scene-image-box')!
   frame.style.width = `${maxWidth}px`
   for (let pass = 0; pass < 3; pass++) {
     const border = parseFloat(section.ownerDocument.defaultView!.getComputedStyle(frame).borderLeftWidth) || 0
-    const fitted = fitImage(natural, { x: 0, y: 0, width: maxWidth - border * 2, height: Math.max(0, availableHeight - (credit?.offsetHeight ?? 0) - border * 2) })
+    const creditHeight = stackedPicture ? credit?.getBoundingClientRect().height ?? 0 : credit?.offsetHeight ?? 0
+    const fitted = fitImage(natural, { x: 0, y: 0, width: maxWidth - border * 2, height: Math.max(0, availableHeight - creditHeight - border * 2) })
     frame.style.width = `${fitted.width + border * 2}px`
     box.style.width = `${fitted.width}px`
     box.style.height = `${fitted.height}px`

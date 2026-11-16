@@ -67,6 +67,32 @@ it('falls back to Bullets when the loaded figure’s credit cannot fit in the pi
   })
 })
 
+it('reserves the heading and fractional credit height for a landscape Picture with caption', async () => {
+  await withLoadedFigure(async () => {
+    // Synthetic content with the measured geometry of 607c7a0b page 4.
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(996)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(674)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.scene-copy')) return new DOMRect(112, 96, 1696, 127.1875)
+      if (this.matches('.scene-credit')) return new DOMRect(0, 0, 996, 91.09375)
+      return new DOMRect()
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('.scene-credit') ? 91 : 0
+    })
+    const saved: Deck = { ...deck('Text and picture'), slides: [{ layout: 'Picture with caption', title: 'Synthetic sensor overview', caption: '', notes: '', citations: [], bullets: [],
+      picture: { kind: 'source-figure', src: 'file:///synthetic.png', alt: 'Synthetic diagram', credit: 'Figure 1 · Synthetic study' },
+    }] }
+    const page = renderDeckPage(saved, 0, { aspect: 'landscape' }); document.body.append(page)
+    await prepareScene(page)
+    const imageBox = page.querySelector<HTMLElement>('.scene-image-box')!
+    // Safe height 888 minus heading 127.1875, credit 91.09375 and two borders (style values round to 3 decimals).
+    expect(parseFloat(imageBox.style.height)).toBeLessThanOrEqual(667.72)
+    expect(page.querySelector<HTMLImageElement>('img')!.style.objectFit).toBe('contain')
+    expect(within(page).getByRole('figure').textContent).toContain('Figure 1 · Synthetic study')
+  })
+})
+
 it('splits text measured in its picture column without losing wording', async () => {
   await withLoadedFigure(async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
@@ -78,6 +104,7 @@ it('splits text measured in its picture column without losing wording', async ()
     const result = await paginateDeck(saved, 'landscape', host)
     expect(result.slides.map(slide => slide.bullets.length)).toEqual([2, 2, 1])
     expect(result.slides.flatMap(slide => slide.bullets.map(bullet => bullet.text))).toEqual(['Finding 0', 'Finding 1', 'Finding 2', 'Finding 3', 'Finding 4'])
-    expect(result.slides.every((slide: DeckSlide) => slide.picture?.kind === 'source-figure')).toBe(true)
+    expect(result.slides.filter((slide: DeckSlide) => slide.picture?.kind === 'source-figure')).toHaveLength(1)
+    expect(result.slides.slice(1).every((slide: DeckSlide) => slide.layout === 'Bullets' && !slide.picture)).toBe(true)
   })
 })

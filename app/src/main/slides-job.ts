@@ -20,6 +20,8 @@ import { checkArtifactUnits } from './artifact-grounding'
 import { createBibliography } from './bibliography'
 import type { IllustrationRequest } from './illustration-engine'
 import { resolvePictureMediaPath } from './media'
+import { hasStatementVerb, isStatementFieldPath } from './slides-layouts'
+import { isNumberFigure } from '../shared/numbers'
 
 export interface SlidesStageDeps {
   database: AppDatabase
@@ -38,6 +40,7 @@ interface DraftSlide {
   talkingPoints: DraftText[]
 }
 interface ScriptSlide {
+  rejectedPaths?: string[]
   picture?: DeckPicture
   illustrationSubjects?: string[]
   rejectedIds?: string[]
@@ -110,9 +113,22 @@ function slideSchema(kind: ScriptSlide['kind'], layout: SlideLayout) {
 }
 function cleanSlideText(text: string): string {
   const cleaned = text.replace(/\(\s*c\d+(?:\s*[,;]\s*c\d+)*\s*\)|\[\s*c\d+(?:\s*[,;]\s*c\d+)*\s*\]/gi, ' ')
+    .replace(/[([]?\s*\bc\d+\b\s*[)\]]?/gi, ' ')
     .replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim()
-  if (/\bc\d+\b/i.test(cleaned)) throw new Error('Slides text contains a claim-id marker')
   return cleaned
+}
+
+async function logClaimMarkers(ctx: StageContext, value: unknown): Promise<void> {
+  let count = 0
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== 'object') return
+    for (const [key, part] of Object.entries(value)) {
+      if ((key === 'text' || key === 'claim') && typeof part === 'string') count += part.match(/\bc\d+\b/gi)?.length ?? 0
+      else if (typeof part === 'object') visit(part)
+    }
+  }
+  visit(value)
+  if (count) await logSlidesJob(ctx, `Stripped claim-id marker from model text (${count} markers).`)
 }
 
 function parseSlide(value: unknown, kind: ScriptSlide['kind'], layout: SlideLayout): DraftSlide {
@@ -144,8 +160,9 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
     run: async ctx => {
       const input = ctx.input as SlidesInput
       const groundingEnabled = deps.groundingEnabled ?? deps.database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")?.value === '1'
-      const claims = (await readSourceLedger({ ...deps, fitRequest: (engine, request) => fitSlidesSourceRequest(engine, ctx.signal, request) }, ctx, { ...input, maxClaims: input.slideCount * 5 }))
-        .map(claim => ({ ...claim, claim: cleanSlideText(claim.claim) }))
+      const ledger = await readSourceLedger({ ...deps, fitRequest: (engine, request) => fitSlidesSourceRequest(engine, ctx.signal, request) }, ctx, { ...input, maxClaims: input.slideCount * 5 })
+      await logClaimMarkers(ctx, ledger)
+      const claims = ledger.map(claim => ({ ...claim, claim: cleanSlideText(claim.claim) }))
       return { json: { claims, groundingEnabled } }
     },
   }, {
@@ -294,7 +311,7 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             ...(pictureContext ? [`Chosen Source figure: ${JSON.stringify(pictureContext)}. Write claims only from the supplied cited claims, never from a Figure description or the selection reason.`] : []),
             `Target content slides: ${contentSlideTarget} (a target, not a limit), in addition to one title slide and one recap. Sources and Closing are added by the app and do not count towards the target.${kind === 'content' ? ` Write content slide ${index} of ${contentSlideTarget}.` : ''}`,
             'Use only the supplied claims. Titles are short topic labels, not claims or spoken connective text, and need no citations: leave their claimIds empty. Every factual bullet, sub-bullet and talking point must list its claimIds. Connective text must contain no facts and no claimIds. Never use outside knowledge.',
-            'Every bullet and sub-bullet is factual and must cite claimIds. Only spoken transitions in speaker notes may be connective.',
+            'Every bullet and sub-bullet is a complete factual statement with an explicit subject and finite verb, and must cite claimIds. Never use noun-phrase fragments (for example, "Prediction error with prompting"); say what the subject does. The same rule applies to statements, captions, card text, column bullets, comparison points, pros and cons, steps and number context. Headings and numeric labels may be phrases. Only spoken transitions in speaker notes may be connective.',
             'Claim ids belong only in claimIds arrays. Never put ids such as (c9), [c9] or c9 in titles, bullets, sub-bullets or speaker notes; the app adds citation markers.',
             'Each slide title, including the deck title and recap title, is a topic heading of at most 9 words and two lines at at-text-title. The opening Title uses at-text-hero and also fits two lines. Never write greetings or welcomes in titles. Rewrite any longer title as a short, neutral topic label.',
             'Use one idea per slide, short bullets, at most five bullets by default and no sub-bullets. Slide instructions may loosen this to about eight bullets with one sub-level. Overflow goes onto another slide; never shrink text.',
@@ -347,25 +364,49 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
                 talkingPoints: factual.length >= 2 ? factual.slice(0, 2) : [...factual, { kind: 'connective', text: 'Continue to the next point.', claimIds: [] }] }
             }
             if (response.finishReason === 'length') throw new Error('Slides script response was truncated')
+            await logClaimMarkers(ctx, response.json)
             return { ...parseSlide(response.json, kind, layout), offeredClaimIds: evidence.map(claim => claim.id) }
           }
           let draft = await fill()
           if (draft.contextFallback) return Buffer.from(JSON.stringify(draft))
           const originalTitle = draft.title.text
-          const invalidParts = (draft: DraftSlide) => [
-            ...invalidFieldPaths(layout, draft.title.text, draft.fields, evidence),
+          const invalidParts = (draft: DraftSlide, afterRewrite = false) => [
+            ...invalidFieldPaths(layout, draft.title.text, draft.fields, evidence, afterRewrite),
             ...(isPlaceholderText(draft.title.text) ? ['title'] : []),
             ...(draft.title.text.split(/\s+/).length > 9 ? ['title (at most 9 words)'] : []),
             ...draft.bullets.flatMap((bullet, i) => [
-              ...(isPlaceholderText(bullet.text) || sameSlideWords(bullet.text, draft.title.text) ? [`bullets.${i}`] : []),
-              ...bullet.subBullets.flatMap((sub, j) => isPlaceholderText(sub.text) || sameSlideWords(sub.text, draft.title.text) ? [`bullets.${i}.subBullets.${j}`] : []),
+              ...(isPlaceholderText(bullet.text) || sameSlideWords(bullet.text, draft.title.text) || !hasStatementVerb(bullet.text) && (!afterRewrite || bullet.text.trim().split(/\s+/).length <= 3) ? [`bullets.${i}`] : []),
+              ...bullet.subBullets.flatMap((sub, j) => isPlaceholderText(sub.text) || sameSlideWords(sub.text, draft.title.text) || !hasStatementVerb(sub.text) && (!afterRewrite || sub.text.trim().split(/\s+/).length <= 3) ? [`bullets.${i}.subBullets.${j}`] : []),
             ]),
           ]
           const invalid = invalidParts(draft)
+          const originals = new Map<string, DraftText>()
+          const remember = (text: DraftText, path: string) => {
+            if ((path.startsWith('bullets.') || isStatementFieldPath(path)) && invalid.includes(path) && !hasStatementVerb(text.text)) originals.set(path, { ...text })
+            return text
+          }
+          if (layout !== 'Code' && draft.fields && Object.keys(draft.fields).length) mapFields(layout, draft.fields, remember)
+          draft.bullets.forEach((bullet, i) => {
+            remember(bullet, `bullets.${i}`)
+            bullet.subBullets.forEach((sub, j) => remember(sub, `bullets.${i}.subBullets.${j}`))
+          })
+          const shortUnknowns: string[] = []
           if (invalid.length) {
-            fillFeedback = `Invalid layout fill: ${invalid.join(', ')}. Rewrite once. Every heading, label and field must name its own content, never meta text or a repeat of the slide title.`
+            fillFeedback = `Invalid layout fill: ${invalid.join(', ')}. Rewrite once. Every heading, label and field must name its own content, never meta text or a repeat of the slide title. Every bullet, sub-bullet and statement needs a subject and finite verb; rewrite fragments as complete statements using only the supplied claims.`
             draft = await fill()
             if (draft.contextFallback) return Buffer.from(JSON.stringify(draft))
+            // This vocabulary is only a rewrite hint, not evidence of bad grammar.
+            // Preserve an unfamiliar original statement when the retry is inconclusive.
+            const preserve = (text: DraftText, path: string): DraftText => {
+              const original = originals.get(path)
+              if (!original || hasStatementVerb(text.text)) return text
+              if (original.text.trim().split(/\s+/).length > 3) return original
+              shortUnknowns.push(path)
+              return text
+            }
+            if (layout !== 'Code' && draft.fields && Object.keys(draft.fields).length) draft.fields = mapFields(layout, draft.fields, preserve) as Record<string, unknown>
+            draft.bullets = draft.bullets.map((bullet, i) => ({ ...bullet, ...preserve(bullet, `bullets.${i}`),
+              subBullets: bullet.subBullets.map((sub, j) => preserve(sub, `bullets.${i}.subBullets.${j}`)) }))
           }
           draft.title = { ...draft.title, text: draft.title.text.split(/\s+/).length > 9 ? shorterSlideTitle(originalTitle) : draft.title.text, claimIds: [] }
           if (layout !== 'Code' && draft.fields && Object.keys(draft.fields).length) draft.fields = deduplicateFields(layout, draft.fields)
@@ -392,7 +433,7 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             if (text.text.split(/\s+/).length <= limit) return text
             const quotes = text.claimIds.flatMap(id => claims.find(claim => claim.id === id)?.quote ?? [])
             const shorterRequest: LlamaChatRequest = {
-              messages: [{ role: 'user', content: `Rewrite this text in at most ${limit} words, using only its cited evidence. Preserve the claim.\nText:\n${text.text}\nQuotes:\n${JSON.stringify(quotes)}` }],
+              messages: [{ role: 'user', content: `Rewrite this text in at most ${limit} words, using only its cited evidence. Preserve the claim. If it is a statement, retain an explicit subject and finite verb, never a noun-phrase fragment.\nText:\n${text.text}\nQuotes:\n${JSON.stringify(quotes)}` }],
               temperature: 0, max_tokens: 512,
               response_format: { type: 'json_schema', json_schema: { name: 'slides_shorter', strict: true, schema: {
                 type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1 } },
@@ -406,6 +447,7 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             if (!response) return text
             const value = response.json as { text?: unknown }
             if (response.finishReason === 'length' || typeof value?.text !== 'string') return text
+            await logClaimMarkers(ctx, value)
             return { ...text, text: value.text.trim() ? cleanSlideText(value.text) : '' }
           }
           if (layout !== 'Code' && draft.fields && Object.keys(draft.fields).length) {
@@ -416,8 +458,16 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             draft.fields = mapFields(layout, draft.fields, (_text, path) => limited.get(path)) as Record<string, unknown>
           }
           if (kind === 'recap') for (const bullet of draft.bullets) Object.assign(bullet, await shorten(bullet, 12))
+          if ((layout === 'Cause and effect' || layout === 'Pros and cons') && draft.fields && Object.keys(draft.fields).length) {
+            const points: string[] = []
+            mapFields(layout, draft.fields, (text, path) => {
+              if (points.some(previous => repeatsContentWords(previous, text.text, 0.7))) duplicates.push(path)
+              else points.push(text.text)
+              return text
+            })
+          }
           // A failed retry removes only invalid parts; the ordinary layout fallback uses the remainder.
-          draft.rejectedPaths = [...invalidParts(draft), ...duplicates]
+          draft.rejectedPaths = [...invalidParts(draft, true), ...shortUnknowns, ...duplicates]
           return Buffer.from(JSON.stringify(draft))
         })
         const saved = JSON.parse(await readFile(path, 'utf8')) as DraftSlide
@@ -426,9 +476,13 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
         const draft = parseSlide(saved, kind, layout)
         let sequence = 0
         const rejectedIds: string[] = []
+        const proseNumberValue = (text: DraftText, path: string) => layout === 'Number row' && /^fields\.numbers\.\d+\.value$/.test(path)
+          && !isNumberFigure(text.text) && (hasStatementVerb(text.text) || text.text.trim().split(/\s+/).length > 3)
         const unit = (text: DraftText, path = ''): Unit => {
           const id = `slide-${index}-span-${sequence++}`
-          if (draft.rejectedPaths?.includes(path)) rejectedIds.push(id)
+          // A sentence is invalid as a display number, but remains a cited claim
+          // for the Bullets fallback. Numeric labels are handled as labels below.
+          if (draft.rejectedPaths?.includes(path) && !proseNumberValue(text, path)) rejectedIds.push(id)
           return { id, kind: text.kind, text: text.text,
           citations: text.claimIds.flatMap(id => {
             const claim = evidence.find(claim => claim.id === id)
@@ -455,12 +509,12 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             // A topic heading may omit claimIds; check it against the evidence of its own part.
             const owner = path.slice(0, path.lastIndexOf('.') + 1)
             const claimIds = heading && !text.claimIds.length ? [...new Set(entries.filter(entry => entry.path.startsWith(owner) && !entry.heading).flatMap(entry => entry.text.claimIds))] : text.claimIds
-            fieldUnits.push({ path, limit, unit: unit({ ...text, claimIds, text: layout === 'Quote' || !text.text.trim() ? text.text : cleanSlideText(text.text), kind: heading ? 'heading' : layout === 'Question' && !claimIds.length ? 'connective' : 'factual' }, path) })
+            fieldUnits.push({ path, limit: proseNumberValue(text, path) ? undefined : limit, unit: unit({ ...text, claimIds, text: layout === 'Quote' || !text.text.trim() ? text.text : cleanSlideText(text.text), kind: heading ? 'heading' : layout === 'Question' && !claimIds.length ? 'connective' : 'factual' }, path) })
           }
         }
         slides.push({ kind, layout, picture: kind === 'content' ? plan.layouts[index - 1].picture : undefined,
           illustrationSubjects: kind === 'content' ? plan.layouts[index - 1].illustrationSubjects : undefined,
-          fields: draft.fields, fieldUnits, rejectedIds, title: unit({ ...draft.title, kind: 'heading', claimIds: [] }, 'title'),
+          fields: draft.fields, fieldUnits, rejectedIds, rejectedPaths: draft.rejectedPaths, title: unit({ ...draft.title, kind: 'heading', claimIds: [] }, 'title'),
           bullets: draft.bullets.map((bullet, i) => ({ unit: factual(bullet, `bullets.${i}`), subBullets: bullet.subBullets.map((sub, j) => factual(sub, `bullets.${i}.subBullets.${j}`)) })), talkingPoints: draft.talkingPoints.map(text => unit(text)) })
         ctx.reportProgress((index + 1) / (contentSlideTarget + 2), 'Writing the script')
       }
@@ -520,11 +574,16 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
               && !unit.citations.some(citation => citation.passage.text.includes(unit.text))) {
               return Buffer.from(JSON.stringify({ units: [], report: { units: [{ original: unit, attempts: [{ text: unit.text, checks: [{ check: 'citations', passed: false, issues: ['Quote must match the passage character for character.'] }] }], repairs: [], outcome: 'cut' }], cuts: [unit.id], passedAfterRepair: [] } }))
             }
+            const repairedMarkers: { text: string }[] = []
             const result = await checkArtifactUnits(deps.engine, {
               ...ctx, reportProgress: fraction => ctx.reportProgress((index + (unitIndex + fraction) / draft.length) / slides.length, 'Checking claims'),
             }, [unit], { artifactName: 'Slides', step: 'Checking claims', enabled: groundingEnabled,
               fitRequest: (engine, request) => fitSlidesSourceRequest(engine, ctx.signal, request),
-              ...(slide.layout === 'Quote' && slide.fieldUnits.some(field => field.unit.id === unit.id) ? {} : { cleanText: cleanSlideText }) })
+              ...(slide.layout === 'Quote' && slide.fieldUnits.some(field => field.unit.id === unit.id) ? {} : { cleanText: (text: string) => {
+                if (/\bc\d+\b/i.test(text)) repairedMarkers.push({ text })
+                return cleanSlideText(text)
+              } }) })
+            await logClaimMarkers(ctx, repairedMarkers)
             for (const checked of [...result.units]) {
               if (isPlaceholderText(checked.text)) rejectCheckedUnit(result, checked.id, 'Repair returned placeholder text.')
               else if (group && seen.get(group)?.some(previous => repeatsSlideFact(itemIdentity(checked), itemIdentity(previous)))) rejectCheckedUnit(result, checked.id, 'Repair repeats a claim or words within the slide.')
@@ -606,11 +665,11 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
           if (!checked || isPlaceholderText(checked.text) || sameSlideWords(checked.text, title)) return undefined
           const markers = cite(checked, citations)
           fieldCitationMarkers[path.replace(/^fields\./, '')] = markers
-          if (checked.kind === 'factual') {
+          if (checked.kind === 'factual' && !(slide.layout === 'Number row' && /^fields\.numbers\.\d+\.label$/.test(path))) {
             const owner = path.match(/^fields\.(?:sides|columns|cards)\.\d+\./)?.[0]
             const heading = owner ? slide.fieldUnits.find(field => field.path === `${owner}heading`) : undefined
             const context = heading ? kept.get(heading.unit.id) : undefined
-            const prefix = context?.text ?? (path.startsWith('fields.pros.') ? 'Pros' : path.startsWith('fields.cons.') ? 'Cons' : undefined)
+            const prefix = context?.text
             fieldBullets.push({ id: checked.id, spanId: checked.id, text: prefix ? `${prefix}: ${checked.text}` : checked.text, subBullets: [],
               citationMarkers: [...new Set([...(context ? fieldCitationMarkers[`${owner}heading`.replace(/^fields\./, '')] ?? [] : []), ...markers])] })
           }
@@ -618,13 +677,13 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
         }) : {}
         const fields = slide.kind === 'title' ? checkedFields('Title', values, fieldCitationMarkers) ?? {} : checkedFields(slide.layout, values, fieldCitationMarkers)
         let checkedSlide = fields ? withFields(base, slide.layout, fields) : fallbackSlide(base, slide.layout, [...fieldBullets, ...bullets], values)
-        if (groundingEnabled && fields && (slide.layout === 'Comparison' || slide.layout === 'Pros and cons')) {
+        if (fields && (slide.layout === 'Pros and cons' || groundingEnabled && slide.layout === 'Comparison')) {
           const path = await ctx.piece(`slide-${index}-layout-meaning.json`, async () => {
             const layoutEvidence = [...new Set(slide.fieldUnits.flatMap(({ unit }) => unit.citations.map(citation => JSON.stringify({ sourceId: citation.sourceId, quote: citation.quote }))))]
             const request: LlamaChatRequest = {
               messages: [{ role: 'user', content: [
                 `Check whether the ${slide.layout} layout fits these checked facts. Use only the supplied evidence.`,
-                'Pros and cons requires actual benefits and drawbacks of the same subject. A neutral method or data description is not a drawback. Comparison requires matched alternatives on a shared subject and measure; unrelated results from different papers are not matched alternatives. Headings must name the content they label.',
+                'Pros and cons requires every pro to be an actual benefit and every con to be an actual drawback of ONE subject. Check each item on its assigned side. A neutral method, prevalence statistic, task description, positive result under cons, or absence of reported drawbacks is invalid. Repeating the same point within or across sides is invalid. If any item fails, supported must be false. Do not invent drawbacks. Comparison requires matched alternatives on a shared subject and measure; unrelated results from different papers are not matched alternatives. Headings must name the content they label.',
                 `Title: ${title}\nFields: ${JSON.stringify(fields)}\nEvidence: ${JSON.stringify(layoutEvidence)}`,
               ].join('\n\n') }], temperature: 0, max_tokens: 256,
               response_format: { type: 'json_schema', json_schema: { name: 'slides_layout_verdict', strict: true, schema: {
@@ -633,11 +692,11 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             }
             const response = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
               const fitted = await fitSlidesJsonEvidence(engine, ctx.signal, request, 'Evidence: ', layoutEvidence)
-              return fitted ? engine.chat(fitted) : { json: { supported: false, reason: 'Layout evidence exceeds the context limit.' } }
+              return fitted ? engine.chat(fitted) : { json: { supported: false, reason: 'Layout evidence exceeds the context limit.' }, finishReason: null }
             } })
             ctx.signal.throwIfAborted()
             const verdict = response.json as { supported?: unknown; reason?: unknown } | undefined
-            return Buffer.from(JSON.stringify({ supported: verdict?.supported === true, reason: typeof verdict?.reason === 'string' ? verdict.reason : 'The layout relation could not be verified.' }))
+            return Buffer.from(JSON.stringify({ supported: response.finishReason !== 'length' && verdict?.supported === true, reason: typeof verdict?.reason === 'string' ? verdict.reason : 'The layout relation could not be verified.' }))
           })
           const verdict = JSON.parse(await readFile(path, 'utf8')) as { supported: boolean; reason: string }
           const relation: Unit = { id: `slide-${index}-layout`, kind: 'factual', text: slide.layout === 'Pros and cons'
@@ -646,6 +705,7 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
           report.units.push({ original: relation, attempts: [{ text: relation.text, checks: [{ check: 'semantic', passed: verdict.supported,
             verdict: verdict.supported ? 'supported' : 'unsupported', reason: verdict.reason }] }], repairs: [], outcome: verdict.supported ? 'shipped' : 'cut' })
           if (!verdict.supported) {
+            await logSlidesJob(ctx, `Slide ${index} ${slide.layout} fallback: ${verdict.reason}`)
             report.cuts.push(relation.id)
             checkedSlide = fallbackSlide(base, slide.layout, fieldBullets, values)
           }
@@ -668,7 +728,17 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
           checkedSlide.credit = [[authors, details.year].filter(Boolean).join(', '), deps.database.get('SELECT title FROM sources WHERE id = ?', sourceId)?.title].filter(Boolean).join(' · ')
         }
         if (!checkedSlide) continue
-        if (checkedSlide.layout !== slide.layout) await logSlidesJob(ctx, `Layout fallback for slide ${index}: ${slide.layout} could not retain valid checked fields; using ${checkedSlide.layout}.`)
+        if (checkedSlide.layout !== slide.layout) {
+          const invalidPaths = [...new Set([
+            ...slide.rejectedPaths ?? [],
+            ...slide.fieldUnits.filter(field => !kept.has(field.unit.id) || field.limit && (kept.get(field.unit.id)?.text ?? '').trim().split(/\s+/).length > field.limit).map(field => field.path),
+            ...Object.entries(layoutSpecs[slide.layout].fields).flatMap(([key, spec]) => {
+              const value = (values as Record<string, unknown>)[key]
+              return 'items' in spec && (!Array.isArray(value) || value.length < spec.min || value.length > spec.max) ? [`fields.${key}`] : []
+            }),
+          ])]
+          await logSlidesJob(ctx, `Layout fallback for slide ${index}: ${slide.layout} could not retain valid checked fields; using ${checkedSlide.layout}. Invalid paths: ${invalidPaths.join(', ') || 'none (layout meaning rejected)'}.`)
+        }
         checkedSlide.bullets = deduplicateSlideBullets(checkedSlide, id => checkedUnits.get(id)?.text, groundingEnabled ? id => {
           const entry = report.units.find(unit => unit.original.id === id)
           if (!entry || entry.outcome === 'cut') return

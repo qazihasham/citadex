@@ -9,6 +9,17 @@ const slide: DeckSlide = {
   bullets: Array.from({ length: 8 }, (_, index) => ({ id: `span-${index}`, text: `Point ${index}`, subBullets: [] })),
 }
 
+it.each(['Text and picture', 'Picture and text'] as const)('shows each Source figure or Illustration once when %s continues', layout => {
+  for (const kind of ['source-figure', 'illustration'] as const) {
+    const input: DeckSlide = { ...slide, layout, picture: { kind, src: 'synthetic.png', alt: 'A synthetic picture', credit: 'Synthetic Source' } }
+    const pages = splitOverflow(input, candidate => candidate.bullets.length * 20, 85)
+    expect(pages.map(page => page.layout)).toEqual([layout, 'Bullets'])
+    expect(pages.filter(page => page.picture)).toHaveLength(1)
+    expect(pages.flatMap(page => page.bullets)).toEqual(input.bullets)
+    expect(pages[1].picture).toBeUndefined()
+  }
+})
+
 it.each(['landscape', 'portrait'] as const)('keeps the opening Title atomic even when a window reports overflow in %s', aspect => {
   const opening: DeckSlide = { layout: 'Title', title: 'Stress Classification Framework on WESAD Dataset', bullets: [], citations: [], notes: '' }
   expect(splitOverflow(opening, () => Infinity, 100, { aspect })).toEqual([opening])

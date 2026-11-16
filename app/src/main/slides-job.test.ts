@@ -414,7 +414,7 @@ test.each(['plan repair', 'caption cut'] as const)('text fallbacks do not retain
   expect(deck.slides.filter(slide => !/picture/i.test(slide.layout ?? '')).every(slide => !slide.picture)).toBe(true)
 })
 
-test.each(['Text and picture', 'Picture and text'] as const)('%s overflow keeps the figure, reason and citations on every continuation', async layout => {
+test.each(['Text and picture', 'Picture and text'] as const)('%s overflow keeps the picture once and citations on the text continuation', async layout => {
   const { database, engine, setEvidence, setDraft, run } = setup()
   const extra = ['Follow-up lasted 30 days.', 'Recruitment included 60 people.', 'The rate dropped to 12%.']
   setEvidence([...facts, ...extra])
@@ -432,9 +432,11 @@ test.each(['Text and picture', 'Picture and text'] as const)('%s overflow keeps 
         subBullets: picture && i === 0 ? extra.map((fact, j) => text(fact, [`c${j + 5}`])) : [] })), talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
   })
   const { deck } = await run()
-  const pages = deck.slides.filter(slide => slide.layout === layout)
+  const pages = deck.slides.filter(slide => slide.title === 'Trial results')
   expect(pages.map(slide => slide.bullets.length)).toEqual([4, 3])
-  expect(pages.every(slide => slide.picture?.kind === 'source-figure' && slide.picture.reason === 'Shows the trial results.')).toBe(true)
+  expect(pages[0].picture).toMatchObject({ kind: 'source-figure', reason: 'Shows the trial results.' })
+  expect(pages[1].layout).toBe('Bullets')
+  expect(pages[1].picture).toBeUndefined()
   expect(pages.flatMap(slide => slide.bullets).map(bullet => bullet.text)).toEqual([facts[0], ...extra, ...facts.slice(1)])
   expect(pages.flatMap(slide => slide.bullets).every(bullet => bullet.subBullets.length === 0 && bullet.citationMarkers?.includes('1'))).toBe(true)
   expect(pages[1].continuationOf).toBeTruthy()
@@ -528,8 +530,9 @@ test.each([
     expect(slide.bullets.some(bullet => bullet.text === description)).toBe(false)
     expect(slide.notes).not.toContain(description)
   } else {
-    expect(slide.bullets.some(bullet => bullet.text === claim && bullet.citationMarkers?.includes('1'))).toBe(true)
-    expect(slide.citations.some(({ citation }) => citation?.quote === claim && citation.passage.text === (evidenceKind === 'caption' ? caption : `${facts.join(' ')} Accuracy reached 91%.`)
+    const pages = deck.slides.filter(page => page.title === 'Accuracy comparison')
+    expect(pages.flatMap(page => page.bullets).some(bullet => bullet.text === claim && bullet.citationMarkers?.includes('1'))).toBe(true)
+    expect(pages.flatMap(page => page.citations).some(({ citation }) => citation?.quote === claim && citation.passage.text === (evidenceKind === 'caption' ? caption : `${facts.join(' ')} Accuracy reached 91%.`)
       && (evidenceKind !== 'caption' || citation.figureId === 'fig'))).toBe(true)
   }
   expect(deck.slides.flatMap(slide => slide.citations).some(({ citation }) => citation?.quote === description || citation?.passage.text === description)).toBe(false)
@@ -611,7 +614,7 @@ test.each([
   const fills = requests.filter(request => request.response_format?.json_schema.name === 'slides_script' && String(request.messages[0].content).includes('content slide 1 '))
   expect(fills).toHaveLength(2)
   expect(String(fills[1].messages[0].content)).toContain('Invalid layout fill')
-  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => bullet.text === figure)).toBe(false)
+  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => bullet.text === figure)).toBe(layout === 'Number row' && figure === 'The rate was 15 percent')
 })
 
 test.each(['figure', 'label', 'context'] as const)('accepts a valid Big number %s on retry, including a printed uncertainty', async part => {
@@ -650,7 +653,7 @@ test.each(['Comparison', 'Two columns', 'Cards', 'Pros and cons'] as const)('%s 
   database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
   setEvidence(['RNN achieved a 93% F1 score.', 'XGB reached a 99% F1 score.', ...facts])
   setPlan([layout, 'Definition'])
-  const first = text('achieved a 93% F1 score', ['c1']), second = text('reached a 99% F1 score', ['c2'])
+  const first = text(layout === 'Pros and cons' ? 'RNN achieved a 93% F1 score' : 'achieved a 93% F1 score', ['c1']), second = text(layout === 'Pros and cons' ? 'XGB reached a 99% F1 score' : 'reached a 99% F1 score', ['c2'])
   const fields = layout === 'Comparison' ? { sides: [{ heading: text('RNN', ['c1']), points: [first] }, { heading: text('XGB', ['c2']), points: [second] }] }
     : layout === 'Two columns' ? { columns: [{ heading: text('RNN', ['c1']), bullets: [first] }, { heading: text('XGB', ['c2']), bullets: [second] }] }
     : layout === 'Cards' ? { cards: [{ heading: text('RNN', ['c1']), text: first }, { heading: text('XGB', ['c2']), text: second }] }
@@ -664,7 +667,7 @@ test.each(['Comparison', 'Two columns', 'Cards', 'Pros and cons'] as const)('%s 
   const fallback = deck.slides.find(slide => slide.title === 'Model comparison')!
   expect(fallback.layout).toBe('Bullets')
   expect(fallback.bullets.map(bullet => bullet.text)).toEqual(layout === 'Pros and cons'
-    ? ['Pros: achieved a 93% F1 score', 'Cons: reached a 99% F1 score'] : ['RNN: achieved a 93% F1 score', 'XGB: reached a 99% F1 score'])
+    ? ['RNN achieved a 93% F1 score', 'XGB reached a 99% F1 score'] : ['RNN: achieved a 93% F1 score', 'XGB: reached a 99% F1 score'])
   expect(fallback.bullets.every(bullet => bullet.citationMarkers?.includes('1'))).toBe(true)
 })
 
@@ -1292,8 +1295,9 @@ test('a repeated Big number sentence is shown once in its Statement fallback', a
   expect(deck.slides[2]).not.toHaveProperty('label')
 })
 
-test('neutral methods cannot ship as drawbacks even when their facts are supported', async () => {
+test.each([true, false])('neutral methods cannot ship as drawbacks with grounding %s', async grounding => {
   const { database, engine, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = ? WHERE key = 'grounding.enabled'", grounding ? '1' : '0')
   const evidence = [...facts, 'Signals were stored in EDF.', 'Analysis used fixed windows.']
   database.run("UPDATE passages SET text = ? WHERE id = 'selected'", evidence.join(' '))
   const chat = engine.chat
@@ -1306,14 +1310,160 @@ test('neutral methods cannot ship as drawbacks even when their facts are support
   }
   setDraft(request => {
     const prompt = String(request.messages[0].content)
-    return { title: text('Trial'), fields: prompt.includes('Slide layout: Pros and cons.') ? {
+    return { title: text(prompt.includes('Slide layout: Pros and cons.') ? 'Pros and cons of trial methods' : 'Trial'), fields: prompt.includes('Slide layout: Pros and cons.') ? {
       pros: evidence.slice(0, 3).map((fact, i) => text(fact, [`c${i + 1}`])), cons: evidence.slice(3).map((fact, i) => text(fact, [`c${i + 4}`])),
     } : {}, bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
       talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
   })
   const { deck, report } = await run()
   expect(deck.slides.some(slide => slide.layout === 'Pros and cons')).toBe(false)
+  expect(deck.slides.some(slide => /pros and cons/i.test(slide.title))).toBe(false)
+  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => /^(Pros|Cons):/i.test(bullet.text))).toBe(false)
   expect(report.units.some(unit => unit.outcome === 'cut' && unit.attempts.some(attempt => attempt.checks.some(check => check.check === 'semantic' && check.reason.includes('not drawbacks'))))).toBe(true)
+})
+
+test('ships statements with less common verbs unchanged without a rewrite', async () => {
+  const { database, setPlan, setEvidence, setDraft, requests, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  const statements = ['Participants wore smartwatches for several weeks.', 'Chest sensors excel in subject-dependent tests.', 'Readiness originates from self-reports.']
+  setEvidence(statements)
+  setPlan(['Bullets', 'Definition'])
+  setDraft(request => ({ title: text('Study'), fields: String(request.messages[0].content).includes('Slide layout: Definition.') ? { term: text('Readiness'), definition: text(statements[2], ['c3']) } : {},
+    bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : statements.map((statement, i) => ({ ...text(statement, [`c${i + 1}`]), subBullets: [] })),
+    talkingPoints: [text(statements[0], ['c1']), text(statements[1], ['c2'])] }))
+  const { deck } = await run()
+  expect(deck.slides.find(slide => slide.layout === 'Bullets')?.bullets.map(bullet => bullet.text)).toEqual(statements)
+  expect(requests.some(request => String(request.messages[0].content).includes('Invalid layout fill:'))).toBe(false)
+})
+
+test.each(['Bullets', 'Cards'] as const)('keeps the original %s statement when its one rewrite still has an unrecognised verb', async layout => {
+  const { database, setPlan, setEvidence, setDraft, requests, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  const original = 'The sensor transduces ambient vibrations.'
+  setEvidence([original, ...facts])
+  setPlan([layout, 'Definition'])
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const statement = prompt.includes('Invalid layout fill:') ? 'A circuit oscillates during operation.' : original
+    return { title: text('Study'), fields: prompt.includes('Slide layout: Cards.') ? { cards: [statement, facts[1], facts[2]].map((fact, i) => ({ heading: text(['Sensor', 'Training', 'Duration'][i]), text: text(fact, [`c${i ? i + 2 : 1}`]) })) } : prompt.includes('Slide layout: Definition.') ? layoutFields.Definition : {},
+      bullets: prompt.includes('Slide kind: title') ? [] : [statement, facts[1], facts[2]].map((fact, i) => ({ ...text(fact, [`c${i ? i + 2 : 1}`]), subBullets: [] })),
+      talkingPoints: [text(facts[1], ['c3']), text(facts[2], ['c4'])] }
+  })
+  const { deck } = await run()
+  const slide = deck.slides.find(slide => slide.layout === layout)!
+  expect(layout === 'Cards' && slide.layout === 'Cards' ? slide.cards[0].text : slide.bullets[0].text).toBe(original)
+  expect(requests.filter(request => request.response_format?.json_schema.name === 'slides_script' && String(request.messages[0].content).includes('content slide 1 '))).toHaveLength(2)
+})
+
+test.each([true, false])('rewrites fragment bullets or rejects a persistent fragment (rewrite succeeds: %s)', async rewritten => {
+  const { database, setPlan, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  setPlan(['Bullets', 'Definition'])
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    const fragment = rewritten && prompt.includes('Invalid layout fill:') ? facts[0] : 'Latency error'
+    return { title: text('Trial'), fields: prompt.includes('Slide layout: Definition.') ? layoutFields.Definition : {},
+      bullets: prompt.includes('Slide kind: title') ? [] : [
+        { ...text(fragment, ['c1']), subBullets: [] },
+        ...facts.slice(1, 4).map((fact, i) => ({ ...text(fact, [`c${i + 2}`]), subBullets: [] })),
+      ], talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck } = await run()
+  const bullets = deck.slides.filter(slide => slide.layout === 'Bullets').flatMap(slide => slide.bullets)
+  expect(bullets.some(bullet => bullet.text.includes('Latency error'))).toBe(false)
+  expect(bullets.some(bullet => bullet.text === facts[0])).toBe(rewritten)
+})
+
+test('rejects fragment card text after a failed rewrite, including when grounding is off', async () => {
+  const { database, setPlan, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  setPlan(['Cards', 'Bullets'])
+  setDraft(request => ({ title: text('Trial'), fields: String(request.messages[0].content).includes('Slide layout: Cards.') ? {
+    cards: ['Rate', 'Training', 'Duration'].map(heading => ({ heading: text(heading), text: text('Latency error', ['c1']) })),
+  } : {}, bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+  talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }))
+  const { deck } = await run()
+  expect(JSON.stringify(deck)).not.toContain('Latency error')
+})
+
+test('keeps genuine benefits and drawbacks of one subject with a supported meaning verdict and grounding off', async () => {
+  const { database, setPlan, setEvidence, setDraft, requests, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  const pros = ['Caching reduces network traffic.', 'Caching enables work without connectivity.', 'Caching lowers retrieval latency.']
+  const cons = ['Caching consumes disk space.', 'Caching risks stale results.', 'Caching requires invalidation logic.']
+  setEvidence([...pros, ...cons, ...facts])
+  setPlan(['Pros and cons', 'Bullets'])
+  setDraft(request => ({ title: text('Offline caching'), fields: String(request.messages[0].content).includes('Slide layout: Pros and cons.') ? {
+    pros: pros.map((value, i) => text(value, [`c${i + 1}`])), cons: cons.map((value, i) => text(value, [`c${i + 4}`])),
+  } : {}, bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 7}`]), subBullets: [] })),
+  talkingPoints: [text(pros[0], ['c1']), text(cons[0], ['c4'])] }))
+  const { deck, report } = await run()
+  expect(deck.slides.find(slide => slide.layout === 'Pros and cons')).toMatchObject({ layout: 'Pros and cons', pros, cons })
+  expect(requests.some(request => request.response_format?.json_schema.name === 'slides_layout_verdict')).toBe(true)
+  expect(report.units.some(unit => unit.original.id.endsWith('-layout') && unit.outcome === 'shipped' && unit.attempts.some(attempt => attempt.checks.some(check => check.check === 'semantic' && check.passed)))).toBe(true)
+})
+
+test.each(['repeated point', 'missing drawback'] as const)('drops Pros and cons framing for %s with grounding off', async scenario => {
+  const { database, setPlan, setEvidence, setDraft, run, directory } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  setPlan(['Pros and cons', 'Bullets'])
+  setEvidence(relationFacts)
+  setDraft(request => ({ title: text('Trial'), fields: String(request.messages[0].content).includes('Slide layout: Pros and cons.') ? {
+    ...layoutFields['Pros and cons'], cons: [text(scenario === 'repeated point' ? facts[0] : 'No specific drawbacks were cited', ['c1']), ...relationFacts.slice(4).map((fact, i) => text(fact, [`c${i + 5}`]))],
+  } : {}, bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+  talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }))
+  const { deck } = await run()
+  expect(deck.slides.some(slide => slide.layout === 'Pros and cons')).toBe(false)
+  expect(JSON.stringify(deck)).not.toContain('No specific drawbacks')
+  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => /^(Pros|Cons):/.test(bullet.text))).toBe(false)
+  const jobDirectory = join(directory, 'Jobs', readdirSync(join(directory, 'Jobs'))[0])
+  expect(readFileSync(join(jobDirectory, 'job.log'), 'utf8')).toMatch(/Pros and cons could not retain valid checked fields.*Invalid paths:.*fields\.cons/)
+})
+
+test('rejects equivalent Cause and effect points introduced by shorter rewrites with grounding off', async () => {
+  const { database, setPlan, setEvidence, setDraft, engine, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  const cause = 'Adaptive cooling reduces processor temperature.'
+  const effects = ['Cooling lowers heat and preserves stable clocks.', 'The controller suppresses thermal peaks across several processors throughout each computation cycle.', 'Fans stabilize internal temperatures during the demanding graphics benchmark and lengthy compilation sessions.']
+  setEvidence([cause, ...effects, ...facts])
+  setPlan(['Cause and effect', 'Bullets'])
+  const chat = engine.chat
+  engine.chat = async request => request.response_format?.json_schema.name === 'slides_shorter' ? reply({ text: 'Cooling lowers heat and preserves processor clocks.' }) : chat(request)
+  setDraft(request => ({ title: text(String(request.messages[0].content).includes('Slide layout: Cause and effect.') ? 'Cooling control' : 'Overview'), fields: String(request.messages[0].content).includes('Slide layout: Cause and effect.') ? {
+    cause: text(cause, ['c1']), effects: effects.map((value, i) => text(value, [`c${i + 2}`])),
+  } : {}, bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 5}`]), subBullets: [] })),
+  talkingPoints: [text(cause, ['c1']), text(effects[0], ['c2'])] }))
+  const { deck } = await run()
+  expect(deck.slides.some(slide => slide.layout === 'Cause and effect')).toBe(false)
+  const points = deck.slides.filter(slide => slide.title === 'Cooling control' && !slide.continuationOf).slice(0, 1).flatMap(slide => slide.bullets).map(bullet => bullet.text)
+  expect(points).toEqual([cause, effects[0]])
+})
+
+test('rejects label-only fragments when invalid Number row values fall back to Bullets', async () => {
+  const { database, setPlan, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  setPlan(['Number row', 'Bullets'])
+  setDraft(request => ({ title: text('Trial'), fields: String(request.messages[0].content).includes('Slide layout: Number row.') ? {
+    numbers: [{ value: text(facts[1], ['c2']), label: text('Method efficiency') }, { value: text(facts[2], ['c3']), label: text('Study duration') }],
+  } : {}, bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+  talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }))
+  const { deck } = await run()
+  expect(deck.slides.flatMap(slide => slide.bullets).some(bullet => ['Method efficiency', 'Study duration'].includes(bullet.text))).toBe(false)
+})
+
+test('Number row fallback preserves cited value statements instead of promoting long labels to bullets', async () => {
+  const { database, setPlan, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  setPlan(['Number row', 'Bullets'])
+  setDraft(request => ({ title: text(String(request.messages[0].content).includes('Slide layout: Number row.') ? 'Method metrics' : 'Overview'), fields: String(request.messages[0].content).includes('Slide layout: Number row.') ? {
+    numbers: [{ value: text(facts[1], ['c2']), label: text('Training method average score') }, { value: text(facts[2], ['c3']), label: text('Trial duration summary value') }],
+  } : {}, bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
+  talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }))
+  const { deck } = await run()
+  const slide = deck.slides.find(slide => slide.title === 'Method metrics')!
+  expect(slide).toMatchObject({ layout: 'Bullets' })
+  expect(slide.bullets.map(bullet => bullet.text)).toEqual([facts[1], facts[2]])
+  expect(slide.bullets.every(bullet => bullet.citationMarkers?.includes('1'))).toBe(true)
 })
 
 test('re-plans adjacent Bullets before filling the replacement layout fields', async () => {
@@ -1709,7 +1859,7 @@ test('ships all Slides Units without grounding model calls when the Setting is o
   expect(requests.some(request => request.response_format?.json_schema.name === 'grounding_verdict')).toBe(false)
 })
 
-test.each(['Comparison', 'Pros and cons'] as const)('grounding off preserves the planned %s fields without checking their meaning', async layout => {
+test.each(['Comparison'] as const)('grounding off preserves the planned %s fields without checking their meaning', async layout => {
   const { database, setPlan, setEvidence, engine, run } = setup(12)
   database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
   setEvidence(relationFacts)
@@ -1770,7 +1920,7 @@ test('strips claim-id markers from titles, bullets, sub-bullets and speaker note
 })
 
 test('strips claim-id markers introduced by factual repairs before verifying again', async () => {
-  const { setDraft, engine, run } = setup()
+  const { setDraft, engine, run, directory } = setup()
   setDraft(request => ({ title: text('An imaginary rate of 99%.', ['c1']),
     bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : [
       { ...text('The rate was 99%.', ['c1']), subBullets: [] },
@@ -1789,17 +1939,19 @@ test('strips claim-id markers introduced by factual repairs before verifying aga
   ]).join('\n')
   expect(renderedText).not.toMatch(/\bc\d+\b/i)
   expect(artifact.report.units.flatMap(unit => unit.attempts).some(attempt => /\bc\d+\b/i.test(attempt.text))).toBe(false)
+  const jobDirectory = join(directory, 'Jobs', readdirSync(join(directory, 'Jobs'))[0])
+  expect(readFileSync(join(jobDirectory, 'job.log'), 'utf8')).toContain('Stripped claim-id marker')
 })
 
-test.each(['Trial findings c9', 'Trial findings [c9', 'Trial findings (c9) [c10'])('rejects residual claim-id text after stripping markers: %s', async title => {
-  const { setDraft, jobs, notebook, input, artifacts } = setup()
+test.each(['Trial findings c9', 'Trial findings [c9', 'Trial findings (c9) [c10'])('strips residual claim-id text without failing the Job: %s', async title => {
+  const { setDraft, run, directory } = setup()
   setDraft(request => ({ title: text(title),
     bullets: String(request.messages[0].content).includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })),
     talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }))
-  jobs.enqueue({ notebookId: notebook.id, type: 'slides', title: 'Slides', input })
-  await jobs.idle()
-  expect(jobs.list(notebook.id)[0]).toMatchObject({ state: 'failed', error: 'Slides text contains a claim-id marker' })
-  expect(artifacts.listArtifacts(notebook.id)).toEqual([])
+  const { deck } = await run()
+  expect(deck.title).toBe('Trial findings')
+  const jobDirectory = join(directory, 'Jobs', readdirSync(join(directory, 'Jobs'))[0])
+  expect(readFileSync(join(jobDirectory, 'job.log'), 'utf8')).toContain('Stripped claim-id marker')
 })
 
 test.each(['The rate was 99%.', 'Results in 2099', 'A result attributed to Imaginary'])('keeps title metadata without claim checks or citations: %s', async title => {

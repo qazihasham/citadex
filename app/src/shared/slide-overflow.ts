@@ -126,15 +126,17 @@ export function splitOverflow<T extends DeckSlide>(slide: T, measure: (candidate
   }
   if (slide.layout === 'Full picture' || slide.layout === 'Picture with caption' || slide.layout === 'Two pictures'
     || slide.layout === 'Comparison' || slide.layout === 'Pros and cons' || slide.layout === 'Cause and effect') return [slide]
-  const fits = (bullets: DeckBullet[]) => bullets.length <= limit && measure({ ...slide, bullets }) <= maxHeight
+  const result: T[] = []
+  const candidate = (bullets: DeckBullet[]): T => pictureColumns && result.length
+    ? { ...slide, layout: 'Bullets', picture: undefined, bullets } as T : { ...slide, bullets }
+  const fits = (bullets: DeckBullet[]) => bullets.length <= (pictureColumns && result.length && options.aspect !== 'portrait' ? options.bulletLimit ?? 5 : limit) && measure(candidate(bullets)) <= maxHeight
   if (!fits([])) throw new Error(`Slide title cannot fit: ${slide.title}`)
   if (fits(slide.bullets)) return [slide]
-  const result: T[] = []
   let bullets: DeckBullet[] = []
   function append(bullet: DeckBullet) {
     if (!fits([bullet])) throw new Error(`Slide span cannot fit: ${bullet.spanId ?? bullet.id}`)
     if (bullets.length && !fits([...bullets, bullet])) {
-      result.push({ ...slide, bullets })
+      result.push(candidate(bullets))
       bullets = []
     }
     bullets.push(bullet)
@@ -163,6 +165,6 @@ export function splitOverflow<T extends DeckSlide>(slide: T, measure: (candidate
     }
     append(part)
   }
-  if (bullets.length) result.push({ ...slide, bullets })
+  if (bullets.length) result.push(candidate(bullets))
   return result
 }

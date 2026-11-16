@@ -501,7 +501,7 @@ test('writes cited spoken Recap sentences from each point and a distinct short C
     const response = await chat(request)
     if (request.response_format?.json_schema.name === 'slides_script' && String(request.messages[0].content).includes('Slide kind: recap')) {
       const draft = response.json as { bullets: { text: string }[] }
-      draft.bullets.forEach((bullet, i) => { bullet.text = ['Helpful training', 'Measured rate of 15%', 'Seven-day trial'][i] })
+      draft.bullets.forEach((bullet, i) => { bullet.text = ['Training helped participants.', 'The measured rate was 15%.', 'The trial ran for seven days.'][i] })
     }
     return response
   }
