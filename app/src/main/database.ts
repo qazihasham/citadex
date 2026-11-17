@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createRequire } from 'node:module'
 
-const require = createRequire(import.meta.url)
-const vectorExtensionPath = require.resolve('sqlite-vec-windows-x64/vec0.dll')
+const requireModule = createRequire(import.meta.url)
+const vectorExtensionPath = requireModule.resolve('sqlite-vec-windows-x64/vec0.dll')
 
 const migrations = [
   'CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',

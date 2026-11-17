@@ -20,6 +20,7 @@ import { readGpuMemoryMiB } from './gpu-memory'
 import { createMediaResponse, mediaCorsHeaders, resolvePictureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 import { createSettings } from './settings'
 import { createWindowOptions } from './window-options'
+import { readSmokeMode } from './smoke-mode'
 import { createWorkspace } from './workspace'
 import { createTags } from './tags'
 import { createSetupService } from './setup-service'
@@ -55,10 +56,32 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ])
 
+const smokeMode = readSmokeMode(process.env)
+if (smokeMode) {
+  app.setPath('userData', smokeMode.userDataDirectory)
+  const fail = (reason: unknown) => {
+    console.error(`CITADEX_SMOKE_FAIL ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`)
+    app.exit(1)
+  }
+  process.on('uncaughtException', fail)
+  process.on('unhandledRejection', fail)
+}
+
 function createWindow(jobs: ReturnType<typeof createJobs>): void {
-  const window = new BrowserWindow(
-    createWindowOptions(join(import.meta.dirname, '../preload/index.cjs')),
-  )
+  const window = new BrowserWindow({
+    ...createWindowOptions(join(import.meta.dirname, '../preload/index.cjs')),
+    ...(smokeMode ? { show: false } : {}),
+  })
+  if (smokeMode) {
+    window.webContents.once('did-finish-load', () => {
+      console.log('CITADEX_SMOKE_OK main window loaded')
+      app.exit(0)
+    })
+    window.webContents.once('did-fail-load', (_event, code, description, url) => {
+      console.error(`CITADEX_SMOKE_FAIL page failed to load (${code} ${description}) ${url}`)
+      app.exit(1)
+    })
+  }
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
@@ -92,7 +115,7 @@ void app.whenReady().then(async () => {
   const voicesDirectory = join(app.getAppPath(), 'resources/voices')
   const settings = createSettings(database)
   const artifactThemes = createArtifactThemes(database, join(app.getAppPath(), 'resources'))
-  const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
+  const storageRoot = smokeMode ? join(userData, 'storage') : settings.get('storage.root') ?? 'D:/Citadex'
   const llamaPaths = readLlamaPaths(settings)
   const embeddingEngine = new LlamaServer({ id: 'embedding', mode: 'embedding', executablePath: llamaPaths.executablePath, modelPath: llamaPaths.embeddingModelPath })
   const scheduler = new EngineScheduler(console.info)

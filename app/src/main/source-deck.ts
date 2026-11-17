@@ -6,7 +6,7 @@ import type { SourceDeck, SourceDeckPage, SourceDeckTextSpan } from '../shared/d
 import { convertPptxToPdf } from './libreoffice'
 
 const pageWidth = 1920
-const require = createRequire(import.meta.url)
+const requireModule = createRequire(import.meta.url)
 
 export interface ReadSourceDeckOptions {
   id: string
@@ -69,7 +69,7 @@ function groupText(items: PositionedText[], pageNumber: number): { spans: Source
 async function readPdf(path: string, workDir: string, signal?: AbortSignal): Promise<SourceDeckPage[]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const data = new Uint8Array(await readFile(path))
-  const standardFontDataUrl = `${join(dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts').replaceAll('\\', '/')}/`
+  const standardFontDataUrl = `${join(dirname(requireModule.resolve('pdfjs-dist/package.json')), 'standard_fonts').replaceAll('\\', '/')}/`
   const loadingTask = pdfjs.getDocument({ data, standardFontDataUrl })
   const document = await loadingTask.promise
   try {

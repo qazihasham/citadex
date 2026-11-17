@@ -9,8 +9,20 @@ export default tseslint.config(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    files: ['*.js', '*.ts', 'src/main/**/*.ts', 'src/preload/**/*.ts'],
+    files: ['*.js', '*.ts', 'scripts/**/*.mjs', 'src/main/**/*.ts', 'src/preload/**/*.ts'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['src/main/**/*.ts', 'src/preload/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "VariableDeclarator[id.name='require']",
+          message: "Don't declare a variable named 'require': electron-vite injects its own 'const require' shim into the bundle and the two clash. Use e.g. 'requireModule'.",
+        },
+      ],
+    },
   },
   {
     files: ['src/renderer/**/*.{ts,tsx}'],

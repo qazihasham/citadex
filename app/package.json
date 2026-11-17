@@ -20,7 +20,8 @@
     "smoke:llm": "vite build --config smoke.vite.config.ts --logLevel error && node out/smoke/smoke-llm.js",
     "eval:grounding": "vite build --config grounding-eval.vite.config.ts --logLevel error && node out/eval/eval-grounding.js",
     "eval:retrieval": "vite build --config retrieval-eval.vite.config.ts --logLevel error && node out/eval/eval-retrieval.js",
-    "check": "npm run typecheck && npm run lint && npm run test -- --reporter=dot"
+    "smoke:start": "electron-vite build && node scripts/smoke-start.mjs",
+    "check": "npm run typecheck && npm run lint && npm run smoke:start && npm run test -- --reporter=dot"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
