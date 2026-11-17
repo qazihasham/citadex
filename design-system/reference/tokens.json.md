@@ -742,6 +742,16 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Tallest the VideoPlayer's 16:9 picture box may be, so the transcript stays visible below it."
       },
       {
+        "name": "video-max-w",
+        "value": "calc(var(--video-max-h) * 16 / 9)",
+        "usage": "Widest the VideoPlayer's 16:9 picture box may be: video-max-h at 16:9."
+      },
+      {
+        "name": "tooltip-max-w",
+        "value": "20rem",
+        "usage": "Widest a Tooltip may be before its text wraps."
+      },
+      {
         "name": "panel-max",
         "value": "560px",
         "usage": "Widest a resizable side panel may get, while the conversation keeps conversation-min."

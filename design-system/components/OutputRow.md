@@ -14,6 +14,8 @@ Something Studio made, or is making: tool icon, title, meta, and actions.
   - `state: 'failed'`: a `danger` Badge "Failed", the meta line says what went wrong in `ink-muted` ("Voicing stopped: the audio engine closed. Your script is kept."), and a tonal "Retry" Button that resumes from the last completed stage. Menu: Retry, then a separator, then Remove.
   - `state: 'cancelled'` rows are removed, not shown.
   - `state: 'done'`: the whole row opens the output through `onOpen`; controls in the end slot keep their own action; `aria-busy` is removed.
+- **Artifact menu** (owner, 2026-11-18): every finished Artifact row has the same ⋯ menu shape: Rename, then that kind's exports and actions, then a separator and Delete. Podcast: Rename · Export MP3 · Delete. Slides: Rename · Export as PPTX · Export as PDF · Make video · Delete. Video: Rename · Export MP4 (one row per format it has) · Make 9:16 version (or 16:9, when only one exists) · Delete. Offer only actions the app already has; the ⋯ is `control-xs` on every row, done or running, so rows never change size.
+- Quick-action Tooltips say just the verb ("Pause", "Resume"); the accessible name adds the title (IconButton `context`).
 
 ## Reference
 
@@ -22,4 +24,4 @@ Something Studio made, or is making: tool icon, title, meta, and actions.
 - **Job state markup:** the body gains a third line under meta: the Progress bar (`role="progressbar"`, `aria-valuenow` in percent, `aria-label="{title} progress"`), full body width, 4px tall, `radius-pill`, track `surface-4`, fill `accent`. The end slot holds the quick action (a Pause or Resume IconButton at `control-xs` with a 16px icon, or the Retry Button), then the ⋯ IconButton, the same as JobRow.
 - **Job state styles:** the row grows to fit the bar (`min-height` 64px) and keeps its 28px tile. The pending sweep runs while `running` and `waiting` too. Step text uses `caption` (0.75rem) in `ink-muted`, one line, ellipsis.
 - **Motion:** the Progress fill moves with `transform: scaleX()` over 300ms `cx-ease-out` when the value changes; step text swaps instantly. Reduced motion: the fill jumps, the sweep stops.
-- **Keyboard and ARIA:** the row is `aria-busy` while queued, running or pending. Step changes are announced through a polite live region on the step line, at most once per step (not on every progress tick). Quick actions are named "Pause {title}", "Resume {title}" and "Retry {title}"; done titles are named "Open {title}".
+- **Keyboard and ARIA:** the row is `aria-busy` while queued, running or pending. Step changes are announced through a polite live region on the step line, at most once per step (not on every progress tick). Quick actions are named "Pause {title}", "Resume {title}" and "Retry {title}" (their Tooltips say only "Pause", "Resume"); done titles are named "Open {title}".

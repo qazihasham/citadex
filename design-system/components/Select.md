@@ -6,6 +6,7 @@ A dropdown for one value from a list (a language, a Voice, a Role). Built on sha
 - An unavailable option stays in the list, disabled, with its reason in its own text ("Jess · used by Host 3"). Never hide it.
 - Show each language in its own name ("Español", "اردو (Urdu)").
 - Fewer than five short options: use a SegmentedControl.
+- Optional `hint` (under the trigger, `caption` in `ink-muted`, as TextField) for live status such as "Reading · 3 of 20 pages" (owner, 2026-11-18). Optional `disabled` with `disabledReason`: the trigger stays focusable, does not open, and shows the reason in a Tooltip (as Button).
 
 ## Reference
 

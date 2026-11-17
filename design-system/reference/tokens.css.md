@@ -139,6 +139,8 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   --drawer-w: 26rem;
   --slide-thumb-w: 8rem;
   --video-max-h: 60vh;
+  --video-max-w: calc(var(--video-max-h) * 16 / 9);
+  --tooltip-max-w: 20rem;
   /* Dialogs: every Dialog and Studio sheet reads these */
   --dialog-w-sm: 26rem;
   --dialog-w-md: 32rem;
