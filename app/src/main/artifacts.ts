@@ -46,6 +46,14 @@ export function createArtifacts(database: AppDatabase, options: {
       getRow(id)
       return join(artifactDirectory(options.storageRoot, id), 'audio.wav')
     },
+    /** The saved MP4 of a video Artifact in one format, or null when that format was not rendered. */
+    videoMediaPath(id: string, format: 'landscape' | 'portrait'): string | null {
+      const row = getRow(id)
+      if (row.kind !== 'video') return null
+      const directory = artifactDirectory(options.storageRoot, id)
+      const files = JSON.parse(readFileSync(join(directory, 'formats.json'), 'utf8')) as Record<'landscape' | 'portrait', string | undefined>
+      return files[format] ? join(directory, files[format]) : null
+    },
     listArtifacts(notebookId: string): Artifact[] {
       return database.all('SELECT * FROM artifacts WHERE notebook_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC', notebookId).map(mapArtifact)
     },

@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.stubGlobal('citadex', {
     artifactThemes: { list: vi.fn(async () => []), get: vi.fn(async () => null), update: vi.fn(), restore: vi.fn(), restoreIllustrationPalette: vi.fn(), create: vi.fn(), rename: vi.fn(), delete: vi.fn(), getDefault: vi.fn(async () => paperTheme), setDefault: vi.fn(async () => {}), listStyles: vi.fn(async () => [vectorStyle]), getStyle: vi.fn(async () => null), updateStyle: vi.fn(), restoreStyle: vi.fn(), createStyle: vi.fn(), renameStyle: vi.fn(), deleteStyle: vi.fn(), snapshot: vi.fn(), canDrawSample: vi.fn(async () => ({ available: false, reason: "No Illustration model" })), drawSample: vi.fn(async () => "") },
     artifacts: {
-      list: vi.fn(async () => []), getPodcast: vi.fn(), getSlides: vi.fn(), exportSlides: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
+      list: vi.fn(async () => []), getPodcast: vi.fn(), getSlides: vi.fn(), exportSlides: vi.fn(), getVideo: vi.fn(), exportVideo: vi.fn(), rename: vi.fn(), trash: vi.fn(), onChanged: vi.fn(() => () => {}),
     },
     duplicates: { forSource: vi.fn(async () => null), keepBoth: vi.fn(async () => {}), replace: vi.fn(async () => {}) },
     setup: { paths: vi.fn(), check: vi.fn(async () => []), complete: vi.fn(async () => {}), illustrationModelsAvailable: vi.fn(async () => false) },

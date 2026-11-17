@@ -8,6 +8,7 @@ import { NotebookScreen } from './Notebook'
 import type { Job } from '../../shared/jobs'
 import type { DeepDiveInput } from '../../shared/deep-dive'
 import type { SlidesArtifact } from '../../shared/slides'
+import type { VideoArtifact } from '../../shared/video'
 import type { NoteEditorProps } from './components/NoteEditor'
 
 vi.mock('./components/SlideViewer', () => ({ SlideViewer: ({ onOpenCitation }: { onOpenCitation: (citation: { n: number; id: string }) => void }) => <section aria-label="Slides: Methods deck"><button onClick={() => onOpenCitation({ n: 1, id: 'source-1-1' })}>Open deck citation</button></section> }))
@@ -490,6 +491,8 @@ beforeEach(() => {
     list: vi.fn(async () => notebookArtifacts),
     getPodcast: vi.fn(async () => podcast()),
     getSlides: vi.fn(async () => slidesArtifact()),
+    getVideo: vi.fn(async () => videoArtifact()),
+    exportVideo: vi.fn(async () => null),
     rename: vi.fn(async (id: string, title: string) => { notebookArtifacts = notebookArtifacts.map(item => item.id === id ? { ...item, title } : item); artifactListener?.(notebook.id) }),
     trash: vi.fn(async (id: string) => { notebookArtifacts = notebookArtifacts.filter(item => item.id !== id); artifactListener?.(notebook.id) }),
     onChanged: (listener: (notebookId: string) => void) => { artifactListener = listener; return () => { artifactListener = undefined } },
@@ -562,6 +565,18 @@ function podcast(): Podcast {
     audioUrl: 'citadex-media://artifacts/podcast-1/audio.wav', lines: [], report: { units: [], cuts: [], passedAfterRepair: [] } }
 }
 
+function videoArtifact(): VideoArtifact {
+  const citation = { sourceId: 'source-1', passage: { page: 4, text: 'A cited passage from the Source.' }, quote: 'A cited passage from the Source.' }
+  const slide = { notes: '', citations: [], layout: 'Title' as const, title: 'Methods video', bullets: [] }
+  return { id: 'video-1', notebookId: notebook.id, kind: 'video', title: 'Methods video', created: '2026-11-11T12:00:00.000Z', durationSeconds: 150, sourceIds: ['source-1'],
+    script: { deck: { id: 'video-1', title: 'Methods video', theme: { id: 'paper', tokens: {} }, style: {}, slides: [slide] },
+      settings: { sourceIds: ['source-1'], showCitations: true } as VideoArtifact['script']['settings'],
+      narration: [{ slideIndex: 0, sentences: [{ id: 'welcome', kind: 'factual', text: 'A video sentence.', citations: [citation], cues: [], revealSpanIds: [] }] }],
+      chapters: [{ slideIndex: 0, title: 'Methods video', sentenceIds: ['welcome'] }], wordCount: 3, estimatedMinutes: 2.5, report: { units: [], cuts: [], passedAfterRepair: [] } },
+    timings: [{ slideIndex: 0, sentenceId: 'welcome', file: 'welcome.wav', startSeconds: 0, endSeconds: 2 }],
+    report: { units: [], cuts: [], passedAfterRepair: [] }, formats: { landscape: 'D:/Artifacts/video-1/video-landscape.mp4' } }
+}
+
 function slidesArtifact(): SlidesArtifact {
   return { id: 'slides-1', notebookId: notebook.id, kind: 'slides', title: 'Methods deck', created: '2026-11-11T12:00:00.000Z', durationSeconds: 0, sourceIds: ['source-1'],
     settings: { sourceIds: ['source-1'], slideCount: 12, snapshot: { theme: { id: 'paper', name: 'Paper', tokens: {}, illustrationStyle: 'soft-3d-clay', illustrationPalette: '' }, style: { id: 'soft-3d-clay', name: 'Soft 3D Clay', phrase: '', sheet: null } } },
@@ -617,6 +632,41 @@ test('Slides Artifact opens its deck view and a cited Source returns to that dec
   expect(within(sourceViewer).getByRole('button', { name: 'Back to slides' })).toBeDefined()
   await user.click(within(sourceViewer).getByRole('button', { name: 'Back to slides' }))
   expect(await screen.findByRole('region', { name: 'Slides' })).toBeDefined()
+})
+
+test('a video Artifact has its own row, opens the video view (not the deck view), and a cited Source returns to the video', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [videoArtifact()]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = within(await screen.findByRole('region', { name: 'Artifacts' }))
+  const rowElement = await outputs.findByRole('group', { name: 'Methods video' })
+  expect(rowElement.textContent).toContain('Nov 11, 2026 · 3 min')
+  expect(rowElement.querySelector('svg')).not.toBeNull()
+  await user.click(within(rowElement).getByRole('button', { name: 'Open Methods video' }))
+  expect(window.citadex.artifacts.getVideo).toHaveBeenCalledWith('video-1')
+  expect(window.citadex.artifacts.getSlides).not.toHaveBeenCalled()
+  expect(await screen.findByRole('region', { name: 'Video' })).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Video player: Methods video' })).toBeDefined()
+  expect(screen.queryByRole('region', { name: 'Slides' })).toBeNull()
+  await user.click(within(screen.getByRole('list', { name: 'Transcript' })).getByRole('button', { name: /Methods/ }))
+  const sourceViewer = await screen.findByRole('region', { name: 'Source viewer' })
+  expect(within(sourceViewer).getByRole('button', { name: 'Back to video' })).toBeDefined()
+  await user.click(within(sourceViewer).getByRole('button', { name: 'Back to video' }))
+  expect(await screen.findByRole('region', { name: 'Video' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Back to the Chat' }))
+  expect(await screen.findByRole('region', { name: 'Chat' })).toBeDefined()
+})
+
+test('a video that cannot be opened shows a toast and stays on the Chat', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [videoArtifact()]
+  vi.mocked(window.citadex.artifacts.getVideo).mockRejectedValueOnce(new Error('gone'))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods video' }))
+  expect(await screen.findByText('Could not open this video. Try again.')).toBeDefined()
+  expect(screen.queryByRole('region', { name: 'Video' })).toBeNull()
 })
 
 test('a podcast opens in the centre with playback, active transcript lines, repeatable seeking and Back', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Podcast, Source } from '../../shared/citadex'
-import { IconButton, PanelHeader, PodcastPlayer, TranscriptLine, TruncatedText, VerificationReport, type Citation, type VerificationItem } from './components'
+import { IconButton, PanelHeader, PodcastPlayer, TranscriptLine, TruncatedText, VerificationReport, verificationReportProps, type Citation } from './components'
 
 type PodcastViewProps = { podcast: Podcast; sources: Source[]; actions: ReactNode; onBack: () => void; onOpenSource: (id: string, page: number, quote: string) => void }
 
@@ -28,22 +28,7 @@ export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }:
     }
     return citations.get(id)!
   }) })) }))
-  const report = podcast.report.units
-  const repaired = report.filter(unit => unit.outcome === 'shipped' && unit.repairs.length > 0)
-  const cut = report.filter(unit => unit.outcome === 'cut')
-  const counts = { units: report.length, factual: report.filter(unit => unit.original.kind === 'factual').length,
-    connective: report.filter(unit => unit.original.kind === 'connective').length,
-    citations: report.reduce((total, unit) => total + unit.original.citations.length, 0),
-    passed: report.length - repaired.length - cut.length, repaired: repaired.length, cut: cut.length }
-  const items: VerificationItem[] = report.filter(unit => unit.outcome === 'cut' || unit.repairs.length > 0).map(unit => {
-    const checks = unit.outcome === 'cut' ? unit.attempts.at(-1)?.checks : unit.attempts.flatMap(attempt => attempt.checks)
-    const check = checks?.find(item => !item.passed)
-    const evidence = unit.original.citations[0]
-    const source = sources.find(item => item.id === evidence?.sourceId)
-    return { outcome: unit.outcome === 'cut' ? 'cut' : 'repaired', text: unit.original.text, finalText: unit.attempts.at(-1)?.text,
-      reason: check?.check === 'semantic' ? check.reason : check?.issues.join(' ') || 'No supporting passage was found.',
-      check: check?.check === 'semantic' ? 'semantic' : 'deterministic', sourceTitle: source?.title, yourNote: evidence?.yourNote ?? source?.yourNote }
-  })
+  const reportProps = verificationReportProps(podcast.report, sources)
 
   return <div data-player-shortcut-scope className="contents">
     <PanelHeader headingId="podcast-title" title={<TruncatedText text={podcast.title} />} actions={<><IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />{actions}</>} />
@@ -60,7 +45,7 @@ export function PodcastView({ podcast, sources, actions, onBack, onOpenSource }:
             if (target) onOpenSource(target.sourceId, target.pageNumber, target.quote)
           }} />)}
         </ol>
-        <VerificationReport counts={counts} items={items} checked={podcast.report.checked ?? true} />
+        <VerificationReport {...reportProps} />
       </div>
     </div>}
   </div>

@@ -31,6 +31,14 @@ export function registerSlidesExportHandlers(ipcMain: IpcMainLike, exporter: (id
   })
 }
 
+export function registerVideoExportHandlers(ipcMain: IpcMainLike, exporter: (id: string, format: 'landscape' | 'portrait') => Promise<string | null>): void {
+  ipcMain.handle(artifactsChannels.exportVideo, (_event, ...args) => {
+    const [id, format] = args
+    if (args.length !== 2 || typeof id !== 'string' || !id.trim() || (format !== 'landscape' && format !== 'portrait')) throw new TypeError('Artifact id and video format are invalid')
+    return exporter(id, format)
+  })
+}
+
 export function registerIllustrationHandlers(ipcMain: IpcMainLike, store: ArtifactThemes, scheduler: EngineScheduler, engine: IllustrationEngine): void {
   const themeId = (value: unknown) => { if (typeof value !== 'string' || !value.trim()) throw new TypeError('Artifact theme id must be a non-empty string'); return value }
   ipcMain.handle(artifactThemeChannels.drawSample, async (_event, value) => {
@@ -45,6 +53,7 @@ export function registerArtifactsHandlers(ipcMain: IpcMainLike, artifacts: Artif
     ['list', (id: string) => artifacts.listArtifacts(id)],
     ['getPodcast', (id: string) => artifacts.getPodcast(id)],
     ['getSlides', (id: string) => artifacts.getSlides(id)],
+    ['getVideo', (id: string) => artifacts.getVideo(id)],
     ['trash', (id: string) => artifacts.trashArtifact(id)],
   ] as const) {
     ipcMain.handle(artifactsChannels[method], (_event, ...args) => {

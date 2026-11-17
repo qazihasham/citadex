@@ -3,6 +3,7 @@ import type { JobsApi } from './jobs'
 import type { Unit, VerificationReport } from '../main/grounding'
 import type { ArtifactSnapshot, ArtifactTheme, IllustrationStyle } from './artifact-themes'
 import type { SlidesArtifact } from './slides'
+import type { VideoArtifact } from './video'
 
 export const closeWarningChannels = { request: 'window:close-warning', resolve: 'window:close-warning-resolve' } as const
 
@@ -274,6 +275,9 @@ export interface Citadex {
     getPodcast(id: string): Promise<Podcast>
     getSlides(id: string): Promise<SlidesArtifact>
     exportSlides(id: string, format: 'pptx' | 'pdf'): Promise<string | null>
+    getVideo(id: string): Promise<VideoArtifact>
+    /** Copies the saved MP4 to a file the owner picks; null when they cancel the dialog. */
+    exportVideo(id: string, format: 'landscape' | 'portrait'): Promise<string | null>
     rename(id: string, title: string): Promise<void>
     trash(id: string): Promise<void>
     onChanged(listener: (notebookId: string) => void): () => void
@@ -433,7 +437,8 @@ export type ViewerSource =
 
 export const artifactsChannels = {
   exportSlides: 'artifacts:export-slides',
-  list: 'artifacts:list', getPodcast: 'artifacts:get-podcast', getSlides: 'artifacts:get-slides', rename: 'artifacts:rename', trash: 'artifacts:trash', changed: 'artifacts:changed',
+  exportVideo: 'artifacts:export-video',
+  list: 'artifacts:list', getPodcast: 'artifacts:get-podcast', getSlides: 'artifacts:get-slides', getVideo: 'artifacts:get-video', rename: 'artifacts:rename', trash: 'artifacts:trash', changed: 'artifacts:changed',
 } as const
 
 export const settingsChannels = {

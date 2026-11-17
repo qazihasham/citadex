@@ -7,6 +7,7 @@ const contentTypes: Record<string, string> = {
   '.mp3': 'audio/mpeg',
   '.m4a': 'audio/mp4',
   '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
   '.pdf': 'application/pdf',
   '.png': 'image/png',
   '.json': 'application/json',
@@ -68,6 +69,13 @@ export function resolveArtifactMediaPath(url: string, audioPath: (id: string) =>
   const match = /^citadex-media:\/\/artifacts\/([a-z0-9-]+)\/audio\.wav$/.exec(url)
   if (!match) return null
   try { return audioPath(match[1]) } catch { return null }
+}
+
+/** A video Artifact's MP4, by saved format; the file names are fixed, so nothing else in the Artifact folder is reachable. */
+export function resolveArtifactVideoMediaPath(url: string, videoPath: (id: string, format: 'landscape' | 'portrait') => string | null): string | null {
+  const match = /^citadex-media:\/\/artifacts\/([a-z0-9-]+)\/video-(landscape|portrait)\.mp4$/.exec(url)
+  if (!match) return null
+  try { return videoPath(match[1], match[2] as 'landscape' | 'portrait') } catch { return null }
 }
 
 export function resolveFigureMediaPath(storageRoot: string, url: string, figurePath: (figureId: string) => string | null): string | null {

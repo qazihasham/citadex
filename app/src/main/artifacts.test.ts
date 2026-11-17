@@ -255,3 +255,13 @@ test('Saving a Slides to video video with a missing page image fails and leaves 
   expect(artifacts.listArtifacts(notebook.id)).toEqual([])
   expect(existsSync(join(directory, 'Artifacts')) ? readdirSync(join(directory, 'Artifacts')) : []).toEqual([])
 })
+
+test('A saved video gives the media path of each saved format, and nothing for an unsaved format', () => {
+  const { directory, notebook, artifacts } = setup()
+  const landscape = join(directory, 'job-landscape.mp4')
+  writeFileSync(landscape, 'LANDSCAPE')
+  const artifact = artifacts.saveVideo({ jobId: 'video-job', notebookId: notebook.id, script: videoScript(), timings: [], formats: { landscape }, durationSeconds: 4 })
+  expect(artifacts.videoMediaPath(artifact.id, 'landscape')).toBe(join(directory, 'Artifacts', artifact.id, 'video-landscape.mp4'))
+  expect(artifacts.videoMediaPath(artifact.id, 'portrait')).toBeNull()
+  expect(() => artifacts.videoMediaPath('unknown', 'landscape')).toThrow('Artifact not found')
+})

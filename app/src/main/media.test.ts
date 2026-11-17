@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { createMediaResponse, resolveFigureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
+import { createMediaResponse, resolveArtifactVideoMediaPath, resolveFigureMediaPath, resolveSourceMediaPath, resolveVoiceMediaPath } from './media'
 
 let directory: string
 
@@ -97,4 +97,15 @@ test.each([
   'file:///david/preview.wav',
 ])('rejects unsafe or non-WAV media URL %s', (url) => {
   expect(resolveVoiceMediaPath(directory, url)).toBeNull()
+})
+
+test('resolves an Artifact video only for a saved format and serves it as MP4', () => {
+  const videoPath = (id: string, format: 'landscape' | 'portrait') => id === 'video-1' && format === 'landscape' ? 'D:/Artifacts/video-1/video-landscape.mp4' : null
+  expect(resolveArtifactVideoMediaPath('citadex-media://artifacts/video-1/video-landscape.mp4', videoPath)).toBe('D:/Artifacts/video-1/video-landscape.mp4')
+  for (const url of ['citadex-media://artifacts/video-1/video-portrait.mp4', 'citadex-media://artifacts/other/video-landscape.mp4', 'citadex-media://artifacts/video-1/video-square.mp4',
+    'citadex-media://artifacts/../video-landscape.mp4', 'citadex-media://artifacts/video-1/../video-landscape.mp4', 'citadex-media://artifacts/video-1/script.json', 'file:///D:/video-landscape.mp4']) {
+    expect(resolveArtifactVideoMediaPath(url, videoPath)).toBeNull()
+  }
+  expect(resolveArtifactVideoMediaPath('citadex-media://artifacts/video-1/video-landscape.mp4', () => { throw new Error('gone') })).toBeNull()
+  expect(createMediaResponse('video-landscape.mp4', 4, null, (start, end) => mediaStream(start, end)).headers.get('Content-Type')).toBe('video/mp4')
 })

@@ -35,7 +35,7 @@ import { ResizableSplit } from './ResizableSplit'
 import { Composer } from './Composer'
 import { ChatMessage } from './ChatMessage'
 import { SourceViewer } from './SourceViewer'
-import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, MathText, FigureGrid, JobList, JobRow, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, VideoPlayer, SelectionBar, StudioTile, TranscriptLine, VerificationReport, ZoomField, FontPicker, type BibDetails, type ComparedSource } from './index'
+import { Chip, CitationChip, DetailsFields, DuplicateCompare, Equation, MathText, FigureGrid, JobList, JobRow, LibraryRow, NoteEditor, Tag, TagPicker, OptionCards, OutputRow, PodcastPlayer, VideoPlayer, SelectionBar, StudioTile, TranscriptChapter, TranscriptLine, VerificationReport, ZoomField, FontPicker, type BibDetails, type ComparedSource } from './index'
 import figurePage4Url from './gallery-assets/figure-page-4.png?url'
 import figurePage7Url from './gallery-assets/figure-page-7.png?url'
 import goldenPdfUrl from '../../../../../fixtures/golden/sensors-24-05045.pdf?url'
@@ -263,6 +263,10 @@ function GalleryContent() {
       <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Podcast transcript">
         <TranscriptLine host="Maya" units={galleryUnits} start={0} active onSeek={() => {}} />
         <TranscriptLine host="Theo" units={[{ text: 'The evidence also points to a practical limit.' }]} start={12} active={false} onSeek={() => {}} />
+      </ol>
+      <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Video transcript">
+        <TranscriptChapter title="Introduction" />
+        <TranscriptLine host="Presenter" units={[{ text: 'Welcome to the video.' }]} start={1} active={false} onSeek={() => {}} />
       </ol>
       <VerificationReport counts={galleryVerificationCounts} items={galleryVerificationItems} />
       <VerificationReport counts={{ units: 1, factual: 0, connective: 1, citations: 0, passed: 0, repaired: 0, cut: 0 }} items={[]} checked={false} />

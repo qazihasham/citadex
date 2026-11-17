@@ -22,3 +22,12 @@ One line of a podcast transcript: the Host who says it, what they say, and Citat
   - Focus: the solid 2px `accent` ring around the seek button.
 - **Motion:** the active mark moves to the next line instantly (it changes every few seconds; animating it would distract). Keeping the line in view scrolls smoothly unless reduced motion is on.
 - **Keyboard and ARIA:** Tab moves through each line's seek button and then its chips. Enter or Space plays from the line. The active line's `li` has `aria-current="true"`.
+
+## Chapter heading (video transcript)
+
+A video's transcript is split into chapters, one per slide (BRAND.md › Using the components, video view). Build it once as `TranscriptChapter` (`title`) beside TranscriptLine, and use it only between transcript lines.
+
+- **Markup:** an `li` with no list marker in the transcript's `ol`, holding an `h3` with the chapter title (the slide's chapter title). It is not a control: it does not seek, and the lines under it keep their own seek buttons.
+- **Styles (tokens only):** `label` size, 600, `ink`, one line with an ellipsis; padding `space-4` above and `space-4` on the sides (lined up with the lines' text inset), none below; no rule or background.
+- **States and motion:** none. It is never marked active.
+- **Keyboard and ARIA:** not focusable; screen readers reach it as a level-3 heading, so headings navigation jumps chapter to chapter.

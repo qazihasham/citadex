@@ -39,7 +39,7 @@ import { defaultHiggsPaths } from './setup'
 import { createArtifacts } from './artifacts'
 import { artifactsChannels } from '../shared/citadex'
 import { registerArtifactsHandlers } from './ipc'
-import { resolveArtifactMediaPath } from './media'
+import { resolveArtifactMediaPath, resolveArtifactVideoMediaPath } from './media'
 import { installCloseWarning } from './close-warning'
 import { canUseRendererPermission } from './local-fonts-permission'
 import { drawIllustration, IllustrationEngine, sdServerRelativePath } from './illustration-engine'
@@ -47,7 +47,8 @@ import { modelManifest } from './setup'
 import { createZImageTurboDownloader } from './model-download'
 import { registerModelDownloadHandlers } from './model-download-ipc'
 import { createSlidesExporter } from './slides-export'
-import { registerSlidesExportHandlers } from './ipc'
+import { createVideoExporter } from './video-export'
+import { registerSlidesExportHandlers, registerVideoExportHandlers } from './ipc'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'citadex-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
@@ -128,6 +129,7 @@ void app.whenReady().then(async () => {
       : { file: join(import.meta.dirname, '../renderer/scene.html') },
     showSaveDialog: options => dialog.showSaveDialog(options),
   }))
+  registerVideoExportHandlers(ipcMain, createVideoExporter({ artifacts, showSaveDialog: options => dialog.showSaveDialog(options) }))
   // Both video Jobs draw frames in the same hidden window and save a video Artifact.
   const videoRender = {
     renderer: createVideoRenderer({
@@ -214,6 +216,7 @@ void app.whenReady().then(async () => {
     const path = resolvePictureMediaPath(storageRoot, request.url, figureId => library.figureMediaPath?.(figureId) ?? null)
       ?? resolveSourceMediaPath(request.url, sourceId => library.sourceMediaPath(sourceId))
       ?? resolveArtifactMediaPath(request.url, id => artifacts.audioMediaPath(id))
+      ?? resolveArtifactVideoMediaPath(request.url, (id, format) => artifacts.videoMediaPath(id, format))
       ?? resolveVoiceMediaPath(voicesDirectory, request.url)
     if (!path) return new Response(null, { status: 404, headers: mediaCorsHeaders(rendererOrigin) })
     try {
