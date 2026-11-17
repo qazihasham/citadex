@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Job, JobState } from '../../shared/jobs'
-import { Button, Icon, IconButton, JobList, PanelSection, Progress, QueueButton, type QueueJob } from './components'
+import { Alert, Button, Icon, IconButton, JobList, PanelSection, Progress, QueueButton, type QueueJob } from './components'
 import { formatDuration } from './components'
 import { summarize, toolForJobType } from './tools'
 import { useQueueActions } from './useQueueActions'
@@ -44,12 +44,12 @@ function StepDetails({ job, onRetry }: { job: Job; onRetry: () => void }) {
               {seconds !== undefined && <span className="shrink-0 text-caption text-ink-subtle">{running ? 'Elapsed' : 'Time taken'} · {formatDuration(seconds)}</span>}
             </div>
             {stage.progress != null && <Progress variant="job" value={Math.round(stage.progress * 100)} max={100} label={`${stage.step} progress`} showValue={false} className="gap-0" />}
-            {stage.error && <div className="flex min-w-0 flex-wrap items-center gap-2"><p role="alert" className="m-0 min-w-0 flex-1 text-caption text-ink-muted">{stage.error}</p><Button size="sm" variant="tonal" icon="retry" onClick={onRetry}>Retry</Button></div>}
+            {stage.error && <Alert tone="danger" title={`${stage.step} failed`} action={<Button size="sm" variant="tonal" icon="retry" onClick={onRetry}>Retry</Button>}>{stage.error}</Alert>}
           </div>
         </li>
       })}
     </ol>
-    {job.error && !job.stages.some(stage => stage.error === job.error) && <p role="alert" className="m-0 text-caption text-ink-muted">{job.error}</p>}
+    {job.error && !job.stages.some(stage => stage.error === job.error) && <Alert tone="danger" title="Job failed">{job.error}</Alert>}
     {settings.length > 0 && <div className="flex min-w-0 flex-col gap-2">
       <h3 className="m-0 text-label font-medium text-ink">Settings</h3>
       {settings.map(item => <p key={item} className="m-0 break-words text-meta text-ink-muted">{item}</p>)}

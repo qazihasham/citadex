@@ -58,14 +58,14 @@ export function OutputRow({ title, meta, icon, color, playable = false, onPlay, 
       {job?.state === 'running' && job.progress != null && <Progress variant="job" value={Math.round(job.progress * 100)} max={100} label={`${title} progress`} showValue={false} className="gap-0" />}
     </div>
     <div className="relative flex items-center gap-1">
-      {(job?.state === 'running' || job?.state === 'waiting') && <IconButton icon="pause" label={`Pause ${title}`} size="xs" onClick={() => onJobAction?.('pause')} />}
-      {job?.state === 'paused' && <IconButton icon="play" label={`Resume ${title}`} size="xs" onClick={() => onJobAction?.('resume')} />}
+      {(job?.state === 'running' || job?.state === 'waiting') && <IconButton icon="pause" label="Pause" aria-label={`Pause ${title}`} size="xs" onClick={() => onJobAction?.('pause')} />}
+      {job?.state === 'paused' && <IconButton icon="play" label="Resume" aria-label={`Resume ${title}`} size="xs" onClick={() => onJobAction?.('resume')} />}
       {job?.state === 'failed' && <Button variant="tonal" size="sm" icon="retry" aria-label={`Retry ${title}`} onClick={() => onJobAction?.('retry')}>Retry</Button>}
       {job?.state === 'done' && !onOpen && playable && <IconButton icon="play" label={`Play ${title}`} onClick={onPlay} />}
       {!job && !pending && playable && <IconButton icon="play" label={`Play ${title}`} onClick={onPlay} />}
       {actions}
       {jobMenu && <Menu label={`More options for ${title}`} trigger={<IconButton icon="more" label="More options" context={title} size="xs" />} align="end" items={jobMenu} />}
-      {onMenu && <IconButton icon="more" label="More options" context={title} onClick={onMenu} />}
+      {onMenu && <IconButton icon="more" label="More options" context={title} size="xs" onClick={onMenu} />}
     </div>
   </div>
 }

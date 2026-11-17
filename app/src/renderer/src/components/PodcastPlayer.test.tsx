@@ -25,7 +25,7 @@ test('shows skip, volume, and transcript controls with the full speed list', asy
   expect(screen.getByRole('button', { name: 'Forward 10 seconds' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Mute' })).toBeDefined()
   expect(screen.getByRole('slider', { name: 'Volume' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Hide transcript' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Transcript' }).getAttribute('aria-pressed')).toBe('true')
 
   await user.click(screen.getByRole('button', { name: /Playback speed/ }))
   expect(screen.getAllByRole('menuitemradio')).toHaveLength(10)
@@ -70,7 +70,7 @@ test('applies view shortcuts and leaves text fields and modified keys alone', ()
   fireEvent.keyDown(player, { key: 'm' })
   expect(audio.muted).toBe(true)
   fireEvent.keyDown(player, { key: 't' })
-  expect(screen.getByRole('button', { name: 'Show transcript' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByRole('button', { name: 'Transcript' }).getAttribute('aria-pressed')).toBe('false')
 
   const input = document.createElement('input')
   player.append(input)
@@ -94,7 +94,7 @@ test('restores and saves speed, volume, and transcript preferences through Setti
   await waitFor(() => expect(screen.getByRole('button', { name: 'Playback speed 1.5×. Change speed' })).toBeDefined())
   await waitFor(() => expect(audio.playbackRate).toBe(1.5))
   expect(screen.getByRole('slider', { name: 'Volume' }).getAttribute('aria-valuetext')).toBe('65%')
-  expect(screen.getByRole('button', { name: 'Show transcript' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByRole('button', { name: 'Transcript' }).getAttribute('aria-pressed')).toBe('false')
   expect(settings.get).toHaveBeenCalledWith('player.speed')
   expect(settings.get).toHaveBeenCalledWith('player.volume')
   expect(settings.get).toHaveBeenCalledWith('player.transcriptShown')
@@ -218,4 +218,39 @@ test('seek hover shows the time under the pointer and hides on leave', () => {
   expect(endTime.className).not.toMatch(/\b(?:wrap-anywhere|max-w-\S+)/)
   fireEvent.pointerLeave(seekTrack)
   expect(screen.queryByText('6:39', { selector: '[aria-hidden="true"]' })).toBeNull()
+})
+
+test('the transcript toggle keeps one label and shows its state with aria-pressed', async () => {
+  const user = userEvent.setup()
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  const toggle = screen.getByRole('button', { name: 'Transcript' })
+  expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  await user.click(toggle)
+  expect(screen.getByRole('button', { name: 'Transcript' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.queryByRole('button', { name: /^(Hide|Show) transcript$/ })).toBeNull()
+})
+
+test('the narrow menu is named More options and keeps its Hide transcript row', async () => {
+  const user = userEvent.setup()
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  await user.click(screen.getByRole('button', { name: 'More options' }))
+  expect(screen.getByRole('menu', { name: 'More options' })).toBeDefined()
+  expect(screen.queryByRole('menu', { name: 'More player controls' })).toBeNull()
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Hide transcript' })).toBeDefined()
+})
+
+test('a media error shows a danger Alert instead of muted text', () => {
+  render(<PodcastPlayer src="podcast://episode" title="Research overview" />)
+  fireEvent.error(document.querySelector('audio')!)
+  const alert = screen.getByRole('alert')
+  expect(alert.className).toContain('border-danger')
+  expect(alert.textContent).toContain("Can't play this audio.")
+})
+
+test('the video picture sizes itself with the video-max-w and video-max-h tokens, not inline calc', () => {
+  render(<PodcastPlayer video src="citadex-media://x.mp4" title="Clip" />)
+  const picture = document.querySelector('.video-player-picture') as HTMLElement
+  expect(picture.className).toContain('max-w-video')
+  expect(picture.className).toContain('max-h-video')
+  expect(picture.getAttribute('style') ?? '').not.toContain('calc(')
 })

@@ -10,13 +10,13 @@ vi.mock('./components/SlideViewer', () => ({ SlideViewer: ({ onOpenCitation, pag
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals() })
 
-test.each(['PPTX', 'PDF'])('exports the saved deck as %s from the header download menu', async format => {
+test.each(['PPTX', 'PDF'])('exports the saved deck as %s from the header More options menu', async format => {
   const exportSlides = vi.fn(async () => null)
   vi.stubGlobal('citadex', { artifacts: { exportSlides } })
   const artifact = { id: 'deck-id', title: 'Methods', deck: { slides: [], theme: { tokens: {} } }, report: { units: [], checked: true } } as unknown as SlidesArtifact
   const user = userEvent.setup()
   render(<SlidesView artifact={artifact} sources={[]} onBack={() => {}} onOpenSource={() => {}} />)
-  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(screen.getByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: `Export as ${format}` }))
   expect(exportSlides).toHaveBeenCalledWith('deck-id', format.toLowerCase())
   expect(screen.queryByRole('alert')).toBeNull()
@@ -28,11 +28,11 @@ test('shows an export failure and allows retrying from the menu', async () => {
   const artifact = { id: 'deck-id', title: 'Methods', deck: { slides: [], theme: { tokens: {} } }, report: { units: [], checked: true } } as unknown as SlidesArtifact
   const user = userEvent.setup()
   render(<SlidesView artifact={artifact} sources={[]} onBack={() => {}} onOpenSource={() => {}} />)
-  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(screen.getByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: 'Export as PPTX' }))
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(screen.getByText('Cannot save the file. Choose another location.')).toBeDefined()
-  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(screen.getByRole('button', { name: 'More options for Methods' }))
   await user.click(screen.getByRole('menuitem', { name: 'Export as PDF' }))
   expect(exportSlides).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('alert')).toBeNull()
@@ -79,3 +79,19 @@ test('shows checked report counts and supports page navigation', async () => {
   expect(screen.getByText('Page 2')).toBeDefined()
 })
 
+
+test('one More options menu holds the exports, a separator and Make video; the header has no other menu', async () => {
+  const onMakeVideo = vi.fn()
+  vi.stubGlobal('citadex', { artifacts: { exportSlides: vi.fn() } })
+  const artifact = { id: 'deck-id', title: 'Methods', deck: { slides: [], theme: { tokens: {} } }, report: { units: [], checked: true } } as unknown as SlidesArtifact
+  const user = userEvent.setup()
+  render(<SlidesView artifact={artifact} sources={[]} onBack={() => {}} onMakeVideo={onMakeVideo} onOpenSource={() => {}} />)
+  const header = document.querySelector('[data-area="slides-header"]') as HTMLElement
+  expect(within(header).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['More options for Methods', 'Back to the Chat'])
+  await user.click(screen.getByRole('button', { name: 'More options for Methods' }))
+  const menu = await screen.findByRole('menu', { name: 'More options for Methods' })
+  expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Export as PPTX', 'Export as PDF', 'Make video'])
+  expect(within(menu).getAllByRole('separator')).toHaveLength(1)
+  await user.click(within(menu).getByRole('menuitem', { name: 'Make video' }))
+  expect(onMakeVideo).toHaveBeenCalledOnce()
+})

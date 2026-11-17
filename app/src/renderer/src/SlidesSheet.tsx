@@ -22,6 +22,7 @@ export function SlidesSheet({ notebookId, sources, onClose, onRetrySource }: Sli
   const [starting, setStarting] = useState(false)
   const { showToast } = useToast()
   const sourceIds = sources.filter(source => source.state === 'ready' && selectedSources.includes(source.id)).map(source => source.id)
+  const generateReason = !loading && !sourceIds.length ? 'Choose at least one Source' : undefined
 
   useEffect(() => {
     let active = true
@@ -63,13 +64,12 @@ export function SlidesSheet({ notebookId, sources, onClose, onRetrySource }: Sli
   const themeOptions = themes.map(theme => ({ value: theme.id, label: `${theme.name}${theme.id === defaultThemeId ? ' (Default)' : ''}` }))
   const styleOptions = styles.map(style => ({ value: style.id, label: style.name }))
 
-  return <Dialog size="lg" open title="Slides" icon="slides" color="teal" area="slides-sheet" onClose={onClose} footer={<Button variant="primary" size="md" className="max-compact:w-full" disabled={loading || starting || !sourceIds.length || !themeId || !styleId} loading={starting} onClick={() => void generate()}>Generate now</Button>}>
+  return <Dialog size="lg" open title="Slides" icon="slides" color="teal" area="slides-sheet" onClose={onClose} footer={<Button variant="primary" size="md" disabledReason={generateReason} disabled={loading || starting || Boolean(generateReason) || !themeId || !styleId} loading={starting} onClick={() => void generate()}>Generate now</Button>}>
     <SegmentedControl label="Slide count" options={[{ value: '8', label: 'About 8' }, { value: '12', label: 'About 12' }, { value: '20', label: 'About 20' }]} value={String(slideCount)} onChange={value => setSlideCount(Number(value) as SlidesInput['slideCount'])} />
     <Select label="Artifact theme" options={themeOptions} value={themeId} onChange={event => { const next = event.target.value; setThemeId(next); setStyleId(themes.find(theme => theme.id === next)?.defaultIllustrationStyle ?? '') }} />
-    <Select label="Illustration style" options={styleOptions} value={styleId} onChange={event => setStyleId(event.target.value)} />
-    <TextField label="Focus (optional)" recommendedLength={300} placeholder="What should the deck focus on?" value={focus} onChange={event => setFocus(event.currentTarget.value)} />
-    <TextField label="Slide instructions" multiline recommendedLength={300} placeholder="How should slide text read?" value={instructions} onChange={event => setInstructions(event.currentTarget.value)} />
-    {!illustrationAvailable && <p className="m-0 text-meta text-ink-muted">This deck will be made without Illustrations.</p>}
+    <Select label="Illustration style" disabledReason={illustrationAvailable ? undefined : 'No Illustration model. Download it in Settings.'} options={styleOptions} value={styleId} onChange={event => setStyleId(event.target.value)} />
+    <TextField label="Focus (optional)" recommendedLength={300} hint="What the deck should focus on" placeholder="Compare the two methods" value={focus} onChange={event => setFocus(event.currentTarget.value)} />
+    <TextField label="Slide instructions" multiline recommendedLength={300} hint="How slide text should read" placeholder="Short phrases, five bullets at most" value={instructions} onChange={event => setInstructions(event.currentTarget.value)} />
     <fieldset className="m-0 flex min-w-0 flex-col gap-dialog-gap border-0 p-0"><legend className="field-label mb-field-label-gap">Sources</legend><div className="-mx-3 flex flex-col">{sources.map(source => <SourceRow key={source.id} name={source.title} icon={source.type === 'pptx' ? 'slides' : source.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={source.state} progress={source.progress} error={source.error ?? undefined} onRetry={() => onRetrySource(source.id)} checked={selectedSources.includes(source.id)} disabledReason={source.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(source.id, checked)} yourNote={source.yourNote} notebookOnly={source.notebookOnly} path={source.storedPath} changedOnDisk={source.changedOnDisk} missingOnDisk={source.missingOnDisk} />)}</div></fieldset>
   </Dialog>
 }

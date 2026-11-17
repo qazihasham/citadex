@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Source } from '../../shared/citadex'
 import type { VideoArtifact } from '../../shared/video'
 import { videoRenderPlan } from '../../shared/video-render-plan'
-import { Alert, IconButton, Menu, PanelHeader, SegmentedControl, TranscriptChapter, TranscriptLine, TruncatedText, useToast, VerificationReport, verificationReportProps, VideoPlayer, type Citation } from './components'
+import { otherVideoFormat, startVideoVersion, videoFormatLabels, type VideoFormat } from './lib/start-video-version'
+import { Alert, IconButton, Menu, PanelHeader, SegmentedControl, type MenuItem, TranscriptChapter, TranscriptLine, TruncatedText, useToast, VerificationReport, verificationReportProps, VideoPlayer, type Citation } from './components'
 
 type VideoViewProps = { video: VideoArtifact; sources: Source[]; onBack: () => void; onOpenSource: (id: string, page: number, quote: string) => void }
-type Format = 'landscape' | 'portrait'
-
-const formatLabels: Record<Format, '16:9' | '9:16'> = { landscape: '16:9', portrait: '9:16' }
-const otherFormat = (format: Format): Format => format === 'landscape' ? 'portrait' : 'landscape'
+type Format = VideoFormat
+const formatLabels = videoFormatLabels
+const otherFormat = otherVideoFormat
 
 export function VideoView({ video, sources, onBack, onOpenSource }: VideoViewProps) {
   const [time, setTime] = useState(0)
@@ -62,32 +62,24 @@ export function VideoView({ video, sources, onBack, onOpenSource }: VideoViewPro
   const reportProps = verificationReportProps(video.report, sources)
 
   // The other format is rendered by its own Job from this Artifact's script, narration and pictures, and joins it when done.
-  const makeVersion = async (format: Format) => {
-    try {
-      await window.citadex.jobs.startVideoFormat(video.notebookId, { artifactId: video.id, format: formatLabels[format] })
-      showToast({ message: `Making the ${formatLabels[format]} version` })
-    } catch (cause) {
-      // Asking again while its Job is queued or running is not a failure.
-      if (cause instanceof Error && cause.message.includes('already being made')) showToast({ message: `The ${formatLabels[format]} version is already being made` })
-      else showToast({ message: `Could not start the ${formatLabels[format]} version. Try again.`, tone: 'danger' })
-    }
-  }
+  const makeVersion = (format: Format) => startVideoVersion(video, format, showToast)
 
-  const menuItems = saved.length > 1
+  const menuItems: MenuItem[] = saved.length > 1
     ? saved.map(format => ({ label: `Export MP4 (${formatLabels[format]})`, disabled: exporting, onSelect: () => { void exportVideo(format) } }))
     : [{ label: 'Export MP4', disabled: exporting, onSelect: () => { void exportVideo(shown) } },
+      { type: 'separator' },
       { label: `Make ${formatLabels[otherFormat(shown)]} version`, onSelect: () => { void makeVersion(otherFormat(shown)) } }]
 
   return <div data-player-shortcut-scope className="contents">
     <PanelHeader headingId="video-title" dataArea="video-header" title={<TruncatedText text={video.title} />} actions={<>
-      {saved.length > 1 && <SegmentedControl label="Video format" labelHidden value={shown} onChange={value => setChosen(value as Format)}
-        options={saved.map(format => ({ value: format, label: formatLabels[format] }))} />}
-      <Menu label="Export" triggerIcon="download" align="end" items={menuItems} />
+      <Menu label="More options" triggerIcon="more" triggerContext={video.title} align="end" items={menuItems} />
       <IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />
     </>} />
     {exportError && <div className="shrink-0 p-4"><Alert tone="danger" title="Export failed" onDismiss={() => setExportError(null)}>{exportError}</Alert></div>}
     <div className="shrink-0 px-4 pt-4">
-      <div className="mx-auto w-full min-w-0 max-w-measure">
+      <div className="mx-auto flex w-full min-w-0 max-w-measure flex-col gap-3">
+        {saved.length > 1 && <div className="self-start"><SegmentedControl label="Video format" labelHidden value={shown} onChange={value => setChosen(value as Format)}
+          options={saved.map(format => ({ value: format, label: formatLabels[format] }))} /></div>}
         <VideoPlayer src={`citadex-media://artifacts/${video.id}/video-${shown}.mp4`} title={video.title} format={shown} chapters={chapters.map(({ time: start, title }) => ({ time: start, title }))}
           onTime={onTime} seekTo={seekTo} transcriptShown={transcriptShown} onTranscriptToggle={setTranscriptShown} />
       </div>

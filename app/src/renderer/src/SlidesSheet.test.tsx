@@ -25,6 +25,8 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+const reasonOf = (control: HTMLElement) => control.getAttribute('aria-disabled') === 'true' ? (control.getAttribute('aria-describedby') ?? '').split(' ').map(id => document.getElementById(id)?.textContent).filter(Boolean).join(' ') : undefined
+
 function openSheet(onClose = () => {}, sources: Source[] = [source]) {
   return render(<ToastProvider><SlidesSheet notebookId="notebook-1" sources={sources} onClose={onClose} onRetrySource={() => {}} /></ToastProvider>)
 }
@@ -131,12 +133,27 @@ test('disables Generate now while a Slides Job is starting', async () => {
 test('disables generation when no ready selected Sources remain', async () => {
   window.citadex.workspace.studioSourceSelection = vi.fn(async () => [])
   openSheet()
-  expect((await screen.findByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
+  await screen.findByRole('group', { name: 'Slide count' })
+  await waitFor(() => expect(reasonOf(screen.getByRole('button', { name: 'Generate now' }))).toBe('Choose at least one Source'))
 })
 
 
 test('explains when the Illustration model is unavailable', async () => {
   window.citadex.setup.illustrationModelsAvailable = vi.fn(async () => false)
   openSheet()
-  expect(await screen.findByText('This deck will be made without Illustrations.')).toBeDefined()
+  const style = await screen.findByRole('combobox', { name: 'Illustration style' })
+  await waitFor(() => expect(style.getAttribute('aria-disabled')).toBe('true'))
+  expect(reasonOf(style)).toBe('No Illustration model. Download it in Settings.')
+  expect(screen.queryByText('This deck will be made without Illustrations.')).toBeNull()
+})
+
+test('instructions are hints and placeholders show examples', async () => {
+  openSheet()
+  const focus = await screen.findByRole('textbox', { name: 'Focus (optional)' })
+  const instructions = screen.getByRole('textbox', { name: 'Slide instructions' })
+  const hintOf = (field: HTMLElement) => document.getElementById(field.getAttribute('aria-describedby')!.split(' ').find(id => id.endsWith('-hint'))!)?.textContent
+  expect(focus.getAttribute('placeholder')).not.toMatch(/^(What|How) should/)
+  expect(instructions.getAttribute('placeholder')).not.toMatch(/^(What|How) should/)
+  expect(hintOf(focus)).toBe('What the deck should focus on')
+  expect(hintOf(instructions)).toBe('How slide text should read')
 })

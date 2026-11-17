@@ -274,8 +274,7 @@ export function SettingsArtifactThemes() {
         </div>
       </div>
       <div className="flex flex-col items-start gap-2">
-        <Button variant="tonal" icon="img" disabled={!sampleAvailable || drawingSample} loading={drawingSample} title={sampleReason} aria-describedby={sampleReason ? 'illustration-model-reason' : undefined} onClick={() => void drawSample()}>Draw sample</Button>
-        {sampleReason && <p id="illustration-model-reason" className="m-0 text-meta text-ink-subtle">{sampleReason}</p>}
+        <Button variant="tonal" icon="img" disabled={!sampleAvailable || drawingSample} disabledReason={sampleAvailable ? undefined : sampleReason} loading={drawingSample} onClick={() => void drawSample()}>Draw sample</Button>
         {sampleImage && sampleThemeId === selected.id && <img src={sampleImage} alt={`Illustration sample for ${selected.name}`} className="aspect-square w-full max-w-80 rounded-xl border border-line object-contain" />}
       </div>
       {error && <p role="alert" className="m-0 text-meta text-danger">{error}</p>}

@@ -18,7 +18,8 @@ import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useDuplicateCompare } from './useDuplicateCompare'
 import { useQueueActions } from './useQueueActions'
-import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, QueueButton, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Alert, Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, QueueButton, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation, type MenuItem } from './components'
+import { otherVideoFormat, startVideoVersion, videoFormatLabels } from './lib/start-video-version'
 
 const deepDiveTool = toolForJobType('deep-dive')
 const slidesTool = toolForJobType('slides')
@@ -69,9 +70,10 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [slidesOpen, setSlidesOpen] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
   const [videoDeck, setVideoDeck] = useState<Artifact>()
-  const [podcastToRename, setPodcastToRename] = useState<Artifact>()
-  const [podcastTitle, setPodcastTitle] = useState('')
-  const [podcastToDelete, setPodcastToDelete] = useState<Artifact>()
+  const [artifactToRename, setArtifactToRename] = useState<Artifact>()
+  const [artifactTitle, setArtifactTitle] = useState('')
+  const [artifactToDelete, setArtifactToDelete] = useState<Artifact>()
+  const [videoFormats, setVideoFormats] = useState<Record<string, VideoArtifact['formats'] | undefined>>({})
   const [noteSources, setNoteSources] = useState<Record<string, Source | null | undefined>>({})
   const lastNote = useRef<Note>(undefined)
   const [chat, setChat] = useState<Chat>()
@@ -240,49 +242,85 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     }).catch(() => {})
   }, [openPodcastId])
 
-  async function savePodcastTitle() {
-    if (!podcastToRename || !podcastTitle.trim()) { setError('Enter a podcast title'); return }
+  const artifactNoun = (artifact: Artifact) => artifact.kind === 'podcast' ? 'podcast' : artifact.kind === 'slides' ? 'slide deck' : 'video'
+  const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+  async function saveArtifactTitle() {
+    if (!artifactToRename) return
+    const noun = artifactNoun(artifactToRename)
+    if (!artifactTitle.trim()) { setError(`Enter a ${noun} title`); return }
     setSaving(true)
     try {
-      const title = podcastTitle.trim()
-      await window.citadex.artifacts.rename(podcastToRename.id, title)
-      setArtifacts(items => items.map(item => item.id === podcastToRename.id ? { ...item, title } : item))
-      setOpenedPodcast(item => item?.id === podcastToRename.id ? { ...item, title } : item)
-      setPodcastToRename(undefined)
+      const title = artifactTitle.trim()
+      await window.citadex.artifacts.rename(artifactToRename.id, title)
+      setArtifacts(items => items.map(item => item.id === artifactToRename.id ? { ...item, title } : item))
+      setOpenedPodcast(item => item?.id === artifactToRename.id ? { ...item, title } : item)
+      setOpenedSlides(item => item?.id === artifactToRename.id ? { ...item, title } : item)
+      setOpenedVideo(item => item?.id === artifactToRename.id ? { ...item, title } : item)
+      setArtifactToRename(undefined)
       setError(undefined)
-    } catch { setError('Could not rename the podcast. Try again.') }
+    } catch { setError(`Could not rename the ${noun}. Try again.`) }
     finally { setSaving(false) }
   }
 
-  function slidesMenu(deck: Artifact) {
-    return <Menu label={`More options for ${deck.title}`} triggerIcon="more" triggerContext={deck.title} align="end" items={[{ label: 'Make video', onSelect: () => { setVideoDeck(deck); setVideoOpen(true) } }]} />
+  async function loadVideoFormats(id: string) {
+    try {
+      const loaded = await window.citadex.artifacts.getVideo(id)
+      setVideoFormats(items => ({ ...items, [id]: loaded.formats }))
+    } catch { showToast({ message: 'Could not check which formats this video has. Try again.', tone: 'danger' }) }
   }
 
-  function podcastMenu(podcast: Artifact) {
-    return <Menu label={`More options for ${podcast.title}`} triggerIcon="more" triggerContext={podcast.title} align="end" items={[
-      { label: 'Rename', onSelect: () => { setPodcastTitle(podcast.title); setPodcastToRename(podcast); setError(undefined) } },
-      { type: 'separator' },
-      { label: 'Delete', danger: true, onSelect: () => { setPodcastToDelete(podcast); setError(undefined) } },
-    ]} />
+  async function exportArtifact(run: () => Promise<unknown>) {
+    try { await run() }
+    catch (cause) { showToast({ message: cause instanceof Error ? cause.message : 'Try exporting again and choose another save location.', tone: 'danger' }) }
   }
 
-  async function deletePodcast(podcast: Artifact) {
+  // One ⋯ menu shape for every finished Artifact (OutputRow.md): Rename, that kind's exports and actions, a separator, Delete.
+  function artifactMenu(artifact: Artifact, triggerSize?: 'xs') {
+    const formats = videoFormats[artifact.id]
+    const saved = (['landscape', 'portrait'] as const).filter(format => formats?.[format])
+    const kindItems: MenuItem[] = artifact.kind === 'slides' ? [
+      { label: 'Export as PPTX', onSelect: () => { void exportArtifact(() => window.citadex.artifacts.exportSlides(artifact.id, 'pptx')) } },
+      { label: 'Export as PDF', onSelect: () => { void exportArtifact(() => window.citadex.artifacts.exportSlides(artifact.id, 'pdf')) } },
+      { label: 'Make video', onSelect: () => { setVideoDeck(artifact); setVideoOpen(true) } },
+    ] : artifact.kind === 'video' ? (
+      !formats ? [{ label: 'Export MP4', disabled: true }]
+        : saved.length > 1 ? saved.map(format => ({ label: `Export MP4 (${videoFormatLabels[format]})`, onSelect: () => { void exportArtifact(() => window.citadex.artifacts.exportVideo(artifact.id, format)) } }))
+        : saved.length === 1 ? [
+          { label: 'Export MP4', onSelect: () => { void exportArtifact(() => window.citadex.artifacts.exportVideo(artifact.id, saved[0])) } },
+          { label: `Make ${videoFormatLabels[otherVideoFormat(saved[0])]} version`, onSelect: () => { void startVideoVersion(artifact, otherVideoFormat(saved[0]), showToast) } },
+        ] : []
+    ) : []
+    return <Menu label={`More options for ${artifact.title}`} triggerIcon="more" triggerContext={artifact.title} triggerSize={triggerSize} align="end"
+      onOpenChange={open => { if (open && artifact.kind === 'video') void loadVideoFormats(artifact.id) }}
+      items={[
+        { label: 'Rename', onSelect: () => { setArtifactTitle(artifact.title); setArtifactToRename(artifact); setError(undefined) } },
+        ...kindItems,
+        { type: 'separator' },
+        { label: 'Delete', danger: true, onSelect: () => { setArtifactToDelete(artifact); setError(undefined) } },
+      ]} />
+  }
+
+  async function deleteArtifact(artifact: Artifact) {
     setSaving(true)
+    const noun = artifactNoun(artifact)
     try {
-      await window.citadex.artifacts.trash(podcast.id)
-      setArtifacts(items => items.filter(item => item.id !== podcast.id))
-      setOpenedPodcast(item => item?.id === podcast.id ? undefined : item)
-      setPodcastToDelete(undefined)
-      showToast({ message: 'Podcast moved to Trash', action: 'Undo', onAction: () => { void restorePodcast(podcast.id) } })
-    } catch { setError('Could not move the podcast to Trash. Try again.') }
+      await window.citadex.artifacts.trash(artifact.id)
+      setArtifacts(items => items.filter(item => item.id !== artifact.id))
+      setOpenedPodcast(item => item?.id === artifact.id ? undefined : item)
+      setOpenedSlides(item => item?.id === artifact.id ? undefined : item)
+      setOpenedVideo(item => item?.id === artifact.id ? undefined : item)
+      setArtifactToDelete(undefined)
+      showToast({ message: `${capitalized(noun)} moved to Trash`, action: 'Undo', onAction: () => { void restoreArtifact(artifact) } })
+    } catch { setError(`Could not move the ${noun} to Trash. Try again.`) }
     finally { setSaving(false) }
   }
 
-  async function restorePodcast(id: string) {
+  async function restoreArtifact(artifact: Artifact) {
     try {
-      await window.citadex.workspace.restoreTrashItem(id)
+      await window.citadex.workspace.restoreTrashItem(artifact.id)
       setArtifacts(await window.citadex.artifacts.list(notebook.id))
-    } catch { showToast({ message: 'Could not restore the podcast. Try again.', tone: 'danger' }) }
+    } catch { showToast({ message: `Could not restore the ${artifactNoun(artifact)}. Try again.`, tone: 'danger' }) }
   }
 
   async function loadNoteSource(noteId: string) {
@@ -732,7 +770,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
 
   const conversation = (
       <section className="flex h-full min-h-72 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg min-panel-stack:min-h-0" aria-label={openedSource ? 'Source viewer' : openedPodcast ? 'Podcast' : openedSlides ? 'Slides' : openedVideo ? 'Video' : 'Chat'} data-area="conversation-panel">
-        {openedSource && viewerData ? <SourceViewer backLabel={openedSlides ? 'Back to slides' : openedVideo ? 'Back to video' : openedPodcast ? 'Back to podcast' : undefined} title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : openedPodcast ? <PodcastView key={openedPodcast.id} podcast={openedPodcast} actions={podcastMenu(openedPodcast)} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedPodcast(undefined)} /> : openedSlides ? <SlidesView key={openedSlides.id} artifact={openedSlides} sources={sources} onMakeVideo={() => { setVideoDeck(artifacts.find(item => item.id === openedSlides.id) ?? openedSlides); setVideoOpen(true) }} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedSlides(undefined)} /> : openedVideo ? <VideoView key={openedVideo.id} video={openedVideo} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedVideo(undefined)} /> : <>
+        {openedSource && viewerData ? <SourceViewer backLabel={openedSlides ? 'Back to slides' : openedVideo ? 'Back to video' : openedPodcast ? 'Back to podcast' : undefined} title={viewerData.title} kind={viewerData.kind} sourceId={openedSource.sourceId} enrichment={sources.find(item => item.id === openedSource.sourceId)?.enrichment} onBack={() => setOpenedSource(undefined)} page={openedSource.page} quote={openedSource.quote} file={viewerData.kind === 'pdf' ? viewerData.url : undefined} blocks={viewerData.kind === 'text' ? viewerData.blocks : undefined} missingMessage={viewerData.kind === 'missing' ? viewerData.message : undefined} onLocate={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) void locateSource(item) } : undefined} onRemove={viewerData.kind === 'missing' && sources.find(item => item.id === openedSource.sourceId)?.notebookOnly ? () => { const item = sources.find(source => source.id === openedSource.sourceId); if (item) { void removeSource(item); setOpenedSource(undefined) } } : undefined} /> : openedPodcast ? <PodcastView key={openedPodcast.id} podcast={openedPodcast} actions={artifactMenu(openedPodcast)} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedPodcast(undefined)} /> : openedSlides ? <SlidesView key={openedSlides.id} artifact={openedSlides} sources={sources} onMakeVideo={() => { setVideoDeck(artifacts.find(item => item.id === openedSlides.id) ?? openedSlides); setVideoOpen(true) }} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedSlides(undefined)} /> : openedVideo ? <VideoView key={openedVideo.id} video={openedVideo} sources={sources} onOpenSource={(id, page, quote) => void openSource(id, page, quote)} onBack={() => setOpenedVideo(undefined)} /> : <>
         <PanelHeader headingId="chat-header-title" dataArea="chat-header" title={<TruncatedText className="block min-w-0" text={chat?.title ?? 'Chat'} />} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div ref={chatLog} role="log" aria-label="Chat messages" data-area="messages" className="min-h-0 flex-1 overflow-y-auto">
@@ -787,13 +825,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" area="studio-panel" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile {...deepDiveTool} description="A conversation between Hosts about your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /><StudioTile {...slidesTool} description="A slide deck from your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setSlidesOpen(true)} /><StudioTile {...videoTool} description="A whiteboard video explaining your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setVideoOpen(true)} /></StudioGrid></PanelSection>
         <PanelSection area="artifacts-list" title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
-          {(notes.length > 0 || artifacts.length > 0) && <div className="-ml-3 flex flex-col">{[...notes, ...artifacts].sort((a, b) => b.created.localeCompare(a.created)).map(note => 'kind' in note ? note.kind === 'podcast' ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={deepDiveTool.icon} color={deepDiveTool.color} job={{ state: 'done' }} onOpen={() => void openPodcast(note.id)} actions={podcastMenu(note)} /> : note.kind === 'video' ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={videoTool.icon} color={videoTool.color} job={{ state: 'done' }} onOpen={() => void openVideo(note.id)} /> : <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${note.sourceIds.length} ${note.sourceIds.length === 1 ? 'Source' : 'Sources'}`} icon={slidesTool.icon} color={slidesTool.color} job={{ state: 'done' }} onOpen={() => void openSlides(note.id)} actions={slidesMenu(note)} /> : <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`More options for ${note.title}`} triggerIcon="more" triggerContext={note.title} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
+          {(notes.length > 0 || artifacts.length > 0) && <div className="-ml-3 flex flex-col">{[...notes, ...artifacts].sort((a, b) => b.created.localeCompare(a.created)).map(note => 'kind' in note ? note.kind === 'podcast' ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={deepDiveTool.icon} color={deepDiveTool.color} job={{ state: 'done' }} onOpen={() => void openPodcast(note.id)} actions={artifactMenu(note, 'xs')} /> : note.kind === 'video' ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={videoTool.icon} color={videoTool.color} job={{ state: 'done' }} onOpen={() => void openVideo(note.id)} actions={artifactMenu(note, 'xs')} /> : <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${note.sourceIds.length} ${note.sourceIds.length === 1 ? 'Source' : 'Sources'}`} icon={slidesTool.icon} color={slidesTool.color} job={{ state: 'done' }} onOpen={() => void openSlides(note.id)} actions={artifactMenu(note, 'xs')} /> : <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`More options for ${note.title}`} triggerIcon="more" triggerContext={note.title} triggerSize="xs" align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
           {visibleJobs.length ? <div className="-ml-3 flex flex-col">{visibleJobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={toolForJobType(job.type).icon} color={toolForJobType(job.type).color}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
             : job.state === 'waiting' ? { state: 'waiting', step: job.step } : job.state === 'paused' ? { state: 'paused' } : { state: job.state }}
           onJobAction={action => void queueActions.onAction(job.id, action)} />)}</div>
-          : ((!notes.length && !artifacts.length) || jobsError) && <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
+          : jobsError ? <Alert tone="danger" title="Could not load jobs">Reopen this Notebook to try again.</Alert>
+          : (!notes.length && !artifacts.length) && <p className="m-0 text-meta text-ink-muted">Artifacts you create will appear here.</p>}</PanelSection>
       </Panel></div>
   )
 
@@ -897,14 +936,14 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <Button variant="ghost" disabled={saving} onClick={() => setNoteToRename(undefined)}>Cancel</Button>
       <Button variant="primary" loading={saving} onClick={() => void saveNoteTitle()}>Save</Button>
     </>}><TextField label="Note title" disabled={saving} error={error} value={noteTitle} onChange={event => setNoteTitle(event.currentTarget.value)} /></Dialog>}
-    {podcastToRename && <Dialog size="sm" open title="Rename podcast" onClose={saving ? undefined : () => setPodcastToRename(undefined)} footer={<>
-      <Button variant="ghost" disabled={saving} onClick={() => setPodcastToRename(undefined)}>Cancel</Button>
-      <Button variant="primary" loading={saving} onClick={() => void savePodcastTitle()}>Save</Button>
-    </>}><TextField label="Podcast title" disabled={saving} error={error} value={podcastTitle} onChange={event => setPodcastTitle(event.currentTarget.value)} /></Dialog>}
-    {podcastToDelete && <Dialog size="sm" open title="Move podcast to Trash" onClose={saving ? undefined : () => setPodcastToDelete(undefined)} footer={<>
-      <Button variant="ghost" disabled={saving} onClick={() => setPodcastToDelete(undefined)}>Cancel</Button>
-      <Button variant="danger" loading={saving} onClick={() => void deletePodcast(podcastToDelete)}>Move to Trash</Button>
-    </>}><p className="m-0 text-body">This podcast will stay in Trash for 30 days.</p>{error && <p role="alert" className="m-0 text-meta text-danger">{error}</p>}</Dialog>}
+    {artifactToRename && <Dialog size="sm" open title={`Rename ${artifactNoun(artifactToRename)}`} onClose={saving ? undefined : () => setArtifactToRename(undefined)} footer={<>
+      <Button variant="ghost" disabled={saving} onClick={() => setArtifactToRename(undefined)}>Cancel</Button>
+      <Button variant="primary" loading={saving} onClick={() => void saveArtifactTitle()}>Save</Button>
+    </>}><TextField label={`${capitalized(artifactNoun(artifactToRename))} title`} disabled={saving} error={error} value={artifactTitle} onChange={event => setArtifactTitle(event.currentTarget.value)} /></Dialog>}
+    {artifactToDelete && <Dialog size="sm" open title={`Move ${artifactNoun(artifactToDelete)} to Trash`} onClose={saving ? undefined : () => setArtifactToDelete(undefined)} footer={<>
+      <Button variant="ghost" disabled={saving} onClick={() => setArtifactToDelete(undefined)}>Cancel</Button>
+      <Button variant="danger" loading={saving} onClick={() => void deleteArtifact(artifactToDelete)}>Move to Trash</Button>
+    </>}><p className="m-0 text-body">This {artifactNoun(artifactToDelete)} will stay in Trash for 30 days.</p>{error && <Alert tone="danger" title="Could not move to Trash">{error}</Alert>}</Dialog>}
     {chatToDelete && <Dialog size="sm" open title="Move Chat to Trash" onClose={() => setChatToDelete(undefined)} footer={<><Button variant="ghost" onClick={() => setChatToDelete(undefined)}>Cancel</Button><Button variant="danger" onClick={() => void deleteChat(chatToDelete)}>Move to Trash</Button></>}><p className="m-0 text-body">This Chat will stay in Trash for 30 days.</p></Dialog>}
     {confirmDelete && <Dialog size="sm" open title="Move Notebook to Trash" onClose={() => setConfirmDelete(false)} footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" onClick={() => { void window.citadex.workspace.deleteNotebook(notebook.id).then(onDelete) }}>Move to Trash</Button></>}><p className="m-0 text-body">This Notebook will stay in Trash for 30 days.</p></Dialog>}
   </div>

@@ -79,3 +79,15 @@ test('paused OutputRow says Paused with a pause Icon, no Progress and no busy st
   expect(within(row).getByText('Paused').parentElement?.querySelector('svg.lucide-pause')).not.toBeNull()
   expect(within(row).queryByRole('progressbar')).toBeNull()
 })
+
+test.each([['running', 'Pause Audio', 'Pause'], ['paused', 'Resume Audio', 'Resume']] as const)('the %s quick-action Tooltip says only the verb', async (state, name, verb) => {
+  const user = userEvent.setup()
+  render(<OutputRow title="Audio" meta="x" icon="play" color="cobalt" job={state === 'running' ? { state: 'running', step: 'Writing' } : { state: 'paused' }} onJobAction={vi.fn()} />)
+  await user.hover(screen.getByRole('button', { name }))
+  expect((await screen.findByRole('tooltip')).textContent).toBe(verb)
+})
+
+test('the More options button of a done row is control-xs, like Job rows', () => {
+  render(<OutputRow title="Ready overview" meta="Ready" icon="play" color="berry" job={{ state: 'done' }} onMenu={() => {}} />)
+  expect(screen.getByRole('button', { name: 'More options for Ready overview' }).classList.contains('size-control-xs')).toBe(true)
+})

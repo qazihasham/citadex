@@ -46,6 +46,8 @@ async function openDeckMode(user: ReturnType<typeof userEvent.setup>, onClose = 
   await user.click(await screen.findByRole('button', { name: 'Explain a slide deck' }))
 }
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+const reasonOf = (control: HTMLElement) => control.getAttribute('aria-disabled') === 'true' ? (control.getAttribute('aria-describedby') ?? '').split(' ').map(id => document.getElementById(id)?.textContent).filter(Boolean).join(' ') : undefined
+const generateButton = () => screen.getByRole('button', { name: 'Generate now' })
 
 test('shows the fields in order with defaults from Settings', async () => {
   openSheet()
@@ -85,14 +87,14 @@ test('Custom length must be a whole number of minutes from 1 to 60', async () =>
   const field = screen.getByRole('spinbutton', { name: 'Length in minutes' })
   await user.clear(field)
   await user.type(field, '61')
-  expect(await screen.findByText('Enter 1 to 60 minutes')).toBeDefined()
-  expect((screen.getByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
+  expect((await screen.findAllByText('Enter 1 to 60 minutes')).length).toBeGreaterThan(0)
+  expect(reasonOf(generateButton())).toBe('Enter 1 to 60 minutes')
   await user.clear(field)
   await user.type(field, '2.5')
-  expect(screen.getByText('Enter 1 to 60 minutes')).toBeDefined()
+  expect(screen.getAllByText('Enter 1 to 60 minutes').length).toBeGreaterThan(0)
   await user.clear(field)
   await user.type(field, '45')
-  expect(screen.queryByText('Enter 1 to 60 minutes')).toBeNull()
+  expect(screen.queryAllByText('Enter 1 to 60 minutes')).toHaveLength(0)
   await user.click(screen.getByRole('button', { name: 'Generate now' }))
   await waitFor(() => expect(window.citadex.jobs.startVideo).toHaveBeenCalledWith('notebook-1', expect.objectContaining({ lengthMinutes: 45 })))
 })
@@ -164,13 +166,34 @@ test('disables Generate now while starting and with no selected Sources', async 
   cleanup()
   window.citadex.workspace.studioSourceSelection = vi.fn(async () => [])
   openSheet()
-  expect((await screen.findByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
+  await screen.findByRole('group', { name: 'Length' })
+  await waitFor(() => expect(reasonOf(generateButton())).toBe('Choose at least one Source'))
+})
+
+test('Generate now names its first unmet reason: Source, Presenter, then length', async () => {
+  window.citadex.workspace.studioSourceSelection = vi.fn(async () => [])
+  window.citadex.settings.videoDefaults = vi.fn(async () => ({ presenterVoiceId: '', lengthMinutes: 0, format: '16:9', teachingStyle: 'Standard' })) as never
+  const user = userEvent.setup()
+  openSheet()
+  await screen.findByRole('group', { name: 'Length' })
+  await waitFor(() => expect(reasonOf(generateButton())).toBe('Choose at least one Source'))
+  await user.click(screen.getByRole('checkbox', { name: 'Include Methods' }))
+  await waitFor(() => expect(reasonOf(generateButton())).toBe('Choose a Presenter'))
+  await user.click(screen.getByRole('button', { name: 'Presenter' }))
+  await user.click(await screen.findByRole('option', { name: /David/ }))
+  await waitFor(() => expect(reasonOf(generateButton())).toBe('Enter 1 to 60 minutes'))
+  await user.clear(screen.getByRole('spinbutton', { name: 'Length in minutes' }))
+  await user.type(screen.getByRole('spinbutton', { name: 'Length in minutes' }), '12')
+  await waitFor(() => expect(generateButton().getAttribute('aria-disabled')).toBeNull())
 })
 
 test('explains when the Illustration model is unavailable', async () => {
   window.citadex.setup.illustrationModelsAvailable = vi.fn(async () => false)
   openSheet()
-  expect(await screen.findByText('This video will be made without Illustrations.')).toBeDefined()
+  const style = await screen.findByRole('combobox', { name: 'Illustration style' })
+  await waitFor(() => expect(style.getAttribute('aria-disabled')).toBe('true'))
+  expect(reasonOf(style)).toBe('No Illustration model. Download it in Settings.')
+  expect(screen.queryByText('This video will be made without Illustrations.')).toBeNull()
 })
 
 async function chooseDeck(user: ReturnType<typeof userEvent.setup>, name = 'Talk') {
@@ -210,8 +233,9 @@ test('a deck Source starts Slides to video with the other Sources, never the dec
   const user = userEvent.setup()
   const onClose = vi.fn()
   await openDeckMode(user, onClose, [source, deckSource])
-  expect((screen.getByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(reasonOf(generateButton())).toBe('Choose a deck')
   await chooseDeck(user)
+  expect(generateButton().getAttribute('aria-disabled')).toBeNull()
   await user.click(screen.getByRole('button', { name: '25 min' }))
   await user.type(screen.getByRole('textbox', { name: 'Focus (optional)' }), ' Key results ')
   await user.click(screen.getByRole('button', { name: 'Generate now' }))
@@ -226,8 +250,39 @@ test('Generate waits until the deck Source is Ready', async () => {
   const user = userEvent.setup()
   await openDeckMode(user, () => {}, [source, { ...deckSource, state: 'reading' }])
   await chooseDeck(user)
-  expect((screen.getByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.getByText(/Generate is available when it finishes/)).toBeDefined()
+  expect(reasonOf(generateButton())).toBe('Reading this deck')
+  const hint = screen.getByText(/^Reading this deck/, { selector: 'p' })
+  expect(screen.getByRole('combobox', { name: 'Slide deck' }).getAttribute('aria-describedby')).toContain(hint.id)
+  const row = screen.getByRole('button', { name: 'Upload a deck' }).closest('div.flex.items-end') as HTMLElement
+  expect(row.contains(hint)).toBe(false)
+  expect(hint.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+  expect(hint.className).toContain('text-ink-subtle')
+  expect(screen.queryByText(/Generate is available when it finishes/)).toBeNull()
+})
+
+test('reading progress shows as the Slide deck hint', async () => {
+  const user = userEvent.setup()
+  await openDeckMode(user, () => {}, [source, { ...deckSource, state: 'reading', progress: { current: 10, total: 40 } }])
+  await chooseDeck(user)
+  expect(screen.getByText('Reading this deck \u00b7 25%', { selector: 'p' })).toBeDefined()
+})
+
+test('deck mode puts the Slide deck Select and a small Upload a deck Button in one row, with the Keep checkbox flush under it', async () => {
+  const user = userEvent.setup()
+  await openDeckMode(user, () => {}, [source, deckSource])
+  const select = screen.getByRole('combobox', { name: 'Slide deck' })
+  const upload = screen.getByRole('button', { name: 'Upload a deck' })
+  const row = upload.closest('div.flex.items-end') as HTMLElement
+  expect(row).not.toBeNull()
+  expect(row.className).toContain('gap-2')
+  expect(row.contains(select)).toBe(true)
+  expect(upload.className).not.toMatch(/\bw-full\b/)
+  const keep = screen.getByRole('checkbox', { name: "Keep in this Notebook only (don't add to the Library)" })
+  expect(keep.getAttribute('aria-checked')).toBe('true')
+  expect(row.contains(keep)).toBe(false)
+  expect(row.compareDocumentPosition(keep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(keep.className).toContain('-mx-3')
+  expect(screen.queryByRole('checkbox', { name: 'Notebook only' })).toBeNull()
 })
 
 test('Make video: the Slides Artifact is chosen and starts Make video from the Artifact', async () => {
@@ -249,7 +304,7 @@ test('Upload a deck imports Notebook only by default and chooses the new deck', 
   const user = userEvent.setup()
   const onImport = vi.fn(async () => importOk({ ...deckSource, id: 'new-deck', title: 'Talk', state: 'ready' }))
   await openDeckMode(user, () => {}, [source], { onImport })
-  expect(screen.getByRole('checkbox', { name: 'Notebook only' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('checkbox', { name: "Keep in this Notebook only (don't add to the Library)" }).getAttribute('aria-checked')).toBe('true')
   await user.click(screen.getByRole('button', { name: 'Upload a deck' }))
   await waitFor(() => expect(onImport).toHaveBeenCalledWith(['D:/decks/Talk.pptx'], true))
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Talk'))
@@ -261,10 +316,10 @@ test('unticking Notebook only adds the uploaded deck to the Library', async () =
   const user = userEvent.setup()
   const onImport = vi.fn(async () => importOk({ ...deckSource, id: 'new-deck', state: 'queued' }))
   await openDeckMode(user, () => {}, [source], { onImport })
-  await user.click(screen.getByRole('checkbox', { name: 'Notebook only' }))
+  await user.click(screen.getByRole('checkbox', { name: "Keep in this Notebook only (don't add to the Library)" }))
   await user.click(screen.getByRole('button', { name: 'Upload a deck' }))
   await waitFor(() => expect(onImport).toHaveBeenCalledWith(['D:/decks/Talk.pptx'], false))
-  expect(((await screen.findByRole('button', { name: 'Generate now' })) as HTMLButtonElement).disabled).toBe(true)
+  await waitFor(() => expect(reasonOf(generateButton())).toBe('Reading this deck'))
 })
 
 test('warns about too many slides per minute above the threshold, not at or below it', async () => {
@@ -272,7 +327,10 @@ test('warns about too many slides per minute above the threshold, not at or belo
   const note = /slides in \d+ minutes is about/
   await openDeckMode(user, () => {}, [source, { ...deckSource, pageCount: 41 }])
   await chooseDeck(user)
-  expect(screen.getByRole('note').textContent).toBe('41 slides in 10 minutes is about 15 seconds each. Choose a longer length?')
+  const warning = screen.getByRole('alert')
+  expect(warning.textContent).toContain('41 slides in 10 minutes is about 15 seconds each. Choose a longer length.')
+  expect(warning.textContent).not.toContain('?')
+  expect(warning.className).toContain('border-warning')
   await user.click(screen.getByRole('button', { name: '15 min' }))
   expect(screen.queryByText(note)).toBeNull()
   cleanup(); stub()
@@ -284,7 +342,7 @@ test('warns about too many slides per minute above the threshold, not at or belo
 test('a Slides Artifact uses its slide count for the warning', async () => {
   vi.mocked(window.citadex.artifacts.getSlides).mockResolvedValue({ deck: { slides: new Array(41).fill({}) } } as never)
   openSheet(() => {}, [source], { initialDeck: { kind: 'artifact', id: 'slides-1' }, deckArtifact })
-  expect((await screen.findByRole('note')).textContent).toBe('41 slides in 10 minutes is about 15 seconds each. Choose a longer length?')
+  expect((await screen.findByRole('alert')).textContent).toContain('41 slides in 10 minutes is about 15 seconds each. Choose a longer length.')
 })
 
 test('a Slides Artifact hides Sources and Focus; a deck Source keeps them', async () => {
@@ -298,4 +356,36 @@ test('a Slides Artifact hides Sources and Focus; a deck Source keeps them', asyn
   await chooseDeck(user)
   expect(screen.getByRole('textbox', { name: 'Focus (optional)' })).toBeDefined()
   expect(screen.getByRole('group', { name: 'Sources' })).toBeDefined()
+})
+
+test('the warning sits under Length and the Format control follows it', async () => {
+  const user = userEvent.setup()
+  await openDeckMode(user, () => {}, [source, { ...deckSource, pageCount: 41 }])
+  await chooseDeck(user)
+  const length = screen.getByRole('group', { name: 'Length' })
+  const warning = screen.getByRole('alert')
+  expect(length.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(warning.compareDocumentPosition(screen.getByRole('group', { name: 'Format' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('instructions are hints and placeholders show examples', async () => {
+  openSheet()
+  const focus = await screen.findByRole('textbox', { name: 'Focus (optional)' })
+  const instructions = screen.getByRole('textbox', { name: 'Slide instructions' })
+  expect(focus.getAttribute('placeholder')).not.toMatch(/^(What|How) should/)
+  expect(instructions.getAttribute('placeholder')).not.toMatch(/^(What|How) should/)
+  expect(document.getElementById(focus.getAttribute('aria-describedby')!.split(' ').find(id => id.endsWith('-hint'))!)?.textContent).toBe('What the video should focus on')
+  expect(document.getElementById(instructions.getAttribute('aria-describedby')!.split(' ').find(id => id.endsWith('-hint'))!)?.textContent).toBe('How slide text should read')
+})
+
+test('a voice preview error shows as a danger Alert', async () => {
+  const play = vi.fn(async () => { throw new Error('no audio') })
+  vi.stubGlobal('Audio', class { play = play; pause = vi.fn(); addEventListener = vi.fn(); removeEventListener = vi.fn(); set src(_value: string) {} })
+  const user = userEvent.setup()
+  openSheet()
+  await user.click(await screen.findByRole('button', { name: 'Presenter' }))
+  const preview = await screen.findAllByRole('button', { name: /Play preview of/ })
+  await user.click(preview[0])
+  const alert = await screen.findByRole('alert')
+  expect(alert.className).toContain('border-danger')
 })

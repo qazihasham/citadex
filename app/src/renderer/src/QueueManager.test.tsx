@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Job } from '../../shared/jobs'
@@ -67,4 +67,33 @@ test('Queue manager shares Sheet actions for queue controls, Job actions, reorde
   expect(api.remove).toHaveBeenCalledWith('queued-1')
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
   expect(api.undoRemove).toHaveBeenCalledWith('queued-1')
+})
+
+test('step and Job errors show as danger Alerts, and a failed step keeps its Retry button', async () => {
+  const user = userEvent.setup()
+  const retry = vi.fn(async () => job)
+  vi.stubGlobal('citadex', { jobs: { retry } })
+  const failed: Job = { ...job, state: 'failed', error: 'The audio engine closed.', stages: [
+    { ...job.stages[0] },
+    { ...job.stages[1], state: 'failed', error: 'Voicing stopped: the audio engine closed.', finishedAt: '2026-11-14T08:02:00.000Z' },
+  ] }
+  render(<ToastProvider><QueueManager jobs={[failed]} paused={false} onPauseQueue={vi.fn()} onResumeQueue={vi.fn()} onDismissJob={vi.fn()} onOpenJob={vi.fn()} onBack={vi.fn()} /></ToastProvider>)
+  await user.click(screen.getByRole('button', { name: 'Show details for Methods overview' }))
+  const alerts = screen.getAllByRole('alert')
+  expect(alerts.length).toBeGreaterThanOrEqual(1)
+  for (const alert of alerts) expect(alert.className).toContain('border-danger')
+  const stepAlert = alerts.find(alert => alert.textContent?.includes('Voicing stopped: the audio engine closed.'))!
+  expect(stepAlert).toBeDefined()
+  await user.click(within(stepAlert).getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(retry).toHaveBeenCalledWith('job-1'))
+})
+
+test('a Job error that no step carries shows as a danger Alert', async () => {
+  const user = userEvent.setup()
+  const failed: Job = { ...job, state: 'failed', error: 'The Queue stopped before this Job started.' }
+  render(<ToastProvider><QueueManager jobs={[failed]} paused={false} onPauseQueue={vi.fn()} onResumeQueue={vi.fn()} onDismissJob={vi.fn()} onOpenJob={vi.fn()} onBack={vi.fn()} /></ToastProvider>)
+  await user.click(screen.getByRole('button', { name: 'Show details for Methods overview' }))
+  const alert = screen.getByRole('alert')
+  expect(alert.className).toContain('border-danger')
+  expect(alert.textContent).toContain('The Queue stopped before this Job started.')
 })

@@ -44,9 +44,9 @@ test('keeps the player outside the scrolling transcript area', () => {
 test('the player toggle hides and restores the podcast transcript', () => {
   render(<PodcastView podcast={podcast} sources={[]} actions={null} onBack={() => {}} onOpenSource={() => {}} />)
   expect(screen.getByRole('list', { name: 'Transcript' })).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Hide transcript' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Transcript' }))
   expect(screen.queryByRole('list', { name: 'Transcript' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Show transcript' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Transcript' }))
   expect(screen.getByRole('list', { name: 'Transcript' })).toBeDefined()
 })
 

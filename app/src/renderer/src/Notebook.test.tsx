@@ -2215,8 +2215,141 @@ test('Make video on a Slides Artifact opens the Video sheet in deck mode with th
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Video' })).toBeNull())
   await user.click(await outputs.findByRole('button', { name: 'Open Methods deck' }))
   await screen.findByRole('region', { name: 'Slides' })
-  await user.click(screen.getByRole('button', { name: 'More options' }))
+  await user.click(within(screen.getByRole('region', { name: 'Slides' })).getByRole('button', { name: 'More options for Methods deck' }))
   await user.click(await screen.findByRole('menuitem', { name: 'Make video' }))
   dialog = await screen.findByRole('dialog', { name: 'Video' })
   expect(within(dialog).getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Methods deck')
+})
+
+async function openArtifactMenu(user: ReturnType<typeof userEvent.setup>, title: string) {
+  const row = within(await screen.findByRole('group', { name: title }))
+  await user.click(row.getByRole('button', { name: `More options for ${title}` }))
+  return within(await screen.findByRole('menu', { name: `More options for ${title}` }))
+}
+
+test('Artifact rows all use the control-xs More options trigger', async () => {
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [podcast(), slidesArtifact(), videoArtifact()]
+  notebookNotes = [note({ title: 'Research note' })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = within(await screen.findByRole('region', { name: 'Artifacts' }))
+  for (const title of ['Methods podcast', 'Methods deck', 'Methods video', 'Research note']) {
+    const trigger = within(await outputs.findByRole('group', { name: title })).getByRole('button', { name: `More options for ${title}` })
+    expect(trigger.classList.contains('size-control-xs'), title).toBe(true)
+  }
+})
+
+test('the podcast row menu is Rename, a separator and Delete (no export exists yet)', async () => {
+  const user = userEvent.setup()
+  notebookArtifacts = [podcast()]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const menu = await openArtifactMenu(user, 'Methods podcast')
+  expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Rename', 'Delete'])
+  expect(menu.getAllByRole('separator')).toHaveLength(1)
+})
+
+test('the slides row menu has Rename, both exports, Make video and Delete, and each works', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [slidesArtifact()]
+  const exportSlides = vi.fn(async () => null)
+  Object.assign(window.citadex.artifacts, { exportSlides })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  let menu = await openArtifactMenu(user, 'Methods deck')
+  expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Rename', 'Export as PPTX', 'Export as PDF', 'Make video', 'Delete'])
+  expect(menu.getAllByRole('separator')).toHaveLength(1)
+  await user.click(menu.getByRole('menuitem', { name: 'Export as PPTX' }))
+  await waitFor(() => expect(exportSlides).toHaveBeenCalledWith('slides-1', 'pptx'))
+  menu = await openArtifactMenu(user, 'Methods deck')
+  await user.click(menu.getByRole('menuitem', { name: 'Export as PDF' }))
+  await waitFor(() => expect(exportSlides).toHaveBeenCalledWith('slides-1', 'pdf'))
+  menu = await openArtifactMenu(user, 'Methods deck')
+  await user.click(menu.getByRole('menuitem', { name: 'Rename' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Rename slide deck' }))
+  const title = dialog.getByRole('textbox', { name: 'Slide deck title' })
+  await user.clear(title)
+  await user.type(title, 'Methods slides')
+  await user.click(dialog.getByRole('button', { name: 'Save' }))
+  expect(window.citadex.artifacts.rename).toHaveBeenCalledExactlyOnceWith('slides-1', 'Methods slides')
+  expect(await screen.findByRole('group', { name: 'Methods slides' })).toBeDefined()
+})
+
+test('a failed export from a row shows a danger Toast', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [slidesArtifact()]
+  Object.assign(window.citadex.artifacts, { exportSlides: vi.fn(async () => { throw new Error('Cannot save the file. Choose another location.') }) })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const menu = await openArtifactMenu(user, 'Methods deck')
+  await user.click(menu.getByRole('menuitem', { name: 'Export as PDF' }))
+  expect(await screen.findByText(/Cannot save the file/)).toBeDefined()
+})
+
+test('the slides row Delete moves the deck to Trash and closes it when open', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [slidesArtifact()]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods deck' }))
+  await screen.findByRole('region', { name: 'Slides' })
+  const menu = await openArtifactMenu(user, 'Methods deck')
+  await user.click(menu.getByRole('menuitem', { name: 'Delete' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Move slide deck to Trash' }))
+  expect(dialog.getByText('This slide deck will stay in Trash for 30 days.')).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Move to Trash' }))
+  expect(window.citadex.artifacts.trash).toHaveBeenCalledExactlyOnceWith('slides-1')
+  expect(await screen.findByText('Slide deck moved to Trash')).toBeDefined()
+  expect(screen.queryByRole('region', { name: 'Slides' })).toBeNull()
+})
+
+test('the video row menu reads its formats when opened: one format offers Make 9:16, both offer two exports', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [videoArtifact()]
+  const startVideoFormat = vi.fn(async () => ({}))
+  Object.assign(window.citadex.jobs, { startVideoFormat })
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  let menu = await openArtifactMenu(user, 'Methods video')
+  await waitFor(() => expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Rename', 'Export MP4', 'Make 9:16 version', 'Delete']))
+  expect(menu.getAllByRole('separator')).toHaveLength(1)
+  await user.click(menu.getByRole('menuitem', { name: 'Export MP4' }))
+  await waitFor(() => expect(window.citadex.artifacts.exportVideo).toHaveBeenCalledWith('video-1', 'landscape'))
+  menu = await openArtifactMenu(user, 'Methods video')
+  await waitFor(() => expect(menu.queryByRole('menuitem', { name: 'Make 9:16 version' })).not.toBeNull())
+  await user.click(menu.getByRole('menuitem', { name: 'Make 9:16 version' }))
+  await waitFor(() => expect(startVideoFormat).toHaveBeenCalledWith(notebook.id, { artifactId: 'video-1', format: '9:16' }))
+  expect((await screen.findAllByText(/Making the 9:16 version/)).length).toBeGreaterThan(0)
+
+  const loaded = videoArtifact()
+  vi.mocked(window.citadex.artifacts.getVideo).mockResolvedValue({ ...loaded, formats: { ...loaded.formats, portrait: 'D:/Artifacts/video-1/video-portrait.mp4' } })
+  menu = await openArtifactMenu(user, 'Methods video')
+  await waitFor(() => expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Rename', 'Export MP4 (16:9)', 'Export MP4 (9:16)', 'Delete']))
+  await user.click(menu.getByRole('menuitem', { name: 'Export MP4 (9:16)' }))
+  await waitFor(() => expect(window.citadex.artifacts.exportVideo).toHaveBeenCalledWith('video-1', 'portrait'))
+})
+
+test('the video row Rename and Delete work from the row', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [videoArtifact()]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  let menu = await openArtifactMenu(user, 'Methods video')
+  await user.click(menu.getByRole('menuitem', { name: 'Rename' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Rename video' }))
+  expect(dialog.getByRole('textbox', { name: 'Video title' })).toBeDefined()
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  menu = await openArtifactMenu(user, 'Methods video')
+  await user.click(menu.getByRole('menuitem', { name: 'Delete' }))
+  await user.click(within(await screen.findByRole('dialog', { name: 'Move video to Trash' })).getByRole('button', { name: 'Move to Trash' }))
+  expect(window.citadex.artifacts.trash).toHaveBeenCalledExactlyOnceWith('video-1')
+})
+
+test('Jobs that cannot be loaded show a danger Alert, not muted text', async () => {
+  vi.mocked(window.citadex.jobs.list).mockRejectedValue(new Error('offline'))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = within(await screen.findByRole('region', { name: 'Artifacts' }))
+  const alert = await outputs.findByRole('alert')
+  expect(alert.className).toContain('border-danger')
+  expect(alert.textContent).toContain('Could not load jobs')
+  expect(alert.textContent).toContain('Reopen this Notebook to try again.')
 })

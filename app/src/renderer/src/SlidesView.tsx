@@ -20,11 +20,11 @@ export function SlidesView({ artifact, sources, onBack, onMakeVideo, onOpenSourc
   const reportProps = verificationReportProps(artifact.report, sources)
   return <>
     <PanelHeader headingId="slides-title" dataArea="slides-header" title={<TruncatedText text={artifact.title} />} actions={<>
-      <Menu label="Export" triggerIcon="download" align="end" items={[
+      <Menu label="More options" triggerIcon="more" triggerContext={artifact.title} align="end" items={[
         { label: 'Export as PPTX', disabled: exporting, onSelect: () => { void exportDeck('pptx') } },
         { label: 'Export as PDF', disabled: exporting, onSelect: () => { void exportDeck('pdf') } },
+        ...(onMakeVideo ? [{ type: 'separator' } as const, { label: 'Make video', onSelect: onMakeVideo }] : []),
       ]} />
-      {onMakeVideo && <Menu label="More options" triggerIcon="more" align="end" items={[{ label: 'Make video', onSelect: onMakeVideo }]} />}
       <IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />
     </>} />
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

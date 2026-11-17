@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Alert } from './Alert'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
 import { Kbd } from './Kbd'
@@ -256,7 +257,7 @@ export function PodcastPlayer({ src, title, onTime, seekTo, chapters = [], forma
     onError: () => { setFailed(true); setReady(false); setPlaying(false) },
   }
   return <section ref={playerRef} aria-label={`${video ? 'Video' : 'Podcast'} player: ${title}`} className={`flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 p-4 compact:p-5 ${video && fullScreen ? 'video-player-fullscreen' : ''}`} onPointerMove={() => setControlsVisible(true)}>
-    {video ? <div className="video-player-picture" style={{ aspectRatio: '16 / 9', maxHeight: 'var(--video-max-h)', maxWidth: 'var(--video-max-w)' }} onClick={toggle} onDoubleClick={event => { event.preventDefault(); toggleFullScreen() }}>
+    {video ? <div className="video-player-picture max-h-video max-w-video" style={{ aspectRatio: '16 / 9' }} onClick={toggle} onDoubleClick={event => { event.preventDefault(); toggleFullScreen() }}>
       <video ref={audioRef as React.RefObject<HTMLVideoElement>} aria-hidden="true" tabIndex={-1} src={src} preload="metadata" className={format === 'portrait' ? 'video-player-portrait' : 'video-player-landscape'} {...mediaEvents} />
       {!ready && !failed && <span className="video-player-loading"><Spinner label="Loading video" /></span>}
       {failed && <p className="video-player-error">Can't play this video.</p>}
@@ -279,15 +280,15 @@ export function PodcastPlayer({ src, title, onTime, seekTo, chapters = [], forma
         {keyboardReadout?.control === 'volume' && <span aria-live="polite" aria-atomic="true" className="absolute bottom-full left-1/2 z-menu w-fit -translate-x-1/2 whitespace-nowrap tooltip-surface tooltip-motion">{keyboardReadout.value}</span>}
       </div>
       <span className="max-panel-stack:hidden relative"><Tooltip label={<span className="inline-flex items-center gap-1">Playback speed <Kbd>Shift+.</Kbd> / <Kbd>Shift+,</Kbd></span>}><span><Menu label="Playback speed" align="end" selection="single" trigger={<Button variant="ghost" size="sm" aria-label={`Playback speed ${speed}×. Change speed`} aria-haspopup="menu" aria-keyshortcuts="Shift+. Shift+," className="tabular-nums">{speed}×</Button>} items={speeds.map(rate => ({ label: `${rate}×`, checked: rate === speed, onSelect: () => changeSpeed(rate) }))} /></span></Tooltip>{keyboardReadout?.control === 'speed' && <span aria-live="polite" aria-atomic="true" className="absolute bottom-full left-1/2 z-menu w-fit -translate-x-1/2 whitespace-nowrap tooltip-surface tooltip-motion">{keyboardReadout.value}</span>}</span>
-      <span className="max-panel-stack:hidden"><IconButton icon="transcript" label={transcriptProp ?? transcriptShown ? 'Hide transcript' : 'Show transcript'} pressed={transcriptProp ?? transcriptShown} aria-keyshortcuts="T" shortcut="T" onClick={toggleTranscript} /></span>
-      <span className="panel-stack:hidden"><Menu label="More player controls" triggerIcon="more" align="end" items={[
+      <span className="max-panel-stack:hidden"><IconButton icon="transcript" label="Transcript" pressed={transcriptProp ?? transcriptShown} aria-keyshortcuts="T" shortcut="T" onClick={toggleTranscript} /></span>
+      <span className="panel-stack:hidden"><Menu label="More options" triggerIcon="more" align="end" items={[
         { label: 'Back to start', onSelect: () => seek(0) },
         { type: 'submenu', label: `Speed · ${speed}×`, items: speeds.map(rate => ({ label: `${rate}×`, checked: rate === speed, onSelect: () => changeSpeed(rate) })) },
         { label: transcriptProp ?? transcriptShown ? 'Hide transcript' : 'Show transcript', checked: transcriptProp ?? transcriptShown, onSelect: toggleTranscript },
       ]} /></span>
       {video && <IconButton icon={fullScreen ? 'fullscreen-exit' : 'fullscreen'} label={fullScreen ? 'Exit full screen' : 'Full screen'} shortcut="F / Esc" aria-keyshortcuts="F Escape" onClick={toggleFullScreen} />}
     </div>
-    {failed && !video && <p className="m-0 text-caption text-ink-muted">Can't play this audio.</p>}
+    {failed && !video && <Alert tone="danger" title="Playback failed">Can't play this audio.</Alert>}
   </section>
 }
 
