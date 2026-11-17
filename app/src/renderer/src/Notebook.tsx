@@ -64,6 +64,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [openedPodcast, setOpenedPodcast] = useState<Podcast>()
   const [openedSlides, setOpenedSlides] = useState<SlidesArtifact>()
   const [openedVideo, setOpenedVideo] = useState<VideoArtifact>()
+  const openedVideoId = useRef<string | undefined>(undefined)
+  useEffect(() => { openedVideoId.current = openedVideo?.id }, [openedVideo?.id])
   const [slidesOpen, setSlidesOpen] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
   const [podcastToRename, setPodcastToRename] = useState<Artifact>()
@@ -174,7 +176,15 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         if (active && request === current) setArtifacts(items)
       }).catch(() => { if (active) showToast({ message: 'Could not load podcasts. Reopen this Notebook to try again.', tone: 'danger' }) })
     }
-    const unsubscribe = window.citadex.artifacts.onChanged(id => { if (id === notebook.id) refresh() })
+    // An open video is read again when its Artifact changes, so a format made later (or a new title) shows without reopening it.
+    const refreshOpenedVideo = () => {
+      const id = openedVideoId.current
+      if (id) void window.citadex.artifacts.getVideo(id).then(loaded => {
+        if (!active || openedVideoId.current !== id) return
+        setOpenedVideo(current => current?.id === id && current.title === loaded.title && current.formats.landscape === loaded.formats.landscape && current.formats.portrait === loaded.formats.portrait ? current : loaded)
+      }).catch(() => {})
+    }
+    const unsubscribe = window.citadex.artifacts.onChanged(id => { if (id === notebook.id) { refresh(); refreshOpenedVideo() } })
     refresh()
     return () => { active = false; unsubscribe() }
   }, [notebook.id, showToast])
@@ -765,7 +775,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         </PanelSection>} />
       </Panel></div>
   )
-  const visibleJobs = jobs.filter(job => job.state !== 'cancelled' && !(job.type === 'deep-dive' && job.state === 'done'))
+  // A finished Deep Dive is its podcast row, and a finished video format is a new version inside its video.
+  const visibleJobs = jobs.filter(job => job.state !== 'cancelled' && !((job.type === 'deep-dive' || job.type === 'video-format') && job.state === 'done'))
   const studioPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" area="studio-panel" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
         <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile {...deepDiveTool} description="A conversation between Hosts about your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /><StudioTile {...slidesTool} description="A slide deck from your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setSlidesOpen(true)} /><StudioTile {...videoTool} description="A whiteboard video explaining your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setVideoOpen(true)} /></StudioGrid></PanelSection>

@@ -1,9 +1,14 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
+import { isAbsolute } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Deck } from '../shared/deck'
 import { resolvePictureMediaPath } from './media'
+
+function deckPictures(deck: Deck) {
+  return deck.slides.flatMap(slide => [slide.picture, ...('pictures' in slide && Array.isArray(slide.pictures) ? slide.pictures.map(item => item.picture) : [])]).flatMap(picture => picture ? [picture] : [])
+}
 
 /** The capture player receives file URLs, never image bytes or database access. */
 export function resolveStillsFigureFiles(databasePath: string, deck: Deck): Record<string, string> {
@@ -12,14 +17,19 @@ export function resolveStillsFigureFiles(databasePath: string, deck: Deck): Reco
     if (!existsSync(image)) throw new Error(`Cannot resolve Source page image for stills: ${image}`)
     return [image, pathToFileURL(image).href]
   }))
+  // A video Artifact keeps its Illustrations as plain files in its own folder, so its Job folder can be cleaned later.
+  const savedFiles = Object.fromEntries(deckPictures(deck).filter(picture => isAbsolute(picture.src)).map(picture => {
+    if (!existsSync(picture.src)) throw new Error(`Cannot resolve Illustration for stills: ${picture.src}`)
+    return [picture.src, pathToFileURL(picture.src).href]
+  }))
   const urls = new Set(deck.slides.flatMap(slide => [slide.picture, ...('pictures' in slide && Array.isArray(slide.pictures) ? slide.pictures.map(item => item.picture) : [])]
     .flatMap(picture => picture?.src.startsWith('citadex-media:') ? [picture.src] : [])))
-  if (!urls.size) return pageFiles
+  if (!urls.size) return { ...pageFiles, ...savedFiles }
   const database = new DatabaseSync(databasePath, { readOnly: true })
   try {
     const storageRoot = String(database.prepare("SELECT value FROM settings WHERE key = 'storage.root'").get()?.value ?? 'D:/Citadex')
     const lookup = database.prepare('SELECT image_path FROM source_figures WHERE id = ?')
-    return { ...pageFiles, ...Object.fromEntries([...urls].map(url => {
+    return { ...pageFiles, ...savedFiles, ...Object.fromEntries([...urls].map(url => {
       const file = resolvePictureMediaPath(storageRoot, url, id => {
         const row = lookup.get(id)
         return row ? String(row.image_path) : null

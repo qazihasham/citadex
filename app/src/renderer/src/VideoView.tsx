@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Source } from '../../shared/citadex'
 import type { VideoArtifact } from '../../shared/video'
 import { videoRenderPlan } from '../../shared/video-render-plan'
-import { Alert, IconButton, Menu, PanelHeader, TranscriptChapter, TranscriptLine, TruncatedText, VerificationReport, verificationReportProps, VideoPlayer, type Citation } from './components'
+import { Alert, IconButton, Menu, PanelHeader, SegmentedControl, TranscriptChapter, TranscriptLine, TruncatedText, useToast, VerificationReport, verificationReportProps, VideoPlayer, type Citation } from './components'
 
 type VideoViewProps = { video: VideoArtifact; sources: Source[]; onBack: () => void; onOpenSource: (id: string, page: number, quote: string) => void }
 type Format = 'landscape' | 'portrait'
 
-const formatLabels: Record<Format, string> = { landscape: '16:9', portrait: '9:16' }
+const formatLabels: Record<Format, '16:9' | '9:16'> = { landscape: '16:9', portrait: '9:16' }
+const otherFormat = (format: Format): Format => format === 'landscape' ? 'portrait' : 'landscape'
 
 export function VideoView({ video, sources, onBack, onOpenSource }: VideoViewProps) {
   const [time, setTime] = useState(0)
@@ -15,10 +16,12 @@ export function VideoView({ video, sources, onBack, onOpenSource }: VideoViewPro
   const [seekTo, setSeekTo] = useState<{ time: number; play?: boolean }>()
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<Format>('landscape')
+  const { showToast } = useToast()
   const onTime = useCallback((value: number) => { setTime(value); setSeekTo(undefined) }, [])
   const saved = (['landscape', 'portrait'] as const).filter(format => video.formats[format])
-  // The landscape video is shown when both were saved (the 9:16 switch comes later).
-  const shown: Format = saved.includes('landscape') ? 'landscape' : saved[0] ?? 'landscape'
+  // The owner's pick (16:9 to start with) is shown when it was saved; otherwise the one format there is.
+  const shown: Format = saved.includes(chosen) ? chosen : saved[0] ?? 'landscape'
 
   // The saved narration timings run back to back; the video clock adds the lead-in and slide pauses, so ask the render plan.
   const plan = useMemo(() => videoRenderPlan(video.script, video.timings, shown), [video.script, video.timings, shown])
@@ -58,12 +61,27 @@ export function VideoView({ video, sources, onBack, onOpenSource }: VideoViewPro
 
   const reportProps = verificationReportProps(video.report, sources)
 
+  // The other format is rendered by its own Job from this Artifact's script, narration and pictures, and joins it when done.
+  const makeVersion = async (format: Format) => {
+    try {
+      await window.citadex.jobs.startVideoFormat(video.notebookId, { artifactId: video.id, format: formatLabels[format] })
+      showToast({ message: `Making the ${formatLabels[format]} version` })
+    } catch (cause) {
+      // Asking again while its Job is queued or running is not a failure.
+      if (cause instanceof Error && cause.message.includes('already being made')) showToast({ message: `The ${formatLabels[format]} version is already being made` })
+      else showToast({ message: `Could not start the ${formatLabels[format]} version. Try again.`, tone: 'danger' })
+    }
+  }
+
   const menuItems = saved.length > 1
     ? saved.map(format => ({ label: `Export MP4 (${formatLabels[format]})`, disabled: exporting, onSelect: () => { void exportVideo(format) } }))
-    : [{ label: 'Export MP4', disabled: exporting, onSelect: () => { void exportVideo(shown) } }]
+    : [{ label: 'Export MP4', disabled: exporting, onSelect: () => { void exportVideo(shown) } },
+      { label: `Make ${formatLabels[otherFormat(shown)]} version`, onSelect: () => { void makeVersion(otherFormat(shown)) } }]
 
   return <div data-player-shortcut-scope className="contents">
     <PanelHeader headingId="video-title" dataArea="video-header" title={<TruncatedText text={video.title} />} actions={<>
+      {saved.length > 1 && <SegmentedControl label="Video format" labelHidden value={shown} onChange={value => setChosen(value as Format)}
+        options={saved.map(format => ({ value: format, label: formatLabels[format] }))} />}
       <Menu label="Export" triggerIcon="download" align="end" items={menuItems} />
       <IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />
     </>} />

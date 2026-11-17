@@ -658,6 +658,27 @@ test('a video Artifact has its own row, opens the video view (not the deck view)
   expect(await screen.findByRole('region', { name: 'Chat' })).toBeDefined()
 })
 
+test('an open video gains the 16:9 / 9:16 switch when its other format is added, and the finished Job does not stay in the list', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [videoArtifact()]
+  notebookJobs = [outputJob({ id: 'format-job', type: 'video-format', state: 'done', title: 'Video', input: { artifactId: 'video-1', format: '9:16' } })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await user.click(await screen.findByRole('button', { name: 'Open Methods video' }))
+  expect(await screen.findByRole('region', { name: 'Video' })).toBeDefined()
+  expect(screen.queryByRole('group', { name: 'Video format' })).toBeNull()
+  expect(within(screen.getByRole('region', { name: 'Artifacts' })).queryByText('Ready')).toBeNull()
+
+  const loaded = videoArtifact()
+  vi.mocked(window.citadex.artifacts.getVideo).mockResolvedValue({ ...loaded, formats: { ...loaded.formats, portrait: 'D:/Artifacts/video-1/video-portrait.mp4' } })
+  act(() => artifactListener?.('another-notebook'))
+  expect(screen.queryByRole('group', { name: 'Video format' })).toBeNull()
+  act(() => artifactListener?.(notebook.id))
+  expect(await screen.findByRole('group', { name: 'Video format' })).toBeDefined()
+  // Same view, same video: nothing else was reopened.
+  expect(screen.getByRole('region', { name: 'Video player: Methods video' })).toBeDefined()
+})
+
 test('a video that cannot be opened shows a toast and stays on the Chat', async () => {
   const user = userEvent.setup()
   notebookSources = [source({ id: 'source-1', title: 'Methods' })]

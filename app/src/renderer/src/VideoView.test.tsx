@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Source } from '../../shared/citadex'
 import type { VideoArtifact, VideoScript, VideoSentence } from '../../shared/video'
+import { ToastProvider } from './components'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import { VideoView } from './VideoView'
 
@@ -55,7 +56,7 @@ function video(overrides: Partial<VideoArtifact> = {}): VideoArtifact {
 const sources = [{ id: 'source-1', title: 'Methods' } as Source]
 
 function renderView(artifact = video(), handlers: { onBack?: () => void; onOpenSource?: (id: string, page: number, quote: string) => void } = {}) {
-  render(<VideoView video={artifact} sources={sources} onBack={handlers.onBack ?? (() => {})} onOpenSource={handlers.onOpenSource ?? (() => {})} />)
+  render(<ToastProvider><VideoView video={artifact} sources={sources} onBack={handlers.onBack ?? (() => {})} onOpenSource={handlers.onOpenSource ?? (() => {})} /></ToastProvider>)
   const player = document.querySelector('video')!
   Object.defineProperty(player, 'duration', { configurable: true, value: 12.5 })
   fireEvent.loadedMetadata(player)
@@ -204,4 +205,93 @@ test('with two formats saved the menu has one item per format, and the landscape
   expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Export MP4 (16:9)', 'Export MP4 (9:16)'])
   await user.click(screen.getByRole('menuitem', { name: 'Export MP4 (9:16)' }))
   expect(exportVideo).toHaveBeenCalledWith('video-1', 'portrait')
+})
+
+const both = { landscape: 'D:/a/l.mp4', portrait: 'D:/a/p.mp4' }
+
+test('with one format saved the menu offers the other, which starts the Job and says so in a Toast', async () => {
+  const startVideoFormat = vi.fn(async () => ({}))
+  vi.stubGlobal('citadex', { jobs: { startVideoFormat }, artifacts: { exportVideo: vi.fn() } })
+  renderView()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Export MP4', 'Make 9:16 version'])
+  await user.click(screen.getByRole('menuitem', { name: 'Make 9:16 version' }))
+  expect(startVideoFormat).toHaveBeenCalledWith('notebook-1', { artifactId: 'video-1', format: '9:16' })
+  expect((await screen.findAllByText(/Making the 9:16 version/)).length).toBeGreaterThan(0)
+  // No switch until there is something to switch to.
+  expect(screen.queryByRole('group', { name: 'Video format' })).toBeNull()
+})
+
+test('a video saved only in 9:16 offers the 16:9 version', async () => {
+  const startVideoFormat = vi.fn(async () => ({}))
+  vi.stubGlobal('citadex', { jobs: { startVideoFormat }, artifacts: { exportVideo: vi.fn() } })
+  renderView(video({ formats: { portrait: 'D:/a/p.mp4' } }))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Make 16:9 version' }))
+  expect(startVideoFormat).toHaveBeenCalledWith('notebook-1', { artifactId: 'video-1', format: '16:9' })
+  expect((await screen.findAllByText(/Making the 16:9 version/)).length).toBeGreaterThan(0)
+})
+
+test('a Job that cannot start shows the danger Toast, and the version can be asked for again', async () => {
+  const startVideoFormat = vi.fn().mockRejectedValueOnce(new Error('The Queue is unavailable')).mockResolvedValueOnce({})
+  vi.stubGlobal('citadex', { jobs: { startVideoFormat }, artifacts: { exportVideo: vi.fn() } })
+  renderView()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Make 9:16 version' }))
+  expect((await screen.findAllByText(/Could not start the 9:16 version. Try again./)).length).toBeGreaterThan(0)
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Make 9:16 version' }))
+  await waitFor(() => expect(startVideoFormat).toHaveBeenCalledTimes(2))
+  expect((await screen.findAllByText(/Making the 9:16 version/)).length).toBeGreaterThan(0)
+})
+
+test('asking for a version that is already being made says so instead of failing', async () => {
+  const startVideoFormat = vi.fn().mockRejectedValue(new Error("Error invoking remote method 'jobs:start-video-format': TypeError: This version is already being made"))
+  vi.stubGlobal('citadex', { jobs: { startVideoFormat }, artifacts: { exportVideo: vi.fn() } })
+  renderView()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Make 9:16 version' }))
+  expect((await screen.findAllByText(/The 9:16 version is already being made/)).length).toBeGreaterThan(0)
+  expect(screen.queryByText(/Could not start/)).toBeNull()
+})
+
+test('with both formats there is no Make item, and a 16:9 / 9:16 switch picks the format that plays', async () => {
+  renderView(video({ formats: both }))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Export' }))
+  expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Export MP4 (16:9)', 'Export MP4 (9:16)'])
+  await user.keyboard('{Escape}')
+  const control = screen.getByRole('group', { name: 'Video format' })
+  const [landscape, portrait] = within(control).getAllByRole('button')
+  expect([landscape.textContent, portrait.textContent]).toEqual(['16:9', '9:16'])
+  expect([landscape.getAttribute('aria-pressed'), portrait.getAttribute('aria-pressed')]).toEqual(['true', 'false'])
+  expect(document.querySelector('video')!.getAttribute('src')).toBe('citadex-media://artifacts/video-1/video-landscape.mp4')
+  await user.click(portrait)
+  expect(document.querySelector('video')!.getAttribute('src')).toBe('citadex-media://artifacts/video-1/video-portrait.mp4')
+  expect(within(control).getAllByRole('button').map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
+  await user.click(within(control).getAllByRole('button')[0])
+  expect(document.querySelector('video')!.getAttribute('src')).toBe('citadex-media://artifacts/video-1/video-landscape.mp4')
+})
+
+test('switching the format keeps the current time', async () => {
+  const player = renderView(video({ formats: both }))
+  player.currentTime = 4
+  fireEvent.timeUpdate(player)
+  await userEvent.setup().click(within(screen.getByRole('group', { name: 'Video format' })).getByRole('button', { name: '9:16' }))
+  expect(player.getAttribute('src')).toContain('video-portrait.mp4')
+  // The new file loads from its start; once it knows its length the view returns to where the owner was.
+  player.currentTime = 0
+  Object.defineProperty(player, 'duration', { configurable: true, value: 12.5 })
+  fireEvent.loadedMetadata(player)
+  expect(player.currentTime).toBe(4)
+  fireEvent.timeUpdate(player)
+  expect(screen.getByRole('button', { name: 'Play from 0:03, Presenter' })).toBeDefined()
+  // Loading metadata again later (a seek, a reload) does not pull the video back.
+  player.currentTime = 9
+  fireEvent.loadedMetadata(player)
+  expect(player.currentTime).toBe(9)
 })

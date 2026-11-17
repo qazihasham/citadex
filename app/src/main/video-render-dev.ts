@@ -35,7 +35,7 @@ export function findRenderJobFolders(job: string): { scriptPath: string; audioDi
   return { scriptPath: join(job, script), audioDirectory: join(job, audio), workDirectory: join(job, jobStageDirectoryName(Number(audio.split('-')[0]), 'render')) }
 }
 
-function databasePath(): string {
+export function databasePath(): string {
   if (process.env.CITADEX_DATABASE_PATH) return process.env.CITADEX_DATABASE_PATH
   if (!process.env.APPDATA) throw new Error('APPDATA or CITADEX_DATABASE_PATH must identify the app database')
   return join(process.env.APPDATA, 'citadex-notebook', 'citadex.db')
@@ -141,7 +141,12 @@ export async function runDevRender(arguments_: string[]): Promise<VideoRenderMan
   const manifestPath = join(workDirectory, 'render.json')
   writeFileSync(`${manifestPath}.tmp`, JSON.stringify(manifest, null, 2))
   renameSync(`${manifestPath}.tmp`, manifestPath)
-  const minutes = manifest.durationSeconds / 60
-  console.log(`Video render: ${join(workDirectory, manifest.file)} · ${manifest.format} ${manifest.width}x${manifest.height} · ${manifest.frames} frames · ${manifest.durationSeconds.toFixed(1)} s · rendered in ${manifest.renderSeconds.toFixed(0)} s (${(manifest.renderSeconds / minutes).toFixed(0)} s per video minute)`)
+  console.log(`Video render: ${join(workDirectory, manifest.file)} · ${renderSummary(manifest)}`)
   return manifest
+}
+
+/** The part of the dev commands' summary line that describes a finished render and how long it took. */
+export function renderSummary(manifest: VideoRenderManifest): string {
+  const minutes = manifest.durationSeconds / 60
+  return `${manifest.format} ${manifest.width}x${manifest.height} · ${manifest.frames} frames · ${manifest.durationSeconds.toFixed(1)} s · rendered in ${manifest.renderSeconds.toFixed(0)} s (${(manifest.renderSeconds / minutes).toFixed(0)} s per video minute)`
 }

@@ -34,7 +34,7 @@ test('the preload bridge reads a saved video and exports it, accepting only an A
     writeFileSync(mp4, 'LANDSCAPE')
     const script = { deck: { id: 'deck', title: 'Clockwork', theme: { id: 'paper', tokens: {} }, style: {}, slides: [] }, settings: { sourceIds: [], showCitations: true },
       narration: [], chapters: [], wordCount: 0, estimatedMinutes: 0, report: { units: [], cuts: [], passedAfterRepair: [] } }
-    const saved = artifacts.saveVideo({ jobId: 'job', notebookId: notebook.id, script: script as never, timings: [], formats: { landscape: mp4 }, durationSeconds: 4 })
+    const saved = artifacts.saveVideo({ jobId: 'job', notebookId: notebook.id, script: script as never, timings: [], audioDirectory: directory, formats: { landscape: mp4 }, durationSeconds: 4 })
     expect(await bridge.artifacts.getVideo(saved.id)).toMatchObject({ id: saved.id, kind: 'video', title: 'Clockwork' })
     await expect(bridge.artifacts.getVideo('unknown')).rejects.toThrow('Artifact not found')
     expect(() => handlers.get('artifacts:get-video')!({}, ' ')).toThrow(TypeError)

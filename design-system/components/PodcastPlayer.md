@@ -2,7 +2,7 @@
 
 Plays a Deep Dive Audio: play and pause, skip, a seek bar, elapsed and total time, volume, speed and the transcript toggle, with keyboard shortcuts. It sits at the top of the podcast view, above the transcript. VideoPlayer reuses all of it.
 
-- Provide `src` (a URL from the app's own protocol), `title`, and `onTime` (called with the current time, so the transcript can follow). Accept `seekTo` (`{ time, play }`) from outside: a TranscriptLine click moves playback to that time and starts playing.
+- Provide `src` (a URL from the app's own protocol), `title`, and `onTime` (called with the current time, so the transcript can follow). Accept `seekTo` (`{ time, play }`) from outside: a TranscriptLine click moves playback to that time and starts playing. When `src` changes (VideoPlayer's 16:9 / 9:16 switch), the player keeps the current time and whether it was playing, restoring them once the new file's metadata loads.
 - The screen owns one player; starting another preview or podcast pauses this one.
 - Extra props: `transcriptShown` and `onTranscriptToggle(shown)`; the view owns the transcript and hides it when asked.
 - **Control row, in order (owner, 2026-11-15):** back to start · back 10 s · play/pause · forward 10 s · seek bar · time · volume · speed · transcript toggle (VideoPlayer adds full screen at the end).

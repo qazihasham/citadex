@@ -15,6 +15,7 @@
     "slides:dev": "node scripts/slides-dev.mjs",
     "video:dev": "node scripts/video-dev.mjs",
     "video:render": "node scripts/video-render.mjs",
+    "video:format": "node scripts/video-format.mjs",
     "scene:stills": "node scripts/scene-stills.mjs",
     "smoke:llm": "vite build --config smoke.vite.config.ts --logLevel error && node out/smoke/smoke-llm.js",
     "eval:grounding": "vite build --config grounding-eval.vite.config.ts --logLevel error && node out/eval/eval-grounding.js",

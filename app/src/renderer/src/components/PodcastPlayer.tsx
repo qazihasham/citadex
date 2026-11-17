@@ -35,6 +35,12 @@ export function PodcastPlayer({ src, title, onTime, seekTo, chapters = [], forma
   const seekRef = useRef<HTMLDivElement>(null)
   const hoverLabelRef = useRef<HTMLSpanElement>(null)
   const readoutTimeoutRef = useRef<number | undefined>(undefined)
+  // A new file for the same video (the other format) loads from its start: remember where the owner was and whether it was playing.
+  const timeRef = useRef(0)
+  const playingRef = useRef(false)
+  const previousSrc = useRef(src)
+  const resume = useRef<{ time: number; play: boolean } | null>(null)
+  useEffect(() => { timeRef.current = time; playingRef.current = playing }, [time, playing])
 
   useEffect(() => () => { if (readoutTimeoutRef.current != null) window.clearTimeout(readoutTimeoutRef.current) }, [])
 
@@ -76,6 +82,10 @@ export function PodcastPlayer({ src, title, onTime, seekTo, chapters = [], forma
     setDuration(hasMetadata ? audio.duration : 0)
     setReady(hasMetadata)
     setFailed(Boolean(audio.error))
+    if (previousSrc.current !== src) {
+      resume.current = timeRef.current > 0 ? { time: timeRef.current, play: playingRef.current } : null
+      previousSrc.current = src
+    }
   }, [src])
 
   const seek = useCallback((value: number) => {
@@ -224,7 +234,22 @@ export function PodcastPlayer({ src, title, onTime, seekTo, chapters = [], forma
     if (video && playing && chapterIndex !== lastChapterRef.current) { lastChapterRef.current = chapterIndex; if (chapterIndex >= 0) onChapter?.(chapterIndex) }
   }
   const mediaEvents = {
-    onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => { setDuration(event.currentTarget.duration); event.currentTarget.playbackRate = speed; setReady(true); setFailed(false) },
+    onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      const media = event.currentTarget
+      setDuration(media.duration)
+      media.playbackRate = speed
+      setReady(true)
+      setFailed(false)
+      if (resume.current) {
+        const { time: resumeAt, play } = resume.current
+        resume.current = null
+        const target = Math.min(resumeAt, media.duration)
+        media.currentTime = target
+        setTime(target)
+        onTime?.(target)
+        if (play) void media.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+      }
+    },
     onDurationChange: (event: React.SyntheticEvent<HTMLMediaElement>) => setDuration(event.currentTarget.duration || 0),
     onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => handleTimeUpdate(event.currentTarget),
     onPlay: () => setPlaying(true), onPause: () => setPlaying(false), onEnded: () => setPlaying(false),

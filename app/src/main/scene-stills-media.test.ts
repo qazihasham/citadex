@@ -75,3 +75,17 @@ test('resolves Source page images of a Slides to video deck to file URLs without
   const missing: Deck = { ...pages, slides: [{ ...pages.slides[0], image: join(directory, 'gone.png') } as Deck['slides'][number]] }
   expect(() => resolveStillsFigureFiles(databasePath, missing)).toThrow('Cannot resolve Source page image')
 })
+
+test('resolves Illustrations an Artifact saved as plain files, beside Source figures, without opening the Job folder', () => {
+  const { directory, databasePath, imagePath, deck } = setup()
+  const saved = join(directory, 'Artifacts', 'video', 'illustrations', 'illustration-0123456789abcdef.png')
+  mkdirSync(join(directory, 'Artifacts', 'video', 'illustrations'), { recursive: true })
+  writeFileSync(saved, 'png')
+  const picture = { kind: 'illustration' as const, src: saved, alt: 'A paper bridge' }
+  const mixed: Deck = { ...deck, slides: [...deck.slides, { layout: 'Picture grid', title: 'Grid', bullets: [], citations: [], notes: '', pictures: [{ picture, label: 'Bridge' }] } as Deck['slides'][number]] }
+  expect(resolveStillsFigureFiles(databasePath, mixed)).toEqual({ 'citadex-media://figures/figure-1': pathToFileURL(imagePath).href, [saved]: pathToFileURL(saved).href })
+  // Without a Source figure no database is opened.
+  expect(resolveStillsFigureFiles('not-a-database.db', { ...deck, slides: [{ ...deck.slides[0], picture }] })).toEqual({ [saved]: pathToFileURL(saved).href })
+  const missing = { ...picture, src: join(directory, 'gone.png') }
+  expect(() => resolveStillsFigureFiles(databasePath, { ...deck, slides: [{ ...deck.slides[0], picture: missing }] })).toThrow('Cannot resolve Illustration for stills')
+})

@@ -13,6 +13,10 @@ test('Slides to video Jobs use the same Video tool identity', () => {
   expect(toolForJobType('slides-video')).toEqual(toolForJobType('video'))
 })
 
+test('Video format Jobs use the same Video tool identity', () => {
+  expect(toolForJobType('video-format')).toEqual({ label: 'Video', color: 'berry', icon: 'video' })
+})
+
 test.each(['demo', 'another-tool'])('unknown Job type %s uses its name and the neutral fallback', type => {
   expect(toolForJobType(type)).toEqual({ label: type, color: 'slate', icon: 'doc' })
 })

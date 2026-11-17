@@ -155,6 +155,47 @@ test('Slides to video IPC validates renderer input, checks the deck Source and a
   } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
 })
 
+test('Video format IPC checks the video is in the Notebook and lacks that format, and starts one Job per version', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const enqueue = vi.fn((input: unknown) => input)
+  const list = vi.fn((): unknown[] => [])
+  const videoFormats = vi.fn((notebookId: string, artifactId: string) => notebookId === 'notebook-1' && artifactId === 'video-1' ? { landscape: true, portrait: false }
+    : notebookId === 'notebook-1' && artifactId === 'both' ? { landscape: true, portrait: true } : null)
+  registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, { enqueue, list } as never, undefined, undefined, undefined, undefined, undefined, videoFormats)
+  const start = handlers.get('jobs:start-video-format')!
+
+  start({}, 'notebook-1', { artifactId: 'video-1', format: '9:16' })
+  expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'video-format', title: 'Video', input: { artifactId: 'video-1', format: '9:16' } })
+
+  const calls = enqueue.mock.calls.length
+  const bad = (input: unknown, message?: string) => expect(() => start({}, 'notebook-1', input)).toThrow(message ? new TypeError(message) : TypeError)
+  // The video must be a video of this Notebook that is missing that format.
+  bad({ artifactId: 'video-1', format: '16:9' }, 'This video already has a 16:9 version')
+  bad({ artifactId: 'both', format: '9:16' }, 'This video already has a 9:16 version')
+  bad({ artifactId: 'unknown', format: '9:16' }, 'This video was not found in this Notebook')
+  expect(() => start({}, 'other-notebook', { artifactId: 'video-1', format: '9:16' })).toThrow(TypeError)
+  bad({ artifactId: '', format: '9:16' }); bad({ artifactId: 4, format: '9:16' }); bad({ format: '9:16' })
+  bad({ artifactId: 'video-1', format: '4:3' }); bad({ artifactId: 'video-1', format: 'portrait' }); bad({ artifactId: 'video-1' })
+  bad({ artifactId: 'video-1', format: '9:16', themeId: 'paper' })
+  bad(null); bad([]); bad('video-1'); bad(undefined)
+  expect(() => start({}, '', { artifactId: 'video-1', format: '9:16' })).toThrow(TypeError)
+  expect(() => start({}, 'notebook-1')).toThrow(TypeError)
+  expect(() => start({}, 'notebook-1', { artifactId: 'video-1', format: '9:16' }, 'extra')).toThrow(TypeError)
+  expect(enqueue).toHaveBeenCalledTimes(calls)
+
+  // A version that is already being made is not queued twice; a finished, failed or removed one does not block a new try.
+  const job = (patch: Record<string, unknown>) => ({ type: 'video-format', state: 'queued', removed: false, input: { artifactId: 'video-1', format: '9:16' }, ...patch })
+  for (const state of ['queued', 'running', 'waiting', 'paused']) {
+    list.mockReturnValue([job({ state })])
+    bad({ artifactId: 'video-1', format: '9:16' }, 'This version is already being made')
+  }
+  list.mockReturnValue([job({ state: 'failed' }), job({ state: 'cancelled' }), job({ state: 'done' }), job({ removed: true }), job({ type: 'video' }),
+    job({ input: { artifactId: 'video-1', format: '16:9' } }), job({ input: { artifactId: 'other', format: '9:16' } })])
+  start({}, 'notebook-1', { artifactId: 'video-1', format: '9:16' })
+  expect(enqueue).toHaveBeenCalledTimes(calls + 1)
+  expect(list).toHaveBeenCalledWith('notebook-1')
+})
+
 test('tag IPC validates kinds, ids, names and tag id arrays', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const directory = mkdtempSync(join(tmpdir(), 'citadex-tag-ipc-'))

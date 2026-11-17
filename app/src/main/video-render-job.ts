@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Deck, ThemeValues } from '../shared/deck'
-import type { VideoInput, VideoScript } from '../shared/video'
+import type { VideoFormatJobInput, VideoInput, VideoScript } from '../shared/video'
 import { aspectOfFormat, videoFileName, videoRenderManifest, type VideoRenderManifest } from '../shared/video-render'
 import { videoRenderPlan } from '../shared/video-render-plan'
 import type { Artifacts } from './artifacts'
@@ -24,7 +25,7 @@ const PROGRESS_EVERY_FRAMES = 15
 
 /**
  * Plan, mix and render one format of a narrated video into `workDirectory`.
- * Shared by the Job's render stage and the `video:render` dev command. `audioDirectory` holds the narration lines.
+ * Shared by the Job's render stage and the `video:render` dev command. `audioDirectory` holds the narration lines (a timing's file may also be an absolute path).
  */
 export async function renderVideoFormat(deps: Pick<VideoRenderDeps, 'renderer' | 'figureFiles'>, args: {
   script: VideoScript
@@ -41,7 +42,7 @@ export async function renderVideoFormat(deps: Pick<VideoRenderDeps, 'renderer' |
   const aspect = aspectOfFormat(args.format)
   const plan = videoRenderPlan(args.script, args.timings, aspect, args.showCitations)
   const audioPath = join(args.workDirectory, 'narration-mix.wav')
-  await mixNarration(plan.sentences.map(sentence => ({ file: join(args.audioDirectory, sentence.file), startSeconds: sentence.startSeconds })), plan.durationSeconds, audioPath)
+  await mixNarration(plan.sentences.map(sentence => ({ file: resolve(args.audioDirectory, sentence.file), startSeconds: sentence.startSeconds })), plan.durationSeconds, audioPath)
   args.signal.throwIfAborted()
   const file = videoFileName(aspect)
   const result = await deps.renderer.render({ plan, audioPath, outputPath: join(args.workDirectory, file),
@@ -91,8 +92,45 @@ export function createSaveVideoStage(artifacts: Pick<Artifacts, 'saveVideo'>, sc
       const script = await readJson<VideoScript>(ctx.outputPaths[scriptOutput])
       const timings = await readJson<NarrationTiming[]>(join(stageFolder(ctx.outputPaths[audioOutput]), 'timings.json'))
       const manifest = await readJson<VideoRenderManifest>(ctx.outputPaths[renderOutput])
-      return { json: artifacts.saveVideo({ jobId: ctx.jobId, notebookId: ctx.notebookId, script, timings,
+      return { json: artifacts.saveVideo({ jobId: ctx.jobId, notebookId: ctx.notebookId, script, timings, audioDirectory: stageFolder(ctx.outputPaths[audioOutput]),
         formats: { [manifest.format]: join(stageFolder(ctx.outputPaths[renderOutput]), manifest.file) }, durationSeconds: manifest.durationSeconds }) }
     },
   }
+}
+
+export interface VideoFormatDeps extends Pick<VideoRenderDeps, 'renderer' | 'figureFiles'> {
+  artifacts: Pick<Artifacts, 'getVideo' | 'addVideoFormat'>
+}
+
+/**
+ * Makes the other format of a saved video, inside the same Artifact: one stage that renders from the Artifact's own script,
+ * narration lines and pictures, then adds the MP4 to it. Nothing is written, voiced or drawn again, so it needs no engine.
+ */
+export function createVideoFormatJobType(deps: VideoFormatDeps): JobType {
+  return { type: 'video-format', stages: [{
+    name: 'render', step: 'Rendering',
+    run: async (ctx: StageContext) => {
+      const { artifactId, format } = ctx.input as VideoFormatJobInput
+      const aspect = aspectOfFormat(format)
+      const video = deps.artifacts.getVideo(artifactId)
+      if (video.notebookId !== ctx.notebookId) throw new Error('This video is not in this Notebook')
+      if (video.formats[aspect]) throw new Error(`This video already has a ${format} version`)
+      if (video.timings.some(timing => !existsSync(timing.file))) throw new Error("This video's narration was not kept, so another format cannot be made")
+      // As in the render stage: render.json marks a finished MP4, and a paused render starts again from its first frame.
+      const path = await ctx.piece('render.json', async () => {
+        let last = 0
+        const manifest = await renderVideoFormat(deps, { script: video.script, timings: video.timings, audioDirectory: ctx.workDirectory, workDirectory: ctx.workDirectory,
+          format, signal: ctx.signal,
+          onFrame: (frame, total) => {
+            if (frame !== 1 && frame !== total && frame - last < PROGRESS_EVERY_FRAMES) return
+            last = frame
+            ctx.reportProgress(frame / total, `Frame ${frame} of ${total}`)
+          } })
+        return Buffer.from(JSON.stringify(manifest))
+      })
+      const manifest = await readJson<VideoRenderManifest>(path)
+      deps.artifacts.addVideoFormat(artifactId, aspect, join(ctx.workDirectory, manifest.file))
+      return { json: manifest }
+    },
+  }] }
 }

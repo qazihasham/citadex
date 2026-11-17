@@ -42,6 +42,7 @@ test.each([false, true])('jobs bridge validates ids, lists, cancels, retries and
     await import('../preload/index')
     expect(Boolean(bridge.jobs.startDemo)).toBe(dev)
     expect(typeof bridge.jobs.startSlidesVideo).toBe('function')
+    expect(typeof bridge.jobs.startVideoFormat).toBe('function')
     expect(handlers.has(jobsChannels.startDemo)).toBe(dev)
     const changes: Job[] = []
     const unsubscribe = bridge.jobs.onStateChange(job => changes.push(job))

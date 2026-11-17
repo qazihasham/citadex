@@ -15,7 +15,7 @@ import { duplicatesChannels, type Duplicates } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import type { Artifacts } from './artifacts'
 import type { SlidesInput, SlidesJobInput } from '../shared/slides'
-import type { SlidesVideoInput, SlidesVideoSettings, VideoInput, VideoJobInput } from '../shared/video'
+import type { SlidesVideoInput, SlidesVideoSettings, VideoFormatJobInput, VideoInput, VideoJobInput } from '../shared/video'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import type { ArtifactThemes } from './artifact-themes'
 import { drawIllustration, type IllustrationEngine } from './illustration-engine'
@@ -83,7 +83,7 @@ export function registerDuplicatesHandlers(ipcMain: IpcMainLike, duplicates: Dup
   }
 }
 
-export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>, artifactThemes?: Pick<ArtifactThemes, 'snapshot' | 'getDefaultTheme'>, isReadyDeckSource?: (notebookId: string, sourceId: string) => boolean): void {
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>, artifactThemes?: Pick<ArtifactThemes, 'snapshot' | 'getDefaultTheme'>, isReadyDeckSource?: (notebookId: string, sourceId: string) => boolean, videoFormats?: Artifacts['videoFormats']): void {
   const register = (channel: string, action: (id: string) => unknown) => {
     ipcMain.handle(channel, (_event, ...args) => {
       const [id] = args
@@ -170,6 +170,26 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
       snapshot: artifactThemes.snapshot(artifactThemes.getDefaultTheme().id), lengthMinutes: input.lengthMinutes, format: input.format,
       teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
     return jobs.enqueue({ notebookId, type: 'slides-video', title: 'Video', input: jobInput })
+  })
+  if (videoFormats) ipcMain.handle(jobsChannels.startVideoFormat, (_event, ...args) => {
+    const [notebookId, rawInput] = args
+    if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be non-empty')
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Video format input is invalid')
+    const input = rawInput as Partial<VideoFormatJobInput>
+    if (Object.keys(rawInput).some(key => key !== 'artifactId' && key !== 'format')) throw new TypeError('Video format input contains an unsupported field')
+    if (typeof input.artifactId !== 'string' || !input.artifactId.trim()) throw new TypeError('Video id must be a non-empty string')
+    if (input.format !== '16:9' && input.format !== '9:16') throw new TypeError('Video format is invalid')
+    // The video must be one of this Notebook's, and lack the format asked for.
+    const saved = videoFormats(notebookId, input.artifactId)
+    if (!saved) throw new TypeError('This video was not found in this Notebook')
+    if (saved[input.format === '16:9' ? 'landscape' : 'portrait']) throw new TypeError(`This video already has a ${input.format} version`)
+    const artifactId = input.artifactId
+    const format = input.format
+    const active = ['queued', 'running', 'waiting', 'paused']
+    if (jobs.list(notebookId).some(job => job.type === 'video-format' && !job.removed && active.includes(job.state)
+      && (job.input as Partial<VideoFormatJobInput>).artifactId === artifactId && (job.input as Partial<VideoFormatJobInput>).format === format)) throw new TypeError('This version is already being made')
+    const jobInput: VideoFormatJobInput = { artifactId, format }
+    return jobs.enqueue({ notebookId, type: 'video-format', title: 'Video', input: jobInput })
   })
   if (isNotebookSource) ipcMain.handle(jobsChannels.startDeepDive, (_event, ...args) => {
     const [notebookId, rawInput] = args

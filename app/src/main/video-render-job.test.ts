@@ -191,7 +191,7 @@ test('saves the video Artifact with the script, narration timings and a formats 
 
   expect(output).toEqual({ json: { id: 'artifact' } })
   const call = saveVideo.mock.calls[0]![0]
-  expect(call).toMatchObject({ jobId: 'job', notebookId: 'notebook', script: saved, formats: { landscape: join(renderFolder, 'video-landscape.mp4') } })
+  expect(call).toMatchObject({ jobId: 'job', notebookId: 'notebook', script: saved, audioDirectory: join(directory, '09-narration-audio'), formats: { landscape: join(renderFolder, 'video-landscape.mp4') } })
   expect(call.timings.map(timing => timing.sentenceId)).toEqual(['welcome', 'claim'])
   expect(call.durationSeconds).toBe((rendered as { json: VideoRenderManifest }).json.durationSeconds)
   expect(existsSync(call.formats.landscape!)).toBe(true)
