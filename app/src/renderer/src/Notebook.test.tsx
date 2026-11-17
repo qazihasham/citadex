@@ -2198,3 +2198,25 @@ test('Notebook Source menus enrich eligible PDFs and retry failed enrichment', a
   await user.click(noteMenu)
   expect(screen.queryByRole('menuitem', { name: /Enrich (now|again)/ })).toBeNull()
 })
+
+test('Make video on a Slides Artifact opens the Video sheet in deck mode with that deck chosen, from the row and from the deck view', async () => {
+  const user = userEvent.setup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  notebookArtifacts = [slidesArtifact()]
+  vi.mocked(window.citadex.artifacts.getSlides).mockResolvedValue(slidesArtifact())
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const outputs = within(await screen.findByRole('region', { name: 'Artifacts' }))
+  await user.click(await outputs.findByRole('button', { name: 'More options for Methods deck' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Make video' }))
+  let dialog = await screen.findByRole('dialog', { name: 'Video' })
+  expect(within(dialog).getByRole('button', { name: 'Explain a slide deck' }).getAttribute('aria-pressed')).toBe('true')
+  expect(within(dialog).getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Methods deck')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Video' })).toBeNull())
+  await user.click(await outputs.findByRole('button', { name: 'Open Methods deck' }))
+  await screen.findByRole('region', { name: 'Slides' })
+  await user.click(screen.getByRole('button', { name: 'More options' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Make video' }))
+  dialog = await screen.findByRole('dialog', { name: 'Video' })
+  expect(within(dialog).getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Methods deck')
+})

@@ -22,6 +22,7 @@ export interface Source {
   enrichment?: SourceEnrichment | null
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'
   yourNote: boolean
+  pageCount?: number
   notebookOnly: boolean; fileSize: number; modifiedTime: number; changedOnDisk: boolean; missingOnDisk: boolean
   userTitle: string | null
   aiTitle: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string
@@ -104,7 +105,7 @@ export function mapSource(row: Record<string, unknown>): Source {
   const storedPath = row.stored_path as string
   const notebookOnly = row.notebook_only === 1
   const changedOnDisk = false
-  return { enrichment: null, id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], yourNote: row.note_id != null, notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
+  return { enrichment: null, id: row.id as string, sha256: row.sha256 as string, originalFilename, storedPath, type: row.type as Source['type'], yourNote: row.note_id != null, ...(Number(row.page_count) > 0 ? { pageCount: Number(row.page_count) } : {}), notebookOnly, fileSize: Number(row.file_size ?? 0), modifiedTime: Number(row.modified_time ?? 0), changedOnDisk, missingOnDisk: false, userTitle, aiTitle, parserTitle, propertyTitle, title: userTitle?.trim() || aiTitle?.trim() || parserTitle?.trim() || propertyTitle?.trim() || basename(originalFilename, extname(originalFilename)), state: row.state as SourceState, error: row.error as string | null, created: row.created as string }
 }
 
 export function createLibrary(database: AppDatabase, options: LibraryOptions): Library {
@@ -114,7 +115,7 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
   const bibliography = createBibliography(database)
   const duplicates = createDuplicates(database)
   const metadataReader = options.pdfMetadataReader ?? pdfMetadataReader
-  const select = 'SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time, note_id FROM sources'
+  const select = `SELECT id, sha256, original_filename, stored_path, type, ai_title, parser_title, property_title, user_title, title, state, error, created, notebook_only, file_size, modified_time, note_id, (SELECT MAX(location_number) FROM passages WHERE passages.source_id = sources.id AND passages.location_type IN ('page', 'slide')) AS page_count FROM sources`
   function get(id: string): Source {
     const row = database.get(`${select} WHERE id = ?`, id)
     if (!row) throw new Error('Source not found')

@@ -3,9 +3,9 @@ import type { SlidesArtifact } from '../../shared/slides'
 import type { Source } from '../../shared/citadex'
 import { Alert, IconButton, Menu, PanelHeader, SlideViewer, TruncatedText, VerificationReport, verificationReportProps } from './components'
 
-type SlidesViewProps = { artifact: SlidesArtifact; sources: Source[]; onBack: () => void; onOpenSource: (id: string, page: number, quote: string) => void }
+type SlidesViewProps = { artifact: SlidesArtifact; sources: Source[]; onBack: () => void; onMakeVideo?: () => void; onOpenSource: (id: string, page: number, quote: string) => void }
 
-export function SlidesView({ artifact, sources, onBack, onOpenSource }: SlidesViewProps) {
+export function SlidesView({ artifact, sources, onBack, onMakeVideo, onOpenSource }: SlidesViewProps) {
   const [page, setPage] = useState(0)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -24,6 +24,7 @@ export function SlidesView({ artifact, sources, onBack, onOpenSource }: SlidesVi
         { label: 'Export as PPTX', disabled: exporting, onSelect: () => { void exportDeck('pptx') } },
         { label: 'Export as PDF', disabled: exporting, onSelect: () => { void exportDeck('pdf') } },
       ]} />
+      {onMakeVideo && <Menu label="More options" triggerIcon="more" align="end" items={[{ label: 'Make video', onSelect: onMakeVideo }]} />}
       <IconButton icon="arrow-left" label="Back to the Chat" onClick={onBack} />
     </>} />
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

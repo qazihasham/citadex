@@ -1165,3 +1165,21 @@ test('Search your Library excludes linked Sources and removing one keeps it in t
     expect(workspace.studioSourceSelection(first.id)).toContain(candidateId)
   } finally { db.close() }
 })
+
+test('a Source carries its page or slide count once read, and none before', () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db)
+    const notebook = workspace.create('Notebook')
+    for (const id of ['read', 'unread']) {
+      db.run('INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, `hash-${id}`, `${id}.pptx`, `${id}.pptx`, 'pptx', id, 'ready', '2026-01-01')
+      db.run('INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, ?)', notebook.id, id)
+    }
+    for (const [index, slide] of [1, 2, 5].entries()) db.run('INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, ?, ?, ?)', `p${index}`, 'read', 'slide', slide, 'text')
+    const library = createLibrary(db, { storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} } })
+    const sources = library.listNotebookSources(notebook.id)
+    expect(sources.find(source => source.id === 'read')?.pageCount).toBe(5)
+    expect(sources.find(source => source.id === 'unread')?.pageCount).toBeUndefined()
+  } finally { db.close() }
+})

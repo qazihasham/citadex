@@ -164,6 +164,8 @@ export interface Source {
   enrichment?: SourceEnrichment | null
   yourNote?: boolean
   id: string; sha256: string; originalFilename: string; storedPath: string; type: 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'note'; progress?: { current: number; total: number }
+  /** Highest page (PDF) or slide (PPTX) number read; absent until the Source has been read. */
+  pageCount?: number
   notebookOnly?: boolean; fileSize?: number; modifiedTime?: number; changedOnDisk?: boolean
   missingOnDisk: boolean
   userTitle: string | null; aiTitle?: string | null; parserTitle: string | null; propertyTitle: string | null; title: string; state: SourceState; error: string | null; created: string

@@ -33,6 +33,12 @@ export type SlidesVideoInput = VideoDefaults & { deckSourceId: string; sourceIds
 /** What the Slides to video Job holds: main adds the default Artifact theme's snapshot, used for the Sources card. */
 export type SlidesVideoSettings = SlidesVideoInput & { snapshot: ArtifactSnapshot }
 
+/**
+ * What starts a Make video Job from a Slides Artifact: the Artifact (of the Notebook) and the video choices. The deck is kept exactly,
+ * so there is no theme, Illustration, Source or Focus choice here: they are the Slides Artifact's own.
+ */
+export type DeckVideoInput = VideoDefaults & { slidesArtifactId: string; showCitations: boolean }
+
 /** What starts a Video format Job: a saved video of the Notebook, and the format it does not have yet. */
 export type VideoFormatJobInput = { artifactId: string; format: VideoInput['format'] }
 

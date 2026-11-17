@@ -1,5 +1,6 @@
 import type { Deck, DeckSlide } from '../shared/deck'
 import { videoTargets, videoSentenceCues, type VideoTarget } from '../shared/video-targets'
+import { layoutSpecs } from './slides-layouts'
 import type { VideoCue, VideoNarration, VideoSentence } from '../shared/video'
 import type { VideoInput } from '../shared/video'
 import type { LlamaChatRequest } from './llama-server'
@@ -37,6 +38,48 @@ function localizeSpans(slide: DeckSlide, slideIndex: number): void {
   if (slide.spanIds) for (const path of Object.keys(slide.spanIds)) slide.spanIds[path] = localSpan(slide.spanIds[path])
 }
 
+type SpecField = { items?: SpecField; properties?: Record<string, SpecField> }
+
+/**
+ * The layout fields of a slide in the order the Slides Job numbers their units (`slide-N-span-K`: the fields first, in layout order,
+ * then the title, the bullets and the speaker notes). A field slide's Targets come from the layout, not from numbered bullets.
+ */
+function layoutUnitPaths(slide: DeckSlide): string[] {
+  const fields = slide.layout ? (layoutSpecs as Record<string, { fields: Record<string, unknown> } | undefined>)[slide.layout]?.fields : undefined
+  const paths: string[] = []
+  const walk = (field: SpecField, value: unknown, path: string) => {
+    if (field.items) { if (Array.isArray(value)) value.forEach((item, index) => walk(field.items!, item, `${path}.${index}`)); return }
+    if (field.properties) { for (const [key, child] of Object.entries(field.properties)) walk(child, (value as Record<string, unknown> | undefined)?.[key], `${path}.${key}`); return }
+    paths.push(path)
+  }
+  for (const [key, field] of Object.entries(fields ?? {})) walk(field as SpecField, (slide as unknown as Record<string, unknown>)[key], key)
+  return paths
+}
+
+/** The Target path a layout field is shown in: a card or a timeline point is one Target for its two fields. */
+const targetPathOfField = (path: string) => path.replace(/^(cards|points)\.(\d+)\..+$/, '$1.$2').replace(/^numbers\.(\d+)\.(?:value|label)$/, 'numbers.$1.value')
+  .replace(/^sections\.(\d+)\.title$/, 'sections.$1').replace(/^(?:sectionTitle|subtitle)$/, 'title').replace(/^label$/, 'figure')
+
+/**
+ * Citations of a layout-field slide name positional span ids (`slide-4-span-3`), which no Target carries, and the number in them may even
+ * belong to another slide. They are mapped, by the position alone, to the layout field they were numbered for, and renamed to that
+ * Target's span id, so each claim is tied to the unit that states it. Bullet slides already match and are left alone.
+ */
+export function resolveCitationSpans(slide: DeckSlide, slideIndex: number): void {
+  if (!slide.citations.some(citation => citation.spanId)) return
+  const targets = videoTargets(slide, slideIndex)
+  const known = new Set([...targets.map(target => target.spanId), ...slide.bullets.flatMap(bullet => [bullet, ...bullet.subBullets]).map(bullet => bullet.spanId ?? bullet.id)])
+  if (slide.citations.every(citation => !citation.spanId || known.has(citation.spanId))) return
+  const fields = layoutUnitPaths(slide)
+  for (const citation of slide.citations) {
+    if (!citation.spanId || known.has(citation.spanId)) continue
+    const position = /-span-(\d+)$/.exec(citation.spanId)
+    const field = position ? fields[Number(position[1])] : undefined
+    const spanId = field ? slide.spanIds?.[targetPathOfField(field)] : undefined
+    if (spanId) citation.spanId = spanId
+  }
+}
+
 /** A Target's own citations (by span or marker), or an empty list when the slide gives none for it. */
 function specificEvidence(slide: DeckSlide, target: VideoTarget) {
   const bullet = slide.bullets.flatMap(bullet => [bullet, ...bullet.subBullets]).find(bullet => bullet.spanId === target.spanId)
@@ -55,7 +98,12 @@ function matchesText(target: VideoTarget, claim: LedgerClaim): boolean {
 export function mapTargets(slide: DeckSlide, slideIndex: number, claims: LedgerClaim[]): PlannedTarget[] {
   return videoTargets(slide, slideIndex).map(target => {
     const specific = specificEvidence(slide, target)
-    if (specific.length) return { ...target, claimIds: claims.filter(claim => supports(specific, claim)).map(claim => claim.id) }
+    if (specific.length) {
+      // Claims worded as this very unit (Make video makes one per cited unit) belong to it alone, even when other units cite the same quote.
+      const supporting = claims.filter(claim => supports(specific, claim))
+      const exact = supporting.filter(claim => claim.claim === target.text)
+      return { ...target, claimIds: (exact.length ? exact : supporting).map(claim => claim.id) }
+    }
     const cited = claims.filter(claim => supports(slide.citations, claim))
     const matched = cited.filter(claim => matchesText(target, claim))
     return { ...target, claimIds: (matched.length ? matched : cited).map(claim => claim.id) }
@@ -71,6 +119,7 @@ function affinity(slide: DeckSlide, slideIndex: number, claim: LedgerClaim): num
 
 /** Ownership and budgets are decided once, before the first narration request. */
 export function planNarration(deck: Pick<Deck, 'title' | 'slides'>, claims: LedgerClaim[], minutes: number, jobId: string): NarrationPlan {
+  deck.slides.forEach(resolveCitationSpans)
   deck.slides.forEach(localizeSpans)
   const isContent = (slide: DeckSlide) => !['Title', 'Recap', 'Closing', 'Sources'].includes(slide.layout ?? '')
   const cites = (slide: DeckSlide, claim: LedgerClaim) => slide.citations.some(citation => citation.citation && citationKey(citation.citation) === citationKey(claim))
@@ -92,6 +141,24 @@ export function planNarration(deck: Pick<Deck, 'title' | 'slides'>, claims: Ledg
       }))
     }
     owned[owners.get(key)!].push(claim)
+  }
+  // A content slide whose cited claims all went to others (a continuation page, say) would only be named. Each such slide takes one
+  // claim from a slide that has more than one, the claim it shows best and its owner shows least; a claim is still narrated once.
+  const quotesOf = (index: number) => new Set(owned[index].map(citationKey))
+  for (const [index, slide] of deck.slides.entries()) {
+    if (!isContent(slide) || owned[index].length || !slide.citations.some(citation => citation.citation)) continue
+    const candidates = [...owners].filter(([key, owner]) => owner !== index && quotesOf(owner).size > 1
+      && slide.citations.some(citation => citation.citation && citationKey(citation.citation) === key))
+    if (!candidates.length) continue
+    const claimOf = (key: string) => owned[owners.get(key)!].find(claim => citationKey(claim) === key)!
+    const score = ([key, owner]: [string, number]) => [affinity(slide, index, claimOf(key)), -affinity(deck.slides[owner], owner, claimOf(key)), owned[owner].indexOf(claimOf(key))]
+    const [key, owner] = candidates.reduce((best, next) => {
+      const [a, b] = [score(next), score(best)]
+      return a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))) ? next : best
+    })
+    owned[index].push(...owned[owner].filter(claim => citationKey(claim) === key))
+    owned[owner] = owned[owner].filter(claim => citationKey(claim) !== key)
+    owners.set(key, index)
   }
   const slides = deck.slides.map((slide, slideIndex): PlannedSlide =>
     ({ slideIndex, slide, claims: owned[slideIndex], targets: mapTargets(slide, slideIndex, owned[slideIndex]), budget: 0 }))
@@ -175,6 +242,10 @@ export function pageCues(draft: unknown, text: string, targets: PlannedTarget[],
   return [{ type, spanId: best.target.spanId }]
 }
 
+/** Transitions that name no topic, for a slide whose title cannot be spoken (it holds a number) or is too long. Each is used once in a video. */
+const topicless = /^(?:moving on|let us move on|turning to the next part|on to the next slide|let us continue|continuing)[.!]$/i
+const topiclessTransitions = ['Moving on.', 'Let us move on.', 'Turning to the next part.', 'On to the next slide.', 'Let us continue.', 'Continuing.']
+
 /** All generated and fallback text goes through the same deterministic checks. */
 export function checkNarration(value: unknown, plan: PlannedSlide, previous: VideoSentence[], sameSlide: VideoSentence[] = []): VideoSentence[] {
   const draft = value as { sentences?: DraftSentence[] } | undefined
@@ -185,7 +256,9 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
     if (!sentence || typeof sentence.text !== 'string' || !Array.isArray(sentence.claimIds)) continue
     // Cue marks the writer put into the words are taken out (and kept as cues); a sentence that was only marks is dropped.
     const cleaned = cleanSpokenText(sentence.text)
-    const text = stripClaimIds(cleaned.text)
+    let text = stripClaimIds(cleaned.text)
+    // A fact never opens with a borrowed "Next, <label>:" (the writer echoes the previous slide's transition): the label is dropped.
+    if (sentence.kind === 'factual') text = text.replace(/^(?:next|now|finally),\s+[^.:!?]{1,80}:\s+(?=\S)/i, '').replace(/^\p{L}/u, letter => letter.toUpperCase())
     if (cleaned.text !== sentence.text && wordCount(text) < 3) continue
     const named = Array.isArray(sentence.cues) || cleaned.cues.length ? [...(Array.isArray(sentence.cues) ? sentence.cues : []), ...cleaned.cues] : sentence.cues
     if (!text || !['factual', 'connective'].includes(sentence.kind)) continue
@@ -209,7 +282,17 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
       if (/\p{N}/u.test(text) || transitions || wordCount(text) > 24 || sentence.claimIds.length) continue
       const topic = text.match(/^(?:(?:now|next|finally)[,:]?\s+|let(?:'s| us) (?:consider|look at|turn to)\s+)(.+?)[.!]?$/i)?.[1]
       const visible = contentWords([plan.slide.title, ...plan.targets.map(target => target.text)].join(' '))
-      if (!topic || wordCount(topic) > 6 || [...contentWords(topic)].some(word => !visible.has(word))) continue
+      // A transition that names no topic ("Moving on.") is fine; one that does must name words the slide shows.
+      if (!topicless.test(text) && (!topic || wordCount(topic) > 6 || [...contentWords(topic)].some(word => !visible.has(word)))) continue
+      // "Next, <title>" is the slide's own title, word for word: the writer's casing is put right, any other topic is dropped.
+      // (A Source page's "title" is only a heading of its text, so pages keep what was written.)
+      const next = isPage(plan.slide) ? undefined : /^next,\s+(.+?)\.?$/i.exec(text)?.[1]
+      if (next !== undefined) {
+        const title = (plan.slide.title ?? '').trim().replace(/\.$/, '')
+        const plain = (value: string) => value.trim().toLowerCase().replace(/^(?:the|a|an)\s+/, '')
+        if (!title || plain(next) !== plain(title)) continue
+        text = `Next, ${title}.`
+      }
       const prefix = text.match(/^(\w+)/)?.[1].toLowerCase()
       if (prefix === 'finally' && earlier.some(sentence => sentence.kind === 'connective' && /^finally\b/i.test(sentence.text))) continue
       transitions++
@@ -224,7 +307,9 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
     const cues = videoSentenceCues(named, covered)
     const range = covered.find(target => target.lineRange)
     if (range && !cues.some(cue => cue.type === 'highlight')) cues.push({ type: 'highlight', spanId: range.spanId, lineRange: range.lineRange })
-    if (named === undefined && !range && covered[0]) cues.push({ type: 'laser', spanId: covered[0].spanId })
+    // The laser goes to the unit that states the claim: a part heading is covered by all its bullets' claims, so it points there last.
+    const pointed = covered.find(target => !/heading$/.test(target.kind)) ?? covered[0]
+    if (named === undefined && !range && pointed) cues.push({ type: 'laser', spanId: pointed.spanId })
     kept.push({ id: '', text, kind: sentence.kind as VideoSentence['kind'], citations, cues, revealSpanIds: covered.map(target => target.spanId) })
   }
   return kept
@@ -300,7 +385,14 @@ function repairTargets(plan: PlannedSlide, sentences: VideoSentence[], previous:
     const named = /\p{N}/u.test(target.text) || contentWords(target.text).size < 2 || wordCount(target.text) > 4 ? plan.slide.title || target.text : target.text
     const subject = named.replace(/\p{N}+(?:[.,]\p{N}+)*%?/gu, '').replace(/[.!?:]+$/, '').replace(/\s+/g, ' ').trim()
       .replace(/^(The|A|An)\b/, article => article.toLowerCase())
-    const transitions = [`Next, ${subject}.`, `Now, ${subject}.`, `Let us consider ${subject}.`, `Finally, ${subject}.`]
+    // The title is spoken exactly or not at all: "Next, <title>" is the slide's own title, and a title holding a number (which a
+    // transition may not say, and must not mangle) or too long to say gets a transition that names no topic.
+    const title = (plan.slide.title ?? '').trim().replace(/\.$/, '')
+    // A Source page's heading is only a line of its text, so pages keep naming it the old way.
+    const sayable = !isPage(plan.slide) && title && !/\p{N}/u.test(title) && !/[?!:]$/.test(title) && wordCount(title) <= 6
+    const lowered = title.replace(/^(The|A|An)\b/, article => article.toLowerCase())
+    const transitions = isPage(plan.slide) ? [`Next, ${subject}.`, `Now, ${subject}.`, `Let us consider ${subject}.`, `Finally, ${subject}.`] : sayable ? [`Next, ${title}.`, `Now, ${lowered}.`, `Let us consider ${lowered}.`, `Finally, ${lowered}.`]
+      : [...(subject && !/\p{N}/u.test(named) && wordCount(subject) <= 6 ? [`Now, ${subject}.`, `Let us consider ${subject}.`] : []), ...topiclessTransitions]
     for (const text of transitions) {
       const fallback = checkNarration({ sentences: [{ kind: 'connective', text, claimIds: [] }] }, { ...plan, targets: [target] }, [...previous, ...sentences])
       if (fallback.length) { fallback[0].revealSpanIds = [target.spanId]; sentences.push(...fallback); break }
@@ -323,7 +415,28 @@ export async function writeNarration(plan: PlannedSlide, style: VideoInput['teac
       claimIds: plan.claims.filter(claim => sentence.citations.some(citation => citationKey(citation) === citationKey(claim))).map(claim => claim.id),
     })) }, plan, previous)
   }
-  return repairTargets(plan, sentences, previous)
+  sentences = repairTargets(plan, sentences, previous)
+  if (!plan.claims.length || sentences.some(sentence => sentence.kind === 'factual')) return sentences
+  // The slide owns claims but nothing factual survived (a writer answer lost to repeats of earlier slides, say): ask once more with
+  // the earlier wording named, unless the Targets retry above already did, then read out the slide's own units, which are the claims.
+  if (!missing.length) {
+    const feedback = `Your sentences repeated earlier narration or cited no claim. Write about this slide's own claims, each sentence citing its claim id in claimIds, in different words from these earlier sentences: ${JSON.stringify(previous.slice(-6).map(sentence => sentence.text))}.`
+    const again = checkNarration(inferKinds(await write(narrationRequest(plan, style, previous, feedback))), plan, previous, sentences)
+    sentences = repairTargets(plan, [...sentences, ...again.filter(sentence => sentence.kind === 'factual')], previous)
+    if (sentences.some(sentence => sentence.kind === 'factual')) return sentences
+  }
+  return repairTargets(plan, [...sentences, ...readOuts(plan, previous)], previous)
+}
+
+/**
+ * The slide's own units as spoken facts, so a slide that owns claims is never only a transition: each owned claim is read as the unit that
+ * states it (the claim's words), citing its quote. Units that do not repeat earlier narration come first; if every one repeats, they are
+ * all read anyway, since an owning slide must say something. Only the same-slide checks apply.
+ */
+function readOuts(plan: PlannedSlide, previous: VideoSentence[]): VideoSentence[] {
+  const text = (claim: LedgerClaim) => claim.claim.trim().replace(/[.!?]*$/, '.')
+  const fresh = plan.claims.filter(claim => !previous.some(sentence => repeatsSentence(sentence.text, text(claim))))
+  return checkNarration({ sentences: (fresh.length ? fresh : plan.claims).map(claim => ({ kind: 'factual', text: text(claim), claimIds: [claim.id] })) }, plan, [])
 }
 
 const narrationWords = (sentences: VideoSentence[]) => sentences.reduce((sum, sentence) => sum + wordCount(sentence.text), 0)
@@ -432,6 +545,14 @@ export async function writeEnding(plan: PlannedSlide, claims: LedgerClaim[], tit
   fromDraft(await write(recapRequest()), recap.targets)
   if (missing().length && kept.size < Math.min(3, recap.targets.length)) {
     const feedback = `Rewrite these points, ${JSON.stringify(missing().map(target => target.text))}, each as one complete sentence in the third person that says the point in new words.`
+    fromDraft(await write(recapRequest(feedback)), missing())
+  }
+  // A point that still only repeats what an earlier slide said is asked once more, with those sentences named, so the Recap rewords
+  // instead of restating (the takeaways below are the last resort).
+  const repeated = previous.filter(sentence => missing().some(target => repeatsSentence(sentence.text, target.text)
+    || sentence.citations.some(citation => target.claimIds.some(id => available.some(claim => claim.id === id && citationKey(claim) === citationKey(citation))))))
+  if (missing().length && repeated.length) {
+    const feedback = `Rewrite these points, ${JSON.stringify(missing().map(target => target.text))}, each as one complete sentence in the third person. Use completely different words and sentence structure from these sentences that were already spoken earlier in the video: ${JSON.stringify(repeated.slice(0, 6).map(sentence => sentence.text))}.`
     fromDraft(await write(recapRequest(feedback)), missing())
   }
   // A takeaway built from the point's own words: first against the whole video, then (a Recap restates earlier slides

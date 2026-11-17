@@ -139,6 +139,16 @@ function setupLengthNarration(minutes: number) {
   return { ...fixture, run: fixture.runScript }
 }
 
+test('the regular Video Job keeps its stage order and steps, reading the deck from the Illustrations stage and the claims from the ledger', () => {
+  const { engine, database } = setup()
+  const audioEngine = { id: 'audio', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {}, run: async () => ({ code: 0 }) }
+  const render = { renderer: { render: vi.fn() }, figureFiles: () => ({}), artifacts: { saveVideo: vi.fn() } as never }
+  const type = createVideoJobType({ database, engine, audio: { audioEngine, voicesDirectory: 'voices' }, render })
+  expect(type.type).toBe('video')
+  expect(type.stages.map(stage => stage.name)).toEqual(['ledger', 'figures', 'script', 'grounding', 'illustrations', 'narration', 'narration-grounding', 'save', 'narration-audio', 'render', 'save-video'])
+  expect(type.stages.slice(5, 8).map(stage => stage.step)).toEqual(['Writing the narration', 'Checking claims', 'Saving the narration'])
+})
+
 test('writes a whole Code slide in one short request with continuity limited to two sentences', async () => {
   const claim: LedgerClaim = { id: 'c1', claim: 'The program reads input and trains a classifier.', quote: 'Read input and train.',
     sourceId: 'selected', sourceTitle: 'Trial', location: { type: 'page', number: 2 }, passageText: 'Read input and train.' }
@@ -279,7 +289,7 @@ test('keeps natural transitions using visible words once per video and rewrites 
   const sentences = narration.flatMap(chapter => chapter.sentences)
   const texts = sentences.map(sentence => sentence.text.toLowerCase().replace(/[^a-z0-9 ]/g, ''))
   expect(new Set(texts).size).toBe(texts.length)
-  expect(sentences.filter(sentence => sentence.kind === 'connective').map(sentence => sentence.text)).toEqual(['Next, the trial results.'])
+  expect(sentences.filter(sentence => sentence.kind === 'connective').map(sentence => sentence.text)).toEqual(['Next, Trial results.'])
   // The save stage supplies the Title's welcome; content and Recap are already spoken.
   expect(narration.slice(1).every(chapter => chapter.sentences.length > 0)).toBe(true)
   expect(narration[2].sentences[0].text).not.toBe('The trial showed that training helped.')
@@ -447,7 +457,7 @@ test('keeps at most one short transition and drops factual or excessive connecti
   const result = await runNarration()
   if (!('json' in result)) throw new Error('Expected narration')
   const sentences = (result.json as VideoScript).narration[0].sentences
-  expect(sentences.map(sentence => sentence.text)).toEqual([facts[0], 'Next, the trial results.'])
+  expect(sentences.map(sentence => sentence.text)).toEqual([facts[0], 'Next, Trial results.'])
   expect(sentences.flatMap(sentence => sentence.revealSpanIds)).toEqual(['trial'])
 })
 

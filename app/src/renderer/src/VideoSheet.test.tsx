@@ -2,11 +2,11 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import type { Source } from '../../shared/citadex'
+import type { Artifact, Source, SourceImportOutcome } from '../../shared/citadex'
 import type { Job } from '../../shared/jobs'
 import { renderWithTooltipProvider as render } from './components/test-utils'
 import { ToastProvider } from './components'
-import { VideoSheet } from './VideoSheet'
+import { VideoSheet, type VideoDeckChoice } from './VideoSheet'
 
 const source: Source = { id: 'source-1', sha256: 'hash', originalFilename: 'Methods.pdf', storedPath: 'D:/Library/Methods.pdf', type: 'pdf', userTitle: null, parserTitle: null, propertyTitle: null, title: 'Methods', state: 'ready', error: null, missingOnDisk: false, created: '2026-03-18T12:00:00.000Z' }
 const theme = { id: 'paper', name: 'Paper', description: '', tokens: {}, defaultIllustrationStyle: 'soft-3d-clay', illustrationPalette: '', builtin: true }
@@ -26,14 +26,24 @@ function stub(lengthMinutes = 10) {
     voices: { list: vi.fn(async () => voices) },
     artifactThemes: { list: vi.fn(async () => [theme, secondTheme]), getDefault: vi.fn(async () => theme), listStyles: vi.fn(async () => [style, secondStyle]) },
     setup: { illustrationModelsAvailable: vi.fn(async () => true) },
-    jobs: { startVideo: vi.fn(async () => ({})) },
+    jobs: { startVideo: vi.fn(async () => ({})), startSlidesVideo: vi.fn(async () => ({})), startDeckVideo: vi.fn(async () => ({})) },
+    library: { browseFiles: vi.fn(async () => ['D:/decks/Talk.pptx']) },
+    artifacts: { getSlides: vi.fn(async () => ({ deck: { slides: new Array(40).fill({}) } })) },
   })
 }
 beforeEach(() => stub())
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-function openSheet(onClose = () => {}, sources: Source[] = [source]) {
-  return render(<ToastProvider><VideoSheet notebookId="notebook-1" sources={sources} onClose={onClose} onRetrySource={() => {}} /></ToastProvider>)
+const deckSource: Source = { ...source, id: 'deck-1', originalFilename: 'Talk.pptx', type: 'pptx', title: 'Talk', pageCount: 40 }
+const deckArtifact: Artifact = { id: 'slides-1', notebookId: 'notebook-1', kind: 'slides', title: 'Methods deck', created: '2026-11-11T12:00:00.000Z', durationSeconds: 0, sourceIds: ['source-1'] }
+const importOk = (extra: Source): SourceImportOutcome[] => [{ outcome: 'added', source: extra }]
+type SheetExtra = { onImport?: (paths: string[], notebookOnly: boolean) => Promise<SourceImportOutcome[]>; initialDeck?: VideoDeckChoice; deckArtifact?: Artifact }
+function openSheet(onClose = () => {}, sources: Source[] = [source], extra: SheetExtra = {}) {
+  return render(<ToastProvider><VideoSheet notebookId="notebook-1" sources={sources} onClose={onClose} onRetrySource={() => {}} onImport={extra.onImport ?? (async () => [])} initialDeck={extra.initialDeck} deckArtifact={extra.deckArtifact} /></ToastProvider>)
+}
+async function openDeckMode(user: ReturnType<typeof userEvent.setup>, onClose = () => {}, sources: Source[] = [source], extra: SheetExtra = {}) {
+  openSheet(onClose, sources, extra)
+  await user.click(await screen.findByRole('button', { name: 'Explain a slide deck' }))
 }
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
 
@@ -161,4 +171,131 @@ test('explains when the Illustration model is unavailable', async () => {
   window.citadex.setup.illustrationModelsAvailable = vi.fn(async () => false)
   openSheet()
   expect(await screen.findByText('This video will be made without Illustrations.')).toBeDefined()
+})
+
+async function chooseDeck(user: ReturnType<typeof userEvent.setup>, name = 'Talk') {
+  await user.click(screen.getByRole('combobox', { name: 'Slide deck' }))
+  await user.click(await screen.findByRole('option', { name }))
+}
+
+test('the mode switch shows the deck fields and hides theme, Illustration style and Slide instructions', async () => {
+  const user = userEvent.setup()
+  openSheet(() => {}, [source, deckSource])
+  await screen.findByRole('group', { name: 'Length' })
+  expect(pressed('From Sources')).toBe('true')
+  expect(screen.queryByRole('combobox', { name: 'Slide deck' })).toBeNull()
+  expect(screen.getByRole('combobox', { name: 'Artifact theme' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'Explain a slide deck' }))
+  expect(screen.getByRole('combobox', { name: 'Slide deck' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Upload a deck' })).toBeDefined()
+  for (const name of ['Artifact theme', 'Illustration style']) expect(screen.queryByRole('combobox', { name })).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Slide instructions' })).toBeNull()
+  for (const name of ['Length', 'Format', 'Teaching style']) expect(screen.getByRole('group', { name })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Presenter' })).toBeDefined()
+  expect(screen.getByRole('checkbox', { name: 'Show citations in the video' })).toBeDefined()
+  expect(screen.getByRole('textbox', { name: 'Focus (optional)' })).toBeDefined()
+  await user.click(screen.getByRole('button', { name: 'From Sources' }))
+  expect(screen.getByRole('combobox', { name: 'Artifact theme' })).toBeDefined()
+})
+
+test('the Slide deck Select lists PDF and PPTX Sources only', async () => {
+  const user = userEvent.setup()
+  const sheet = { ...source, id: 'sheet', type: 'xlsx' as const, title: 'Numbers' }
+  await openDeckMode(user, () => {}, [source, deckSource, sheet])
+  await user.click(screen.getByRole('combobox', { name: 'Slide deck' }))
+  expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Methods', 'Talk'])
+})
+
+test('a deck Source starts Slides to video with the other Sources, never the deck itself', async () => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  await openDeckMode(user, onClose, [source, deckSource])
+  expect((screen.getByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
+  await chooseDeck(user)
+  await user.click(screen.getByRole('button', { name: '25 min' }))
+  await user.type(screen.getByRole('textbox', { name: 'Focus (optional)' }), ' Key results ')
+  await user.click(screen.getByRole('button', { name: 'Generate now' }))
+  await waitFor(() => expect(window.citadex.jobs.startSlidesVideo).toHaveBeenCalledWith('notebook-1', {
+    deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: 'Key results', lengthMinutes: 25, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: false,
+  }))
+  expect(window.citadex.jobs.startVideo).not.toHaveBeenCalled()
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('Generate waits until the deck Source is Ready', async () => {
+  const user = userEvent.setup()
+  await openDeckMode(user, () => {}, [source, { ...deckSource, state: 'reading' }])
+  await chooseDeck(user)
+  expect((screen.getByRole('button', { name: 'Generate now' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/Generate is available when it finishes/)).toBeDefined()
+})
+
+test('Make video: the Slides Artifact is chosen and starts Make video from the Artifact', async () => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  openSheet(onClose, [source], { initialDeck: { kind: 'artifact', id: 'slides-1' }, deckArtifact })
+  expect(await screen.findByRole('combobox', { name: 'Slide deck' })).toBeDefined()
+  expect(pressed('Explain a slide deck')).toBe('true')
+  expect(screen.getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Methods deck')
+  await user.click(screen.getByRole('checkbox', { name: 'Show citations in the video' }))
+  await user.click(await screen.findByRole('button', { name: 'Generate now' }))
+  await waitFor(() => expect(window.citadex.jobs.startDeckVideo).toHaveBeenCalledWith('notebook-1', {
+    slidesArtifactId: 'slides-1', lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: true,
+  }))
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('Upload a deck imports Notebook only by default and chooses the new deck', async () => {
+  const user = userEvent.setup()
+  const onImport = vi.fn(async () => importOk({ ...deckSource, id: 'new-deck', title: 'Talk', state: 'ready' }))
+  await openDeckMode(user, () => {}, [source], { onImport })
+  expect(screen.getByRole('checkbox', { name: 'Notebook only' }).getAttribute('aria-checked')).toBe('true')
+  await user.click(screen.getByRole('button', { name: 'Upload a deck' }))
+  await waitFor(() => expect(onImport).toHaveBeenCalledWith(['D:/decks/Talk.pptx'], true))
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Talk'))
+  await user.click(screen.getByRole('button', { name: 'Generate now' }))
+  await waitFor(() => expect(window.citadex.jobs.startSlidesVideo).toHaveBeenCalledWith('notebook-1', expect.objectContaining({ deckSourceId: 'new-deck' })))
+})
+
+test('unticking Notebook only adds the uploaded deck to the Library', async () => {
+  const user = userEvent.setup()
+  const onImport = vi.fn(async () => importOk({ ...deckSource, id: 'new-deck', state: 'queued' }))
+  await openDeckMode(user, () => {}, [source], { onImport })
+  await user.click(screen.getByRole('checkbox', { name: 'Notebook only' }))
+  await user.click(screen.getByRole('button', { name: 'Upload a deck' }))
+  await waitFor(() => expect(onImport).toHaveBeenCalledWith(['D:/decks/Talk.pptx'], false))
+  expect(((await screen.findByRole('button', { name: 'Generate now' })) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('warns about too many slides per minute above the threshold, not at or below it', async () => {
+  const user = userEvent.setup()
+  const note = /slides in \d+ minutes is about/
+  await openDeckMode(user, () => {}, [source, { ...deckSource, pageCount: 41 }])
+  await chooseDeck(user)
+  expect(screen.getByRole('note').textContent).toBe('41 slides in 10 minutes is about 15 seconds each. Choose a longer length?')
+  await user.click(screen.getByRole('button', { name: '15 min' }))
+  expect(screen.queryByText(note)).toBeNull()
+  cleanup(); stub()
+  await openDeckMode(user, () => {}, [source, { ...deckSource, pageCount: 40 }])
+  await chooseDeck(user)
+  expect(screen.queryByText(note)).toBeNull()
+})
+
+test('a Slides Artifact uses its slide count for the warning', async () => {
+  vi.mocked(window.citadex.artifacts.getSlides).mockResolvedValue({ deck: { slides: new Array(41).fill({}) } } as never)
+  openSheet(() => {}, [source], { initialDeck: { kind: 'artifact', id: 'slides-1' }, deckArtifact })
+  expect((await screen.findByRole('note')).textContent).toBe('41 slides in 10 minutes is about 15 seconds each. Choose a longer length?')
+})
+
+test('a Slides Artifact hides Sources and Focus; a deck Source keeps them', async () => {
+  openSheet(() => {}, [source], { initialDeck: { kind: 'artifact', id: 'slides-1' }, deckArtifact })
+  await screen.findByRole('combobox', { name: 'Slide deck' })
+  expect(screen.queryByRole('textbox', { name: 'Focus (optional)' })).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Sources' })).toBeNull()
+  cleanup(); stub()
+  const user = userEvent.setup()
+  await openDeckMode(user, () => {}, [source, deckSource])
+  await chooseDeck(user)
+  expect(screen.getByRole('textbox', { name: 'Focus (optional)' })).toBeDefined()
+  expect(screen.getByRole('group', { name: 'Sources' })).toBeDefined()
 })

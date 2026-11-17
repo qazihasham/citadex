@@ -13,6 +13,10 @@ test('Slides to video Jobs use the same Video tool identity', () => {
   expect(toolForJobType('slides-video')).toEqual(toolForJobType('video'))
 })
 
+test('Make video Jobs use the same Video tool identity', () => {
+  expect(toolForJobType('deck-video')).toEqual({ label: 'Video', color: 'berry', icon: 'video' })
+})
+
 test('Video format Jobs use the same Video tool identity', () => {
   expect(toolForJobType('video-format')).toEqual({ label: 'Video', color: 'berry', icon: 'video' })
 })

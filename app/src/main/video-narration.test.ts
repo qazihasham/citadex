@@ -236,11 +236,129 @@ test('a continuation page whose topic was just spoken still gets a transition an
   expect(sentences[0].revealSpanIds).toEqual(['later'])
 })
 
+// --- CIT-238 fix round: the shape of a real Slides deck (positional citation span ids, shared passages, digit titles) ---
+const claimFor = (id: string, text: string, quote = text): LedgerClaim => ({ id, claim: text, quote, sourceId: 'synthetic', sourceTitle: 'Practice',
+  location: { type: 'page', number: 1 }, passageText: quote })
+const citeOf = (claim: LedgerClaim, spanId?: string) => ({ marker: '1', label: 'Practice', sourceId: claim.sourceId, ...(spanId ? { spanId } : {}),
+  citation: { sourceId: claim.sourceId, quote: claim.quote, passage: { page: 1, text: claim.passageText } } })
+
+/**
+ * A "Two columns" slide as the Slides Job saves it: the citations name positional span ids numbered over the layout's units in order
+ * (heading 0, its bullets 1-2, heading 3, its bullet 4, then the title, then the speaker notes), here with the id of another slide index.
+ */
+function twoColumns() {
+  const [a, b, c] = [claimFor('c1', 'The study uses the public PMData dataset.'), claimFor('c2', 'Sixteen adults wore Fitbit watches.'), claimFor('c3', 'Every report uses five-point Likert scales.')]
+  const at = (k: number, claim: LedgerClaim) => citeOf(claim, `slide-9-span-${k}`)
+  const slide = { layout: 'Two columns' as const, title: 'Data Sources', notes: '', bullets: [], citations: [at(0, a), at(0, b), at(1, a), at(2, b), at(3, c), at(4, c), at(6, a), at(7, b)],
+    columns: [{ heading: 'Dataset Composition', bullets: [a.claim, b.claim] }, { heading: 'Reporting', bullets: [c.claim] }] as [{ heading: string; bullets: string[] }, { heading: string; bullets: string[] }] }
+  return { claims: [a, b, c], source: { title: 'Practice', slides: [{ layout: 'Title' as const, title: 'Practice', notes: '', bullets: [], citations: [] }, slide] } as Pick<Deck, 'title' | 'slides'> }
+}
+
+test('positional citation span ids on a layout-field slide are mapped to the unit that states each claim, whatever slide index the id names', () => {
+  const { claims: all, source } = twoColumns()
+  const plan = planNarration(source, all, 5, '00000000')
+  const byPath = Object.fromEntries(plan.slides[1].targets.map(target => [target.spanId, target.claimIds]))
+  expect(byPath).toEqual({
+    'slide-1-columns-0-heading': ['c1', 'c2'], 'slide-1-columns-0-bullets-0': ['c1'], 'slide-1-columns-0-bullets-1': ['c2'],
+    'slide-1-columns-1-heading': ['c3'], 'slide-1-columns-1-bullets-0': ['c3'],
+  })
+  // The saved citations now name the slide's own Targets, so nothing depends on the numbering again.
+  expect(source.slides[1].citations.map(citation => citation.spanId).slice(0, 4)).toEqual(['slide-1-columns-0-heading', 'slide-1-columns-0-heading', 'slide-1-columns-0-bullets-0', 'slide-1-columns-0-bullets-1'])
+})
+
+test('each sentence of a layout-field slide points at the unit that states its claim, not the first heading', () => {
+  const { claims: all, source } = twoColumns()
+  const plan = planNarration(source, all, 5, '00000000')
+  const sentences = checkNarration({ sentences: all.map(claim => ({ kind: 'factual', text: `The source reports: ${claim.claim.toLowerCase()}`, claimIds: [claim.id] })) }, plan.slides[1], [])
+  expect(sentences.map(sentence => sentence.cues)).toEqual([
+    [{ type: 'laser', spanId: 'slide-1-columns-0-bullets-0' }], [{ type: 'laser', spanId: 'slide-1-columns-0-bullets-1' }], [{ type: 'laser', spanId: 'slide-1-columns-1-bullets-0' }],
+  ])
+  expect(sentences[0].revealSpanIds).toEqual(['slide-1-columns-0-heading', 'slide-1-columns-0-bullets-0'])
+})
+
+test('matching uses a slide’s own units: two slides carrying each other’s span ids keep their own claims', () => {
+  const [a, b] = [claimFor('c1', 'Alpha group improved recall.'), claimFor('c2', 'Beta group checked retention.')]
+  const bullets = (id: string, text: string) => [{ id, spanId: id, text, subBullets: [], citationMarkers: ['1'] }]
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Practice', slides: [
+    { layout: 'Bullets', title: 'Alpha', notes: '', bullets: bullets('slide-2-span-0', a.claim), citations: [citeOf(a, 'slide-2-span-0')] },
+    { layout: 'Bullets', title: 'Beta', notes: '', bullets: bullets('slide-1-span-0', b.claim), citations: [citeOf(b, 'slide-1-span-0')] },
+  ] }
+  const plan = planNarration(source, [a, b], 5, '00000000')
+  expect(plan.slides.map(item => item.claims.map(claim => claim.id))).toEqual([['c1'], ['c2']])
+  expect(plan.slides[0].targets.map(target => [target.spanId, target.claimIds])).toEqual([['slide-0-span-0', ['c1']]])
+  expect(plan.slides[1].targets.map(target => [target.spanId, target.claimIds])).toEqual([['slide-1-span-0', ['c2']]])
+})
+
+/** Two content slides cite the same claim groups; the second would otherwise own nothing and only be named. */
+function sharedPassages(groups: number) {
+  const names = ['alpha', 'bravo', 'charlie', 'delta']
+  const all = Array.from({ length: groups }, (_, i) => claimFor(`c${i + 1}`, `Passage number ${i + 1} describes measurement ${names[i]}.`))
+  // The first slide's units cite the claims directly; the second is a continuation page whose citations are only copies of them.
+  const slide = (title: string, prefix: string) => ({ layout: 'Bullets' as const, title, notes: '', citations: all.map((claim, i) => citeOf(claim, `${prefix}-${title === 'First' ? '' : 'copy-'}${i}`)),
+    bullets: all.map((_claim, i) => ({ id: `${prefix}-${i}`, spanId: `${prefix}-${i}`, text: `Own wording ${title} ${names[i]}`, subBullets: [], ...(title === 'First' ? { citationMarkers: ['1'] } : {}) })) })
+  return { all, source: { title: 'Practice', slides: [slide('First', 'slide-0-span'), slide('Second', 'slide-1-span')] } as Pick<Deck, 'title' | 'slides'> }
+}
+
+test('a content slide whose claims all went to an earlier slide is given a share of them, without narrating any claim twice', () => {
+  const { all, source } = sharedPassages(4)
+  const plan = planNarration(source, all, 5, '00000000')
+  const owned = plan.slides.map(item => item.claims.map(claim => claim.id))
+  expect(owned.every(ids => ids.length >= 1)).toBe(true)
+  expect([...owned[0], ...owned[1]].sort()).toEqual(['c1', 'c2', 'c3', 'c4'])
+})
+
+test('a slide that cites only a claim no other slide can spare stays with its transition, since the claim is narrated once', () => {
+  const { all, source } = sharedPassages(1)
+  const plan = planNarration(source, all, 5, '00000000')
+  expect(plan.slides.map(item => item.claims.map(claim => claim.id))).toEqual([['c1'], []])
+})
+
+test('a transition names the slide title exactly and a title with a digit gets a transition without it', async () => {
+  const slideOf = (title: string) => ({ title: 'Practice', slides: [{ layout: 'Bullets' as const, title, notes: '', citations: [],
+    bullets: [{ id: 'only', text: 'Interview scripts', subBullets: [] }, { id: 'also', text: 'Pilot sessions', subBullets: [] }] }] }) as Pick<Deck, 'title' | 'slides'>
+  const connective = async (title: string, previous: Parameters<typeof writeNarration>[2] = []) => {
+    const plan = planNarration(slideOf(title), [], 1, '00000000')
+    return (await writeNarration(plan.slides[0], 'Standard', previous, async () => ({ sentences: [] })))[0].text
+  }
+  expect(await connective('The Methods Overview')).toBe('Next, The Methods Overview.')
+  const digit = await connective('1D-CNN Framework for Stress Classification')
+  expect(digit).not.toMatch(/\d|D-CNN/)
+  expect(digit).toMatch(/[.]$/)
+  // Another title with a digit gets a different transition, never the same one twice in a video.
+  const first = { id: 'e', kind: 'connective' as const, text: digit, citations: [], cues: [], revealSpanIds: [] }
+  expect(await connective('2nd Stage Results', [first])).not.toBe(digit)
+})
+
+test('a writer transition that renames the title is dropped, and a factual sentence loses a borrowed "Next, <label>:" opening', () => {
+  const plan = planNarration(structuredClone(deck), claims, 5, '00000000')
+  const checked = checkNarration({ sentences: [
+    { kind: 'connective', text: 'Next, Remembering the lesson.', claimIds: [] },
+    { kind: 'factual', text: 'Next, Retention: a separate group checked retention.', claimIds: ['c2'] },
+  ] }, plan.slides[2], [])
+  expect(checked.map(sentence => sentence.text)).toEqual(['A separate group checked retention.'])
+})
+
+test('a Recap point that near-repeats an earlier slide is asked again with that sentence named, and keeps the model’s new wording', async () => {
+  const { plan } = recapOf(4)
+  const earlier = claims4.map((claim, i) => ({ id: `e${i}`, kind: 'factual' as const, text: claim.claim, citations: [], cues: [], revealSpanIds: [] }))
+  const prompts: string[] = []
+  const reworded = ['Rehearsal boosted what people remembered.', 'An independent cohort measured how much stayed.', 'Spread-out sittings made memories last.', 'Rest helped solidify new material.']
+  const recap = await writeEnding(plan.slides[0], claims4, 'Practice', 'Standard', earlier, '00000000', async request => {
+    prompts.push(String(request.messages[0].content))
+    // The first two answers copy the earlier slides; the third (told which sentences to avoid) rewords them.
+    return { sentences: prompts.length < 3 ? claims4.map(claim => ({ text: claim.claim, claimIds: [claim.id] })) : claims4.map((claim, i) => ({ text: reworded[i], claimIds: [claim.id] })) }
+  })
+  expect(prompts).toHaveLength(3)
+  expect(prompts[2]).toContain('Practice improved recall.')
+  expect(recap.map(sentence => sentence.text)).toEqual(reworded)
+})
+
 test('a slide with every transition already spoken is never silent', async () => {
   const source: Pick<Deck, 'title' | 'slides'> = { title: 'Fieldwork', slides: [{ layout: 'Bullets', title: 'Survey design', notes: '', citations: [],
     bullets: [{ id: 'later', text: 'Consent forms', subBullets: [] }] }] }
   const plan = planNarration(source, [], 1, '00000000')
-  const spokenBefore = ['Next, Consent forms.', 'Now, Consent forms.', 'Let us consider Consent forms.', 'Finally, Consent forms.'].map((text, i) =>
+  const spokenBefore = ['Next, Survey design.', 'Now, survey design.', 'Let us consider survey design.', 'Finally, survey design.',
+    'Moving on.', 'Let us move on.', 'Turning to the next part.', 'On to the next slide.', 'Let us continue.', 'Continuing.'].map((text, i) =>
     ({ id: `e${i}`, kind: 'connective' as const, text, citations: [], cues: [], revealSpanIds: [] }))
   const sentences = await writeNarration(plan.slides[0], 'Standard', spokenBefore, async () => ({ sentences: [] }))
   expect(sentences).toHaveLength(1)
@@ -285,4 +403,89 @@ test('write keeps distinct Target transitions available throughout a video with 
     previous.push(...sentences)
   }
   expect(new Set(previous.map(sentence => sentence.text)).size).toBe(5)
+})
+
+test('a Recap with one point left repeating an earlier slide asks again for just that point', async () => {
+  const { plan } = recapOf(4)
+  const earlier = [{ id: 'e0', kind: 'factual' as const, text: claims4[3].claim, citations: [], cues: [], revealSpanIds: [] }]
+  const prompts: string[] = []
+  const fresh = ['Rehearsal boosted what people remembered.', 'An independent cohort measured how much stayed.', 'Spread-out sittings made memories last.']
+  const recap = await writeEnding(plan.slides[0], claims4, 'Practice', 'Standard', earlier, '00000000', async request => {
+    prompts.push(String(request.messages[0].content))
+    // The second request is only about the missing point, so it answers with that one sentence.
+    if (prompts.length > 1) return { sentences: [{ text: 'Rest helped solidify new material.', claimIds: ['r4'] }] }
+    return { sentences: [...fresh.map((text, i) => ({ text, claimIds: [claims4[i].id] })), { text: claims4[3].claim, claimIds: ['r4'] }] }
+  })
+  expect(prompts).toHaveLength(2)
+  expect(prompts[1]).toContain('Sleep consolidated the learned material.')
+  expect(recap.map(sentence => sentence.text)).toEqual([...fresh, 'Rest helped solidify new material.'])
+})
+
+// --- CIT-238 fix round 2: one claim per cited unit on a slide, and no owning slide left with only its transition ---
+/** A Bullets slide whose three bullets cite the very same quote (the Slides Job's usual output for a single rich passage). */
+function oneQuoteSlide() {
+  const quote = 'The set holds signals and is designed for analysing valence, arousal and dominance, so it suits affective brain studies.'
+  const texts = ['The set holds recorded brain signals.', 'It is designed for analysing valence, arousal and dominance.', 'The structure suits affective brain studies.']
+  const unitClaims = texts.map((text, i) => claimFor(`c${i + 1}`, text, quote))
+  const slide = { layout: 'Bullets' as const, title: 'Emotion dataset', notes: '', citations: texts.map((_text, i) => citeOf(unitClaims[i], `slide-1-span-${i + 1}`)),
+    bullets: texts.map((text, i) => ({ id: `slide-1-span-${i + 1}`, spanId: `slide-1-span-${i + 1}`, text, subBullets: [], citationMarkers: ['1'] })) }
+  return { unitClaims, source: { title: 'Practice', slides: [{ layout: 'Title' as const, title: 'Practice', notes: '', bullets: [], citations: [] }, slide] } as Pick<Deck, 'title' | 'slides'> }
+}
+
+test('claims worded as the units of one slide that share a quote each map to their own unit and all go to that slide', () => {
+  const { unitClaims, source } = oneQuoteSlide()
+  const plan = planNarration(source, unitClaims, 5, '00000000')
+  expect(plan.slides[1].claims.map(claim => claim.id)).toEqual(['c1', 'c2', 'c3'])
+  expect(plan.slides[1].targets.map(target => [target.spanId, target.claimIds])).toEqual([['slide-1-span-1', ['c1']], ['slide-1-span-2', ['c2']], ['slide-1-span-3', ['c3']]])
+  const sentences = checkNarration({ sentences: [
+    { kind: 'factual', text: 'Recorded brain signals fill the set.', claimIds: ['c1'] },
+    { kind: 'factual', text: 'Researchers built it to analyse valence, arousal and dominance.', claimIds: ['c2'] },
+    { kind: 'factual', text: 'Its structure suits studies of affect.', claimIds: ['c3'] },
+  ] }, plan.slides[1], [])
+  // Each sentence points at the bullet it is about, instead of every one landing on the first.
+  expect(sentences.map(sentence => sentence.cues[0].spanId)).toEqual(['slide-1-span-1', 'slide-1-span-2', 'slide-1-span-3'])
+})
+
+const owningSlide = () => {
+  const claim = claimFor('c1', 'Chest sensors beat wrist sensors within one person.')
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Practice', slides: [{ layout: 'Bullets', title: 'Sensors', notes: '', citations: [citeOf(claim, 'a-1')],
+    bullets: [{ id: 'a-1', spanId: 'a-1', text: claim.claim, subBullets: [], citationMarkers: ['1'] }] }] }
+  const earlier = [{ id: 'e', kind: 'factual' as const, text: 'Chest sensors beat the wrist sensors within one person.', citations: [], cues: [], revealSpanIds: [] }]
+  return { claim, plan: planNarration(source, [claim], 3, '00000000').slides[0], earlier }
+}
+
+test('a slide that owns a claim never ends with only its transition: a writer answer lost to repeats is retried, then its own unit is read out', async () => {
+  const { plan, earlier, claim } = owningSlide()
+  const prompts: string[] = []
+  const sentences = await writeNarration(plan, 'Standard', earlier, async request => {
+    prompts.push(String(request.messages[0].content))
+    return { sentences: [{ text: 'Chest sensors beat the wrist sensors within one person today.', claimIds: ['c1'] }] }
+  })
+  expect(sentences.some(sentence => sentence.kind === 'factual')).toBe(true)
+  const fact = sentences.find(sentence => sentence.kind === 'factual')!
+  expect(fact.text).toBe(claim.claim)
+  expect(fact.citations.map(citation => citation.quote)).toEqual([claim.quote])
+  expect(fact.revealSpanIds).toContain('a-1')
+  expect(sentences.filter(sentence => sentence.kind === 'connective').length).toBeLessThanOrEqual(1)
+  expect(prompts.length).toBeGreaterThanOrEqual(2)
+})
+
+test('a writer that returns nothing for a slide that owns claims is retried with the earlier wording named, then its units are read out', async () => {
+  const { plan, claim } = owningSlide()
+  const prompts: string[] = []
+  const sentences = await writeNarration(plan, 'Standard', [], async request => { prompts.push(String(request.messages[0].content)); return { sentences: [] } })
+  expect(sentences.filter(sentence => sentence.kind === 'factual').map(sentence => sentence.text)).toEqual([claim.claim])
+  expect(prompts.length).toBeGreaterThanOrEqual(2)
+})
+
+test('a read-out prefers the units that do not repeat earlier narration', async () => {
+  const claimA = claimFor('c1', 'Chest sensors beat wrist sensors within one person.')
+  const claimB = claimFor('c2', 'Wrist sensors recorded more motion artefacts overall.')
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Practice', slides: [{ layout: 'Bullets', title: 'Sensors', notes: '', citations: [citeOf(claimA, 'a-1'), citeOf(claimB, 'a-2')],
+    bullets: [claimA, claimB].map((claim, i) => ({ id: `a-${i + 1}`, spanId: `a-${i + 1}`, text: claim.claim, subBullets: [], citationMarkers: ['1'] })) }] }
+  const plan = planNarration(source, [claimA, claimB], 3, '00000000').slides[0]
+  const earlier = [{ id: 'e', kind: 'factual' as const, text: 'Chest sensors beat the wrist sensors within one person.', citations: [], cues: [], revealSpanIds: [] }]
+  const sentences = await writeNarration(plan, 'Standard', earlier, async () => ({ sentences: [] }))
+  expect(sentences.filter(sentence => sentence.kind === 'factual').map(sentence => sentence.text)).toEqual([claimB.claim])
+  expect(sentences.flatMap(sentence => sentence.revealSpanIds)).toEqual(expect.arrayContaining(['a-1', 'a-2']))
 })

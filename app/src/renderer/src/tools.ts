@@ -8,7 +8,7 @@ const slides: ToolIdentity = { label: 'Slides', color: 'teal', icon: 'slides' }
 const video: ToolIdentity = { label: 'Video', color: 'berry', icon: 'video' }
 
 export function toolForJobType(type: string): ToolIdentity {
-  return type === 'deep-dive' ? deepDive : type === 'slides' ? slides : type === 'video' || type === 'slides-video' || type === 'video-format' ? video : { label: type, color: 'slate', icon: 'doc' }
+  return type === 'deep-dive' ? deepDive : type === 'slides' ? slides : type === 'video' || type === 'slides-video' || type === 'deck-video' || type === 'video-format' ? video : { label: type, color: 'slate', icon: 'doc' }
 }
 
 function displayId(value: string): string {

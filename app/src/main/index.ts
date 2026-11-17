@@ -32,6 +32,7 @@ import { createDeepDiveJobType } from './deep-dive-job'
 import { createSlidesJobType } from './slides-job'
 import { createVideoJobType } from './video-job'
 import { createSlidesVideoJobType } from './slides-video-job'
+import { createDeckVideoJobType } from './deck-video-job'
 import { createVideoFormatJobType } from './video-render-job'
 import { createVideoRenderer } from './video-render'
 import { resolveStillsFigureFiles } from './scene-stills-media'
@@ -178,6 +179,7 @@ void app.whenReady().then(async () => {
       audio: { audioEngine, voicesDirectory }, render: videoRender,
     }), createSlidesVideoJobType({ database, engine: chatEngine, appDataDirectory: setupService.paths().appDataRoot,
       audio: { audioEngine, voicesDirectory }, render: videoRender,
+    }), createDeckVideoJobType({ database, engine: chatEngine, artifacts, audio: { audioEngine, voicesDirectory }, render: videoRender,
     }), createVideoFormatJobType({ renderer: videoRender.renderer, figureFiles: videoRender.figureFiles, artifacts })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
@@ -260,7 +262,8 @@ void app.whenReady().then(async () => {
   registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,
     (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp, artifactThemes,
     (notebookId, sourceId) => Boolean(database.get("SELECT 1 FROM notebook_sources ns JOIN sources s ON s.id = ns.source_id WHERE ns.notebook_id = ? AND ns.source_id = ? AND s.state = 'ready' AND s.type IN ('pdf', 'pptx')", notebookId, sourceId)),
-    (notebookId, artifactId) => artifacts.videoFormats(notebookId, artifactId))
+    (notebookId, artifactId) => artifacts.videoFormats(notebookId, artifactId),
+    (notebookId, artifactId) => Boolean(database.get("SELECT 1 FROM artifacts WHERE id = ? AND notebook_id = ? AND kind = 'slides' AND deleted_at IS NULL", artifactId, notebookId)))
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
   createWindow(jobs)

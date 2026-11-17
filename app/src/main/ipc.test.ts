@@ -155,6 +155,40 @@ test('Slides to video IPC validates renderer input, checks the deck Source and a
   } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
 })
 
+test('Make video IPC validates renderer input and checks the Artifact is a Slides Artifact of the Notebook', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const enqueue = vi.fn((input: unknown) => input)
+  const isSlides = vi.fn((notebookId: string, artifactId: string) => notebookId === 'notebook-1' && artifactId === 'slides-1')
+  registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, { enqueue } as never, undefined, undefined, undefined, undefined, undefined, undefined, isSlides)
+  const start = handlers.get('jobs:start-deck-video')!
+  const input = { slidesArtifactId: 'slides-1', lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true }
+  start({}, 'notebook-1', input)
+  expect(isSlides).toHaveBeenCalledWith('notebook-1', 'slides-1')
+  expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'deck-video', title: 'Video', input })
+  start({}, 'notebook-1', { ...input, format: '16:9', teachingStyle: 'Simple', showCitations: false, lengthMinutes: 60 })
+  expect(enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ input: expect.objectContaining({ format: '16:9', teachingStyle: 'Simple', showCitations: false, lengthMinutes: 60 }) }))
+  const calls = enqueue.mock.calls.length
+  const bad = (patch: Record<string, unknown>) => expect(() => start({}, 'notebook-1', { ...input, ...patch })).toThrow(TypeError)
+  // The Artifact must be a Slides Artifact of this Notebook.
+  bad({ slidesArtifactId: 'video-1' }); bad({ slidesArtifactId: 'elsewhere' }); bad({ slidesArtifactId: '' }); bad({ slidesArtifactId: '  ' }); bad({ slidesArtifactId: 4 }); bad({ slidesArtifactId: undefined })
+  for (const lengthMinutes of [0, 61, 2.5, '10', NaN, undefined]) bad({ lengthMinutes })
+  bad({ format: '4:3' }); bad({ format: undefined }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined })
+  bad({ presenterVoiceId: '' }); bad({ presenterVoiceId: 1 }); bad({ presenterVoiceId: undefined })
+  // The deck's theme, Illustrations, Sources and Focus are the Artifact's own: nothing else may be sent.
+  bad({ themeId: 'paper' }); bad({ illustrationStyleId: 'x' }); bad({ snapshot: {} }); bad({ sourceIds: ['source-1'] }); bad({ focus: 'x' }); bad({ slideInstructions: '' }); bad({ deckSourceId: 'deck-1' })
+  expect(() => start({}, 'other-notebook', input)).toThrow(TypeError)
+  expect(() => start({}, '', input)).toThrow(TypeError)
+  expect(() => start({}, 'notebook-1')).toThrow(TypeError)
+  expect(() => start({}, 'notebook-1', null)).toThrow(TypeError)
+  expect(() => start({}, 'notebook-1', [])).toThrow(TypeError)
+  expect(() => start({}, 'notebook-1', input, 'extra')).toThrow(TypeError)
+  expect(enqueue).toHaveBeenCalledTimes(calls)
+  // Without the check there is no handler.
+  const bare = new Map<string, unknown>()
+  registerJobsHandlers({ handle: (channel, handler) => { bare.set(channel, handler) } }, { enqueue } as never)
+  expect(bare.has('jobs:start-deck-video')).toBe(false)
+})
+
 test('Video format IPC checks the video is in the Notebook and lacks that format, and starts one Job per version', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const enqueue = vi.fn((input: unknown) => input)

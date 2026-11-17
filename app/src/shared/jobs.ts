@@ -54,6 +54,8 @@ export interface JobsApi {
   startSlides(notebookId: string, input: SlidesJobInput): Promise<Job>
   startVideo(notebookId: string, input: VideoJobInput): Promise<Job>
   startSlidesVideo(notebookId: string, input: SlidesVideoInput): Promise<Job>
+  /** Make video from a Slides Artifact of the Notebook, keeping its deck exactly. */
+  startDeckVideo(notebookId: string, input: DeckVideoInput): Promise<Job>
   /** Makes the other format of a saved video, inside the same Artifact. */
   startVideoFormat(notebookId: string, input: VideoFormatJobInput): Promise<Job>
 }
@@ -63,9 +65,9 @@ export const jobsChannels = {
   pause: 'jobs:pause', resume: 'jobs:resume', pauseQueue: 'jobs:pause-queue', resumeQueue: 'jobs:resume-queue',
   remove: 'jobs:remove', undoRemove: 'jobs:undo-remove', queueChanged: 'jobs:queue-changed',
   list: 'jobs:list', cancel: 'jobs:cancel', retry: 'jobs:retry',
-  stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo', startDeepDive: 'jobs:start-deep-dive', startSlides: 'jobs:start-slides', startVideo: 'jobs:start-video', startSlidesVideo: 'jobs:start-slides-video', startVideoFormat: 'jobs:start-video-format',
+  stateChanged: 'jobs:state-changed', startDemo: 'jobs:start-demo', startDeepDive: 'jobs:start-deep-dive', startSlides: 'jobs:start-slides', startVideo: 'jobs:start-video', startSlidesVideo: 'jobs:start-slides-video', startDeckVideo: 'jobs:start-deck-video', startVideoFormat: 'jobs:start-video-format',
 } as const
 import type { DeepDiveInput } from './deep-dive'
 import type { SlidesJobInput } from './slides'
-import type { SlidesVideoInput, VideoFormatJobInput, VideoJobInput } from './video'
+import type { DeckVideoInput, SlidesVideoInput, VideoFormatJobInput, VideoJobInput } from './video'
 
