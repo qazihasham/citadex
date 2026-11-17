@@ -5,6 +5,10 @@ test('Deep Dive Jobs use the Studio tool label, hue and icon', () => {
   expect(toolForJobType('deep-dive')).toEqual({ label: 'Deep Dive Audio', color: 'cobalt', icon: 'play' })
 })
 
+test('Video Jobs use the Video label, berry hue and video icon', () => {
+  expect(toolForJobType('video')).toEqual({ label: 'Video', color: 'berry', icon: 'video' })
+})
+
 test.each(['demo', 'another-tool'])('unknown Job type %s uses its name and the neutral fallback', type => {
   expect(toolForJobType(type)).toEqual({ label: type, color: 'slate', icon: 'doc' })
 })

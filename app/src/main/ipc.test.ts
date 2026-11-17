@@ -84,6 +84,34 @@ test('Slides Job IPC validates renderer input and creates the Artifact theme sna
   } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
 })
 
+test('Video Job IPC validates renderer input and builds the full Video input in main', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-video-job-ipc-'))
+  const database = openDatabase(join(directory, 'citadex.db'))
+  try {
+    const themes = createArtifactThemes(database)
+    const enqueue = vi.fn((input: unknown) => input)
+    registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, { enqueue } as never, undefined,
+      (_notebookId, sourceId) => sourceId === 'source-1', undefined, themes)
+    const startVideo = handlers.get('jobs:start-video')!
+    const illustrationStyleId = themes.listStyles()[0].id
+    const input = { sourceIds: ['source-1'], focus: ' Compare ', slideInstructions: 'Use concise bullets.', themeId: 'paper', illustrationStyleId, lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true }
+    startVideo({}, 'notebook-1', input)
+    expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'video', title: 'Video', input: {
+      sourceIds: ['source-1'], focus: 'Compare', slideInstructions: 'Use concise bullets.', snapshot: themes.snapshot('paper', illustrationStyleId),
+      lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true,
+    } })
+    const bad = (patch: Record<string, unknown>) => expect(() => startVideo({}, 'notebook-1', { ...input, ...patch })).toThrow()
+    bad({ snapshot: {} }); bad({ themeId: 'missing' }); bad({ illustrationStyleId: 'missing' })
+    bad({ focus: 'x'.repeat(2001) }); bad({ slideInstructions: undefined }); bad({ sourceIds: ['other-source'] }); bad({ sourceIds: [] })
+    for (const lengthMinutes of [0, 61, 2.5, '10', NaN]) bad({ lengthMinutes })
+    bad({ format: '4:3' }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined })
+    bad({ presenterVoiceId: '' }); bad({ presenterVoiceId: 1 })
+    expect(() => startVideo({}, '', input)).toThrow(TypeError)
+    expect(() => startVideo({}, 'notebook-1')).toThrow(TypeError)
+  } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
+})
+
 test('tag IPC validates kinds, ids, names and tag id arrays', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const directory = mkdtempSync(join(tmpdir(), 'citadex-tag-ipc-'))

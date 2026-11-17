@@ -6,6 +6,7 @@ import type { SlidesArtifact } from '../../shared/slides'
 import { DeepDiveSheet } from './DeepDiveSheet'
 import { SlidesSheet } from './SlidesSheet'
 import { SlidesView } from './SlidesView'
+import { VideoSheet } from './VideoSheet'
 import { toolForJobType } from './tools'
 import { PodcastView } from './PodcastView'
 import { useSourceTagPicker } from './useSourceTagPicker'
@@ -19,6 +20,7 @@ import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, D
 
 const deepDiveTool = toolForJobType('deep-dive')
 const slidesTool = toolForJobType('slides')
+const videoTool = toolForJobType('video')
 
 function usePanelLayout() {
   const [queries] = useState(() => {
@@ -60,6 +62,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [openedPodcast, setOpenedPodcast] = useState<Podcast>()
   const [openedSlides, setOpenedSlides] = useState<SlidesArtifact>()
   const [slidesOpen, setSlidesOpen] = useState(false)
+  const [videoOpen, setVideoOpen] = useState(false)
   const [podcastToRename, setPodcastToRename] = useState<Artifact>()
   const [podcastTitle, setPodcastTitle] = useState('')
   const [podcastToDelete, setPodcastToDelete] = useState<Artifact>()
@@ -747,7 +750,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const visibleJobs = jobs.filter(job => job.state !== 'cancelled' && !(job.type === 'deep-dive' && job.state === 'done'))
   const studioPanel = (
       <div className="flex h-full min-h-0 min-w-0 flex-col"><Panel title="Studio" area="studio-panel" side="right" width="100%" collapsed={studioCollapsed} onExpand={() => chooseStudioCollapsed(false)} onCollapse={panelLayout === 'stacked' ? undefined : () => chooseStudioCollapsed(true)}>
-        <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile {...deepDiveTool} description="A conversation between Hosts about your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /><StudioTile {...slidesTool} description="A slide deck from your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setSlidesOpen(true)} /></StudioGrid></PanelSection>
+        <PanelSection area="studio-tools" label="Studio tools"><StudioGrid><StudioTile {...deepDiveTool} description="A conversation between Hosts about your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setDeepDiveOpen(true)} /><StudioTile {...slidesTool} description="A slide deck from your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setSlidesOpen(true)} /><StudioTile {...videoTool} description="A whiteboard video explaining your Sources." disabledReason={sources.length ? undefined : 'Add a Source first.'} onClick={() => setVideoOpen(true)} /></StudioGrid></PanelSection>
         <PanelSection area="artifacts-list" title="Artifacts" action={<Button variant="ghost" size="sm" onClick={() => void createNote()}>Add note</Button>}>
           {(notes.length > 0 || artifacts.length > 0) && <div className="-ml-3 flex flex-col">{[...notes, ...artifacts].sort((a, b) => b.created.localeCompare(a.created)).map(note => 'kind' in note ? note.kind === 'podcast' ? <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round(note.durationSeconds / 60)} min`} icon={deepDiveTool.icon} color={deepDiveTool.color} job={{ state: 'done' }} onOpen={() => void openPodcast(note.id)} actions={podcastMenu(note)} /> : <OutputRow key={note.id} title={note.title} meta={`${new Date(note.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} · ${note.sourceIds.length} ${note.sourceIds.length === 1 ? 'Source' : 'Sources'}`} icon={slidesTool.icon} color={slidesTool.color} job={{ state: 'done' }} onOpen={() => void openSlides(note.id)} /> : <OutputRow key={note.id} title={note.title} meta={`Edited ${new Date(note.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`} icon="note" color="slate" job={{ state: 'done' }} onOpen={() => void openNote(note.id)} actions={<Menu label={`More options for ${note.title}`} triggerIcon="more" triggerContext={note.title} align="end" onOpenChange={open => { if (open) void loadNoteSource(note.id) }} items={[{ label: 'Rename', onSelect: () => { setNoteTitle(note.title); setNoteToRename(note); setError(undefined) } }, { label: noteSources[note.id] ? 'Update Source' : 'Turn into a Source', disabled: noteSources[note.id] === undefined, onSelect: () => void saveNoteSource(note.id) }, { type: 'separator' }, { label: 'Delete', danger: true, onSelect: () => void deleteNote(note) }]} />} />)}</div>}
           {visibleJobs.length ? <div className="-ml-3 flex flex-col">{visibleJobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={toolForJobType(job.type).icon} color={toolForJobType(job.type).color}
@@ -828,6 +831,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     </Dialog>}
     {queueActions.cancelDialog}
     {deepDiveOpen && <DeepDiveSheet notebookId={notebook.id} sources={sources} onClose={() => setDeepDiveOpen(false)} onRetrySource={id => void retrySource(id)} />}
+    {videoOpen && <VideoSheet notebookId={notebook.id} sources={sources} onClose={() => setVideoOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {slidesOpen && <SlidesSheet notebookId={notebook.id} sources={sources} onClose={() => setSlidesOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {searchingLibrary && <Dialog size="lg" open title="Search your Library" onClose={() => setSearchingLibrary(false)}>
       <SearchField autoFocus data-autofocus className="w-full max-w-none" label="Search your Library" value={libraryQuery} onChange={setLibraryQuery} />

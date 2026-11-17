@@ -15,6 +15,7 @@ import { duplicatesChannels, type Duplicates } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import type { Artifacts } from './artifacts'
 import type { SlidesInput, SlidesJobInput } from '../shared/slides'
+import type { VideoInput, VideoJobInput } from '../shared/video'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import type { ArtifactThemes } from './artifact-themes'
 import { drawIllustration, type IllustrationEngine } from './illustration-engine'
@@ -114,6 +115,28 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
     const jobInput: SlidesInput = { sourceIds: input.sourceIds, slideCount: input.slideCount as SlidesInput['slideCount'], ...(focus ? { focus } : {}), slideInstructions: input.slideInstructions, snapshot }
     return jobs.enqueue({ notebookId, type: 'slides', title: 'Slides', input: jobInput })
+  })
+  if (isNotebookSource && artifactThemes) ipcMain.handle(jobsChannels.startVideo, (_event, ...args) => {
+    const [notebookId, rawInput] = args
+    if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be non-empty')
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Video input is invalid')
+    const input = rawInput as Partial<VideoJobInput>
+    const allowedKeys = new Set(['sourceIds', 'focus', 'slideInstructions', 'themeId', 'illustrationStyleId', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations'])
+    if (Object.keys(rawInput).some(key => !allowedKeys.has(key))) throw new TypeError('Video input contains an unsupported field')
+    if (typeof input.lengthMinutes !== 'number' || !Number.isInteger(input.lengthMinutes) || input.lengthMinutes < 1 || input.lengthMinutes > 60) throw new TypeError('Video length must be a whole number of minutes from 1 to 60')
+    if (input.format !== '16:9' && input.format !== '9:16') throw new TypeError('Video format is invalid')
+    if (input.teachingStyle !== 'Simple' && input.teachingStyle !== 'Standard' && input.teachingStyle !== 'Expert') throw new TypeError('Teaching style is invalid')
+    if (typeof input.showCitations !== 'boolean') throw new TypeError('Show citations must be true or false')
+    if (typeof input.presenterVoiceId !== 'string' || !input.presenterVoiceId.trim()) throw new TypeError('Presenter voice is invalid')
+    if (!Array.isArray(input.sourceIds) || input.sourceIds.length === 0 || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Video Sources are invalid')
+    if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
+    if (input.focus !== undefined && (typeof input.focus !== 'string' || input.focus.length > 2000)) throw new TypeError('Video Focus is invalid')
+    if (typeof input.slideInstructions !== 'string' || input.slideInstructions.length > 2000) throw new TypeError('Slide instructions are invalid')
+    if (typeof input.themeId !== 'string' || !input.themeId.trim() || typeof input.illustrationStyleId !== 'string' || !input.illustrationStyleId.trim()) throw new TypeError('Video Artifact theme and Illustration style are required')
+    const snapshot = artifactThemes.snapshot(input.themeId, input.illustrationStyleId)
+    const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
+    const jobInput: VideoInput = { sourceIds: input.sourceIds, ...(focus ? { focus } : {}), slideInstructions: input.slideInstructions, snapshot, lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
+    return jobs.enqueue({ notebookId, type: 'video', title: 'Video', input: jobInput })
   })
   if (isNotebookSource) ipcMain.handle(jobsChannels.startDeepDive, (_event, ...args) => {
     const [notebookId, rawInput] = args

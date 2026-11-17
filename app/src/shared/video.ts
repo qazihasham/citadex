@@ -18,6 +18,9 @@ export type VideoScript = {
   report: VerificationReport
 }
 
+/** What the renderer sends to start a Video Job; main adds the Artifact theme snapshot. */
+export type VideoJobInput = VideoDefaults & { sourceIds: string[]; focus?: string; slideInstructions: string; themeId: string; illustrationStyleId: string; showCitations: boolean }
+
 /** A rendered video: the script the narration came from, and one MP4 per format (a path to the file in the Artifact folder). */
 export interface VideoArtifact extends Artifact {
   kind: 'video'

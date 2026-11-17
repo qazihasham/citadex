@@ -498,7 +498,7 @@ beforeEach(() => {
     getDefault: vi.fn(async () => ({ id: 'paper', name: 'Paper', description: '', tokens: {}, defaultIllustrationStyle: 'soft-3d-clay', illustrationPalette: '', builtin: true })),
     listStyles: vi.fn(async () => [{ id: 'soft-3d-clay', name: 'Soft 3D Clay', phrase: 'soft clay', sheet: null, builtin: true }]),
     snapshot: vi.fn(async () => ({ theme: { id: 'paper', name: 'Paper', tokens: {}, illustrationStyle: 'soft-3d-clay', illustrationPalette: '' }, style: { id: 'soft-3d-clay', name: 'Soft 3D Clay', phrase: 'soft clay', sheet: null } })),
-  }, setup: { illustrationModelsAvailable: vi.fn(async () => true) }, settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}), slidesDefaults: vi.fn(async () => ({ slideCount: 12 as const, instructions: 'Use concise bullets.' })) }, jobs: {
+  }, setup: { illustrationModelsAvailable: vi.fn(async () => true) }, settings: { get: vi.fn(async () => 'true'), set: vi.fn(async () => {}), slidesDefaults: vi.fn(async () => ({ slideCount: 12 as const, instructions: 'Use concise bullets.' })), videoDefaults: vi.fn(async () => ({ presenterVoiceId: 'ryan', lengthMinutes: 10, format: '16:9' as const, teachingStyle: 'Standard' as const })) }, jobs: {
     startDeepDive: vi.fn(async (_id: string, input: DeepDiveInput) => {
       const job = outputJob({ type: 'deep-dive', title: 'Deep Dive Audio', input })
       jobListener?.(job)
@@ -506,6 +506,11 @@ beforeEach(() => {
     }),
     startSlides: vi.fn(async (_id: string, input: unknown) => {
       const job = outputJob({ type: 'slides', title: 'Slides', input })
+      jobListener?.(job)
+      return job
+    }),
+    startVideo: vi.fn(async (_id: string, input: unknown) => {
+      const job = outputJob({ type: 'video', title: 'Video', input })
       jobListener?.(job)
       return job
     }),
@@ -577,6 +582,21 @@ test('Slides tile is disabled without Sources and opens the Slides sheet when So
   await screen.findByRole('checkbox', { name: 'Include Methods' })
   await user.click(await screen.findByRole('button', { name: 'Slides' }))
   expect(await screen.findByRole('dialog', { name: 'Slides' })).toBeDefined()
+})
+
+test('Video tile is disabled without Sources and opens the Video sheet when Sources exist', async () => {
+  const user = userEvent.setup()
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const videoTile = await screen.findByRole('button', { name: 'Video' })
+  expect((videoTile as HTMLButtonElement).disabled).toBe(true)
+
+  cleanup()
+  notebookSources = [source({ id: 'source-1', title: 'Methods' })]
+  studioSourceSelection = ['source-1']
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  await screen.findByRole('checkbox', { name: 'Include Methods' })
+  await user.click(await screen.findByRole('button', { name: 'Video' }))
+  expect(await screen.findByRole('dialog', { name: 'Video' })).toBeDefined()
 })
 
 test('Slides Artifact opens its deck view and a cited Source returns to that deck', async () => {
