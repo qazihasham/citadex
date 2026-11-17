@@ -199,7 +199,7 @@ test('lists all six component modules in the gallery', () => {
   expect(screen.getAllByText('Checking').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Passed').length).toBeGreaterThan(0)
   expect(screen.getByRole('button', { name: 'Choose folder' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Cancel Writing the script' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Pause Writing the script' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Retry Failed overview' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Open Completed overview' })).toBeDefined()
   expect(screen.getByRole('heading', { name: 'PodcastPlayer, TranscriptLine and VerificationReport' })).toBeDefined()

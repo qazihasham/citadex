@@ -70,37 +70,35 @@ test('OptionCards keeps unselected compact choices inside a bordered card', () =
   expect(selected.classList.contains('bg-surface-2')).toBe(false)
 })
 
-test('OutputRow offers Cancel while running and exposes the current progress value', async () => {
+test('OutputRow exposes the current progress value and pauses while running', async () => {
   const user = userEvent.setup()
-  const onCancel = vi.fn()
-  render(<OutputRow title="Deep dive audio" meta="Ready" icon="play" color="cobalt" job={{ state: 'running', step: 'Writing the script · step 2 of 4', progress: 0.37 }} onCancel={onCancel} />)
+  const onJobAction = vi.fn()
+  render(<OutputRow title="Deep dive audio" meta="Ready" icon="play" color="cobalt" job={{ state: 'running', step: 'Writing the script · step 2 of 4', progress: 0.37 }} onJobAction={onJobAction} />)
 
   expect(screen.getByText('Writing the script · step 2 of 4')).toBeDefined()
   expect(screen.getByRole('progressbar', { name: 'Deep dive audio progress' }).getAttribute('aria-valuenow')).toBe('37')
-  await user.click(screen.getByRole('button', { name: 'Cancel Deep dive audio' }))
-  expect(onCancel).toHaveBeenCalledOnce()
+  await user.click(screen.getByRole('button', { name: 'Pause Deep dive audio' }))
+  expect(onJobAction).toHaveBeenCalledWith('pause')
 })
 
 test('OutputRow offers Retry when failed and opens a completed output', async () => {
   const user = userEvent.setup()
-  const onRetry = vi.fn()
+  const onJobAction = vi.fn()
   const onOpen = vi.fn()
-  render(<><OutputRow title="Failed audio" meta="Voicing stopped: the audio engine closed." icon="play" color="cobalt" job={{ state: 'failed' }} onRetry={onRetry} /><OutputRow title="Completed audio" meta="8:22 · Explainer · 1 source · 2d ago" icon="play" color="cobalt" job={{ state: 'done' }} onOpen={onOpen} /></>)
+  render(<><OutputRow title="Failed audio" meta="Voicing stopped: the audio engine closed." icon="play" color="cobalt" job={{ state: 'failed' }} onJobAction={onJobAction} /><OutputRow title="Completed audio" meta="8:22 · Explainer · 1 source · 2d ago" icon="play" color="cobalt" job={{ state: 'done' }} onOpen={onOpen} /></>)
 
   expect(screen.getByText('Voicing stopped: the audio engine closed.')).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'Retry Failed audio' }))
   await user.click(screen.getByRole('button', { name: 'Open Completed audio' }))
-  expect(onRetry).toHaveBeenCalledOnce()
+  expect(onJobAction).toHaveBeenCalledWith('retry')
   expect(onOpen).toHaveBeenCalledOnce()
 })
 
-test('OutputRow shows queued work as busy and lets you cancel it', async () => {
-  const user = userEvent.setup()
-  const onCancel = vi.fn()
-  render(<OutputRow title="Queued audio" meta="" icon="play" color="cobalt" job={{ state: 'queued' }} onCancel={onCancel} />)
+test('OutputRow shows queued work as busy without a quick action', () => {
+  render(<OutputRow title="Queued audio" meta="" icon="play" color="cobalt" job={{ state: 'queued' }} onJobAction={() => {}} />)
 
   expect(screen.getByRole('group', { name: 'Queued audio' }).getAttribute('aria-busy')).toBe('true')
   expect(screen.getByText('Queued')).toBeDefined()
-  await user.click(screen.getByRole('button', { name: 'Cancel Queued audio' }))
-  expect(onCancel).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: 'Pause Queued audio' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Cancel Queued audio' })).toBeNull()
 })

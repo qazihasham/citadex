@@ -14,6 +14,7 @@ import { useBibliographicDetails } from './useBibliographicDetails'
 import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useDuplicateCompare } from './useDuplicateCompare'
+import { useQueueActions } from './useQueueActions'
 import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 const deepDiveTool = toolForJobType('deep-dive')
@@ -107,6 +108,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
   const [savingOrphan, setSavingOrphan] = useState(false)
   const [orphanError, setOrphanError] = useState<string>()
   const { showToast } = useToast()
+  const queueActions = useQueueActions({ jobs, onDismissJob: () => {}, onOpenJob: () => {} })
   const duplicateCompare = useDuplicateCompare(setError, async replacedSourceId => {
     if (replacedSourceId) setOpenedSource(current => current?.sourceId === replacedSourceId ? undefined : current)
     try { setSources(await window.citadex.library.listNotebookSources(notebook.id)) }
@@ -170,11 +172,6 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
     refresh()
     return () => { active = false; unsubscribe() }
   }, [notebook.id, showToast])
-
-  async function changeJob(id: string, action: 'cancel' | 'retry') {
-    try { await window.citadex.jobs[action](id) }
-    catch { showToast({ message: action === 'cancel' ? 'Could not cancel this job. Try again.' : 'Could not retry this job. Try again.', tone: 'danger' }) }
-  }
 
   async function createNote() {
     try {
@@ -756,8 +753,8 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
           {visibleJobs.length ? <div className="-ml-3 flex flex-col">{visibleJobs.map(job => job.state !== 'cancelled' && <OutputRow key={job.id} title={job.title} icon={toolForJobType(job.type).icon} color={toolForJobType(job.type).color}
           meta={job.state === 'failed' ? job.error ?? 'This job stopped. Try again.' : job.state === 'done' ? 'Ready' : job.step}
           job={job.state === 'running' ? { state: 'running', step: `${job.step} · step ${job.stageIndex} of ${job.stageCount}`, progress: job.progress ?? undefined }
-            : job.state === 'waiting' ? { state: 'waiting', step: job.step } : { state: job.state }}
-          onCancel={() => void changeJob(job.id, 'cancel')} onRetry={() => void changeJob(job.id, 'retry')} />)}</div>
+            : job.state === 'waiting' ? { state: 'waiting', step: job.step } : job.state === 'paused' ? { state: 'paused' } : { state: job.state }}
+          onJobAction={action => void queueActions.onAction(job.id, action)} />)}</div>
           : ((!notes.length && !artifacts.length) || jobsError) && <p className="m-0 text-meta text-ink-muted">{jobsError ? 'Could not load jobs. Reopen this Notebook to try again.' : 'Artifacts you create will appear here.'}</p>}</PanelSection>
       </Panel></div>
   )
@@ -829,6 +826,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
       <Checkbox checked={keepNotebookOnly} onChange={setKeepNotebookOnly}>Keep in this Notebook only (don't add to the Library)</Checkbox>
       {skippedFiles.length > 0 && <div role="alert" className="flex flex-col gap-2 rounded-lg border border-line bg-surface-1 p-4"><h3 className="m-0 text-label font-semibold">Skipped files</h3><ul className="m-0 list-disc pl-5 text-meta text-ink-muted">{skippedFiles.map((file, index) => <li key={`${file.name}-${index}`}><span className="font-medium text-ink">{file.name}</span> · {file.reason}</li>)}</ul></div>}
     </Dialog>}
+    {queueActions.cancelDialog}
     {deepDiveOpen && <DeepDiveSheet notebookId={notebook.id} sources={sources} onClose={() => setDeepDiveOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {slidesOpen && <SlidesSheet notebookId={notebook.id} sources={sources} onClose={() => setSlidesOpen(false)} onRetrySource={id => void retrySource(id)} />}
     {searchingLibrary && <Dialog size="lg" open title="Search your Library" onClose={() => setSearchingLibrary(false)}>

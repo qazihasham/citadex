@@ -12,6 +12,8 @@ export function useQueueActions({ jobs, onDismissJob, onOpenJob }: {
   const [cancelJob, setCancelJob] = useState<Job | null>(null)
   const cancelTool = cancelJob ? toolForJobType(cancelJob.type) : undefined
 
+  const failure = (action: string) => showToast({ message: `Could not ${action} this job. Try again.`, tone: 'danger' })
+
   const onAction = async (id: string, action: JobAction) => {
     const job = jobs.find(item => item.id === id)
     if (!job) return
@@ -21,20 +23,23 @@ export function useQueueActions({ jobs, onDismissJob, onOpenJob }: {
       onDismissJob(id)
       return
     }
-    if (action === 'remove') {
-      await window.citadex.jobs.remove(id)
-      showToast({ message: `Removed ${job.title}`, action: 'Undo', onAction: () => { void window.citadex.jobs.undoRemove(id) } })
-      return
-    }
-    if (action === 'run-next') await window.citadex.jobs.runNext(id)
-    else if (action === 'pause' || action === 'resume' || action === 'retry') await window.citadex.jobs[action](id)
+    try {
+      if (action === 'remove') {
+        await window.citadex.jobs.remove(id)
+        showToast({ message: `Removed ${job.title}`, action: 'Undo', onAction: () => { void window.citadex.jobs.undoRemove(id) } })
+        return
+      }
+      if (action === 'run-next') await window.citadex.jobs.runNext(id)
+      else if (action === 'pause' || action === 'resume' || action === 'retry') await window.citadex.jobs[action](id)
+    } catch { failure(action === 'run-next' ? 'run' : action) }
   }
 
   const onMove = async (id: string, toIndex: number) => { await window.citadex.jobs.move(id, toIndex) }
   const confirmCancel = async () => {
     if (!cancelJob) return
-    await window.citadex.jobs.cancel(cancelJob.id)
+    const id = cancelJob.id
     setCancelJob(null)
+    try { await window.citadex.jobs.cancel(id) } catch { failure('cancel') }
   }
 
   const cancelDialog = <Dialog open={cancelJob !== null} alert size="sm" title={`Cancel this ${cancelTool?.label ?? 'Job'}?`} onClose={() => setCancelJob(null)} footer={<>

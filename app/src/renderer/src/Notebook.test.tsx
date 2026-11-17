@@ -509,7 +509,7 @@ beforeEach(() => {
       jobListener?.(job)
       return job
     }),
-    list: vi.fn(async () => notebookJobs), cancel: vi.fn(async () => {}), retry: vi.fn(async () => ({})),
+    list: vi.fn(async () => notebookJobs), cancel: vi.fn(async () => {}), retry: vi.fn(async () => ({})), pause: vi.fn(async () => ({})), resume: vi.fn(async () => ({})), remove: vi.fn(async () => {}), undoRemove: vi.fn(async () => {}),
     onStateChange: (listener: (job: Job) => void) => { jobListener = listener; return () => { jobListener = undefined } },
   }, tags: {
     list: vi.fn(async () => [{ id: 'hci', name: 'HCI', usageCount: 1 }]),
@@ -1284,7 +1284,12 @@ test('Deep Dive Audio shows a danger toast when the job cannot start', async () 
   expect(screen.getByRole('dialog', { name: 'Deep Dive Audio' })).toBeDefined()
 })
 
-test.each(['queued', 'running', 'waiting', 'failed', 'done'] as const)('Studio Artifacts shows a %s job and its actions', async state => {
+async function openRowMenu(user: ReturnType<typeof userEvent.setup>, row: HTMLElement) {
+  within(row).getByRole('button', { name: 'More options for Research podcast' }).focus()
+  await user.keyboard('{Enter}')
+}
+
+test.each(['queued', 'running', 'waiting', 'paused', 'failed', 'done'] as const)('Studio Artifacts shows a %s job and its actions', async state => {
   const user = userEvent.setup()
   notebookJobs = [outputJob({ state, progress: 0.4, step: state === 'waiting' ? 'Waiting for the chat to finish' : 'Writing the script', error: state === 'failed' ? 'The audio engine closed. Your script is kept.' : null })]
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
@@ -1303,15 +1308,68 @@ test.each(['queued', 'running', 'waiting', 'failed', 'done'] as const)('Studio A
     await user.click(within(row).getByRole('button', { name: 'Retry Research podcast' }))
     expect(window.citadex.jobs.retry).toHaveBeenCalledWith('job-1')
   }
-  if (['queued', 'running', 'waiting'].includes(state)) {
-    expect(row.getAttribute('aria-busy')).toBe('true')
-    await user.click(within(row).getByRole('button', { name: 'Cancel Research podcast' }))
+  if (['queued', 'running', 'waiting'].includes(state)) expect(row.getAttribute('aria-busy')).toBe('true')
+  else expect(row.hasAttribute('aria-busy')).toBe(false)
+  if (state === 'running' || state === 'waiting') {
+    await user.click(within(row).getByRole('button', { name: 'Pause Research podcast' }))
+    expect(window.citadex.jobs.pause).toHaveBeenCalledWith('job-1')
+    await openRowMenu(user, row)
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel' }))
+    expect(window.citadex.jobs.cancel).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: 'Cancel demo' }))
     expect(window.citadex.jobs.cancel).toHaveBeenCalledWith('job-1')
-  } else {
-    expect(row.hasAttribute('aria-busy')).toBe(false)
-    expect(within(row).queryByRole('button', { name: 'Cancel Research podcast' })).toBeNull()
   }
+  if (state === 'queued') {
+    await openRowMenu(user, row)
+    await user.click(await screen.findByRole('menuitem', { name: 'Pause' }))
+    expect(window.citadex.jobs.pause).toHaveBeenCalledWith('job-1')
+  }
+  if (state === 'paused') {
+    expect(within(row).getByText('Paused')).toBeDefined()
+    await user.click(within(row).getByRole('button', { name: 'Resume Research podcast' }))
+    expect(window.citadex.jobs.resume).toHaveBeenCalledWith('job-1')
+  }
+  if (state === 'done') expect(within(row).queryByRole('button', { name: /^(Pause|Resume|Cancel) / })).toBeNull()
   if (state === 'done') expect(within(row).getByText('Ready')).toBeDefined()
+})
+
+test('Studio Artifacts removes a failed job with an Undo toast', async () => {
+  const user = userEvent.setup()
+  notebookJobs = [outputJob({ state: 'failed', error: 'Stopped.' })]
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await within(screen.getByRole('region', { name: 'Artifacts' })).findByRole('group', { name: 'Research podcast' })
+  await openRowMenu(user, row)
+  await user.click(await screen.findByRole('menuitem', { name: 'Remove' }))
+  expect(window.citadex.jobs.remove).toHaveBeenCalledWith('job-1')
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  expect(window.citadex.jobs.undoRemove).toHaveBeenCalledWith('job-1')
+})
+
+test.each([
+  ['pause', 'running', 'Pause Research podcast', 'Could not pause this job. Try again.'],
+  ['resume', 'paused', 'Resume Research podcast', 'Could not resume this job. Try again.'],
+  ['retry', 'failed', 'Retry Research podcast', 'Could not retry this job. Try again.'],
+] as const)('Studio Artifacts shows a danger toast when %s fails', async (action, state, button, message) => {
+  const user = userEvent.setup()
+  notebookJobs = [outputJob({ state })]
+  vi.mocked(window.citadex.jobs[action]).mockRejectedValueOnce(new Error('nope'))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await within(screen.getByRole('region', { name: 'Artifacts' })).findByRole('group', { name: 'Research podcast' })
+  await user.click(within(row).getByRole('button', { name: button }))
+  const text = await screen.findByText(message)
+  expect(text.closest('[role="status"]')?.querySelector('.text-danger-fill')).not.toBeNull()
+})
+
+test('Studio Artifacts shows a danger toast when cancel or remove fails', async () => {
+  const user = userEvent.setup()
+  notebookJobs = [outputJob({ state: 'running' })]
+  vi.mocked(window.citadex.jobs.cancel).mockRejectedValueOnce(new Error('nope'))
+  render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
+  const row = await within(screen.getByRole('region', { name: 'Artifacts' })).findByRole('group', { name: 'Research podcast' })
+  await openRowMenu(user, row)
+  await user.click(await screen.findByRole('menuitem', { name: 'Cancel' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel demo' }))
+  expect(await screen.findByText('Could not cancel this job. Try again.')).toBeDefined()
 })
 
 test('Studio Artifacts renders the newest job first', async () => {
