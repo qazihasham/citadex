@@ -10,9 +10,9 @@ export type MenuItem =
   | { type: 'separator' }
   | { type: 'submenu'; label: string; items: Exclude<MenuItem, { type: 'submenu' }>[] }
   | { label: string; icon?: IconName; onSelect?: () => void; checked?: boolean; shortcut?: string; danger?: boolean; disabled?: boolean }
-type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; triggerContext?: string; align?: 'start' | 'end'; selection?: 'single'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
+type MenuProps = { label: string; items: MenuItem[]; trigger?: ReactElement; triggerIcon?: IconName; triggerLabel?: string; triggerContext?: string; triggerSize?: 'xs'; align?: 'start' | 'end'; selection?: 'single'; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; triggerRef?: Ref<HTMLButtonElement>; onCloseAutoFocus?: (event: Event) => void }
 
-export function Menu({ label, items, trigger: customTrigger, triggerIcon, triggerLabel, triggerContext, align = 'start', selection, open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
+export function Menu({ label, items, trigger: customTrigger, triggerIcon, triggerLabel, triggerContext, triggerSize, align = 'start', selection, open, defaultOpen = false, onOpenChange, triggerRef, onCloseAutoFocus }: MenuProps) {
   const openMethod = useRef<'pointer' | 'keyboard'>('pointer')
   const [internalOpen, setInternalOpen] = useState(defaultOpen)
   const menuOpen = open ?? internalOpen
@@ -20,7 +20,7 @@ export function Menu({ label, items, trigger: customTrigger, triggerIcon, trigge
   const isMoreTrigger = triggerIcon === 'more'
   const menuLabel = isMoreTrigger && triggerContext ? `More options for ${triggerContext}` : label
   const trigger = customTrigger ?? (triggerIcon
-    ? <IconButton icon={triggerIcon} label={isMoreTrigger ? 'More options' : triggerLabel || label} context={isMoreTrigger ? triggerContext : undefined} aria-haspopup="menu" onClick={() => changeOpen(true)} />
+    ? <IconButton icon={triggerIcon} label={isMoreTrigger ? 'More options' : triggerLabel || label} context={isMoreTrigger ? triggerContext : undefined} size={triggerSize} aria-haspopup="menu" onClick={() => changeOpen(true)} />
     : <Button variant="tonal" iconRight="chevron-down" aria-haspopup="menu" onClick={() => changeOpen(true)}>{triggerLabel || label}</Button>)
 
   const renderItem = (item: MenuItem, index: number, itemSelection = selection) => {

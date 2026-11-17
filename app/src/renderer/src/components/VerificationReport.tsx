@@ -15,7 +15,7 @@ export function VerificationReport({ counts, items, checked = true }: Verificati
     <h2 id="verification-report-heading" className="m-0 text-panel-title font-semibold text-ink">Verification report</h2>
     {!checked ? <p className="m-0 mt-2 text-meta tabular-nums text-ink-muted">Not checked · claims were not compared with their Sources · {counts.units} {counts.units === 1 ? 'unit' : 'units'} · {counts.factual} factual · {counts.citations} citations</p> : <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <button type="button" aria-expanded={open} className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2 text-left text-meta tabular-nums text-ink-muted hover:bg-hover focus-visible:focus-ring">
+        <button type="button" aria-expanded={open} className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2 text-left text-meta tabular-nums text-ink-muted fine-hover:bg-hover focus-visible:focus-ring">
           <span>{counts.units} {counts.units === 1 ? 'unit' : 'units'} · {counts.factual} factual, {checkedCount} checked · {counts.repaired} repaired · {counts.cut} cut</span>
           <Icon name="chevron-down" size={18} className={`shrink-0 transition-transform duration-press ease-citadex ${open ? 'rotate-180' : ''} motion-reduce:transition-none`} />
         </button>

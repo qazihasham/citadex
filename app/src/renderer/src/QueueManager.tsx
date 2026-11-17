@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Job, JobState } from '../../shared/jobs'
-import { Button, Icon, IconButton, JobList, PanelSection, Progress, type QueueJob } from './components'
+import { Button, Icon, IconButton, JobList, PanelSection, Progress, QueueButton, type QueueJob } from './components'
 import { formatDuration } from './components'
 import { summarize, toolForJobType } from './tools'
 import { useQueueActions } from './useQueueActions'
@@ -75,7 +75,7 @@ export function QueueManager({ jobs, paused, onPauseQueue, onResumeQueue, onDism
         <IconButton icon="arrow-left" label="Back to Home" onClick={onBack} />
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">Queue manager</h1>
       </div>
-      <div className="app-bar-end"><Button variant="tonal" size="sm" onClick={paused ? onResumeQueue : onPauseQueue}>{paused ? 'Resume queue' : 'Pause queue'}</Button></div>
+      <div className="app-bar-end"><QueueButton /><Button variant="tonal" size="sm" onClick={paused ? onResumeQueue : onPauseQueue}>{paused ? 'Resume queue' : 'Pause queue'}</Button></div>
     </header>
     <main className="mx-auto flex w-full max-w-content-max flex-col gap-6 px-6 py-8 max-compact:px-4" data-area="queue">
       <PanelSection title="Running">{rows(['running', 'waiting'], 'Running')}</PanelSection>

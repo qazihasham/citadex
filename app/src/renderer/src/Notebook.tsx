@@ -18,7 +18,7 @@ import { useLibraryDeletion } from './useLibraryDeletion'
 import { useNotebookTransfer } from './useNotebookTransfer'
 import { useDuplicateCompare } from './useDuplicateCompare'
 import { useQueueActions } from './useQueueActions'
-import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
+import { Button, ChatMessage, Checkbox, CitationChip, Composer, DetailsFields, Dialog, Dropzone, EmptyState, IconButton, List, ListRow, Menu, NoteEditor, OutputRow, Panel, PanelHeader, PanelSection, QueueButton, ResizableSplit, SearchField, SourceRow, SourceViewer, StudioGrid, StudioTile, Tag, TagSummary, TagPicker, TextField, ToastProvider, TruncatedText, useToast, type ChatStep, type ChatUnit, type Citation } from './components'
 
 const deepDiveTool = toolForJobType('deep-dive')
 const slidesTool = toolForJobType('slides')
@@ -818,6 +818,7 @@ function NotebookView({ notebook: initialNotebook, onBack, onRename, onDelete, s
         </div>
       </div>
       <div className="app-bar-end">
+        <QueueButton />
         <Menu label={`More options for ${notebook.title}`} triggerIcon="more" triggerContext={notebook.title} align="end" triggerRef={node => { if (node) notebookTags.triggers.current.set(notebook.id, node); else notebookTags.triggers.current.delete(notebook.id) }} onCloseAutoFocus={notebookTags.onMenuCloseAutoFocus} items={[
           { label: 'Export BibTeX', onSelect: () => void exportBibtex() },
           { label: 'Rename', onSelect: () => { setTitle(notebook.title); setError(undefined); setRenaming(true) } },

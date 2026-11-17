@@ -18,7 +18,7 @@ function TooltipTrigger(props: React.ComponentProps<typeof TooltipPrimitive.Trig
 function TooltipContent({ className, sideOffset = 8, collisionPadding = getFloatEdgeCollisionPadding(), ...props }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content sideOffset={sideOffset} collisionPadding={collisionPadding} className={cn('tooltip-surface tooltip-motion z-menu w-fit max-w-80 wrap-anywhere', className)} {...props} />
+      <TooltipPrimitive.Content sideOffset={sideOffset} collisionPadding={collisionPadding} className={cn('tooltip-surface tooltip-motion z-menu w-fit max-w-tooltip wrap-anywhere', className)} {...props} />
     </TooltipPrimitive.Portal>
   )
 }

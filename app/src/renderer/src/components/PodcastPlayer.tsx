@@ -256,7 +256,7 @@ export function PodcastPlayer({ src, title, onTime, seekTo, chapters = [], forma
     onError: () => { setFailed(true); setReady(false); setPlaying(false) },
   }
   return <section ref={playerRef} aria-label={`${video ? 'Video' : 'Podcast'} player: ${title}`} className={`flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 p-4 compact:p-5 ${video && fullScreen ? 'video-player-fullscreen' : ''}`} onPointerMove={() => setControlsVisible(true)}>
-    {video ? <div className="video-player-picture" style={{ aspectRatio: '16 / 9', maxHeight: 'var(--video-max-h)', maxWidth: 'calc(var(--video-max-h) * 16 / 9)' }} onClick={toggle} onDoubleClick={event => { event.preventDefault(); toggleFullScreen() }}>
+    {video ? <div className="video-player-picture" style={{ aspectRatio: '16 / 9', maxHeight: 'var(--video-max-h)', maxWidth: 'var(--video-max-w)' }} onClick={toggle} onDoubleClick={event => { event.preventDefault(); toggleFullScreen() }}>
       <video ref={audioRef as React.RefObject<HTMLVideoElement>} aria-hidden="true" tabIndex={-1} src={src} preload="metadata" className={format === 'portrait' ? 'video-player-portrait' : 'video-player-landscape'} {...mediaEvents} />
       {!ready && !failed && <span className="video-player-loading"><Spinner label="Loading video" /></span>}
       {failed && <p className="video-player-error">Can't play this video.</p>}

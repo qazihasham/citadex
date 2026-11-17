@@ -4,20 +4,20 @@ import { Slot } from 'radix-ui'
 import { cn } from '../../lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-sans text-label font-medium transition duration-press ease-citadex active:press-scale motion-reduce:transform-none motion-reduce:transition-none focus-visible:focus-ring disabled:pointer-events-none',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-sans text-label font-medium transition duration-press ease-citadex active:press-scale motion-reduce:transform-none motion-reduce:transition-none focus-visible:focus-ring disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:active:transform-none',
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-on-primary hover:bg-primary-hover',
-        tonal: 'bg-surface-2 text-ink hover:bg-surface-3',
-        ghost: 'bg-transparent text-ink hover:bg-hover',
+        primary: 'bg-primary text-on-primary fine-hover:bg-primary-hover',
+        tonal: 'bg-surface-2 text-ink fine-hover:bg-surface-3',
+        ghost: 'bg-transparent text-ink fine-hover:bg-hover',
         danger: 'bg-danger-fill text-on-primary',
         warning: 'bg-warning-soft text-warning',
       },
       size: {
-        sm: 'min-h-9 px-3 text-meta',
-        md: 'min-h-10 px-4',
-        lg: 'min-h-12 px-6 font-semibold',
+        sm: 'min-h-control-sm px-3 text-meta',
+        md: 'min-h-control-md px-4',
+        lg: 'min-h-control-lg px-6 font-semibold',
       },
     },
     defaultVariants: { variant: 'tonal', size: 'md' },

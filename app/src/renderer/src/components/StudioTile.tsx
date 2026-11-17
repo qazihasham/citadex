@@ -1,8 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { AppIcon, type AppIconColor } from './AppIcon'
 import { Badge } from './Badge'
 import { type IconName } from './Icon'
-import { Tooltip } from './Tooltip'
+import { useDisabledReason } from './disabled-reason'
 
 export type StudioToolHue = Extract<AppIconColor, 'cobalt' | 'indigo' | 'berry' | 'teal' | 'brick' | 'forest' | 'amber' | 'gold' | 'slate'>
 
@@ -21,17 +21,10 @@ export function StudioGrid({ children }: { children: ReactNode }) {
 }
 
 export function StudioTile({ label, description, icon, color, onClick, badge, disabledReason }: StudioTileProps) {
-  const disabled = Boolean(disabledReason)
-  const reasonId = useId()
-  const tile = <button type="button" aria-label={label} className="flex min-h-16 w-full min-w-0 items-center gap-2 rounded-lg bg-surface-2 px-2 text-left text-label font-medium text-ink transition duration-press ease-citadex active:press-scale motion-reduce:active:transform-none hover:bg-surface-3 focus-visible:focus-ring disabled:cursor-default disabled:bg-surface-3 disabled:text-ink-muted" onClick={onClick} disabled={disabled} aria-describedby={disabled ? reasonId : undefined}>
+  const reason = useDisabledReason({ reason: disabledReason, enrolled: true, fallback: description })
+  return reason.wrap(<button type="button" aria-label={label} aria-disabled={reason.active || undefined} aria-describedby={reason.describedBy()} className="flex min-h-control-lg w-full min-w-0 items-center gap-2 rounded-lg bg-surface-2 px-2 text-left text-label font-medium text-ink transition duration-press ease-citadex active:press-scale motion-reduce:active:transform-none fine-hover:bg-surface-3 focus-visible:focus-ring aria-disabled:cursor-default aria-disabled:bg-surface-3 aria-disabled:text-ink-muted aria-disabled:fine-hover:bg-surface-3 aria-disabled:active:transform-none" onClick={reason.guard(onClick)}>
     <AppIcon icon={icon} color={color} size="sm" />
-    <span className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="line-clamp-2 break-words">{label}</span>
-      <span className="text-caption font-normal text-ink-muted">{description}</span>
-    </span>
+    <span className="min-w-0 flex-1 truncate">{label}</span>
     {badge && <Badge tone="new">{badge}</Badge>}
-    {disabled && <span id={reasonId} className="sr-only">{disabledReason}</span>}
-  </button>
-
-  return disabled ? <Tooltip label={disabledReason!}><span tabIndex={0} className="block rounded-lg focus-visible:focus-ring">{tile}</span></Tooltip> : tile
+  </button>)
 }

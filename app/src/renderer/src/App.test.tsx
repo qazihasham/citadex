@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Citadex, DefaultLineUp, Notebook } from '../../shared/citadex'
@@ -165,6 +165,47 @@ test('opens the live Queue Sheet with Running, Queued and Finished Jobs', async 
   expect(screen.getByText('Running audio')).toBeDefined()
   expect(screen.getByText('Queued audio')).toBeDefined()
   expect(screen.getByText('Failed audio')).toBeDefined()
+})
+
+test('the Queue button toggles the Queue Sheet and sits on every screen app bar', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  const queueButton = () => screen.getByRole('button', { name: 'Queue' })
+  const toggleOnThisScreen = async () => {
+    expect(queueButton().getAttribute('aria-expanded')).toBe('false')
+    expect(queueButton().getAttribute('aria-controls')).toBe('queue-sheet')
+    await user.click(queueButton())
+    expect(await screen.findByRole('dialog', { name: 'Queue' })).toBeDefined()
+    expect(document.getElementById('queue-sheet')).toBe(screen.getByRole('dialog', { name: 'Queue' }))
+    expect(queueButton().getAttribute('aria-expanded')).toBe('true')
+    expect(queueButton().classList.contains('bg-surface-3')).toBe(true)
+    await user.click(queueButton())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Queue' })).toBeNull())
+    expect(queueButton().getAttribute('aria-expanded')).toBe('false')
+  }
+
+  await screen.findByRole('heading', { name: 'Notebooks' })
+  await toggleOnThisScreen()
+
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(await screen.findByRole('heading', { name: 'Settings' })).toBeDefined()
+  await toggleOnThisScreen()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+
+  await user.click(await screen.findByRole('button', { name: 'Trash' }))
+  expect(await screen.findByRole('heading', { name: 'Trash', level: 1 })).toBeDefined()
+  await toggleOnThisScreen()
+  await user.click(screen.getByRole('button', { name: 'Back to Home' }))
+
+  await user.click(await screen.findByRole('button', { name: 'New notebook' }))
+  await user.click(within(screen.getByRole('dialog', { name: 'New notebook' })).getByRole('button', { name: 'Create notebook' }))
+  expect(await screen.findByRole('heading', { name: 'Untitled notebook', level: 1 })).toBeDefined()
+  await toggleOnThisScreen()
+
+  await user.click(queueButton())
+  await user.click(await screen.findByRole('button', { name: 'Open Queue manager' }))
+  expect(screen.getByRole('main', { name: '' }).getAttribute('data-area')).toBe('queue')
+  await toggleOnThisScreen()
 })
 
 test('updates the App bar badge when a Job state event arrives', async () => {

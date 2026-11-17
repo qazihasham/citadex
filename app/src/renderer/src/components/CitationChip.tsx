@@ -35,7 +35,7 @@ export function CitationChip({ citation, onOpen }: CitationChipProps) {
         aria-label={`Citation ${citation.n}: ${citation.sourceTitle}, ${citation.page}${citation.yourNote ? ', your note' : ''}`}
         aria-describedby={open ? descriptionId : undefined}
         onClick={() => onOpen(citation)}
-        className="citation-chip-state inline-grid min-h-6 min-w-5 translate-y-0.5 place-items-center rounded-sm border border-transparent bg-surface-3 px-1 align-baseline text-badge tabular-nums text-ink-muted transition-colors duration-fade-slow hover:bg-surface-4 hover:text-ink focus-visible:focus-ring motion-reduce:transition-none"
+        className="citation-chip-state inline-grid min-h-6 min-w-5 translate-y-0.5 place-items-center rounded-sm border border-transparent bg-surface-3 px-1 align-baseline text-badge tabular-nums text-ink-muted transition-colors duration-fade-slow fine-hover:bg-surface-4 fine-hover:text-ink focus-visible:focus-ring motion-reduce:transition-none"
       >{citation.n}</button>
     </HoverCardTrigger>
     <HoverCardContent id={descriptionId} className="citation-preview-width flex flex-col gap-3">

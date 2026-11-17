@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Checkbox } from './Checkbox'
 import { Icon } from './Icon'
@@ -34,6 +34,7 @@ type SourceRowProps = {
 }
 
 export function SourceRow({ name, icon, checked, defaultChecked = true, onChange, status = 'ready', progress, enriching, enrichmentQueued = false, error, onRetry, disabledReason, notebookOnly = false, yourNote = false, path, changedOnDisk = false, possibleDuplicate = false, onCompareDuplicate, missingOnDisk = false, onOpen, actions }: SourceRowProps) {
+  const metaId = useId()
   const busy = status === 'queued' || status === 'reading' || status === 'indexing'
   const failed = status === 'failed'
   const isDisabled = status !== 'ready' || Boolean(disabledReason)
@@ -64,13 +65,13 @@ export function SourceRow({ name, icon, checked, defaultChecked = true, onChange
         {yourNote && <Tooltip label="Your note"><span className="shrink-0"><Icon name="note" size={16} label="Your note" className="text-ink-muted" /></span></Tooltip>}
         {notebookOnly && <Tooltip label={notebookOnlyLabel}><span role="img" aria-label={notebookOnlyLabel} className="shrink-0"><Icon name="notebook-only" size={16} className="text-ink-muted" /></span></Tooltip>}
       </div>
-      {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && (isEnriching ? <Tooltip label="You can use this Source now. Adding equations, tables and figure descriptions."><span tabIndex={0} className="min-w-0 truncate rounded-sm focus-visible:focus-ring">{meta}</span></Tooltip> : <span className="min-w-0 truncate">{meta}</span>)}</p>}
+      {(meta || badge) && <p className={`m-0 flex min-w-0 items-center gap-2 text-caption text-ink-subtle ${failed ? 'text-ink-muted' : ''}`}>{badge}{meta && (isEnriching ? <Tooltip label="You can use this Source now. Adding equations, tables and figure descriptions."><span id={metaId} tabIndex={0} className="min-w-0 truncate rounded-sm focus-visible:focus-ring">{meta}</span></Tooltip> : <span id={metaId} className="min-w-0 truncate">{meta}</span>)}</p>}
     </div>
     <div className="source-row-controls flex items-center gap-2">
       {actions}
       {failed && <IconButton icon="retry" label={`Retry ${name}`} onClick={onRetry} />}
       {isEnriching && <Spinner size={16} label="Enriching" />}
-      {reason ? <Tooltip label={reason}><span tabIndex={0} className="inline-flex rounded-md focus-visible:focus-ring"><Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} /></span></Tooltip> : <Checkbox className="w-11 justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} />}
+      <Checkbox className="w-touch-target justify-center px-0" aria-label={`Include ${name}`} checked={checked} defaultChecked={defaultChecked} onChange={onChange} disabled={isDisabled} disabledReason={reason} reasonVisibleId={meta && meta === reason ? metaId : undefined} />
     </div>
   </div>
 }

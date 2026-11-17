@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DefaultLineUp, HostCount, HostCountOption, IllustrationModelProgress, Role, RoleUsage, TagKind, TagWithUsage, Voice } from '../../shared/citadex'
-import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, Progress, SegmentedControl, Switch, Tabs, TextField } from './components'
+import { Button, Dialog, HostRow, IconButton, List, ListRow, Menu, Progress, QueueButton, SegmentedControl, Switch, Tabs, TextField } from './components'
 import { useVoicePreview } from './useVoicePreview'
 import { SettingsArtifactThemes } from './SettingsArtifactThemes'
 import { SettingsVideo } from './SettingsVideo'
@@ -302,6 +302,7 @@ export function Settings({ onBack, onRunSetup }: { onBack: () => void; onRunSetu
     <header className="mb-6 flex items-center gap-4">
       <IconButton className="-ml-2" icon="arrow-left" label="Back" onClick={onBack} />
       <h1 className="cx-text-page-title m-0 min-w-0 flex-1 wrap-anywhere">Settings</h1>
+      <QueueButton />
     </header>
     <div className="mb-8">
       <Tabs label="Settings" value={activeTab} onChange={setActiveTab} items={[

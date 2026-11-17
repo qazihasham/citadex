@@ -47,7 +47,7 @@ export function ZoomField({ value, fitPercent, onChange, min = 25, max = 400, pr
 
   return <div role="group" aria-label="Zoom" className="flex shrink-0 items-center gap-1">
     <IconButton icon="zoom-out" label="Zoom out" disabled={current <= min} onClick={() => step(-1)} />
-    <div className={`flex w-zoom-field min-h-control-sm items-center rounded-md border border-transparent focus-within:border-line-strong focus-within:bg-well focus-within:focus-ring fine-hover:hover:bg-hover ${menuOpen ? 'bg-hover' : ''}`}>
+    <div className={`flex w-zoom-field min-h-control-sm items-center rounded-md border border-transparent focus-within:border-line-strong focus-within:bg-well focus-within:focus-ring fine-hover:fine-hover:bg-hover ${menuOpen ? 'bg-hover' : ''}`}>
       <input
         type="text"
         inputMode="decimal"

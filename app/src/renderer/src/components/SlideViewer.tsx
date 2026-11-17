@@ -142,7 +142,7 @@ export function SlideViewer({ title, artifactId, pages, theme, format, page, onP
           stripRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[next]?.focus()
         }
       }}>
-        {pages.map((item, index) => <button key={`${index}-${item.title}`} type="button" role="option" aria-selected={index === safePage} aria-label={`Slide ${index + 1}: ${item.title}`} tabIndex={index === safePage ? 0 : -1} onClick={() => { setKeyboardScroll(false); remember(index) }} className={`relative w-slide-thumb shrink-0 overflow-hidden rounded-sm border border-line bg-surface-1 outline-none focus-visible:focus-ring ${index === safePage ? '' : 'fine-hover:hover:border-line-strong'}`} style={{ aspectRatio: format === 'landscape' ? '16 / 9' : '9 / 16', ...(index === safePage ? { outline: 'var(--ring-width) solid var(--accent)', outlineOffset: 'var(--ring-offset)' } : {}) }}>
+        {pages.map((item, index) => <button key={`${index}-${item.title}`} type="button" role="option" aria-selected={index === safePage} aria-label={`Slide ${index + 1}: ${item.title}`} tabIndex={index === safePage ? 0 : -1} onClick={() => { setKeyboardScroll(false); remember(index) }} className={`relative w-slide-thumb shrink-0 overflow-hidden rounded-sm border border-line bg-surface-1 outline-none focus-visible:focus-ring ${index === safePage ? '' : 'fine-hover:fine-hover:border-line-strong'}`} style={{ aspectRatio: format === 'landscape' ? '16 / 9' : '9 / 16', ...(index === safePage ? { outline: 'var(--ring-width) solid var(--accent)', outlineOffset: 'var(--ring-offset)' } : {}) }}>
           <Thumbnail index={index} pages={pages} title={title} theme={theme} format={format} />
         </button>)}
       </div>}

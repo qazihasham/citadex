@@ -395,3 +395,21 @@ test('all scroll directions reserve a stable gutter and use the token-based thin
   expect(css).toMatch(/::-webkit-scrollbar-thumb\s*\{[^}]*background-color: var\(--line-strong\);[^}]*background-clip: padding-box;[^}]*border: calc\(var\(--space-1\) \/ 2\) solid transparent;[^}]*border-radius: var\(--radius-pill\);/)
   expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*::-webkit-scrollbar-thumb:hover\s*\{\s*background-color: var\(--ink-subtle\);/)
 })
+
+test('Tooltip width and the video picture width come from tokens, and Tooltips animate only on delayed-open', async () => {
+  const path = fileURLToPath(new URL('../renderer/src/global.css', import.meta.url))
+  const source = await readFile(path, 'utf8')
+  const reference = await readFile(fileURLToPath(new URL('../../../design-system/reference/tokens.css.md', import.meta.url)), 'utf8')
+  for (const token of ['--tooltip-max-w: 20rem;', '--video-max-w: calc(var(--video-max-h) * 16 / 9);']) {
+    expect(source, token).toContain(token)
+    expect(reference, token).toContain(token)
+  }
+  const theme = [...source.matchAll(/@theme[^{}]*\{([^}]+)\}/g)].map(match => match[1]).join('\n')
+  for (const mapping of ['--container-tooltip: var(--tooltip-max-w);', '--container-video: var(--video-max-w);', '--spacing-control-md: var(--control-md);', '--spacing-touch-target: var(--touch-target);']) expect(theme).toContain(mapping)
+  const compiler = await compile(source, { base: dirname(path), onDependency: () => {} })
+  const css = compiler.build(['max-w-tooltip', 'max-w-video', 'size-control-md', 'size-touch-target', 'min-h-control-md'])
+  expect(css).toMatch(/\.max-w-tooltip\s*\{\s*max-width: var\(--tooltip-max-w\);/)
+  expect(css).toMatch(/\.size-control-md\s*\{\s*width: var\(--control-md\);\s*height: var\(--control-md\);/)
+  expect(source).not.toContain("data-state='instant-open'")
+  expect(source).toMatch(/\.tooltip-motion\[data-state='delayed-open'\]\s*\{\s*animation: tooltip-in/)
+})

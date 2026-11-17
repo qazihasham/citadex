@@ -588,7 +588,7 @@ test('Slides tile is disabled without Sources and opens the Slides sheet when So
   const user = userEvent.setup()
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   const slidesTile = await screen.findByRole('button', { name: 'Slides' })
-  expect((slidesTile as HTMLButtonElement).disabled).toBe(true)
+  expect(slidesTile.getAttribute('aria-disabled')).toBe('true')
 
   cleanup()
   notebookSources = [source({ id: 'source-1', title: 'Methods' })]
@@ -603,7 +603,7 @@ test('Video tile is disabled without Sources and opens the Video sheet when Sour
   const user = userEvent.setup()
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   const videoTile = await screen.findByRole('button', { name: 'Video' })
-  expect((videoTile as HTMLButtonElement).disabled).toBe(true)
+  expect(videoTile.getAttribute('aria-disabled')).toBe('true')
 
   cleanup()
   notebookSources = [source({ id: 'source-1', title: 'Methods' })]
@@ -1292,7 +1292,7 @@ test('Studio offers a disabled Deep Dive Audio tile without Sources and an Artif
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   await screen.findByRole('heading', { name: 'Latest Chat' })
   const tile = screen.getByRole('button', { name: 'Deep Dive Audio' })
-  expect(tile.hasAttribute('disabled')).toBe(true)
+  expect(tile.getAttribute('aria-disabled')).toBe('true')
   expect(document.getElementById(tile.getAttribute('aria-describedby')!)?.textContent).toBe('Add a Source first.')
   await user.click(tile)
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -1312,7 +1312,7 @@ test('Deep Dive Audio opens a Sheet with 10 minutes chosen and the Studio Source
   for (const label of ['5', '15', '20', '30']) expect(within(length).getByRole('button', { name: label }).getAttribute('aria-pressed')).toBe('false')
   expect(window.citadex.workspace.studioSourceSelection).toHaveBeenCalledWith(notebook.id)
   expect(within(sheet).getByRole('checkbox', { name: 'Include Ready Source' }).getAttribute('aria-checked')).toBe('true')
-  expect(within(sheet).getByRole('checkbox', { name: 'Include Reading Source' }).hasAttribute('disabled')).toBe(true)
+  expect(within(sheet).getByRole('checkbox', { name: 'Include Reading Source' }).getAttribute('aria-disabled')).toBe('true')
   expect(within(sheet).getByText('Sources')).toBeDefined()
 })
 
@@ -1889,7 +1889,7 @@ test('adds and selects new Sources from events before import returns, and ignore
   expect(within(row).getByText('Queued')).toBeDefined()
   const checkbox = within(row).getByRole('checkbox', { name: 'Include Methods' })
   await waitFor(() => expect(checkbox.getAttribute('aria-checked')).toBe('true'))
-  expect(checkbox.hasAttribute('disabled')).toBe(true)
+  expect(checkbox.getAttribute('aria-disabled')).toBe('true')
   expect(screen.getByText('1 source')).toBeDefined()
   await act(async () => { finishInitialList([]) })
   expect(screen.getByRole('group', { name: 'Methods' })).toBe(row)
@@ -1947,7 +1947,7 @@ test('shows live Source states, retries failed Sources and saves Chat Source sel
   render(<NotebookScreen notebook={notebook} onBack={() => {}} onRename={() => {}} onDelete={() => {}} />)
   const row = await screen.findByRole('group', { name: 'Methods' })
   const checkbox = within(row).getByRole('checkbox', { name: 'Include Methods' })
-  expect(checkbox.hasAttribute('disabled')).toBe(true)
+  expect(checkbox.getAttribute('aria-disabled')).toBe('true')
   act(() => stateListener?.({ ...source({ state: 'reading' }), notebookIds: [notebook.id] }))
   expect(within(row).getByText('Reading')).toBeDefined()
   act(() => stateListener?.({ ...source({ state: 'failed', error: 'Could not read this Source.' }), notebookIds: [notebook.id] }))

@@ -191,7 +191,7 @@ test('lists all six component modules in the gallery', () => {
   expect(screen.getByRole('button', { name: 'Delete role' })).toBeDefined()
   expect(screen.getByRole('heading', { name: 'StudioTile' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Audio overview' })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Video overview' }).getAttribute('disabled')).toBe('')
+  expect(screen.getByRole('button', { name: 'Video overview' }).getAttribute('aria-disabled')).toBe('true')
   expect(screen.getByRole('heading', { name: 'OptionCards' })).toBeDefined()
   expect(screen.getByRole('radiogroup', { name: 'Podcast length' })).toBeDefined()
   expect(screen.getByRole('heading', { name: 'OutputRow' })).toBeDefined()

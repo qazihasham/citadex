@@ -19,7 +19,7 @@ test('StudioTile invokes its action and disabled tiles explain why they are unav
 
   expect(onClick).toHaveBeenCalledOnce()
   const disabledTile = screen.getByRole('button', { name: 'Video overview' })
-  expect(disabledTile.getAttribute('disabled')).toBe('')
+  expect(disabledTile.getAttribute('aria-disabled')).toBe('true')
   expect(document.getElementById(disabledTile.getAttribute('aria-describedby')!)?.textContent).toBe('Add a source first.')
 })
 

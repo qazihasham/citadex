@@ -58,7 +58,7 @@ export function ChatMessage(props: ChatMessageProps) {
       <span className="sr-only" aria-live="polite" aria-atomic="true">{announcements}</span>
       {props.removed && props.removed.length > 0 && <Collapsible open={removedOpen} onOpenChange={setRemovedOpen}>
         <CollapsibleTrigger asChild>
-          <button type="button" aria-expanded={removedOpen} className="flex min-h-8 items-center gap-2 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:focus-ring motion-reduce:transition-none">
+          <button type="button" aria-expanded={removedOpen} className="flex min-h-8 items-center gap-2 rounded-sm text-left text-meta text-ink-muted fine-hover:text-ink focus-visible:focus-ring motion-reduce:transition-none">
             <Icon name="chevron-right" size={16} className={`transition-transform duration-press ease-citadex ${removedOpen ? 'rotate-90' : ''} motion-reduce:transition-none`} />
             {props.removed.length} {props.removed.length === 1 ? 'sentence' : 'sentences'} removed: not supported by your Sources
           </button>

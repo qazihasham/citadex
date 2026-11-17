@@ -6,9 +6,9 @@ import type { IconName } from './Icon'
 import { AppIcon, type AppIconColor } from './AppIcon'
 import { TruncatedText } from './TruncatedText'
 
-export type SheetProps = { title: ReactNode; icon?: IconName; color?: AppIconColor; children?: ReactNode; footer?: ReactNode; onClose?: () => void; modal?: boolean; side?: 'end'; open?: boolean; headerActions?: ReactNode }
+export type SheetProps = { title: ReactNode; icon?: IconName; color?: AppIconColor; children?: ReactNode; footer?: ReactNode; onClose?: () => void; modal?: boolean; side?: 'end'; open?: boolean; headerActions?: ReactNode; id?: string }
 
-export function Sheet({ title, icon, color, children, footer, onClose, modal, side, open = false, headerActions }: SheetProps) {
+export function Sheet({ title, icon, color, children, footer, onClose, modal, side, open = false, headerActions, id }: SheetProps) {
   const headingId = useId()
   const openerRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -16,7 +16,7 @@ export function Sheet({ title, icon, color, children, footer, onClose, modal, si
   }, [open, side])
 
   if (side === 'end') return <SheetRoot open={open} modal={false} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.() }}>
-    <SheetContent aria-labelledby={headingId} aria-modal={false} onInteractOutside={(event) => event.preventDefault()} onOpenAutoFocus={(event) => {
+    <SheetContent id={id} aria-labelledby={headingId} aria-modal={false} onInteractOutside={(event) => event.preventDefault()} onOpenAutoFocus={(event) => {
       event.preventDefault()
       if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
     }} onCloseAutoFocus={(event) => {

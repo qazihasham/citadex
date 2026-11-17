@@ -5,7 +5,7 @@ import { NotebookScreen } from './Notebook'
 import { Settings } from './Settings'
 import { Trash } from './Trash'
 import { Setup } from './Setup'
-import { Button, Dialog, ToastProvider } from './components'
+import { Button, Dialog, QueueControlProvider, ToastProvider } from './components'
 import { TooltipProvider } from './components/ui/tooltip'
 import { QueueSheet } from './QueueSheet'
 import { QueueManager } from './QueueManager'
@@ -47,9 +47,9 @@ function AppContent() {
     : view === 'trash' ? <Trash onBack={() => setView('home')} />
     : view === 'notebook' && notebook ? <NotebookScreen notebook={notebook} openPodcastId={openPodcastId} onRename={setNotebook} onBack={() => setView('home')} onDelete={() => setView('home')} />
     : view === 'queue' ? <QueueManager jobs={queue.jobs} paused={queue.paused} onPauseQueue={() => { void window.citadex.jobs.pauseQueue() }} onResumeQueue={() => { void window.citadex.jobs.resumeQueue() }} onDismissJob={queue.dismissJob} onOpenJob={job => { void openJob(job) }} onBack={() => setView('home')} />
-    : <Home onSettings={() => setView('settings')} onTrash={() => setView('trash')} queueCount={queue.count} onOpenQueue={() => queue.setOpen(true)} queueOpen={queue.open} onOpen={(opened) => { setNotebook(opened); setView('notebook') }} />
+    : <Home onSettings={() => setView('settings')} onTrash={() => setView('trash')} onOpen={(opened) => { setNotebook(opened); setView('notebook') }} />
 
-  return <TooltipProvider>{content}<QueueSheet jobs={queue.jobs} paused={queue.paused} open={queue.open} onOpenChange={queue.setOpen} onPauseQueue={() => { void window.citadex.jobs.pauseQueue() }} onResumeQueue={() => { void window.citadex.jobs.resumeQueue() }} onDismissJob={queue.dismissJob} onExpand={() => { queue.setOpen(false); setView('queue') }} onOpenJob={job => { void openJob(job) }} /><Dialog open={closeJobTitle !== undefined} alert size="sm" title={closeJobTitle ? `${closeJobTitle} is still being made` : 'A Job is still being made'} onClose={() => { window.citadex.closeWarning.resolve(false); setCloseJobTitle(undefined) }} footer={<><Button variant="danger" onClick={() => { window.citadex.closeWarning.resolve(true); setCloseJobTitle(undefined) }}>Close</Button><Button variant="ghost" onClick={() => { window.citadex.closeWarning.resolve(false); setCloseJobTitle(undefined) }}>Keep open</Button></>}><p className="m-0 text-body text-ink">{closeJobTitle} is still being made. Close anyway? It continues next time you open Citadex.</p></Dialog></TooltipProvider>
+  return <TooltipProvider><QueueControlProvider value={{ count: queue.count, open: queue.open, onToggle: () => queue.setOpen(!queue.open) }}>{content}</QueueControlProvider><QueueSheet jobs={queue.jobs} paused={queue.paused} open={queue.open} onOpenChange={queue.setOpen} onPauseQueue={() => { void window.citadex.jobs.pauseQueue() }} onResumeQueue={() => { void window.citadex.jobs.resumeQueue() }} onDismissJob={queue.dismissJob} onExpand={() => { queue.setOpen(false); setView('queue') }} onOpenJob={job => { void openJob(job) }} /><Dialog open={closeJobTitle !== undefined} alert size="sm" title={closeJobTitle ? `${closeJobTitle} is still being made` : 'A Job is still being made'} onClose={() => { window.citadex.closeWarning.resolve(false); setCloseJobTitle(undefined) }} footer={<><Button variant="danger" onClick={() => { window.citadex.closeWarning.resolve(true); setCloseJobTitle(undefined) }}>Close</Button><Button variant="ghost" onClick={() => { window.citadex.closeWarning.resolve(false); setCloseJobTitle(undefined) }}>Keep open</Button></>}><p className="m-0 text-body text-ink">{closeJobTitle} is still being made. Close anyway? It continues next time you open Citadex.</p></Dialog></TooltipProvider>
 }
 
 export function App() { return <ToastProvider><AppContent /></ToastProvider> }

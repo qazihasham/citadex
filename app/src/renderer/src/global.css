@@ -571,6 +571,8 @@ html body[data-scroll-locked] {
   --drawer-w: 26rem;
   --slide-thumb-w: 8rem;
   --video-max-h: 60vh;
+  --video-max-w: calc(var(--video-max-h) * 16 / 9);
+  --tooltip-max-w: 20rem;
   --drop-line: 2px;
   --chapter-gap: 2px;
   --player-volume-w: 88px;
@@ -957,6 +959,8 @@ html body[data-scroll-locked] {
   --container-content-max: var(--content-max);
   --container-panel: var(--panel-w);
   --container-drawer: var(--drawer-w);
+  --container-tooltip: var(--tooltip-max-w);
+  --container-video: var(--video-max-w);
   --container-slide-thumb: var(--slide-thumb-w);
   --container-menu: var(--menu-w);
 
@@ -972,6 +976,8 @@ html body[data-scroll-locked] {
   --spacing-chapter-gap: var(--chapter-gap);
   --spacing-field-h: var(--field-h);
   --spacing-control-xs: var(--control-xs);
+  --spacing-control-md: var(--control-md);
+  --spacing-touch-target: var(--touch-target);
   --spacing-control-sm: var(--control-sm);
   --spacing-control-lg: var(--control-lg);
   --spacing-space-10: var(--space-10);
@@ -1215,8 +1221,7 @@ html body[data-scroll-locked] {
   transform-origin: var(--radix-tooltip-content-transform-origin);
 }
 
-.tooltip-motion[data-state='delayed-open'],
-.tooltip-motion[data-state='instant-open'] {
+.tooltip-motion[data-state='delayed-open'] {
   animation: tooltip-in var(--dur-tooltip) var(--ease-out) both;
 }
 
@@ -1270,8 +1275,7 @@ html body[data-scroll-locked] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tooltip-motion[data-state='delayed-open'],
-  .tooltip-motion[data-state='instant-open'] {
+  .tooltip-motion[data-state='delayed-open'] {
     animation: tooltip-fade var(--dur-tooltip) var(--ease-out) both;
   }
 }

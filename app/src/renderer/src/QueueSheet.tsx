@@ -1,5 +1,5 @@
 import type { Job, JobState } from '../../shared/jobs'
-import { Button, IconButton, JobList, PanelSection, Sheet, type QueueJob } from './components'
+import { Button, IconButton, JobList, PanelSection, QUEUE_SHEET_ID, Sheet, type QueueJob } from './components'
 import { toolForJobType } from './tools'
 import { useQueueActions } from './useQueueActions'
 
@@ -25,7 +25,7 @@ export function QueueSheet({ jobs, paused, open, onOpenChange, onPauseQueue, onR
   </>
 
   return <>
-    <Sheet title="Queue" side="end" open={open} onClose={() => onOpenChange(false)} headerActions={actions}>
+    <Sheet id={QUEUE_SHEET_ID} title="Queue" side="end" open={open} onClose={() => onOpenChange(false)} headerActions={actions}>
       <PanelSection title="Running"><JobList jobs={toRows(['running', 'waiting'])} label="Running Jobs" onAction={(id, action) => void onAction(id, action)} onMove={(id, index) => void onMove(id, index)} /></PanelSection>
       <PanelSection title="Queued"><JobList jobs={toRows(['queued', 'paused'])} label="Queued Jobs" onAction={(id, action) => void onAction(id, action)} onMove={(id, index) => void onMove(id, index)} /></PanelSection>
       <PanelSection title="Finished"><JobList jobs={toRows(['failed', 'done'])} label="Finished Jobs" onAction={(id, action) => void onAction(id, action)} onMove={(id, index) => void onMove(id, index)} /></PanelSection>

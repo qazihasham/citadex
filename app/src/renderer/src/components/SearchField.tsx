@@ -25,6 +25,6 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
     <Icon name="search" size={16} />
     <span className="sr-only">{label}</span>
     <input {...props} ref={ref} type="search" aria-label={label} placeholder={label} value={value} onChange={handleChange} onKeyDown={handleKeyDown} className="search-field-input min-h-10 min-w-0 flex-1 border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-subtle" />
-    {value && <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="grid size-8 shrink-0 place-items-center rounded-pill text-ink-muted hover:bg-hover hover:text-ink focus-visible:focus-ring motion-reduce:transition-none"><Icon name="close" size={16} /></button>}
+    {value && <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="grid size-8 shrink-0 place-items-center rounded-pill text-ink-muted fine-hover:bg-hover fine-hover:text-ink focus-visible:focus-ring motion-reduce:transition-none"><Icon name="close" size={16} /></button>}
   </label>
 })

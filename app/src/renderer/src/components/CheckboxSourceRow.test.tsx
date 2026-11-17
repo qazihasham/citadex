@@ -46,12 +46,14 @@ test('SourceRow exposes the include name, busy states, disabled reason, retry, a
   const { rerender } = render(<SourceRow name="Study.pdf" icon="doc" status="reading" progress={{ current: 4, total: 18 }} />)
   expect(screen.getByRole('group', { name: 'Study.pdf' }).getAttribute('aria-busy')).toBe('true')
   expect(screen.getByText('Reading · 4 of 18 pages')).toBeDefined()
-  expect((screen.getByRole('checkbox', { name: 'Include Study.pdf' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByRole('checkbox', { name: 'Include Study.pdf' }).getAttribute('aria-disabled')).toBe('true')
 
   rerender(<SourceRow name="Study.pdf" icon="doc" status="ready" disabledReason="Available when indexing finishes" />)
-  expect(screen.getByText('Available when indexing finishes')).toBeDefined()
+  expect(screen.getAllByText('Available when indexing finishes')).toHaveLength(1)
   const disabledCheckbox = screen.getByRole('checkbox', { name: 'Include Study.pdf' })
-  expect((disabledCheckbox as HTMLButtonElement).disabled).toBe(true)
+  expect(disabledCheckbox.getAttribute('aria-disabled')).toBe('true')
+  expect(document.getElementById(disabledCheckbox.getAttribute('aria-describedby')!)?.textContent).toBe('Available when indexing finishes')
+  expect(document.getElementById(disabledCheckbox.getAttribute('aria-describedby')!)?.classList.contains('sr-only')).toBe(false)
   await user.hover(disabledCheckbox)
   expect((await screen.findByRole('tooltip')).textContent).toContain('Available when indexing finishes')
 

@@ -103,7 +103,7 @@ test('does not send non-ready Sources', async () => {
   window.citadex.workspace.studioSourceSelection = vi.fn(async () => ['source-1', 'reading'])
   openSheet(() => {}, [source, reading])
   const dialog = await screen.findByRole('dialog', { name: 'Slides' })
-  expect((within(dialog).getByRole('checkbox', { name: 'Include Reading' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(within(dialog).getByRole('checkbox', { name: 'Include Reading' }).getAttribute('aria-disabled')).toBe('true')
   await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Generate now' }))
   await waitFor(() => expect(window.citadex.jobs.startSlides).toHaveBeenCalledWith('notebook-1', expect.objectContaining({ sourceIds: ['source-1'] })))
 })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TrashItem } from '../../shared/citadex'
-import { Button, Dialog, EmptyState, IconButton, List, ListRow, Menu, ToastProvider, useToast } from './components'
+import { Button, Dialog, EmptyState, IconButton, List, ListRow, Menu, QueueButton, ToastProvider, useToast } from './components'
 
 function dateLabel(value: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(value))
@@ -50,7 +50,7 @@ function TrashView({ onBack }: { onBack: () => void }) {
         <IconButton icon="arrow-left" label="Back to Home" onClick={onBack} />
         <h1 className="cx-text-page-title m-0 min-w-0 flex-1 truncate">Trash</h1>
       </div>
-      {items.length > 0 && <div className="app-bar-end"><Button variant="tonal" onClick={() => setEmptying(true)}>Empty Trash</Button></div>}
+      <div className="app-bar-end"><QueueButton />{items.length > 0 && <Button variant="tonal" onClick={() => setEmptying(true)}>Empty Trash</Button>}</div>
     </header>
     <main className="mx-auto flex w-full max-w-content-max flex-col gap-6 px-6 py-8 max-compact:px-4" data-area="trash">
       {error && <p role="alert" className="m-0 text-meta text-danger">{error}</p>}
