@@ -1,10 +1,11 @@
 import type { Deck, DeckSlide } from '../shared/deck'
 import { videoTargets, videoSentenceCues, type VideoTarget } from '../shared/video-targets'
-import type { VideoNarration, VideoSentence } from '../shared/video'
+import type { VideoCue, VideoNarration, VideoSentence } from '../shared/video'
 import type { VideoInput } from '../shared/video'
 import type { LlamaChatRequest } from './llama-server'
 import type { LedgerClaim } from './source-ledger'
 import type { Citation } from './grounding'
+import { cleanSpokenText } from './narration-text'
 
 export const wordCount = (text: string) => text.match(/\S+/g)?.length ?? 0
 export const citationKey = (citation: Pick<Citation, 'sourceId' | 'quote'>) => JSON.stringify([citation.sourceId, citation.quote])
@@ -125,7 +126,7 @@ export function allocateBudgets(content: PlannedSlide[], available: number): voi
 }
 
 const stopWords = new Set('a an the and or of to in on for with by from at as is are was were be been this that these those it its into than then there their which who what when where how also both each while using used use across over per via not no can could may might will would should our we us you your next finally first second third let lets'.split(' '))
-const contentWords = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).filter(word => word.length > 1 && !stopWords.has(word)))
+export const contentWords = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).filter(word => word.length > 1 && !stopWords.has(word)))
 export function repeatsSentence(a: string, b: string): boolean {
   const normalize = (text: string) => (text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).join(' ')
   if (normalize(a) === normalize(b)) return true
@@ -151,6 +152,29 @@ export const claimCitation = (claim: LedgerClaim): Citation => ({ sourceId: clai
   passage: { page: claim.location.number, text: claim.passageText }, ...(claim.figureId ? { figureId: claim.figureId } : {}) })
 type DraftSentence = { kind: string; text: string; claimIds: string[]; cues?: unknown; revealSpanIds?: unknown }
 
+const isPage = (slide: DeckSlide) => slide.layout === 'SourcePage'
+const MAX_PAGE_CUES = 2
+
+/**
+ * The marks for a sentence on a Source page. The writer names the lines it is about (laser, ring or highlighter); any it names that
+ * are not on this page are dropped. A sentence with none left points at the line it shares the most words with, as a laser,
+ * a ring when the line holds a number the sentence says, or a highlighter when the sentence reads the line out. When it shares no
+ * word with any line, only the page's first sentence points (at the first line); later ones leave the page alone.
+ */
+export function pageCues(draft: unknown, text: string, targets: PlannedTarget[], introducing: boolean): VideoCue[] {
+  const named = videoSentenceCues(draft, targets).slice(0, MAX_PAGE_CUES)
+  if (named.length) return named
+  const spoken = contentWords(text)
+  const best = targets.map((target, index) => {
+    const words = contentWords(target.text)
+    return { target, index, size: words.size, shared: [...words].filter(word => spoken.has(word)).length }
+  }).filter(candidate => candidate.shared > 0).sort((a, b) => b.shared - a.shared || a.size - b.size || a.index - b.index)[0]
+  if (!best) return introducing && targets[0] ? [{ type: 'laser', spanId: targets[0].spanId }] : []
+  const numbers = best.target.text.match(/\p{N}+(?:[.,]\p{N}+)*/gu) ?? []
+  const type = best.size >= 3 && best.shared === best.size ? 'highlight' : numbers.some(number => text.includes(number)) ? 'emphasis' : 'laser'
+  return [{ type, spanId: best.target.spanId }]
+}
+
 /** All generated and fallback text goes through the same deterministic checks. */
 export function checkNarration(value: unknown, plan: PlannedSlide, previous: VideoSentence[], sameSlide: VideoSentence[] = []): VideoSentence[] {
   const draft = value as { sentences?: DraftSentence[] } | undefined
@@ -159,7 +183,11 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
   let transitions = 0
   for (const sentence of draft.sentences) {
     if (!sentence || typeof sentence.text !== 'string' || !Array.isArray(sentence.claimIds)) continue
-    const text = stripClaimIds(sentence.text)
+    // Cue marks the writer put into the words are taken out (and kept as cues); a sentence that was only marks is dropped.
+    const cleaned = cleanSpokenText(sentence.text)
+    const text = stripClaimIds(cleaned.text)
+    if (cleaned.text !== sentence.text && wordCount(text) < 3) continue
+    const named = Array.isArray(sentence.cues) || cleaned.cues.length ? [...(Array.isArray(sentence.cues) ? sentence.cues : []), ...cleaned.cues] : sentence.cues
     if (!text || !['factual', 'connective'].includes(sentence.kind)) continue
     if (sentence.claimIds.some(id => !plan.claims.some(claim => claim.id === id))) continue
     const citations = plan.claims.filter(claim => sentence.claimIds.includes(claim.id)).map(claimCitation)
@@ -187,10 +215,16 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
       transitions++
       covered = plan.targets.filter(target => [...contentWords(target.text)].some(word => contentWords(text).has(word)))
     }
-    const cues = videoSentenceCues(sentence.cues, covered)
+    if (isPage(plan.slide)) {
+      // A page is shown whole from the start, so nothing is revealed; the marks go on the lines the sentence is about.
+      const cues = pageCues(named, text, plan.targets, !sameSlide.length && !kept.length)
+      kept.push({ id: '', text, kind: sentence.kind as VideoSentence['kind'], citations, cues, revealSpanIds: [...new Set(cues.map(cue => cue.spanId))] })
+      continue
+    }
+    const cues = videoSentenceCues(named, covered)
     const range = covered.find(target => target.lineRange)
     if (range && !cues.some(cue => cue.type === 'highlight')) cues.push({ type: 'highlight', spanId: range.spanId, lineRange: range.lineRange })
-    if (sentence.cues === undefined && !range && covered[0]) cues.push({ type: 'laser', spanId: covered[0].spanId })
+    if (named === undefined && !range && covered[0]) cues.push({ type: 'laser', spanId: covered[0].spanId })
     kept.push({ id: '', text, kind: sentence.kind as VideoSentence['kind'], citations, cues, revealSpanIds: covered.map(target => target.spanId) })
   }
   return kept
@@ -198,9 +232,20 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
 
 const thirdPerson = 'The Presenter reports on the Sources, so write in the third person ("the study", "the authors", "the classifier"); never say "we", "our" or "us" about the Sources’ work.'
 export type NarrationWriter = (request: LlamaChatRequest) => Promise<unknown>
+// The words of a sentence never hold tags, brackets or braces: marks go in `cues` only. (A `pattern` here makes the model's own
+// output format fail on llama-server, so the rule is a description, the prompt, and the cleaning in `checkNarration`.)
+const plainText = { type: 'string', description: 'Plain spoken words only: no tags, brackets, braces, span ids or cue names.' }
 const sentenceSchema = { type: 'object', additionalProperties: false, required: ['sentences'], properties: {
   sentences: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'claimIds'], properties: {
-    text: { type: 'string' }, claimIds: { type: 'array', items: { type: 'string' } },
+    text: plainText, claimIds: { type: 'array', items: { type: 'string' } },
+  } } },
+} }
+const pageSentenceSchema = { type: 'object', additionalProperties: false, required: ['sentences'], properties: {
+  sentences: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'claimIds', 'cues'], properties: {
+    text: plainText, claimIds: { type: 'array', items: { type: 'string' } },
+    cues: { type: 'array', maxItems: MAX_PAGE_CUES, items: { type: 'object', additionalProperties: false, required: ['type', 'spanId'], properties: {
+      type: { type: 'string', enum: ['laser', 'emphasis', 'highlight'] }, spanId: { type: 'string' },
+    } } },
   } } },
 } }
 const vocabulary = (style: VideoInput['teachingStyle']) => style === 'Simple' ? 'Use plain words and explain terms.' : style === 'Expert'
@@ -212,18 +257,21 @@ export function claimContext(claim: LedgerClaim): string {
   return at < 0 ? text.slice(0, contextChars) : text.slice(Math.max(0, at - contextChars * 0.4), at + claim.quote.length + contextChars * 0.6).trim()
 }
 const contextChars = 500
+const pageMarks = 'Each sentence has cues: the marks the Presenter makes on the page while saying it, on the Targets that sentence is about. laser: points at a line being discussed (the usual mark). emphasis: a ring round a line holding a key number or term. highlight: marks a line the sentence reads out or quotes. Use only spanIds from the Targets, vary the marks, and point at the first line (the page title) only to introduce the page. A sentence about no particular line has empty cues. The marks go ONLY in cues: a sentence\'s text is plain spoken words, never with span ids, tags, brackets, braces or the words laser, emphasis or highlight used as marks.'
 function narrationRequest(plan: PlannedSlide, style: VideoInput['teachingStyle'], previous: VideoSentence[], feedback = '', withContext = false): LlamaChatRequest {
+  const page = isPage(plan.slide)
   return { messages: [{ role: 'user', content: [
     `Write approximately ${plan.budget} words of Presenter narration. Spend this budget explaining the meaning of the claims in the order of the Targets, using complete sentences. Cite claim ids in claimIds. At most one transition sentence naming the slide subject, with no numbers and empty claimIds. ${thirdPerson}`,
     `Teaching style: ${style}. ${vocabulary(style)}`,
     `Slide: ${JSON.stringify({ layout: plan.slide.layout, title: plan.slide.title, kicker: plan.slide.kicker })}`,
-    `Targets:\n${JSON.stringify(plan.targets)}`,
+    ...(page ? [pageMarks, `Go through the page's lines in order. For each one say what it says in your own words and what it means for the topic, in a sentence or two, so the whole page is explained. Use the whole budget: at least ${Math.round(plan.budget * 0.8)} words, unless the page says less than that.`] : []),
+    `Targets:\n${JSON.stringify(page ? plan.targets.map(({ spanId, text }) => ({ spanId, text })) : plan.targets)}`,
     `Target words: ${plan.budget}.`,
     `Previous sentences (continuity only): ${JSON.stringify(previous.slice(-2).map(sentence => sentence.text))}`,
     ...(feedback ? [feedback] : []),
     `Claims:\n${JSON.stringify(plan.claims.map(claim => withContext ? { id: claim.id, claim: claim.claim, sourceText: claimContext(claim) } : { id: claim.id, claim: claim.claim }))}`,
   ].join('\n\n') }], temperature: 0.7, max_tokens: 3072,
-  response_format: { type: 'json_schema', json_schema: { name: 'video_narration', strict: true, schema: sentenceSchema } } }
+  response_format: { type: 'json_schema', json_schema: { name: 'video_narration', strict: true, schema: page ? pageSentenceSchema : sentenceSchema } } }
 }
 function inferKinds(value: unknown): unknown {
   const draft = value as { sentences?: DraftSentence[] } | undefined
@@ -231,7 +279,8 @@ function inferKinds(value: unknown): unknown {
     kind: sentence.kind ?? (sentence.claimIds?.length ? 'factual' : 'connective'),
   })) : [] }
 }
-const missingTargets = (plan: PlannedSlide, sentences: VideoSentence[]) => plan.targets.filter(target => !sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId)))
+// A Source page is on screen whole, so none of its Targets has to be revealed by a sentence; a page with no claims is the exception: it can only name its lines.
+const missingTargets = (plan: PlannedSlide, sentences: VideoSentence[]) => isPage(plan.slide) && plan.claims.length ? [] : plan.targets.filter(target => !sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId)))
 
 function repairTargets(plan: PlannedSlide, sentences: VideoSentence[], previous: VideoSentence[]): VideoSentence[] {
   for (const target of missingTargets(plan, sentences)) {
@@ -278,7 +327,14 @@ export async function writeNarration(plan: PlannedSlide, style: VideoInput['teac
 }
 
 const narrationWords = (sentences: VideoSentence[]) => sentences.reduce((sum, sentence) => sum + wordCount(sentence.text), 0)
+/** A Source page's narration is cut from the end to 1.25 times its budget, so no page takes more than its share of the video. */
+const PAGE_TRIM_FACTOR = 1.25
 export function trimNarration(sentences: VideoSentence[], plan: PlannedSlide): VideoSentence[] {
+  if (isPage(plan.slide)) {
+    const trimmed = [...sentences]
+    while (trimmed.length > 1 && narrationWords(trimmed) > Math.floor(plan.budget * PAGE_TRIM_FACTOR)) trimmed.pop()
+    return trimmed
+  }
   const kept = [...sentences]
   for (let i = kept.length - 1; i >= 0 && narrationWords(kept) > Math.floor(plan.budget * 1.5); i--) {
     if (kept[i].revealSpanIds.every(id => kept.some((sentence, index) => index !== i && sentence.revealSpanIds.includes(id)))) kept.splice(i, 1)
@@ -295,7 +351,8 @@ export async function expandNarration(plan: NarrationPlan, narration: VideoNarra
     const candidates = plan.slides.filter(item => item.claims.length && shortfall(item) > 0 && !exhausted.has(item.slideIndex))
       .sort((a, b) => shortfall(b) - shortfall(a))
     for (const item of candidates) {
-      if (total() >= plan.targetWords * expansionGoal) return
+      // The length goal stops expansion, except for a Source page still shorter than its minimum: each text page is explained.
+      if (total() >= plan.targetWords * expansionGoal && narrationWords(narration[item.slideIndex].sentences) >= pageMinimum(item)) continue
       const chapter = narration[item.slideIndex]
       const remaining = shortfall(item)
       if (remaining <= 0) continue
@@ -313,6 +370,9 @@ export async function expandNarration(plan: NarrationPlan, narration: VideoNarra
     }
   }
 }
+/** A Source page with text is explained in at least this many words (or its whole budget, when that is less). */
+export const PAGE_MINIMUM_WORDS = 30
+const pageMinimum = (item: PlannedSlide) => isPage(item.slide) && item.targets.length ? Math.min(item.budget, PAGE_MINIMUM_WORDS) : 0
 const expansionPasses = 3
 const expansionGoal = 0.9
 

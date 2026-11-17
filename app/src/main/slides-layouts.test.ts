@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { DeckSlide } from '../shared/deck'
-import { fallbackSlide, withFields } from './slides-layouts'
+import { fallbackSlide, layoutSpecs, withFields } from './slides-layouts'
 
 const base: DeckSlide = {
   layout: 'Text and picture', title: 'Trial results', notes: 'The results of the trial.', citations: [],
@@ -26,4 +26,8 @@ test.each(['Text and picture', 'Picture and text', 'Picture with caption'] as co
   const slide = withFields(base, layout, layout === 'Picture with caption' ? { caption: 'Trial results' } : {})
   expect(slide.layout).toBe(layout)
   expect(slide.picture).toEqual(base.picture)
+})
+
+test('never offers the internal SourcePage layout to the Slides planner', () => {
+  expect(Object.keys(layoutSpecs)).not.toContain('SourcePage')
 })

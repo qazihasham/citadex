@@ -219,3 +219,56 @@ describe('validation and settings', () => {
     expect(off.scenes.slides[1].citations).toHaveLength(1)
   })
 })
+
+describe('Source pages (Slides to video)', () => {
+  const page = (n: number, imageOnly: boolean): DeckSlide => ({
+    layout: 'SourcePage', title: `Study · page ${n}`, pageNumber: n, image: `C:/pages/page-${n}.png`, width: 1440, height: 1080, imageOnly, bullets: [], notes: '', citations: [{ marker: '1', sourceId: 's', label: 'Study' }],
+    spans: imageOnly ? [] : [{ id: `page-${n}-span-1`, text: 'Fifteen percent', box: { x: 10, y: 10, width: 100, height: 20 } }, { id: `page-${n}-span-2`, text: 'Seven days', box: { x: 10, y: 50, width: 100, height: 20 } }],
+  })
+  const sourceScript = (): VideoScript => {
+    const deck: Deck = { id: 'd', title: 'Deck', theme: { id: 'paper', tokens: {} }, style: {},
+      slides: [page(1, false), page(2, true), { ...base, layout: 'Sources', title: 'Sources', bullets: [bullet('src1', 'Trial paper')] }] }
+    const narration = [
+      { slideIndex: 0, sentences: [
+        sentence('p1a', 'Fifteen percent.', [], [{ type: 'laser', spanId: 'page-1-span-1' }, { type: 'emphasis', spanId: 'page-1-span-1' }]),
+        sentence('p1b', 'Seven days.', [], [{ type: 'highlight', spanId: 'page-1-span-2', phrase: 'Seven' }, { type: 'laser', spanId: 'missing' }]),
+      ] },
+      { slideIndex: 1, sentences: [sentence('p2', 'A figure.', [])] },
+    ]
+    return { deck, narration, chapters: [], wordCount: 0, estimatedMinutes: 0, report: { units: [], cuts: [], passedAfterRepair: [] }, settings: { showCitations: true } as VideoScript['settings'] }
+  }
+  const timings: NarrationTiming[] = [['p1a', 0, 2], ['p1b', 0, 2], ['p2', 1, 2]].map(([sentenceId, slideIndex, seconds], index) =>
+    ({ slideIndex: slideIndex as number, sentenceId: sentenceId as string, file: `${sentenceId}.wav`, startSeconds: index * 2, endSeconds: index * 2 + (seconds as number) }))
+  const plan = videoRenderPlan(sourceScript(), timings, 'landscape')
+  const timeline = createTimeline(plan.scenes, plan.timings, 'landscape', 'push')
+
+  test('puts one SourcePage scene per page, then the Sources slide last', () => {
+    expect(plan.scenes.slides.map(slide => slide.layoutData?.layout)).toEqual(['SourcePage', 'SourcePage', 'Sources'])
+    expect(plan.scenes.slides.at(-1)?.bullets.map(item => item.text)).toEqual(['Trial paper'])
+    expect(plan.slides.map(slide => slide.slideIndex)).toEqual([0, 1, 2])
+  })
+
+  test('shows a page whole from its enter time, with no reveal parts and no bullets', () => {
+    expect(plan.scenes.slides[0].parts).toEqual([])
+    expect(plan.scenes.slides[0].bullets).toEqual([])
+    expect(plan.scenes.slides[1].parts).toEqual([])
+  })
+
+  test('sends laser, ring and highlighter cues to the span, dropping a span the page does not have', () => {
+    const cues = plan.scenes.slides[0].cues
+    expect(cues.map(cue => [cue.type, (cue as { spanId: string }).spanId, cue.target])).toEqual([
+      ['laser', 'page-1-span-1', 'span'], ['emphasis', 'page-1-span-1', 'span'], ['highlight', 'page-1-span-2', 'span'],
+    ])
+    // Sentence p1a starts 0.5 s after the first page enters; p1b follows it.
+    expect(timeline.stateAt(1).spanPointers?.map(pointer => pointer.type).sort()).toEqual(['emphasis', 'laser'])
+    expect(timeline.stateAt(3).spanPointers).toEqual([expect.objectContaining({ spanId: 'page-1-span-2', type: 'highlight' })])
+  })
+
+  test('keeps the page image on the scene, and leaves the script deck untouched', () => {
+    expect((plan.scenes.slides[0].layoutData as { image: string }).image).toBe('C:/pages/page-1.png')
+    const script = sourceScript()
+    const before = structuredClone(script.deck)
+    videoRenderPlan(script, timings, 'portrait')
+    expect(script.deck).toEqual(before)
+  })
+})

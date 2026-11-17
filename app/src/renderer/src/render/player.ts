@@ -5,6 +5,7 @@ import { createTimeline } from '../scene/timeline'
 import type { VideoRenderDetails, VideoRenderPageData } from '../../../shared/video-render'
 import { videoSize } from '../../../shared/video-render'
 import { AUDIO_CHUNK_SECONDS, audioChunkRanges, audioFrameCount, chooseAudioEncoderConfig, chooseVideoEncoderConfig, frameTime } from './encode'
+import { createFrameMemory } from './frame-key'
 import { motionFromTokens } from './motion'
 
 declare global {
@@ -46,8 +47,8 @@ async function render(): Promise<void> {
   const host = document.createElement('main')
   document.body.append(host)
   const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-  async function draw(time: number): Promise<void> {
-    renderSceneState(host, timeline.stateAt(time), theme)
+  async function draw(state: ReturnType<typeof timeline.stateAt>): Promise<void> {
+    renderSceneState(host, state, theme)
     // A picture drawn for this frame must be decoded before the page is captured.
     await Promise.all(Array.from(host.querySelectorAll('img'), image => image.decode().catch(() => undefined)))
     await settle()
@@ -107,18 +108,23 @@ async function render(): Promise<void> {
 
   const drawing = canvas.getContext('2d')
   if (!drawing) throw new Error('Could not create the video canvas context')
+  // A slide at rest draws the same frame for seconds on end: the canvas already holds it, so it is only handed to the encoder again.
+  const memory = createFrameMemory()
   for (let frame = 0; frame < frames; frame++) {
     const time = frameTime(frame, FPS)
-    await draw(time)
-    const png = await window.videoRender.captureFrame()
-    const bitmap = await createImageBitmap(new Blob([png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer], { type: 'image/png' }))
-    if (bitmap.width !== size.width || bitmap.height !== size.height) {
-      const captured = `${bitmap.width}x${bitmap.height}`
+    const state = timeline.stateAt(time)
+    if (memory.changed(state)) {
+      await draw(state)
+      const png = await window.videoRender.captureFrame()
+      const bitmap = await createImageBitmap(new Blob([png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer], { type: 'image/png' }))
+      if (bitmap.width !== size.width || bitmap.height !== size.height) {
+        const captured = `${bitmap.width}x${bitmap.height}`
+        bitmap.close()
+        throw new Error(`Capture ${captured} does not match output ${size.width}x${size.height}`)
+      }
+      drawing.drawImage(bitmap, 0, 0)
       bitmap.close()
-      throw new Error(`Capture ${captured} does not match output ${size.width}x${size.height}`)
     }
-    drawing.drawImage(bitmap, 0, 0)
-    bitmap.close()
     await video.add(time, 1 / FPS)
     await window.videoRender.progress(frame + 1)
   }

@@ -46,7 +46,11 @@ function parseClaims(value: unknown): DraftClaim[] {
 }
 
 export async function readSourceLedger(deps: { database: AppDatabase; engine: Engine & Pick<LlamaServer, 'chat' | 'countChatTokens'>;
-  fitRequest?(engine: Pick<LlamaServer, 'countChatTokens'>, request: LlamaChatRequest): Promise<LlamaChatRequest | undefined> }, ctx: StageContext, input: { sourceIds: string[]; focus?: string; maxClaims: number }): Promise<LedgerClaim[]> {
+  fitRequest?(engine: Pick<LlamaServer, 'countChatTokens'>, request: LlamaChatRequest): Promise<LlamaChatRequest | undefined> }, ctx: StageContext, input: { sourceIds: string[]; focus?: string; maxClaims: number;
+  /** Each page, slide or sheet is asked about on its own, so every one of them can have claims (a deck is read this way). */
+  perLocation?: boolean;
+  /** Return no claims instead of failing when the Sources give none. */
+  allowEmpty?: boolean }): Promise<LedgerClaim[]> {
   ctx.signal.throwIfAborted()
   const focus = input.focus?.trim()
   const claims: Omit<LedgerClaim, 'id'>[] = []
@@ -58,7 +62,7 @@ export async function readSourceLedger(deps: { database: AppDatabase; engine: En
     for (const row of deps.database.all('SELECT text, location_type, location_number, kind, figure_id FROM passages WHERE source_id = ? ORDER BY rowid', sourceId)) {
       const passage = row as unknown as LedgerPassage
       if (passage.text.length > 14000) throw new Error('A Source passage exceeds the 14,000-character claim ledger batch limit')
-      if (passages.length && characters + passage.text.length > 14000) {
+      if (passages.length && (characters + passage.text.length > 14000 || input.perLocation && passage.location_number !== passages.at(-1)!.location_number)) {
         batches.push({ sourceId, sourceTitle, passages })
         passages = []
         characters = 0
@@ -107,6 +111,7 @@ export async function readSourceLedger(deps: { database: AppDatabase; engine: En
     ctx.reportProgress((batchIndex + 1) / batches.length, 'Reading your Sources')
   }
   ctx.signal.throwIfAborted()
+  if (!claims.length && input.allowEmpty) return []
   if (!claims.length) throw new Error("Couldn't find claims to talk about in the selected Sources.")
   const perSource = input.sourceIds.map(sourceId => claims.filter(claim => claim.sourceId === sourceId))
   const selected: LedgerClaim[] = []

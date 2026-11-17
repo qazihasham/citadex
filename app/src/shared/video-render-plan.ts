@@ -125,6 +125,7 @@ function sceneSlide(
   const bullets: Bullet[] = scene.bullets.map(bullet => ({ ...bullet, at: revealAt(bullet.spanId ?? bullet.id ?? '') }))
   const cues: Cue[] = []
   const codeLayout = copy.layout === 'Code'
+  const sourcePage = copy.layout === 'SourcePage'
   spoken.forEach((sentence, ordinal) => {
     const at = sentenceIndexes[ordinal]
     const seen = new Set<string>()
@@ -139,13 +140,17 @@ function sceneSlide(
         if (cue.type === 'highlight') { if (lineRange) once(`highlight:${key}`, { at, type: 'highlight', target: 'code', lineRange }) }
         // The code pointer draws the laser and the ring together, so either cue gives one pointer for the range.
         else once(`point:${key}`, { at, type: 'laser', target: 'code', ...(lineRange ? { lineRange } : {}) })
+      } else if (cue.type === 'highlight' && sourcePage) {
+        // A Source page's highlighter marks the real line it sits on, whole.
+        once(`highlight:${cue.spanId}`, { at, type: 'highlight', target: 'span', spanId: cue.spanId })
       } else if (cue.type === 'highlight') {
         const bullet = bullets.find(item => (item.spanId ?? item.id) === cue.spanId)
         if (bullet && cue.phrase && bullet.text.includes(cue.phrase)) { bullet.highlight = cue.phrase; bullet.highlightAt = at }
       } else once(`${cue.type}:${cue.spanId}`, { at, type: cue.type, target: 'span', spanId: cue.spanId })
     }
   })
-  const parts = targets
+  // A Source page shows whole from its enter time; its text spans are only targets for cues.
+  const parts = sourcePage ? [] : targets
     .filter(target => !target.kind.startsWith('bullets') && !visibleOnEnter.has(target.kind.split('.')[0]))
     .map(target => ({ spanId: target.spanId, at: revealAt(target.spanId) }))
   return { ...scene, enterAt: enterIndex, bullets, cues, parts }

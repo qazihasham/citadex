@@ -135,3 +135,12 @@ test('the Video Job records narration as its last stage only when audio is confi
   expect(stages.at(-1)!.step).toBe('Recording narration')
   expect(stages.findIndex(stage => stage.name === 'save')).toBe(7)
 })
+
+test('refuses to record a sentence that still holds cue marks or tags, before voicing anything', async () => {
+  const { higgs, run } = setup({ script: [{ slideIndex: 0, sentences: [
+    sentence(0, 0, 'A clean sentence comes first.'),
+    sentence(0, 1, 'Benchmarking <span style="color:red">[laser: page-19-span-5] using the pilot results.'),
+  ] }] })
+  await expect(run()).rejects.toThrow('narration-0-1 still holds markup')
+  expect(higgs.calls).toEqual([])
+})

@@ -27,6 +27,17 @@ export function fitImage(image: Size, viewport: Box): Box {
   return { x: viewport.x + (viewport.width - width) / 2, y: viewport.y + (viewport.height - height) / 2, width, height };
 }
 
+/** Where a Source page is drawn when letterboxed in a viewport, and where each text box of the page lands on it. */
+export function fitSourcePage(page: Size, viewport: Box) {
+  const image = fitImage(page, viewport);
+  const scaleX = image.width / page.width;
+  const scaleY = image.height / page.height;
+  return {
+    image,
+    spanBox: (box: Box): Box => ({ x: image.x + box.x * scaleX, y: image.y + box.y * scaleY, width: box.width * scaleX, height: box.height * scaleY }),
+  };
+}
+
 export function mapImagePoint(point: readonly [number, number], image: Size, viewport: Box) {
   const rendered = fitImage(image, viewport);
   return { x: rendered.x + point[0] * rendered.width, y: rendered.y + point[1] * rendered.height };

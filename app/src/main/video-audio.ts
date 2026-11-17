@@ -7,6 +7,7 @@ import type { JobType } from './jobs'
 import { readMonoPcmWav, voiceHostTurns, type AudioCppEngine, type VoiceRef } from './higgs'
 import { getVoiceReference } from './line-up'
 import type { VideoInput, VideoScript } from '../shared/video'
+import { hasMarkup } from './narration-text'
 
 /** One narrated sentence on the video timeline; lines play back to back (pauses belong to the render). */
 export type NarrationTiming = { slideIndex: number; sentenceId: string; file: string; startSeconds: number; endSeconds: number }
@@ -41,6 +42,10 @@ export function createNarrationAudioStage(deps: NarrationAudioDeps, scriptOutput
     run: async ctx => {
       const script = JSON.parse(await readFile(ctx.outputPaths[scriptOutput], 'utf8')) as VideoScript
       const voiceId = (ctx.input as VideoInput).presenterVoiceId
+      // A sentence with cue marks or tags in it must never be voiced (the voice would try to read them): stop before recording anything.
+      for (const sentence of script.narration.flatMap(chapter => chapter.sentences)) {
+        if (hasMarkup(sentence.text)) throw new Error(`Narration sentence ${sentence.id} still holds markup and cannot be voiced`)
+      }
       const lines = script.narration.flatMap(chapter => chapter.sentences.map(sentence => ({
         slideIndex: chapter.slideIndex, sentenceId: sentence.id, text: sentence.text, file: narrationLineFile(voiceId, sentence.text),
       })))

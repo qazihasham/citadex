@@ -30,6 +30,7 @@ import { demoJobType } from './jobs-demo'
 import { createDeepDiveJobType } from './deep-dive-job'
 import { createSlidesJobType } from './slides-job'
 import { createVideoJobType } from './video-job'
+import { createSlidesVideoJobType } from './slides-video-job'
 import { createVideoRenderer } from './video-render'
 import { resolveStillsFigureFiles } from './scene-stills-media'
 import { jobsChannels } from '../shared/jobs'
@@ -127,6 +128,18 @@ void app.whenReady().then(async () => {
       : { file: join(import.meta.dirname, '../renderer/scene.html') },
     showSaveDialog: options => dialog.showSaveDialog(options),
   }))
+  // Both video Jobs draw frames in the same hidden window and save a video Artifact.
+  const videoRender = {
+    renderer: createVideoRenderer({
+      createWindow: options => new BrowserWindow(options),
+      player: !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+        ? { url: `${process.env.ELECTRON_RENDERER_URL.replace(/\/$/, '')}/render.html` }
+        : { file: join(import.meta.dirname, '../renderer/render.html') },
+      preload: join(import.meta.dirname, '../preload/render.cjs'),
+    }),
+    figureFiles: (deck: Parameters<typeof resolveStillsFigureFiles>[1]) => resolveStillsFigureFiles(join(userData, 'citadex.db'), deck),
+    artifacts,
+  }
   const devJobs = import.meta.env.DEV && !app.isPackaged
   const jobs = createJobs(database, {
     storageRoot, scheduler,
@@ -136,18 +149,9 @@ void app.whenReady().then(async () => {
       ...(illustrationEngine.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
     }), createVideoJobType({ database, engine: chatEngine,
       ...(illustrationEngine.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
-      audio: { audioEngine, voicesDirectory },
-      render: {
-        renderer: createVideoRenderer({
-          createWindow: options => new BrowserWindow(options),
-          player: !app.isPackaged && process.env.ELECTRON_RENDERER_URL
-            ? { url: `${process.env.ELECTRON_RENDERER_URL.replace(/\/$/, '')}/render.html` }
-            : { file: join(import.meta.dirname, '../renderer/render.html') },
-          preload: join(import.meta.dirname, '../preload/render.cjs'),
-        }),
-        figureFiles: deck => resolveStillsFigureFiles(join(userData, 'citadex.db'), deck),
-        artifacts,
-      },
+      audio: { audioEngine, voicesDirectory }, render: videoRender,
+    }), createSlidesVideoJobType({ database, engine: chatEngine, appDataDirectory: setupService.paths().appDataRoot,
+      audio: { audioEngine, voicesDirectory }, render: videoRender,
     })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)
@@ -227,7 +231,8 @@ void app.whenReady().then(async () => {
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
   registerJobsHandlers(ipcMain, jobs, devJobs ? notebookId => jobs.enqueue({ notebookId, type: 'demo', title: 'Demo', input: {} }) : undefined,
-    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp, artifactThemes)
+    (notebookId, sourceId) => Boolean(database.get('SELECT 1 FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', notebookId, sourceId)), lineUp, artifactThemes,
+    (notebookId, sourceId) => Boolean(database.get("SELECT 1 FROM notebook_sources ns JOIN sources s ON s.id = ns.source_id WHERE ns.notebook_id = ? AND ns.source_id = ? AND s.state = 'ready' AND s.type IN ('pdf', 'pptx')", notebookId, sourceId)))
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
   createWindow(jobs)

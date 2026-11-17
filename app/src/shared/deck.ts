@@ -35,7 +35,9 @@ type SlideBase = { title: string; kicker?: string; bullets: DeckBullet[]; citati
   /** Citation indices for individual layout fields, e.g. cards.0.text. */
   fieldCitationMarkers?: Record<string, string[]>;
   picture?: DeckPicture; notes: string; continuationOf?: string; kind?: 'title' | 'content' | 'recap' | 'Sources' };
-type LayoutSlide<L extends SlideLayout, F = Record<never, never>> = SlideBase & { layout: L } & F;
+/** Internal to Slides to video: one deck page of a Source. Never a Slides layout, so the planner never offers or accepts it. */
+export type SourcePageLayout = 'SourcePage';
+type LayoutSlide<L extends SlideLayout | SourcePageLayout, F = Record<never, never>> = SlideBase & { layout: L } & F;
 export type LayoutDeckSlide =
   | LayoutSlide<'Title', { subtitle?: string; notebookName?: string }>
   | LayoutSlide<'Agenda', { sections: Array<{ number: number | string; title: string }> }>
@@ -65,7 +67,8 @@ export type LayoutDeckSlide =
   | LayoutSlide<'Code', { code: string; language: string; lineNumbers: Array<number | '…'>; credit: string }>
   | LayoutSlide<'Recap'>
   | LayoutSlide<'Sources'>
-  | LayoutSlide<'Closing', { takeaway: string; notebookName?: string }>;
+  | LayoutSlide<'Closing', { takeaway: string; notebookName?: string }>
+  | LayoutSlide<'SourcePage', { pageNumber: number; image: string; width: number; height: number; spans: SourceDeckTextSpan[]; imageOnly: boolean }>;
 export type LegacyDeckSlide = SlideBase & { kind: 'title' | 'content' | 'recap' | 'Sources'; layout?: undefined };
 export type DeckSlide = LayoutDeckSlide | LegacyDeckSlide;
 export type Deck = {

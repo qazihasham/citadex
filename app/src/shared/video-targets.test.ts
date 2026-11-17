@@ -44,3 +44,14 @@ test('reveals each reached part only once while pointing can return to earlier t
   expect(sentences.map(sentence => sentence.revealSpanIds)).toEqual([['a', 'b'], []])
   expect(sentences[1].cues).toEqual([{ type: 'laser', spanId: 'a' }])
 })
+
+test('a Source page offers its text spans as Targets, in order, and nothing on an image-only page', () => {
+  const page: DeckSlide = { ...base, layout: 'SourcePage', title: 'Study · page 2', pageNumber: 2, image: 'p.png', width: 100, height: 100, imageOnly: false,
+    spans: [{ id: 'page-2-span-1', text: 'One', box: { x: 0, y: 0, width: 1, height: 1 } }, { id: 'page-2-span-2', text: 'Two', box: { x: 0, y: 2, width: 1, height: 1 } }] }
+  const targets = videoTargets(page, 4)
+  expect(targets.map(target => [target.spanId, target.text])).toEqual([['page-2-span-1', 'One'], ['page-2-span-2', 'Two']])
+  // The same ids are the Targets for cues, so a laser on a page span survives validation.
+  expect(videoSentenceCues([{ type: 'laser', spanId: 'page-2-span-2' }, { type: 'laser', spanId: 'page-9-span-1' }], targets)).toEqual([{ type: 'laser', spanId: 'page-2-span-2' }])
+  expect(videoTargets({ ...page, imageOnly: true, spans: [] }, 4)).toEqual([])
+  expect(videoTargets({ ...page, imageOnly: true }, 4)).toEqual([])
+})

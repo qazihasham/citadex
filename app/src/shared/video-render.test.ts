@@ -52,3 +52,14 @@ describe('videoRenderManifest', () => {
     expect(Object.keys(videoRenderManifest(plan(), 'x.mp4', 1))).toEqual(['format', 'file', 'width', 'height', 'fps', 'frames', 'durationSeconds', 'slides', 'sentences', 'renderSeconds'])
   })
 })
+
+describe('withPictureFiles for Source pages', () => {
+  test('points a SourcePage image at its file without changing the original', () => {
+    const original = plan()
+    original.scenes.slides.push({ id: 'c', enterAt: 1, title: 'Page', bullets: [], cues: [],
+      layoutData: { layout: 'SourcePage', title: 'Page', pageNumber: 1, image: 'C:/pages/page-001.png', width: 10, height: 10, spans: [], imageOnly: true, bullets: [], notes: '', citations: [] } as never })
+    const resolved = withPictureFiles(original, { 'C:/pages/page-001.png': 'data:image/png;base64,P1' })
+    expect((resolved.scenes.slides[2].layoutData as { image: string }).image).toBe('data:image/png;base64,P1')
+    expect((original.scenes.slides[2].layoutData as { image: string }).image).toBe('C:/pages/page-001.png')
+  })
+})

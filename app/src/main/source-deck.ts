@@ -19,8 +19,9 @@ export interface ReadSourceDeckOptions {
 }
 
 type PositionedText = { text: string; x: number; y: number; width: number; height: number; fontSize: number; hasEOL: boolean }
-const bulletGlyphPattern = /^(?:[\uE000-\uF8FF]|[•▪–])$/u
-const leadingBulletGlyphPattern = /^(?:[\uE000-\uF8FF]|[•▪–])(?=\s)/u
+// The bullets of a PowerPoint deck converted to PDF come out as separate glyphs: private-use symbols, dots, circles and squares.
+const bulletGlyphPattern = /^(?:[\uE000-\uF8FF]|[•▪–●○◦■□‣◆◇➢➤])$/u
+const leadingBulletGlyphPattern = /^(?:[\uE000-\uF8FF]|[•▪–●○◦■□‣◆◇➢➤])(?=\s)/u
 const listMarkerPattern = /^(?:\d+|[ivxlcdm]+|[a-z])[.)]$/i
 
 function groupText(items: PositionedText[], pageNumber: number): { spans: SourceDeckTextSpan[]; text: string } {

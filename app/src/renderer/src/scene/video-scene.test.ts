@@ -163,3 +163,106 @@ it('fades and scales a number in from the sentence that reveals it, not from the
   renderSceneState(host, createTimeline(plain, timings, 'landscape', 'crossfade').stateAt(0.5), theme)
   expect(host.querySelector<HTMLElement>('.scene-number')!.style.transform).toBe('scale(1)')
 })
+
+// A Slides to video page: the Source page image letterboxed on the matte, with every text span an invisible target.
+const sourceSlide = (over: Partial<Extract<DeckSlide, { layout: 'SourcePage' }>> = {}): DeckSlide => ({
+  layout: 'SourcePage', title: 'Study · page 3', pageNumber: 3, image: 'page.png', width: 1440, height: 1080, imageOnly: false,
+  bullets: [], notes: '', citations: [{ marker: '1', sourceId: 's', label: 'Study' }],
+  spans: [{ id: 'page-3-span-1', text: 'Fifteen percent', box: { x: 360, y: 270, width: 360, height: 108 } }], ...over,
+})
+const px = (element: HTMLElement) => ({ left: element.style.left, top: element.style.top, width: element.style.width, height: element.style.height })
+const sourceTheme = { id: 'paper', tokens: { ...theme.tokens, 'at-text-caption': '20px', 'at-leading-body': '1.5', 'at-gap-bullet': '10px' } }
+function drawSource(slide: DeckSlide, aspect: 'landscape' | 'portrait', showCitations: boolean, time = 0) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const list: SceneList = { showCitations, slides: [{ ...deckScene(slide, 0), cues: [] }] }
+  renderSceneState(host, createTimeline(list, timings, aspect, 'crossfade').stateAt(time), sourceTheme)
+  return host
+}
+
+it.each([
+  ['landscape', { left: '240px', top: '0px', width: '1440px', height: '1080px' }, { left: '600px', top: '270px', width: '360px', height: '108px' }],
+  ['portrait', { left: '0px', top: '555px', width: '1080px', height: '810px' }, { left: '270px', top: '757.5px', width: '270px', height: '81px' }],
+] as const)('draws a Source page letterboxed on the matte in %s with its spans scaled to the image', (aspect, image, span) => {
+  const host = drawSource(sourceSlide(), aspect, false)
+  const scene = host.querySelector<HTMLElement>('.scene')!
+  expect(scene.dataset.layout).toBe('SourcePage')
+  expect(host.querySelector('img')?.getAttribute('src')).toBe('page.png')
+  expect(px(host.querySelector<HTMLElement>('.scene-source-image')!)).toEqual(image)
+  const targets = host.querySelectorAll<HTMLElement>('[data-span-id]')
+  expect(targets).toHaveLength(1)
+  expect(targets[0].dataset.spanId).toBe('page-3-span-1')
+  expect(px(targets[0])).toEqual(span)
+  expect(host.querySelector('.scene-title, .scene-bullets, .scene-source-citations')).toBeNull()
+})
+
+it('draws no span targets on an image-only page', () => {
+  const host = drawSource(sourceSlide({ imageOnly: true, spans: [] }), 'landscape', false)
+  expect(host.querySelector('.scene-source-image')).toBeTruthy()
+  expect(host.querySelectorAll('[data-span-id]')).toHaveLength(0)
+})
+
+it('shows the page citation markers as one small line below the page when citations are on, and nothing when off', () => {
+  const slide = sourceSlide({ width: 1920, height: 1040 })
+  const on = drawSource(slide, 'landscape', true)
+  const line = on.querySelector<HTMLElement>('.scene-source-citations')!
+  expect(line.querySelector('.scene-citation')?.textContent).toBe('[1]')
+  expect(line.querySelector('.scene-citation')?.getAttribute('title')).toBe('Study')
+  // The page is fitted above the line, so the line is over the matte and never over page text.
+  const image = px(on.querySelector<HTMLElement>('.scene-source-image')!)
+  expect(image).toEqual({ left: '0px', top: '0px', width: '1920px', height: '1040px' })
+  expect(line.style.top).toBe('1040px')
+  expect(line.style.height).toBe('40px')
+  const portrait = drawSource(slide, 'portrait', true)
+  const fitted = px(portrait.querySelector<HTMLElement>('.scene-source-image')!)
+  expect(parseFloat(fitted.top) + parseFloat(fitted.height)).toBeLessThanOrEqual(parseFloat(portrait.querySelector<HTMLElement>('.scene-source-citations')!.style.top))
+
+  const off = drawSource(slide, 'landscape', false)
+  expect(off.querySelector('.scene-source-citations')).toBeNull()
+  expect(px(off.querySelector<HTMLElement>('.scene-source-image')!).height).toBe('1040px')
+  expect(drawSource(sourceSlide({ citations: [] }), 'landscape', true).querySelector('.scene-source-citations')).toBeNull()
+})
+
+it('lands the laser, ring and highlighter on the box of a Source page span and fades them fast', () => {
+  const box = { x: 600, y: 270, width: 360, height: 108 }
+  stubBox('page-3-span-1', box)
+  const list: SceneList = { showCitations: false, slides: [{ ...deckScene(sourceSlide(), 0), cues: [
+    { at: 1, type: 'laser', target: 'span', spanId: 'page-3-span-1' },
+    { at: 1, type: 'emphasis', target: 'span', spanId: 'page-3-span-1' },
+    { at: 1, type: 'highlight', target: 'span', spanId: 'page-3-span-1' },
+  ] }] }
+  const timeline = createTimeline(list, timings, 'landscape', 'crossfade')
+  const host = document.createElement('div')
+  document.body.append(host)
+
+  renderSceneState(host, timeline.stateAt(0.5), sourceTheme)
+  expect(host.querySelector('.scene-code-pointer, .scene-code-highlight')).toBeNull()
+
+  renderSceneState(host, timeline.stateAt(1.5), sourceTheme)
+  expect(host.querySelector('circle.scene-code-laser')?.getAttribute('cx')).toBe('780')
+  expect(host.querySelector('circle.scene-code-laser')?.getAttribute('cy')).toBe('324')
+  expect(Number(host.querySelector('ellipse.scene-code-emphasis')?.getAttribute('cx'))).toBeCloseTo(780)
+  const band = host.querySelector<HTMLElement>('.scene-code-highlight[data-span-id="page-3-span-1"]')!
+  expect(px(band)).toEqual({ left: '600px', top: '270px', width: '360px', height: '108px' })
+  expect(band.style.opacity).toBe('1')
+  expect(band.style.clipPath).toBe('inset(0px 0% 0px 0px)')
+
+  // Mid-sweep, the band is partly drawn; mid-fade it is half faded; after the fade nothing stays over the text.
+  renderSceneState(host, timeline.stateAt(1.1), sourceTheme)
+  expect(host.querySelector<HTMLElement>('.scene-code-highlight')!.style.clipPath).not.toBe('inset(0px 0% 0px 0px)')
+  renderSceneState(host, timeline.stateAt(1 + 0.26 + 0.9 + 0.09), sourceTheme)
+  expect(Number(host.querySelector<HTMLElement>('.scene-code-highlight')!.style.opacity)).toBeCloseTo(0.5)
+  renderSceneState(host, timeline.stateAt(1 + 0.26 + 0.9 + 0.2), sourceTheme)
+  expect(host.querySelector('.scene-code-pointer, .scene-code-highlight')).toBeNull()
+})
+
+it('crossfades between a Source page and a normal slide in both directions', () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const two = [0, 1].map(index => ({ index, startSeconds: index * 2, endSeconds: index * 2 + 2 }))
+  for (const slides of [[cards, sourceSlide()], [sourceSlide(), cards]]) {
+    const list: SceneList = { showCitations: false, slides: slides.map((slide, index) => ({ ...deckScene(slide, index), enterAt: index, cues: [] })) }
+    renderSceneState(host, createTimeline(list, two, 'landscape', 'crossfade').stateAt(2.1), sourceTheme)
+    expect([...host.querySelectorAll<HTMLElement>('.scene')].map(scene => scene.dataset.layout).sort()).toEqual(['Cards', 'SourcePage'])
+  }
+})

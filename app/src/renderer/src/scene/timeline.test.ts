@@ -126,6 +126,23 @@ describe("stateAt", () => {
     expect(timeline.stateAt(2.58).laser?.emphasisProgress).toBeCloseTo(0.5);
   });
 
+  it("shows a span highlight as a quick sweep that fades out fast with the laser and ring, and never lingers", () => {
+    const timeline = createTimeline({ slides: [{
+      id: "span", enterAt: 0, title: "Span", bullets: [],
+      cues: [{ at: 1, type: "highlight", target: "span", spanId: "line" }],
+    }] }, timings, "landscape", "crossfade");
+    const highlightOf = (time: number) => timeline.stateAt(time).spanPointers!.find((pointer) => pointer.type === "highlight");
+    expect(highlightOf(1.99)).toBeUndefined();
+    expect(highlightOf(2)).toMatchObject({ spanId: "line", progress: 0, opacity: 1 });
+    expect(highlightOf(2.2)?.progress).toBeCloseTo(0.5);
+    expect(highlightOf(2.4)?.progress).toBeCloseTo(1);
+    expect(highlightOf(3)).toMatchObject({ progress: 1, opacity: 1 });
+    expect(highlightOf(2 + 0.26 + 0.9 + 0.09)?.opacity).toBeCloseTo(0.5);
+    expect(timeline.stateAt(2 + 0.26 + 0.9 + 0.18).spanPointers).toEqual([]);
+    // A span highlight is not a code highlight.
+    expect(timeline.stateAt(3).codeHighlight).toBeNull();
+  });
+
   it("shows a span laser and ring as one quick point that fades out fast and never lingers", () => {
     // Sentence 1 starts at 2 s and sentence 2 at 4 s (see `timings`).
     const timeline = createTimeline({ slides: [{

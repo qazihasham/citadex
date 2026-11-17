@@ -64,3 +64,14 @@ test('does not open a database for a deck without Source figures', () => {
   delete deck.slides[0].picture
   expect(resolveStillsFigureFiles('not-a-database.db', deck)).toEqual({})
 })
+
+test('resolves Source page images of a Slides to video deck to file URLs without a catalogue lookup', () => {
+  const { directory, databasePath, deck } = setup()
+  const pageImage = join(directory, 'Jobs', 'job', 'pages', 'page 001.png')
+  mkdirSync(join(directory, 'Jobs', 'job', 'pages'), { recursive: true })
+  writeFileSync(pageImage, 'png')
+  const pages: Deck = { ...deck, slides: [{ layout: 'SourcePage', title: 'Study · page 1', pageNumber: 1, image: pageImage, width: 10, height: 10, spans: [], imageOnly: true, bullets: [], citations: [], notes: '' }] }
+  expect(resolveStillsFigureFiles(databasePath, pages)).toEqual({ [pageImage]: pathToFileURL(pageImage).href })
+  const missing: Deck = { ...pages, slides: [{ ...pages.slides[0], image: join(directory, 'gone.png') } as Deck['slides'][number]] }
+  expect(() => resolveStillsFigureFiles(databasePath, missing)).toThrow('Cannot resolve Source page image')
+})

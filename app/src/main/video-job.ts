@@ -1,14 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import type { JobType } from './jobs'
 import { createSlidesStages, type SlidesStageDeps } from './slides-job'
-import { checkArtifactUnits } from './artifact-grounding'
 import type { Deck } from '../shared/deck'
-import type { VideoInput, VideoNarration, VideoScript, VideoSentence } from '../shared/video'
-import type { LlamaChatRequest } from './llama-server'
-import { fitSlidesSourceRequest } from './slides-context'
+import type { VideoInput, VideoNarration, VideoScript } from '../shared/video'
 import { videoTargets, orderVideoReveals } from '../shared/video-targets'
-import type { GroundingResult, VerificationReport } from './grounding'
+import type { VerificationReport } from './grounding'
 import type { LedgerClaim } from './source-ledger'
+import { createNarrationGroundingStage, narrationPieceWriter } from './video-narration-stages'
 import { createNarrationAudioStage, type NarrationAudioDeps } from './video-audio'
 import { createSaveVideoStage, createVideoRenderStage, type VideoRenderDeps } from './video-render-job'
 import { planNarration, writeNarration, trimNarration, expandNarration, writeEnding, welcomeText, wordCount } from './video-narration'
@@ -36,26 +34,7 @@ export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAu
       if (!['Simple', 'Standard', 'Expert'].includes(input.teachingStyle)) throw new Error('Invalid Teaching style')
       const plan = planNarration(deck, claims, input.lengthMinutes, ctx.jobId)
       const narration: VideoNarration[] = deck.slides.map((_slide, slideIndex) => ({ slideIndex, sentences: [] }))
-      const calls = new Map<string, number>()
-      const write = (phase: string, slideIndex: number) => async (request: LlamaChatRequest): Promise<unknown> => {
-        const key = `${phase}-${slideIndex}`
-        const attempt = calls.get(key) ?? 0
-        calls.set(key, attempt + 1)
-        const path = await ctx.piece(`round7-${key}-${attempt}.json`, async () => {
-          const value = await ctx.runEngine({ engine: deps.engine, execute: async engine => {
-            const fitted = await fitSlidesSourceRequest(engine, ctx.signal, request)
-            if (!fitted) throw new Error('Video narration exceeds the 8192-token context')
-            const offered = new Set((JSON.parse(String(fitted.messages[0].content).split('\n\nClaims:\n')[1]) as { id: string }[]).map(claim => claim.id))
-            const response = await engine.chat(fitted)
-            ctx.signal.throwIfAborted()
-            const draft = response.json as { sentences?: { claimIds?: string[] }[] } | undefined
-            return { sentences: response.finishReason === 'length' || !Array.isArray(draft?.sentences) ? []
-              : draft.sentences.filter(sentence => Array.isArray(sentence?.claimIds) && sentence.claimIds.every(id => offered.has(id))) }
-          } })
-          return Buffer.from(JSON.stringify(value))
-        })
-        return JSON.parse(await readFile(path, 'utf8'))
-      }
+      const write = narrationPieceWriter(deps, ctx)
       for (const item of plan.slides) {
         if (['Title', 'Sources', 'Recap', 'Closing'].includes(item.slide.layout ?? '')) continue
         const previous = narration.slice(0, item.slideIndex).flatMap(chapter => chapter.sentences)
@@ -74,32 +53,7 @@ export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAu
       }
       return { json: { deck, report, narration } }
     },
-  }, {
-    name: 'narration-grounding', step: 'Checking claims',
-    run: async ctx => {
-      const result = JSON.parse(await readFile(ctx.outputPaths[5], 'utf8')) as Pick<VideoScript, 'deck' | 'report' | 'narration'>
-      const { groundingEnabled } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { groundingEnabled: boolean }
-      for (const chapter of result.narration) {
-        const kept: VideoSentence[] = []
-        for (const [index, sentence] of chapter.sentences.entries()) {
-          const path = await ctx.piece(`slide-${chapter.slideIndex}-sentence-${index}.json`, async () => Buffer.from(JSON.stringify(
-            await checkArtifactUnits(deps.engine, ctx, [sentence], { artifactName: 'Video', step: 'Checking claims', enabled: groundingEnabled,
-              fitRequest: (engine, request) => fitSlidesSourceRequest(engine, ctx.signal, request) }),
-          )))
-          const checked = JSON.parse(await readFile(path, 'utf8')) as GroundingResult
-          ctx.signal.throwIfAborted()
-          kept.push(...checked.units.map(unit => ({ ...sentence, ...unit })))
-          result.report.units.push(...checked.report.units)
-          result.report.cuts.push(...checked.report.cuts)
-          result.report.passedAfterRepair.push(...checked.report.passedAfterRepair)
-        }
-        chapter.sentences = kept
-        orderVideoReveals(chapter.sentences, videoTargets(result.deck.slides[chapter.slideIndex], chapter.slideIndex))
-        ctx.reportProgress((chapter.slideIndex + 1) / result.deck.slides.length, 'Checking claims')
-      }
-      return { json: result }
-    },
-  }, {
+  }, createNarrationGroundingStage(deps, 0, 5), {
     name: 'save', step: 'Saving the narration',
     run: async ctx => {
       const result = JSON.parse(await readFile(ctx.outputPaths[6], 'utf8')) as Pick<VideoScript, 'deck' | 'report' | 'narration'>

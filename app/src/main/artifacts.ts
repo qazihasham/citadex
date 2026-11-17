@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Artifact, Podcast, PodcastLineUpSnapshot, Workspace } from '../shared/citadex'
 import type { AppDatabase } from './database'
 import { readMonoPcmWav } from './higgs'
 import type { SlidesArtifact, SlidesInput } from '../shared/slides'
 import type { Deck } from '../shared/deck'
 import type { VerificationReport } from './grounding'
-import type { VideoArtifact, VideoScript } from '../shared/video'
+import type { SlidesVideoSettings, VideoArtifact, VideoScript } from '../shared/video'
 import type { NarrationTiming } from './video-audio'
 
 export function artifactDirectory(storageRoot: string, id: string): string {
@@ -15,6 +15,13 @@ export function artifactDirectory(storageRoot: string, id: string): string {
   const directory = resolve(root, id)
   if (dirname(directory) !== root) throw new Error('Invalid Artifact directory')
   return directory
+}
+
+/** The Sources a video was made from: for Slides to video, the deck Source first, then the others. */
+function videoSourceIds(settings: VideoScript['settings']): string[] {
+  if (!('deckSourceId' in settings)) return settings.sourceIds
+  const { deckSourceId, sourceIds } = settings as SlidesVideoSettings
+  return [deckSourceId, ...sourceIds.filter(id => id !== deckSourceId)]
 }
 
 function mapArtifact(row: Record<string, unknown>): Artifact {
@@ -89,8 +96,10 @@ export function createArtifacts(database: AppDatabase, options: {
       if (row.kind !== 'video') throw new Error('Artifact is not a video')
       const directory = artifactDirectory(options.storageRoot, id)
       const files = JSON.parse(readFileSync(join(directory, 'formats.json'), 'utf8')) as Record<'landscape' | 'portrait', string | undefined>
-      return { ...mapArtifact(row), kind: 'video',
-        script: JSON.parse(readFileSync(join(directory, 'script.json'), 'utf8')),
+      const script = JSON.parse(readFileSync(join(directory, 'script.json'), 'utf8')) as VideoScript
+      // Slides to video keeps its page images in the Artifact folder, by relative path; callers get file paths.
+      for (const slide of script.deck.slides) if (slide.layout === 'SourcePage' && !isAbsolute(slide.image)) slide.image = join(directory, slide.image)
+      return { ...mapArtifact(row), kind: 'video', script,
         timings: JSON.parse(readFileSync(join(directory, 'timings.json'), 'utf8')),
         report: JSON.parse(readFileSync(join(directory, 'report.json'), 'utf8')),
         formats: Object.fromEntries((['landscape', 'portrait'] as const).flatMap(format => files[format] ? [[format, join(directory, files[format])]] : [])) }
@@ -113,7 +122,15 @@ export function createArtifacts(database: AppDatabase, options: {
           copyFileSync(source, join(temporary, files[format]))
         }
         if (!Object.keys(files).length) throw new Error('A video needs at least one format')
-        writeFileSync(join(temporary, 'script.json'), JSON.stringify(input.script))
+        // Slides to video: the page images live in the Job folder, so copy them in and point the saved script at the copies.
+        const script: VideoScript = { ...input.script, deck: { ...input.script.deck, slides: input.script.deck.slides.map(slide => {
+          if (slide.layout !== 'SourcePage') return slide
+          const copy = `pages/page-${String(slide.pageNumber).padStart(3, '0')}.png`
+          mkdirSync(join(temporary, 'pages'), { recursive: true })
+          copyFileSync(slide.image, join(temporary, copy))
+          return { ...slide, image: copy }
+        }) } }
+        writeFileSync(join(temporary, 'script.json'), JSON.stringify(script))
         writeFileSync(join(temporary, 'timings.json'), JSON.stringify(input.timings))
         writeFileSync(join(temporary, 'report.json'), JSON.stringify(input.script.report))
         writeFileSync(join(temporary, 'formats.json'), JSON.stringify(files))
@@ -121,7 +138,7 @@ export function createArtifacts(database: AppDatabase, options: {
         database.transaction(() => {
           database.run(`INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids)
             VALUES (?, ?, 'video', ?, ?, ?, ?, '{}', ?)`, id, input.notebookId, input.script.deck.title, now().toISOString(), input.jobId,
-          input.durationSeconds, JSON.stringify(input.script.settings.sourceIds))
+          input.durationSeconds, JSON.stringify(videoSourceIds(input.script.settings)))
           options.workspace.recordActivity(input.notebookId)
         })
       } catch (error) {

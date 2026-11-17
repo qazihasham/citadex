@@ -66,6 +66,8 @@ export function deduplicateFields(layout: SlideLayout, value: unknown): Record<s
 export function slideContentText(slide: DeckSlide): string[] {
   const collect = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(collect)
     : value && typeof value === 'object' ? Object.values(value).flatMap(collect) : []
+  // SourcePage is internal to Slides to video; a Slides deck never has it, and its text is the page's own spans.
+  if (slide.layout === 'SourcePage') return slide.spans.map(span => span.text)
   if (!slide.layout || ['Bullets', 'Recap', 'Sources', 'Text and picture', 'Picture and text'].includes(slide.layout)) return slide.bullets.flatMap(bullet => [bullet.text, ...bullet.subBullets.map(sub => sub.text)])
   return Object.keys(layoutSpecs[slide.layout].fields).flatMap(key => collect((slide as unknown as Record<string, unknown>)[key]))
 }

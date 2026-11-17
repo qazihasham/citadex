@@ -602,7 +602,7 @@ test('grounds narration with passages, removes unsupported sentences and their c
       const targets = JSON.parse(String(request.messages[0].content).split('Targets:\n')[1].split('\n\n')[0]) as { spanId: string }[]
       return reply({ sentences: [
         { kind: 'factual', text: 'Unicorns cured everyone overnight.', claimIds: ['c1'], cues: [{ type: 'laser', spanId: targets[0].spanId }], revealSpanIds: [targets[0].spanId] },
-        { kind: 'factual', text: `For ${targets[0].spanId}, training helped.`, claimIds: ['c1'], cues: [], revealSpanIds: [targets.at(-1)!.spanId] },
+        { kind: 'factual', text: "For the trial, training helped.", claimIds: ['c1'], cues: [], revealSpanIds: [targets.at(-1)!.spanId] },
       ] })
     }
     if (name !== 'video_narration' && String(request.messages[0].content).includes('Unicorns')) {

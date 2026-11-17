@@ -1,7 +1,7 @@
 import type { Deck, DeckPicture, DeckSlide, SourceDeckPage, ThemeValues } from '../../../shared/deck'
 import type { Aspect, Bullet, SceneState, Slide } from './timeline'
 import { deckScene } from './deck-scene'
-import { canvasSize, columnWidths, emphasisRingGeometry, fitImage, type Size } from './layout'
+import { canvasSize, columnWidths, emphasisRingGeometry, fitImage, fitSourcePage, type Size } from './layout'
 import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
 import { installSceneStyles } from './styles'
 import { codeRangeBox, fitCodeListing, tokenizeCodeListing } from './code'
@@ -36,14 +36,11 @@ export function renderSourceDeckPage(page: SourceDeckPage, options: SourceDeckPa
   image.setAttribute('aria-hidden', 'true')
   section.append(image)
 
-  const rendered = fitImage({ width: page.width, height: page.height }, { x: 0, y: 0, ...canvas })
-  const scaleX = rendered.width / page.width
-  const scaleY = rendered.height / page.height
+  const fitted = fitSourcePage({ width: page.width, height: page.height }, { x: 0, y: 0, ...canvas })
   for (const cue of options.cues ?? []) {
     const span = page.spans.find(candidate => candidate.id === cue.spanId)
     if (!span) continue
-    const box = { x: rendered.x + span.box.x * scaleX, y: rendered.y + span.box.y * scaleY,
-      width: span.box.width * scaleX, height: span.box.height * scaleY }
+    const box = fitted.spanBox(span.box)
     if (cue.type === 'laser') {
       const pointer = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg')
       pointer.classList.add('scene-code-pointer')
@@ -101,7 +98,7 @@ export function renderSceneState(host: HTMLElement, state: SceneState, theme: Th
   if (!state.slide) return
   if (state.transition?.fromSlide) {
     const previous = state.transition.fromSlide
-    const section = buildScene(previous, stillState(previous, state.aspect), theme, host.ownerDocument)
+    const section = buildScene(previous, stillState(previous, state.aspect, state.showCitations), theme, host.ownerDocument)
     hideCitations(section, state)
     host.append(section)
     layoutScene(section)
@@ -131,11 +128,73 @@ function findSpan(section: HTMLElement, spanId: string): HTMLElement | undefined
   return Array.from(section.querySelectorAll<HTMLElement>('[data-span-id]')).find(element => element.dataset.spanId === spanId)
 }
 
-function stillState(slide: Slide, aspect: Aspect): SceneState {
-  return { time: 0, aspect, slide, bullets: slide.bullets.map(bullet => ({ ...bullet, progress: 1, highlightProgress: 1 })), laser: null, reveal: null, transition: null, numberProgress: 1 }
+function stillState(slide: Slide, aspect: Aspect, showCitations?: boolean): SceneState {
+  return { time: 0, aspect, slide, bullets: slide.bullets.map(bullet => ({ ...bullet, progress: 1, highlightProgress: 1 })), laser: null, reveal: null, transition: null, numberProgress: 1, showCitations }
+}
+
+const sourcePages = new WeakMap<HTMLElement, Extract<DeckSlide, { layout: 'SourcePage' }>>()
+
+/**
+ * A Slides to video page: the Source page image letterboxed on the matte, with each text span an invisible target at its
+ * box so cues land on the real text. Geometry is set by `layoutSourcePage`, once the Scene is in a window and tokens resolve.
+ */
+function buildSourcePage(slide: Slide, page: Extract<DeckSlide, { layout: 'SourcePage' }>, state: SceneState, theme: ThemeValues, documentRef: Document): HTMLElement {
+  installSceneStyles(documentRef)
+  const canvas = canvasSize(state.aspect)
+  const section = documentRef.createElement('section')
+  section.className = 'scene scene-source-slide'
+  section.dataset.layout = 'SourcePage'
+  section.dataset.artifactTheme = theme.id ?? 'custom'
+  section.dataset.aspect = state.aspect
+  section.setAttribute('aria-label', slide.title)
+  section.style.width = `${canvas.width}px`
+  section.style.height = `${canvas.height}px`
+  for (const [name, value] of Object.entries({ ...theme.tokens, ...(state.aspect === 'portrait' ? theme.portraitTokens : {}) })) section.style.setProperty(`--${name}`, value)
+  sourcePages.set(section, page)
+  const image = documentRef.createElement('img')
+  image.className = 'scene-source-image'
+  image.src = page.image
+  image.alt = ''
+  image.setAttribute('aria-hidden', 'true')
+  section.append(image)
+  if (!page.imageOnly) for (const span of page.spans) {
+    const target = documentRef.createElement('div')
+    target.className = 'scene-source-span'
+    target.dataset.spanId = span.id
+    section.append(target)
+  }
+  // With citations on, the line has its own strip under the page, so it is over the matte and never over page text.
+  if (state.showCitations !== false && page.citations.length) {
+    const line = documentRef.createElement('p')
+    line.className = 'scene-source-citations'
+    appendCitations(line, page.citations.map(citation => citation.marker), page.citations)
+    section.append(line)
+  }
+  layoutSourcePage(section)
+  return section
+}
+
+/** Fit the page above the citation strip and put every span target on its box; a pure function of the page and the tokens. */
+function layoutSourcePage(section: HTMLElement): void {
+  const page = sourcePages.get(section)
+  if (!page) return
+  const value = (name: string) => parseFloat(token(section, name)) || 0
+  const canvas = canvasSize(section.dataset.aspect as Aspect)
+  const line = section.querySelector<HTMLElement>('.scene-source-citations')
+  const strip = line ? value('--at-text-caption') * value('--at-leading-body') + value('--at-gap-bullet') : 0
+  const fitted = fitSourcePage({ width: page.width, height: page.height }, { x: 0, y: 0, width: canvas.width, height: canvas.height - strip })
+  const place = (element: HTMLElement, box: { x: number; y: number; width: number; height: number }) =>
+    Object.assign(element.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` })
+  place(section.querySelector<HTMLElement>('.scene-source-image')!, fitted.image)
+  for (const target of section.querySelectorAll<HTMLElement>('.scene-source-span')) {
+    const span = page.spans.find(candidate => candidate.id === target.dataset.spanId)
+    if (span) place(target, fitted.spanBox(span.box))
+  }
+  if (line) place(line, { x: 0, y: canvas.height - strip, width: canvas.width, height: strip })
 }
 
 function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documentRef: Document): HTMLElement {
+  if (slide.layoutData?.layout === 'SourcePage') return buildSourcePage(slide, slide.layoutData, state, theme, documentRef)
   installSceneStyles(documentRef)
   const canvas = canvasSize(state.aspect)
   const section = documentRef.createElement('section')
@@ -534,9 +593,10 @@ function paintCodePointer(section: HTMLElement, state: SceneState): void {
   section.append(svg)
 }
 
-/** The laser dot and the ring on the box of a cued text span, with the Source page's geometry and the shared motion values. */
+/** The laser dot, the ring and the highlighter band on the box of a cued text span, with the shared motion values. */
 function paintSpanPointers(section: HTMLElement, state: SceneState): void {
   if (!state.spanPointers?.length) return
+  const bands: HTMLElement[] = []
   const value = (name: string) => parseFloat(token(section, name)) || 0
   const canvas = canvasSize(state.aspect)
   const sectionBounds = section.getBoundingClientRect()
@@ -550,7 +610,15 @@ function paintSpanPointers(section: HTMLElement, state: SceneState): void {
     if (!target) continue
     const bounds = target.getBoundingClientRect()
     const box = { x: bounds.x - sectionBounds.x, y: bounds.y - sectionBounds.y, width: bounds.width, height: bounds.height }
-    if (pointer.type === 'laser') {
+    if (pointer.type === 'highlight') {
+      const band = documentRef.createElement('span')
+      band.className = 'scene-code-highlight'
+      band.dataset.spanId = pointer.spanId
+      band.setAttribute('aria-hidden', 'true')
+      Object.assign(band.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px`, opacity: String(pointer.opacity),
+        clipPath: `inset(0 ${(1 - eased(pointer.progress, token(section, '--at-ease-enter'))) * 100}% 0 0)` })
+      bands.push(band)
+    } else if (pointer.type === 'laser') {
       for (const [className, radius] of [['scene-code-laser-halo', value('--at-laser-size')], ['scene-code-laser', value('--at-laser-size') / 2]] as const) {
         const dot = documentRef.createElementNS(svg.namespaceURI, 'circle')
         dot.setAttribute('class', className)
@@ -579,6 +647,8 @@ function paintSpanPointers(section: HTMLElement, state: SceneState): void {
       svg.append(ring)
     }
   }
+  // The band goes under the dot and the ring.
+  section.append(...bands)
   if (svg.childElementCount) section.append(svg)
 }
 
@@ -605,6 +675,7 @@ function fitTitle(section: HTMLElement): void {
 }
 
 function layoutScene(section: HTMLElement): void {
+  if (section.dataset.layout === 'SourcePage') { layoutSourcePage(section); return }
   const value = (name: string) => parseFloat(token(section, name)) || 0
   const canvas = canvasSize(section.dataset.aspect as Aspect)
   const safeWidth = canvas.width - value('--at-safe-x') * 2

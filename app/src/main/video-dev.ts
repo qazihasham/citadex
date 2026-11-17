@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { parseSlidesDevArgs, createSlidesIllustrationEngine, runDevSlides } from './slides-dev'
-import type { VideoInput, VideoScript } from '../shared/video'
+import type { SlidesVideoSettings, VideoInput, VideoScript } from '../shared/video'
 import { openDatabase } from './database'
 import { createSettings } from './settings'
 import { createArtifactThemes } from './artifact-themes'
@@ -13,13 +13,17 @@ import { drawIllustration } from './illustration-engine'
 import type { StageContext } from './jobs'
 import { jobStageDirectoryName } from './job-stage-paths'
 import { createVideoJobType } from './video-job'
+import { createSlidesVideoJobType } from './slides-video-job'
 import { AudioCppEngine } from './higgs'
-import { defaultHiggsPaths } from './setup'
+import { defaultHiggsPaths, defaultSetupPaths } from './setup'
 import type { NarrationAudio } from './video-audio'
 import type { VideoRenderManifest } from '../shared/video-render'
 import { devRenderDeps } from './video-render-dev'
 
-const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--audio on|off] [--render on|off] [--voice <id>]'
+const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--audio on|off] [--render on|off] [--voice <id>] | --notebook <id> --deck <sourceId> [--sources <id,id>] [--minutes 10] [--format 16:9|9:16] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--citations on|off] [--audio on|off] [--render on|off] [--voice <id>]'
+export type SlidesVideoDevArgs = { list: false; notebookId: string; deckSourceId: string; sourceIds: string[]; focus: string; grounding?: boolean; lengthMinutes: number;
+  format: VideoInput['format']; teachingStyle: VideoInput['teachingStyle']; showCitations: boolean; audio: boolean; render: boolean; voice?: string }
+const onOff = (value: string | undefined) => value === undefined || value === 'on' || value === 'off'
 export function parseVideoDevArgs(arguments_: string[]) {
   try {
     const { values, tokens } = parseArgs({ args: arguments_, tokens: true, options: {
@@ -27,7 +31,9 @@ export function parseVideoDevArgs(arguments_: string[]) {
       minutes: { type: 'string' }, 'teaching-style': { type: 'string' }, grounding: { type: 'string' },
       focus: { type: 'string' }, instructions: { type: 'string' }, theme: { type: 'string' }, illustrations: { type: 'string' },
       audio: { type: 'string' }, render: { type: 'string' }, voice: { type: 'string' },
+      deck: { type: 'string' }, format: { type: 'string' }, citations: { type: 'string' },
     } })
+    if (values.deck !== undefined) return parseSlidesVideoDevArgs(values)
     if (values.list && arguments_.length !== 1) throw new Error(usage)
     const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style', 'audio', 'render', 'voice'].includes(token.name)
       ? [token.rawName, ...(token.value === undefined ? [] : [token.value])] : [])
@@ -46,6 +52,24 @@ export function parseVideoDevArgs(arguments_: string[]) {
   } catch { throw new Error(usage) }
 }
 
+/** Slides to video: the deck Source, optional other Sources and no theme or Illustration choice. */
+function parseSlidesVideoDevArgs(values: Record<string, string | boolean | undefined>): SlidesVideoDevArgs {
+  const text = (name: string) => typeof values[name] === 'string' ? values[name] as string : undefined
+  const sourceIds = text('sources') === undefined ? [] : text('sources')!.split(',').map(id => id.trim())
+  const lengthMinutes = Number(text('minutes') ?? '10')
+  const teachingStyle = text('teaching-style') ?? 'Standard'
+  const format = text('format') ?? '16:9'
+  if (values.list || !text('notebook')?.trim() || !text('deck')?.trim() || sourceIds.some(id => !id)
+    || text('theme') !== undefined || text('illustrations') !== undefined || text('instructions') !== undefined
+    || !Number.isInteger(lengthMinutes) || lengthMinutes < 1 || lengthMinutes > 60 || !['Simple', 'Standard', 'Expert'].includes(teachingStyle)
+    || (format !== '16:9' && format !== '9:16') || !onOff(text('grounding')) || !onOff(text('citations')) || !onOff(text('audio')) || !onOff(text('render'))
+    || (text('audio') === 'off' && text('render') === 'on')) throw new Error(usage)
+  const audio = text('audio') !== 'off'
+  return { list: false, notebookId: text('notebook')!.trim(), deckSourceId: text('deck')!.trim(), sourceIds, focus: text('focus') ?? '',
+    ...(text('grounding') === undefined ? {} : { grounding: text('grounding') === 'on' }), lengthMinutes, format, showCitations: text('citations') === 'on',
+    teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio, render: audio && text('render') !== 'off', voice: text('voice') }
+}
+
 export async function runDevVideo(arguments_: string[]): Promise<string | undefined> {
   const args = parseVideoDevArgs(arguments_)
   if (args.list) { await runDevSlides(['--list']); return }
@@ -54,21 +78,31 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
   const scheduler = new EngineScheduler()
   try {
     if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', args.notebookId)) throw new Error('Notebook not found')
-    for (const sourceId of args.sourceIds) if (!database.get('SELECT source_id FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', args.notebookId, sourceId)) throw new Error(`Source ${sourceId} is not in this Notebook`)
+    const deckSourceId = 'deckSourceId' in args ? args.deckSourceId : undefined
+    for (const sourceId of [...(deckSourceId ? [deckSourceId] : []), ...args.sourceIds]) if (!database.get('SELECT source_id FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', args.notebookId, sourceId)) throw new Error(`Source ${sourceId} is not in this Notebook`)
+    if (deckSourceId && !database.get("SELECT id FROM sources WHERE id = ? AND state = 'ready' AND type IN ('pdf', 'pptx')", deckSourceId)) throw new Error(`Source ${deckSourceId} is not a ready PDF or PPTX deck`)
     const settings = createSettings(database)
     const paths = readLlamaPaths(settings)
     const engine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath, mmprojPath: paths.mmprojPath })
-    const illustrationEngine = args.illustrations ? createSlidesIllustrationEngine(settings) : undefined
+    const illustrationEngine = 'illustrations' in args && args.illustrations ? createSlidesIllustrationEngine(settings) : undefined
     const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
     const audioEngine = new AudioCppEngine(defaultHiggsPaths)
-    const type = createVideoJobType({ database, engine, groundingEnabled: args.grounding,
-      ...(args.audio ? { audio: { audioEngine, voicesDirectory: join(process.cwd(), 'resources/voices') } } : {}),
-      ...(args.render ? { render: devRenderDeps() } : {}),
-      ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
-    })
-    const input: VideoInput = { ...settings.videoDefaults(), ...(args.voice ? { presenterVoiceId: args.voice } : {}), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle,
-      sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false,
-      snapshot: createArtifactThemes(database).snapshot(args.themeId) }
+    const recording = args.audio ? { audio: { audioEngine, voicesDirectory: join(process.cwd(), 'resources/voices') } } : {}
+    const rendering = args.render ? { render: devRenderDeps() } : {}
+    const themes = createArtifactThemes(database)
+    const defaults = { ...settings.videoDefaults(), ...(args.voice ? { presenterVoiceId: args.voice } : {}), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle }
+    let type: ReturnType<typeof createVideoJobType>
+    let input: VideoInput | SlidesVideoSettings
+    if ('deckSourceId' in args) {
+      type = createSlidesVideoJobType({ database, engine, groundingEnabled: args.grounding, appDataDirectory: settings.get('app.dataRoot') || defaultSetupPaths.appDataRoot, ...recording, ...rendering })
+      input = { ...defaults, format: args.format, deckSourceId: args.deckSourceId, sourceIds: args.sourceIds, ...(args.focus ? { focus: args.focus } : {}),
+        showCitations: args.showCitations, snapshot: themes.snapshot(themes.getDefaultTheme().id) }
+    } else {
+      type = createVideoJobType({ database, engine, groundingEnabled: args.grounding, ...recording, ...rendering,
+        ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
+      })
+      input = { ...defaults, sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false, snapshot: themes.snapshot(args.themeId) }
+    }
     const jobId = randomUUID()
     const signal = new AbortController().signal
     const directory = join(storageRoot, 'Jobs', jobId)
@@ -106,6 +140,7 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
       console.log(`${index + 1}. ${slide.layout ?? slide.kind} · ${slide.title} · narration words: ${words}`)
       for (const sentence of sentences) console.log(`  ${sentence.id}: ${sentence.text}\n  Cues: ${JSON.stringify(sentence.cues)} · Reveal span ids: ${sentence.revealSpanIds.join(', ')}`)
     }
+    for (const warning of script.warnings ?? []) console.log(`Warning: ${warning}`)
     console.log(`Total estimated minutes: ${script.estimatedMinutes.toFixed(2)} (${script.wordCount} words)`)
     console.log(script.report.checked === false ? 'Verification report: Not checked' : `Verification report: ${script.report.units.filter(unit => unit.outcome === 'shipped').length} kept / ${script.report.cuts.length} cut`)
     console.log(`Video script: ${path}`)

@@ -15,7 +15,7 @@ import { duplicatesChannels, type Duplicates } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import type { Artifacts } from './artifacts'
 import type { SlidesInput, SlidesJobInput } from '../shared/slides'
-import type { VideoInput, VideoJobInput } from '../shared/video'
+import type { SlidesVideoInput, SlidesVideoSettings, VideoInput, VideoJobInput } from '../shared/video'
 import { artifactThemeChannels } from '../shared/artifact-themes'
 import type { ArtifactThemes } from './artifact-themes'
 import { drawIllustration, type IllustrationEngine } from './illustration-engine'
@@ -74,7 +74,7 @@ export function registerDuplicatesHandlers(ipcMain: IpcMainLike, duplicates: Dup
   }
 }
 
-export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>, artifactThemes?: Pick<ArtifactThemes, 'snapshot'>): void {
+export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'list' | 'cancel' | 'retry' | 'enqueue' | 'listAll' | 'queueState' | 'move' | 'runNext' | 'pause' | 'resume' | 'pauseQueue' | 'resumeQueue' | 'remove' | 'undoRemove'>, startDemo?: (notebookId: string) => Job, isNotebookSource?: (notebookId: string, sourceId: string) => boolean, lineUp?: Pick<LineUp, 'hostCountOptions' | 'listVoices' | 'listRoles'>, artifactThemes?: Pick<ArtifactThemes, 'snapshot' | 'getDefaultTheme'>, isReadyDeckSource?: (notebookId: string, sourceId: string) => boolean): void {
   const register = (channel: string, action: (id: string) => unknown) => {
     ipcMain.handle(channel, (_event, ...args) => {
       const [id] = args
@@ -137,6 +137,30 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
     const jobInput: VideoInput = { sourceIds: input.sourceIds, ...(focus ? { focus } : {}), slideInstructions: input.slideInstructions, snapshot, lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
     return jobs.enqueue({ notebookId, type: 'video', title: 'Video', input: jobInput })
+  })
+  if (isNotebookSource && isReadyDeckSource && artifactThemes) ipcMain.handle(jobsChannels.startSlidesVideo, (_event, ...args) => {
+    const [notebookId, rawInput] = args
+    if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be non-empty')
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Slides to video input is invalid')
+    const input = rawInput as Partial<SlidesVideoInput>
+    const allowedKeys = new Set(['deckSourceId', 'sourceIds', 'focus', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations'])
+    if (Object.keys(rawInput).some(key => !allowedKeys.has(key))) throw new TypeError('Slides to video input contains an unsupported field')
+    if (typeof input.lengthMinutes !== 'number' || !Number.isInteger(input.lengthMinutes) || input.lengthMinutes < 1 || input.lengthMinutes > 60) throw new TypeError('Video length must be a whole number of minutes from 1 to 60')
+    if (input.format !== '16:9' && input.format !== '9:16') throw new TypeError('Video format is invalid')
+    if (input.teachingStyle !== 'Simple' && input.teachingStyle !== 'Standard' && input.teachingStyle !== 'Expert') throw new TypeError('Teaching style is invalid')
+    if (typeof input.showCitations !== 'boolean') throw new TypeError('Show citations must be true or false')
+    if (typeof input.presenterVoiceId !== 'string' || !input.presenterVoiceId.trim()) throw new TypeError('Presenter voice is invalid')
+    if (typeof input.deckSourceId !== 'string' || !input.deckSourceId.trim() || !isReadyDeckSource(notebookId, input.deckSourceId)) throw new TypeError('The deck must be a ready PDF or PPTX Source in the Notebook')
+    // The other ticked Sources may be none; the deck is the video's own Source and is never listed again.
+    if (!Array.isArray(input.sourceIds) || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Video Sources are invalid')
+    if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
+    if (input.focus !== undefined && (typeof input.focus !== 'string' || input.focus.length > 2000)) throw new TypeError('Video Focus is invalid')
+    const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
+    const deckSourceId = input.deckSourceId
+    const jobInput: SlidesVideoSettings = { deckSourceId, sourceIds: input.sourceIds.filter(id => id !== deckSourceId), ...(focus ? { focus } : {}),
+      snapshot: artifactThemes.snapshot(artifactThemes.getDefaultTheme().id), lengthMinutes: input.lengthMinutes, format: input.format,
+      teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
+    return jobs.enqueue({ notebookId, type: 'slides-video', title: 'Video', input: jobInput })
   })
   if (isNotebookSource) ipcMain.handle(jobsChannels.startDeepDive, (_event, ...args) => {
     const [notebookId, rawInput] = args

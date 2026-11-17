@@ -45,6 +45,8 @@ export function withPictureFiles(plan: VideoRenderPlan, files: Record<string, st
     const layout = slide.layoutData as { picture?: { src: string }; pictures?: Array<{ picture: { src: string } }> } | undefined
     swap(layout?.picture)
     for (const item of layout?.pictures ?? []) swap(item.picture)
+    // A Source page's image is a plain path in its slide, not a picture object.
+    if (slide.layoutData?.layout === 'SourcePage' && files[slide.layoutData.image]) slide.layoutData.image = files[slide.layoutData.image]
   }
   return copy
 }

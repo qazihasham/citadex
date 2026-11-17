@@ -53,6 +53,10 @@ export function videoTargets(slide: DeckSlide, slideIndex: number): VideoTarget[
       add('title', slide.title)
       add('caption', slide.picture.kind === 'source-figure' ? slide.picture.credit : slide.caption ?? '')
       break
+    // A Source page's Targets are its real text lines, by the ids the page already has. An image-only page has none, so nothing points there.
+    case 'SourcePage':
+      if (!slide.imageOnly) for (const span of slide.spans) if (span.text) targets.push({ spanId: span.id, kind: 'page-text', text: span.text })
+      break
     case 'Sources': case 'Full picture': case 'Two pictures': case 'Picture grid': break
     default: bullets()
   }
@@ -68,11 +72,13 @@ export function videoSentenceCues(value: unknown, targets: VideoTarget[]): Video
     const target = targets.find(target => target.spanId === cue.spanId)
     if (!target) continue
     if (cue.lineRange && (!target.lineRange || cue.lineRange.start !== target.lineRange.start || cue.lineRange.end !== target.lineRange.end)) continue
-    if (cue.type === 'highlight' && (cues.some(cue => cue.type === 'highlight') || !target.lineRange
+    // A Source page's highlighter marks a whole line of the page, so it needs no phrase; elsewhere it marks a phrase or a line range.
+    const wholeLine = target.kind === 'page-text'
+    if (cue.type === 'highlight' && (cues.some(cue => cue.type === 'highlight') || !target.lineRange && !wholeLine
       && (typeof cue.phrase !== 'string' || !cue.phrase.trim() || !target.text.includes(cue.phrase)))) continue
     if (cues.some(existing => existing.type === cue.type && existing.spanId === target.spanId)) continue
     cues.push({ type: cue.type, spanId: target.spanId, ...(target.lineRange ? { lineRange: target.lineRange } : {}),
-      ...(cue.type === 'highlight' && !target.lineRange ? { phrase: cue.phrase } : {}) })
+      ...(cue.type === 'highlight' && !target.lineRange && !wholeLine ? { phrase: cue.phrase } : {}) })
   }
   const range = cues.find(cue => cue.lineRange)
   if (range && !cues.some(cue => cue.type === 'highlight')) cues.push({ type: 'highlight', spanId: range.spanId, lineRange: range.lineRange })

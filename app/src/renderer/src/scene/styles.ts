@@ -8,7 +8,13 @@ const sceneCss = `
 .scene-source-page, .scene-source-page * { box-sizing: border-box; }
 .scene-source-page { position: relative; overflow: hidden; background: var(--at-source-matte); }
 .scene-source-image { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
-.scene-source-page .scene-code-highlight { left: auto; right: auto; background: var(--at-source-highlight); }
+.scene-source-page .scene-code-highlight, .scene[data-layout="SourcePage"] .scene-code-highlight { left: auto; right: auto; background: var(--at-source-highlight); }
+.scene[data-layout="SourcePage"] { display: block; padding: 0; background: var(--at-source-matte); }
+.scene-source-slide .scene-source-image { inset: auto; width: auto; height: auto; }
+.scene-source-span { position: absolute; }
+.scene-source-citations { position: absolute; margin: 0; padding: 0 var(--at-safe-x) var(--at-gap-bullet); display: flex; align-items: flex-end; justify-content: center; gap: var(--at-gap-bullet); color: var(--at-paper); font-size: var(--at-text-caption); line-height: var(--at-leading-body); }
+.scene-source-citations .scene-citation { color: inherit; }
+.scene[data-layout="SourcePage"] .scene-code-emphasis { stroke: var(--at-laser); }
 .scene-source-page .scene-code-emphasis { stroke: var(--at-laser); }
 .scene { position: relative; display: grid; overflow: hidden; padding: var(--at-safe-y) var(--at-safe-x); background: var(--at-paper); color: var(--at-ink); font-family: var(--at-font-body); font-weight: var(--at-weight-body); }
 .scene[data-aspect="landscape"] { align-items: center; column-gap: var(--at-gap-column); }

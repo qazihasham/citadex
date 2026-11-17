@@ -94,7 +94,7 @@ beforeEach(() => {
     },
     tags: { list: vi.fn(async () => []), create: vi.fn(), rename: vi.fn(), delete: vi.fn(async () => {}), usage: vi.fn(async () => 0), sourceTags: vi.fn(async () => []), setSourceTags: vi.fn(async () => {}), addTagToSources: vi.fn(async () => {}), removeTagFromSources: vi.fn(async () => {}), notebookTags: vi.fn(async () => []), setNotebookTags: vi.fn(async () => {}) },
     settings: { get: vi.fn(async () => null), set: vi.fn(async () => {}), videoDefaults: vi.fn(async () => ({ presenterVoiceId: 'ryan', lengthMinutes: 10, format: '16:9' as const, teachingStyle: 'Standard' as const })), slidesDefaults: vi.fn(async () => ({ instructions: '', slideCount: 12 as const })) },
-    jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(), startSlides: vi.fn(), startVideo: vi.fn(),
+    jobs: { list: vi.fn(async () => []), cancel: vi.fn(async () => {}), retry: vi.fn(), onStateChange: vi.fn(() => () => {}), startDeepDive: vi.fn(), startSlides: vi.fn(), startVideo: vi.fn(), startSlidesVideo: vi.fn(),
       listAll: vi.fn(async () => []), queueState: vi.fn(async () => ({ paused: false })), move: vi.fn(), runNext: vi.fn(), pause: vi.fn(), resume: vi.fn(),
       pauseQueue: vi.fn(async () => {}), resumeQueue: vi.fn(async () => {}), remove: vi.fn(async () => {}), undoRemove: vi.fn(), onQueueChange: vi.fn(() => () => {}) },
     closeWarning: { onRequest: vi.fn(() => () => {}), resolve: vi.fn() },

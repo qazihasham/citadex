@@ -97,6 +97,7 @@ test.each([
   ['sections', 'invalid section count'],
   ['count', 'expected 10 content slides'],
   ['layout', 'invalid layout'],
+  ['source page layout', 'invalid layout'],
   ['claims', 'invalid claim ids'],
   ['reference', 'unknown or trimmed claim'],
   ['budget', 'minimum request exceeds the 8192-token context budget'],
@@ -108,6 +109,7 @@ test.each([
   if (scenario === 'sections') value.sections = 99
   if (scenario === 'count') value.layouts.pop()
   if (scenario === 'layout') Object.assign(value.layouts[0], { layout: 'Unknown' })
+  if (scenario === 'source page layout') Object.assign(value.layouts[0], { layout: 'SourcePage' })
   if (scenario === 'claims') value.layouts[0].claimIds = []
   if (scenario === 'reference') value.layouts[0].claimIds = ['c999']
   engine.countChatTokens = async () => scenario === 'budget' ? 9000 : 100

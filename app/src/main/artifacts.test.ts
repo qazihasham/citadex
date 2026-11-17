@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
@@ -211,4 +211,47 @@ test('Saving a video with no MP4, or reading something that is not a video, fail
   expect(artifacts.listArtifacts(notebook.id)).toEqual([])
   expect(existsSync(join(directory, 'Artifacts')) ? readdirSync(join(directory, 'Artifacts')) : []).toEqual([])
   expect(() => artifacts.getVideo('unknown')).toThrow('Artifact not found')
+})
+
+function slidesVideoScript(images: string[]): VideoScript {
+  const base = videoScript()
+  return { ...base, settings: { deckSourceId: 'deck', sourceIds: ['paper'], showCitations: true } as unknown as VideoScript['settings'],
+    deck: { ...base.deck, slides: [...images.map((image, index) => ({ layout: 'SourcePage' as const, title: `Page ${index + 1}`, bullets: [], citations: [], notes: '',
+      pageNumber: index + 1, image, width: 1920, height: 1080, spans: [], imageOnly: true })),
+    { layout: 'Sources' as const, title: 'Sources', bullets: [], citations: [], notes: '' }] } }
+}
+
+test('Saving a Slides to video video copies the page images into the Artifact and points the saved script at the copies', () => {
+  const { directory, notebook, artifacts } = setup()
+  const jobFolder = join(directory, 'Jobs', 'job', '01-deck')
+  mkdirSync(jobFolder, { recursive: true })
+  const images = ['page-001.png', 'page-002.png'].map(name => join(jobFolder, name))
+  images.forEach((image, index) => writeFileSync(image, `PAGE ${index + 1}`))
+  const landscape = join(directory, 'job-landscape.mp4')
+  writeFileSync(landscape, 'LANDSCAPE')
+
+  const artifact = artifacts.saveVideo({ jobId: 'slides-video-job', notebookId: notebook.id, script: slidesVideoScript(images), timings: [], formats: { landscape }, durationSeconds: 60 })
+
+  // The deck Source counts as a Source of the video, ahead of the others.
+  expect(artifact.sourceIds).toEqual(['deck', 'paper'])
+  const folder = join(directory, 'Artifacts', artifact.id)
+  expect(readdirSync(join(folder, 'pages')).sort()).toEqual(['page-001.png', 'page-002.png'])
+  expect(readFileSync(join(folder, 'pages', 'page-002.png'), 'utf8')).toBe('PAGE 2')
+  const stored = JSON.parse(readFileSync(join(folder, 'script.json'), 'utf8')) as VideoScript
+  expect(stored.deck.slides.flatMap(slide => slide.layout === 'SourcePage' ? [slide.image] : [])).toEqual(['pages/page-001.png', 'pages/page-002.png'])
+  // Reading it back gives file paths in the Artifact folder, so the Job folder can be cleaned later.
+  rmSync(jobFolder, { recursive: true, force: true })
+  const saved = artifacts.getVideo(artifact.id)
+  const paths = saved.script.deck.slides.flatMap(slide => slide.layout === 'SourcePage' ? [slide.image] : [])
+  expect(paths).toEqual([join(folder, 'pages', 'page-001.png'), join(folder, 'pages', 'page-002.png')])
+  for (const path of paths) expect(existsSync(path)).toBe(true)
+})
+
+test('Saving a Slides to video video with a missing page image fails and leaves nothing behind', () => {
+  const { directory, notebook, artifacts } = setup()
+  const landscape = join(directory, 'job-landscape.mp4')
+  writeFileSync(landscape, 'LANDSCAPE')
+  expect(() => artifacts.saveVideo({ jobId: 'gone', notebookId: notebook.id, script: slidesVideoScript([join(directory, 'gone.png')]), timings: [], formats: { landscape }, durationSeconds: 1 })).toThrow()
+  expect(artifacts.listArtifacts(notebook.id)).toEqual([])
+  expect(existsSync(join(directory, 'Artifacts')) ? readdirSync(join(directory, 'Artifacts')) : []).toEqual([])
 })

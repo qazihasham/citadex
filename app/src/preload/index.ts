@@ -6,7 +6,7 @@ import { artifactThemeChannels } from '../shared/artifact-themes'
 import { duplicatesChannels } from '../shared/citadex'
 import { artifactsChannels } from '../shared/citadex'
 import type { SlidesJobInput } from '../shared/slides'
-import type { VideoJobInput } from '../shared/video'
+import type { SlidesVideoInput, VideoJobInput } from '../shared/video'
 import { illustrationModelChannels, libraryChannels, lineUpChannels, rolesChannels, settingsChannels, setupChannels, tagsChannels, voicesChannels, workspaceChannels, type Citadex, type NotebookOnlyResult } from '../shared/citadex'
 
 const citadex: Citadex = {
@@ -64,6 +64,7 @@ const citadex: Citadex = {
     startDeepDive: (notebookId, input) => ipcRenderer.invoke(jobsChannels.startDeepDive, notebookId, input),
     startSlides: (notebookId: string, input: SlidesJobInput) => ipcRenderer.invoke(jobsChannels.startSlides, notebookId, input),
     startVideo: (notebookId: string, input: VideoJobInput) => ipcRenderer.invoke(jobsChannels.startVideo, notebookId, input),
+    startSlidesVideo: (notebookId: string, input: SlidesVideoInput) => ipcRenderer.invoke(jobsChannels.startSlidesVideo, notebookId, input),
   },
   setup: {
     paths: () => ipcRenderer.invoke(setupChannels.paths),

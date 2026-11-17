@@ -112,6 +112,49 @@ test('Video Job IPC validates renderer input and builds the full Video input in 
   } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
 })
 
+test('Slides to video IPC validates renderer input, checks the deck Source and adds the default theme snapshot in main', () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+  const directory = mkdtempSync(join(tmpdir(), 'citadex-slides-video-ipc-'))
+  const database = openDatabase(join(directory, 'citadex.db'))
+  try {
+    const themes = createArtifactThemes(database)
+    const enqueue = vi.fn((input: unknown) => input)
+    const inNotebook = vi.fn((notebookId: string, sourceId: string) => notebookId === 'notebook-1' && ['deck-1', 'source-1', 'source-2', 'notes'].includes(sourceId))
+    const isDeck = vi.fn((notebookId: string, sourceId: string) => notebookId === 'notebook-1' && sourceId === 'deck-1')
+    registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, { enqueue } as never, undefined, inNotebook, undefined, themes, isDeck)
+    const start = handlers.get('jobs:start-slides-video')!
+    const input = { deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: ' Compare ', lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true }
+    start({}, 'notebook-1', input)
+    expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'slides-video', title: 'Video', input: {
+      deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: 'Compare', snapshot: themes.snapshot(themes.getDefaultTheme().id),
+      lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true,
+    } })
+    // The other Sources may be none, and the deck is never listed twice.
+    start({}, 'notebook-1', { ...input, sourceIds: [] })
+    expect(enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ input: expect.objectContaining({ sourceIds: [] }) }))
+    start({}, 'notebook-1', { ...input, sourceIds: ['deck-1', 'source-2'], focus: undefined })
+    expect(enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ input: expect.not.objectContaining({ focus: expect.anything() }) }))
+    expect(enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ input: expect.objectContaining({ sourceIds: ['source-2'] }) }))
+    const calls = enqueue.mock.calls.length
+    const bad = (patch: Record<string, unknown>) => expect(() => start({}, 'notebook-1', { ...input, ...patch })).toThrow(TypeError)
+    // The deck must be a ready pdf or pptx Source of this Notebook; every other id must belong to it too.
+    bad({ deckSourceId: 'source-1' }); bad({ deckSourceId: 'elsewhere' }); bad({ deckSourceId: '' }); bad({ deckSourceId: 4 }); bad({ deckSourceId: undefined })
+    bad({ sourceIds: ['other-source'] }); bad({ sourceIds: 'source-1' }); bad({ sourceIds: undefined }); bad({ sourceIds: [''] }); bad({ sourceIds: [3] })
+    bad({ focus: 'x'.repeat(2001) }); bad({ focus: 4 })
+    for (const lengthMinutes of [0, 61, 2.5, '10', NaN, undefined]) bad({ lengthMinutes })
+    bad({ format: '4:3' }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined })
+    bad({ presenterVoiceId: '' }); bad({ presenterVoiceId: 1 })
+    // No theme or Illustration choice in this mode, and nothing else the renderer might smuggle in.
+    bad({ themeId: 'paper' }); bad({ illustrationStyleId: 'x' }); bad({ snapshot: {} }); bad({ slideInstructions: '' })
+    expect(() => start({}, 'other-notebook', input)).toThrow(TypeError)
+    expect(() => start({}, '', input)).toThrow(TypeError)
+    expect(() => start({}, 'notebook-1')).toThrow(TypeError)
+    expect(() => start({}, 'notebook-1', [])).toThrow(TypeError)
+    expect(() => start({}, 'notebook-1', input, 'extra')).toThrow(TypeError)
+    expect(enqueue).toHaveBeenCalledTimes(calls)
+  } finally { database.close(); rmSync(directory, { recursive: true, force: true }) }
+})
+
 test('tag IPC validates kinds, ids, names and tag id arrays', () => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const directory = mkdtempSync(join(tmpdir(), 'citadex-tag-ipc-'))

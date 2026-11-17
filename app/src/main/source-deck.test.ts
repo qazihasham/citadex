@@ -14,7 +14,7 @@ function fixturePdf(pageContents = [
 ], symbolFont = false): Buffer {
   const stream = (value: string) => `<< /Length ${Buffer.byteLength(value)} >>\nstream\n${value}\nendstream`
   const pageReferences = pageContents.map((_, index) => 4 + index * 2)
-  const encoding = symbolFont ? ' /Encoding << /Type /Encoding /Differences [65 /uniF0A7 66 /bullet 67 /uni25AA 68 /uni2013] >>' : ''
+  const encoding = symbolFont ? ' /Encoding << /Type /Encoding /Differences [65 /uniF0A7 66 /bullet 67 /uni25AA 68 /uni2013 73 /uni25CF 74 /uni25CB 75 /uni25A0 76 /uni25E6] >>' : ''
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica${encoding} >>`]
   objects[1] = `<< /Type /Pages /Kids [${pageReferences.map(reference => `${reference} 0 R`).join(' ')}] /Count ${pageContents.length} >>`
   for (const [index, content] of pageContents.entries()) {
@@ -134,13 +134,13 @@ test('omits standalone bullet glyphs from spans and narration text', async () =>
   directories.push(directory)
   const source = join(directory, 'bullets.pdf')
   writeFileSync(source, fixturePdf([
-    'BT /F1 30 Tf 1 0 0 1 50 450 Tm (A) Tj 1 0 0 1 80 450 Tm (Wingdings item) Tj 1 0 0 1 50 400 Tm (B) Tj 1 0 0 1 80 400 Tm (Round item) Tj 1 0 0 1 50 350 Tm (C) Tj 1 0 0 1 80 350 Tm (Square item) Tj 1 0 0 1 50 300 Tm (D) Tj 1 0 0 1 80 300 Tm (Hyphen item) Tj ET',
+    'BT /F1 30 Tf 1 0 0 1 50 450 Tm (A) Tj 1 0 0 1 80 450 Tm (Wingdings item) Tj 1 0 0 1 50 400 Tm (B) Tj 1 0 0 1 80 400 Tm (Round item) Tj 1 0 0 1 50 350 Tm (C) Tj 1 0 0 1 80 350 Tm (Square item) Tj 1 0 0 1 50 300 Tm (D) Tj 1 0 0 1 80 300 Tm (Hyphen item) Tj 1 0 0 1 50 250 Tm (I) Tj 1 0 0 1 80 250 Tm (Pip item) Tj 1 0 0 1 50 200 Tm (J) Tj 1 0 0 1 80 200 Tm (Hoop item) Tj 1 0 0 1 50 150 Tm (K) Tj 1 0 0 1 80 150 Tm (Slab item) Tj 1 0 0 1 50 100 Tm (L) Tj 1 0 0 1 80 100 Tm (Small item) Tj ET',
   ], true))
 
   const deck = await readSourceDeck({ id: 'bullets', title: 'Bullets', path: source, workDir: directory, appDataDirectory: directory })
 
-  expect(deck.pages[0].spans.map(span => span.text)).toEqual(['Wingdings item', 'Round item', 'Square item', 'Hyphen item'])
-  expect(deck.pages[0].text).toBe('Wingdings item\nRound item\nSquare item\nHyphen item')
+  expect(deck.pages[0].spans.map(span => span.text)).toEqual(['Wingdings item', 'Round item', 'Square item', 'Hyphen item', 'Pip item', 'Hoop item', 'Slab item', 'Small item'])
+  expect(deck.pages[0].text).toBe('Wingdings item\nRound item\nSquare item\nHyphen item\nPip item\nHoop item\nSlab item\nSmall item')
 })
 
 test('joins separate ordered and lettered list markers to the item text on their line', async () => {

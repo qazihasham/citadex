@@ -12,8 +12,8 @@ export type LaserCue = { at: number; type: "laser" | "cursor" } & (
   | { target: "illustration" | "figure"; point?: [number, number]; box: [number, number, number, number] }
   | { target: "code"; lineRange?: CodeLineRange }
 );
-/** One quick point on a text span: the laser dot and the ring are separate cues, used together or alone. */
-export type SpanCue = { at: number; type: "laser" | "emphasis"; target: "span"; spanId: string };
+/** One quick mark on a text span: the laser dot, the ring and the highlighter band are separate cues, used together or alone. */
+export type SpanCue = { at: number; type: "laser" | "emphasis" | "highlight"; target: "span"; spanId: string };
 export type Cue =
   | LaserCue
   | SpanCue
@@ -40,7 +40,7 @@ export type LaserState = {
   opacity: number; emphasisProgress: number; emphasisOpacity: number;
   box?: [number, number, number, number];
 };
-export type SpanPointerState = { spanId: string; type: "laser" | "emphasis"; progress: number; opacity: number };
+export type SpanPointerState = { spanId: string; type: "laser" | "emphasis" | "highlight"; progress: number; opacity: number };
 export type SceneState = {
   time: number;
   aspect: Aspect;
@@ -165,13 +165,13 @@ export function createTimeline(
         const start = sentenceTime(cue.at, timings);
         const fadeStart = start + motion.emphasisSeconds + motion.emphasisHoldSeconds;
         if (time < start || time >= fadeStart + motion.emphasisOutSeconds) return [];
-        const progress = progressAt(time, start, cue.type === "laser" ? motion.laserFadeSeconds : motion.emphasisSeconds);
+        const progress = progressAt(time, start, cue.type === "laser" ? motion.laserFadeSeconds : cue.type === "highlight" ? motion.highlightSeconds : motion.emphasisSeconds);
         const fade = 1 - progressAt(time, fadeStart, motion.emphasisOutSeconds);
         return [{ spanId: cue.spanId, type: cue.type, progress, opacity: (cue.type === "laser" ? progress : 1) * fade }];
       });
 
       const revealCue = [...slide.cues].reverse().find((cue) => cue.type === "reveal" && sentenceTime(cue.at, timings) <= time);
-      const highlightCue = [...slide.cues].reverse().find(cue => cue.type === 'highlight' && sentenceTime(cue.at, timings) <= time);
+      const highlightCue = [...slide.cues].reverse().find((cue): cue is Extract<Cue, { type: 'highlight'; target: 'code' }> => cue.type === 'highlight' && cue.target === 'code' && sentenceTime(cue.at, timings) <= time);
       const revealStart = revealCue ? sentenceTime(revealCue.at, timings) : 0;
       const transitionDuration = transitionType === "crossfade" ? motion.crossfadeSeconds : transitionType === "push" ? motion.pushSeconds : motion.wipeSeconds;
       const transition = activeIndex > 0 && time < startTime + transitionDuration
@@ -189,7 +189,7 @@ export function createTimeline(
         slide,
         bullets: orderedBullets,
         laser,
-        codeHighlight: slide.layoutData?.layout === 'Code' && highlightCue?.type === 'highlight' && highlightCue.lineRange
+        codeHighlight: slide.layoutData?.layout === 'Code' && highlightCue?.lineRange
           ? { lineRange: highlightCue.lineRange, progress: progressAt(time, sentenceTime(highlightCue.at, timings), motion.highlightSeconds) } : null,
         transition,
         parts,
