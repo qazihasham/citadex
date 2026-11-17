@@ -139,6 +139,6 @@ test('databases from the previous migration upgrade while retaining settings', (
   stores.splice(stores.findIndex(item => item.database === database), 1)
   const upgraded = openDatabase(join(directory, 'citadex.db'))
   stores.push({ database: upgraded, directory })
-  expect(upgraded.get('PRAGMA user_version')!.user_version).toBe(34)
+  expect(upgraded.get('PRAGMA user_version')!.user_version).toBe(35)
   expect(upgraded.get('SELECT value FROM settings WHERE key = ?', 'before-upgrade')!.value).toBe('kept')
 })

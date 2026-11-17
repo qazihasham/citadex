@@ -9,6 +9,7 @@ import { EngineScheduler } from './engine-scheduler'
 import { writeMonoPcmWav } from './higgs'
 import { createJobs, type StageContext } from './jobs'
 import { createWorkspace } from './workspace'
+import type { VideoScript } from '../shared/video'
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup() })
@@ -163,4 +164,51 @@ test.each(['deleteNotebookForever', 'purgeNotebook', 'emptyNotebookTrash', 'empt
   expect(existsSync(join(directory, 'Artifacts', artifact.id))).toBe(false)
   expect(() => artifacts.getPodcast(artifact.id)).toThrow('Artifact not found')
   expect(workspace.trash()).toEqual([])
+})
+
+function videoScript(): VideoScript {
+  return { deck: { id: 'deck', title: 'Clockwork orchard', theme: { id: 'paper', tokens: {} }, style: {}, slides: [] },
+    settings: { sourceIds: ['source'], showCitations: true } as unknown as VideoScript['settings'],
+    narration: [{ slideIndex: 0, sentences: [{ id: 'narration-welcome', kind: 'connective', text: 'Welcome.', citations: [], cues: [{ type: 'laser', spanId: 'a' }], revealSpanIds: [] }] }],
+    chapters: [{ slideIndex: 0, title: 'Clockwork orchard', sentenceIds: ['narration-welcome'] }], wordCount: 1, estimatedMinutes: 0.01,
+    report: { units: [], cuts: ['cut-unit'], passedAfterRepair: [] } as unknown as VideoScript['report'] }
+}
+
+test('Saving the video keeps the script, timings, cues, report and a formats map, copying each MP4 into the Artifact', () => {
+  const { directory, workspace, notebook, artifacts, changes, setDate } = setup()
+  setDate('2026-11-05T00:00:00Z')
+  const landscape = join(directory, 'job-landscape.mp4')
+  const portrait = join(directory, 'job-portrait.mp4')
+  writeFileSync(landscape, 'LANDSCAPE')
+  writeFileSync(portrait, 'PORTRAIT')
+  const timings = [{ slideIndex: 0, sentenceId: 'narration-welcome', file: 'line.wav', startSeconds: 0, endSeconds: 4 }]
+
+  const artifact = artifacts.saveVideo({ jobId: 'video-job', notebookId: notebook.id, script: videoScript(), timings, formats: { landscape }, durationSeconds: 304 })
+
+  expect(artifact).toMatchObject({ notebookId: notebook.id, kind: 'video', title: 'Clockwork orchard', durationSeconds: 304, sourceIds: ['source'] })
+  const folder = join(directory, 'Artifacts', artifact.id)
+  expect(readdirSync(folder).sort()).toEqual(['formats.json', 'report.json', 'script.json', 'timings.json', 'video-landscape.mp4'])
+  expect(readFileSync(join(folder, 'video-landscape.mp4'), 'utf8')).toBe('LANDSCAPE')
+  const saved = artifacts.getVideo(artifact.id)
+  expect(saved).toMatchObject({ ...artifact, timings, report: videoScript().report, formats: { landscape: join(folder, 'video-landscape.mp4') } })
+  expect(saved.formats.portrait).toBeUndefined()
+  expect(saved.script.narration[0].sentences[0].cues).toEqual([{ type: 'laser', spanId: 'a' }])
+  expect(saved.script.deck.title).toBe('Clockwork orchard')
+  expect(artifacts.listArtifacts(notebook.id)).toEqual([artifact])
+  expect(workspace.recentNotebooks()[0]).toMatchObject({ id: notebook.id, lastActivity: '2026-11-05T00:00:00.000Z' })
+  expect(changes).toEqual([notebook.id])
+
+  // Saved once per Job, and a Job that rendered both formats keeps both.
+  expect(artifacts.saveVideo({ jobId: 'video-job', notebookId: notebook.id, script: videoScript(), timings, formats: { landscape, portrait }, durationSeconds: 304 })).toEqual(artifact)
+  const both = artifacts.saveVideo({ jobId: 'second-job', notebookId: notebook.id, script: videoScript(), timings, formats: { landscape, portrait }, durationSeconds: 304 })
+  expect(Object.keys(artifacts.getVideo(both.id).formats).sort()).toEqual(['landscape', 'portrait'])
+})
+
+test('Saving a video with no MP4, or reading something that is not a video, fails and leaves nothing behind', () => {
+  const { directory, notebook, artifacts } = setup()
+  expect(() => artifacts.saveVideo({ jobId: 'empty', notebookId: notebook.id, script: videoScript(), timings: [], formats: {}, durationSeconds: 1 })).toThrow('at least one format')
+  expect(() => artifacts.saveVideo({ jobId: 'missing', notebookId: notebook.id, script: videoScript(), timings: [], formats: { landscape: join(directory, 'nope.mp4') }, durationSeconds: 1 })).toThrow()
+  expect(artifacts.listArtifacts(notebook.id)).toEqual([])
+  expect(existsSync(join(directory, 'Artifacts')) ? readdirSync(join(directory, 'Artifacts')) : []).toEqual([])
+  expect(() => artifacts.getVideo('unknown')).toThrow('Artifact not found')
 })

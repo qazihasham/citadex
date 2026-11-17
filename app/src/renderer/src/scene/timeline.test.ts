@@ -125,6 +125,66 @@ describe("stateAt", () => {
     // Seeking backwards reconstructs the gesture without playback timers.
     expect(timeline.stateAt(2.58).laser?.emphasisProgress).toBeCloseTo(0.5);
   });
+
+  it("shows a span laser and ring as one quick point that fades out fast and never lingers", () => {
+    // Sentence 1 starts at 2 s and sentence 2 at 4 s (see `timings`).
+    const timeline = createTimeline({ slides: [{
+      id: "span", enterAt: 0, title: "Span", bullets: [],
+      cues: [
+        { at: 1, type: "laser", target: "span", spanId: "claim" },
+        { at: 1, type: "emphasis", target: "span", spanId: "claim" },
+        { at: 2, type: "emphasis", target: "span", spanId: "other" },
+      ],
+    }] }, timings, "landscape", "crossfade");
+    const laserOf = (time: number) => timeline.stateAt(time).spanPointers!.find((pointer) => pointer.type === "laser");
+    const ringOf = (time: number, spanId = "claim") => timeline.stateAt(time).spanPointers!.find((pointer) => pointer.type === "emphasis" && pointer.spanId === spanId);
+    expect(timeline.stateAt(1.99).spanPointers).toEqual([]);
+    expect(timeline.stateAt(1.99).laser).toBeNull();
+    expect(laserOf(2)).toMatchObject({ spanId: "claim", progress: 0, opacity: 0 });
+    expect(laserOf(2.075)?.opacity).toBeCloseTo(0.5);
+    expect(laserOf(2.15)?.opacity).toBeCloseTo(1);
+    expect(ringOf(2)).toMatchObject({ progress: 0, opacity: 1 });
+    expect(ringOf(2.13)?.progress).toBeCloseTo(0.5);
+    expect(ringOf(2.26)?.progress).toBeCloseTo(1);
+    // Holds briefly, then both fade together over the emphasis-out time.
+    expect(laserOf(3)?.opacity).toBeCloseTo(1);
+    expect(ringOf(3)?.opacity).toBeCloseTo(1);
+    expect(laserOf(2 + 0.26 + 0.9 + 0.09)?.opacity).toBeCloseTo(0.5);
+    expect(ringOf(2 + 0.26 + 0.9 + 0.09)?.opacity).toBeCloseTo(0.5);
+    expect(timeline.stateAt(2 + 0.26 + 0.9 + 0.18).spanPointers).toEqual([]);
+    expect(timeline.stateAt(3.5).spanPointers).toEqual([]);
+    expect(ringOf(4, "other")).toMatchObject({ progress: 0, opacity: 1 });
+    // Seeking backwards reconstructs the same pointers.
+    const later = timeline.stateAt(2.13);
+    timeline.stateAt(4.1);
+    expect(timeline.stateAt(2.13)).toEqual(later);
+  });
+
+  it("reveals layout parts at their sentence, staggered when said together, and carries showCitations", () => {
+    const list: SceneList = { showCitations: false, slides: [{
+      id: "parts", enterAt: 0, title: "Parts", bullets: [], cues: [],
+      parts: [{ spanId: "a", at: 1 }, { spanId: "b", at: 1 }, { spanId: "c", at: 2 }],
+    }] };
+    const timeline = createTimeline(list, timings, "landscape", "crossfade");
+    expect(timeline.stateAt(0).parts).toEqual([{ spanId: "a", progress: 0 }, { spanId: "b", progress: 0 }, { spanId: "c", progress: 0 }]);
+    const state = timeline.stateAt(2.14);
+    expect(state.parts?.map((part) => part.spanId)).toEqual(["a", "b", "c"]);
+    expect(state.parts![0].progress).toBeCloseTo(0.5);
+    expect(state.parts![1].progress).toBeCloseTo((0.14 - 0.06) / 0.28);
+    expect(state.parts![2].progress).toBe(0);
+    expect(state.showCitations).toBe(false);
+    expect(createTimeline({ slides: list.slides }, timings, "landscape", "crossfade").stateAt(0).showCitations).toBe(true);
+    expect(createTimeline({ slides: [{ id: "none", enterAt: 0, title: "None", bullets: [], cues: [] }] }, timings, "landscape", "crossfade").stateAt(0).parts).toBeUndefined();
+  });
+
+  it("starts a bullet's highlighter at its own cue sentence when one is given", () => {
+    const timeline = createTimeline({ slides: [{
+      id: "highlight", enterAt: 0, title: "Highlight", cues: [],
+      bullets: [{ text: "eight channels", highlight: "eight", at: 0, highlightAt: 1 }],
+    }] }, timings, "landscape", "crossfade");
+    expect(timeline.stateAt(1.99).bullets[0].highlightProgress).toBe(0);
+    expect(timeline.stateAt(2.2).bullets[0].highlightProgress).toBeCloseTo(0.5);
+  });
 });
 
 

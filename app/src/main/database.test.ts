@@ -24,7 +24,7 @@ function openTemporaryDatabase() {
 test('opening a fresh database applies the Library migration and links Chat source selection to Sources', () => {
   const { database } = openTemporaryDatabase()
 
-  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 34 })
+  expect(database.get('PRAGMA user_version')).toEqual({ user_version: 35 })
   expect(database.get("SELECT value FROM settings WHERE key = 'grounding.enabled'")).toEqual({ value: '0' })
   expect(database.get("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'settings'"))
     .toEqual({ name: 'settings' })
@@ -84,6 +84,28 @@ test('the Slides migration preserves podcasts and allows Slides Artifacts after 
   expect(upgraded.all('PRAGMA foreign_key_check')).toEqual([])
 })
 
+test('the video migration preserves Slides and podcasts and allows video Artifacts after reopening', () => {
+  const { database, path } = openTemporaryDatabase()
+  database.run("INSERT INTO notebooks (id, title, created, last_activity) VALUES ('notebook', 'Research', 'now', 'now')")
+  // Restore the previous version's constraint before exercising the upgrade.
+  const schema = String(database.get("SELECT sql FROM sqlite_schema WHERE name = 'artifacts'")!.sql)
+    .replace("CHECK (kind IN ('podcast', 'slides', 'video'))", "CHECK (kind IN ('podcast', 'slides'))")
+  database.run('DROP TABLE artifacts')
+  database.run(schema)
+  expect(() => database.run("INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids) VALUES ('x', 'notebook', 'video', 'V', 'now', 'j', 0, '{}', '[]')")).toThrow()
+  database.run("INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids, deleted_at) VALUES ('slides', 'notebook', 'slides', 'Kept deck', 'now', 'old-job', 0, '{}', '[]', 'trashed')")
+  database.run('PRAGMA user_version = 34')
+  database.close()
+  databases.splice(databases.indexOf(database), 1)
+  const upgraded = openDatabase(path)
+  databases.push(upgraded)
+  expect(upgraded.get('SELECT title, deleted_at FROM artifacts WHERE id = ?', 'slides')).toEqual({ title: 'Kept deck', deleted_at: 'trashed' })
+  upgraded.run("INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids) VALUES ('video', 'notebook', 'video', 'Film', 'now', 'new-job', 300, '{}', '[]')")
+  expect(upgraded.get('SELECT kind FROM artifacts WHERE id = ?', 'video')).toEqual({ kind: 'video' })
+  expect(upgraded.all("SELECT name FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'artifacts' AND name = 'artifacts_notebook_id_idx'")).toHaveLength(1)
+  expect(upgraded.all('PRAGMA foreign_key_check')).toEqual([])
+})
+
 test('reopening keeps settings and applies no migration again', () => {
   const { database, path } = openTemporaryDatabase()
   database.run('INSERT INTO settings (key, value) VALUES (?, ?)', 'example', 'kept')
@@ -93,7 +115,7 @@ test('reopening keeps settings and applies no migration again', () => {
   const reopened = openDatabase(path)
   databases.push(reopened)
 
-  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 34 })
+  expect(reopened.get('PRAGMA user_version')).toEqual({ user_version: 35 })
   expect(reopened.get('SELECT value FROM settings WHERE key = ?', 'example'))
     .toEqual({ value: 'kept' })
   expect(reopened.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
@@ -122,7 +144,7 @@ test('migration 27 maps old Voice ids in saved settings and preserves non-Voice 
     { slot: 4, voice_id: 'jarnathan' },
   ])
   expect(migrated.get('SELECT value FROM settings WHERE key = ?', 'defaultLineUp.hostCount')).toEqual({ value: '4' })
-  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 34 })
+  expect(migrated.get('PRAGMA user_version')).toEqual({ user_version: 35 })
 })
 
 test('migration 27 maps the four original default Host Voices to their replacements', () => {

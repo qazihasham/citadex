@@ -10,10 +10,15 @@ import { videoTargets, orderVideoReveals } from '../shared/video-targets'
 import type { GroundingResult, VerificationReport } from './grounding'
 import type { LedgerClaim } from './source-ledger'
 import { createNarrationAudioStage, type NarrationAudioDeps } from './video-audio'
+import { createSaveVideoStage, createVideoRenderStage, type VideoRenderDeps } from './video-render-job'
 import { planNarration, writeNarration, trimNarration, expandNarration, writeEnding, welcomeText, wordCount } from './video-narration'
 
-/** `audio` adds the recording stage; without it the Job ends at the saved script (dev runs and script tests). */
-export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAudioDeps }): JobType {
+/**
+ * `audio` adds the recording stage and `render` (which needs `audio`) the rendering stage, then, when it holds `artifacts`,
+ * the stage that saves the video Artifact. Without them the Job ends at the saved script (dev runs and script tests).
+ */
+export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAudioDeps; render?: VideoRenderDeps }): JobType {
+  if (deps.render && !deps.audio) throw new Error('Rendering the video needs the narration audio stage')
   const slides = createSlidesStages(deps).map(stage => ({ ...stage, run: (ctx: Parameters<typeof stage.run>[0]) =>
     stage.run({ ...ctx, input: { ...ctx.input as VideoInput,
       slideCount: Math.max(5, Math.min(30, Math.round(2 * (ctx.input as VideoInput).lengthMinutes) + 2)) } }) }))
@@ -21,6 +26,10 @@ export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAu
     name: 'narration', step: 'Writing the narration',
     run: async ctx => {
       const { deck, report } = JSON.parse(await readFile(ctx.outputPaths[4], 'utf8')) as { deck: Deck; report: VerificationReport }
+      // A deck ends on its Closing slide; the video ends on its short Sources card, so the Sources pages move after Closing.
+      // Done before any slide index is used, so the narration, cues and render all see the same order.
+      const isSources = (slide: Deck['slides'][number]) => slide.layout === 'Sources' || slide.kind === 'Sources'
+      deck.slides = [...deck.slides.filter(slide => !isSources(slide)), ...deck.slides.filter(isSources)]
       const { claims } = JSON.parse(await readFile(ctx.outputPaths[0], 'utf8')) as { claims: LedgerClaim[] }
       const input = ctx.input as VideoInput
       if (!Number.isInteger(input.lengthMinutes) || input.lengthMinutes < 1 || input.lengthMinutes > 60) throw new Error('Video length must be 1–60 minutes')
@@ -105,5 +114,7 @@ export function createVideoJobType(deps: SlidesStageDeps & { audio?: NarrationAu
       const path = await ctx.piece('video-script.json', async () => Buffer.from(JSON.stringify(script)))
       return { json: JSON.parse(await readFile(path, 'utf8')) }
     },
-  }, ...(deps.audio ? [createNarrationAudioStage(deps.audio, slides.length + 2)] : [])] }
+  }, ...(deps.audio ? [createNarrationAudioStage(deps.audio, slides.length + 2)] : []),
+  ...(deps.render ? [createVideoRenderStage(deps.render, slides.length + 2, slides.length + 3),
+    ...(deps.render.artifacts ? [createSaveVideoStage(deps.render.artifacts, slides.length + 2, slides.length + 3, slides.length + 4)] : [])] : [])] }
 }

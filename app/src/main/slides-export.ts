@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import type { Artifacts } from './artifacts'
 import { captureScene } from './scene-capture'
-import { resolveStillsFigureFiles } from './scene-stills-media'
+import { playerPictureFiles, resolveStillsFigureFiles } from './scene-stills-media'
 import { buildSlidesPptx } from './slides-pptx'
 import type { ScenePageManifest } from '../shared/scene-export'
 
@@ -36,16 +36,6 @@ async function embedPictures(pages: ScenePageManifest[]): Promise<void> {
       element.src = `data:${mime};base64,${(await readFile(file)).toString('base64')}`
     } else throw new Error('Deck pictures must be local files')
   }
-}
-
-async function playerPictureFiles(files: Record<string, string>): Promise<Record<string, string>> {
-  const resolved: Record<string, string> = {}
-  for (const [source, url] of Object.entries(files)) {
-    const file = fileURLToPath(url)
-    // Saved Source figures and Illustrations are PNGs. Data URLs also work when the dev player is served over HTTP.
-    resolved[source] = `data:image/png;base64,${(await readFile(file)).toString('base64')}`
-  }
-  return resolved
 }
 
 /** Main owns the saved deck, local pictures, hidden player and native save dialog. */

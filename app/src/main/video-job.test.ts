@@ -386,6 +386,20 @@ test('saves Presenter narration, a welcome, chapters for every slide and a Not c
   expect(saved).toEqual(script)
 })
 
+test('the video ends on its Sources card: the Sources pages go after the Closing slide', async () => {
+  const { run } = setup()
+  const { script } = await run()
+  const layouts = script.deck.slides.map(slide => slide.layout)
+  expect(layouts.at(-1)).toBe('Sources')
+  expect(layouts.at(-2)).toBe('Closing')
+  expect(layouts.indexOf('Recap')).toBeLessThan(layouts.indexOf('Closing'))
+  // Chapters and narration follow the reordered slides.
+  expect(script.chapters.map(chapter => chapter.title)).toEqual(script.deck.slides.map(slide => slide.title))
+  expect(script.narration.map(chapter => chapter.slideIndex)).toEqual(script.deck.slides.map((_slide, index) => index))
+  expect(script.narration[layouts.indexOf('Closing')].sentences.length).toBeGreaterThan(0)
+  expect(script.narration.at(-1)!.sentences).toEqual([])
+})
+
 test('cuts runaway factual drafts to each slide budget even with grounding off', async () => {
   const { input, engine, run, requests } = setupLengthNarration(5)
   input.lengthMinutes = 5
@@ -512,7 +526,7 @@ test('writes cited spoken Recap sentences from each point and a distinct short C
   expect(recap.map(sentence => sentence.kind)).toEqual(['factual', 'factual', 'factual'])
   expect(recap.map(sentence => sentence.citations.map(citation => citation.quote))).toEqual(facts.slice(0, 3).map(fact => [fact]))
   expect(recap.map(sentence => sentence.revealSpanIds)).toEqual(script.deck.slides[recapIndex].bullets.map(bullet => [bullet.spanId]))
-  const closing = script.narration.at(-1)!.sentences
+  const closing = script.narration[script.deck.slides.findIndex(slide => slide.layout === 'Closing')].sentences
   expect(closing).toHaveLength(1)
   expect(closing[0].text).toContain(script.deck.title)
   expect(closing[0].citations).toEqual([])

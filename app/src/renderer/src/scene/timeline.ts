@@ -5,14 +5,18 @@ export type Aspect = "landscape" | "portrait";
 export type TransitionType = "crossfade" | "push" | "wipe";
 export type CueTarget = "illustration" | "figure" | "code";
 export type Timing = { index: number; startSeconds: number; endSeconds: number };
-export type Bullet = Omit<DeckBullet, 'id' | 'subBullets'> & { id?: string; at: number; subBullets?: DeckBullet['subBullets'] };
+/** `highlightAt` lets a highlighter cue start at its own sentence instead of the sentence that revealed the bullet. */
+export type Bullet = Omit<DeckBullet, 'id' | 'subBullets'> & { id?: string; at: number; highlightAt?: number; subBullets?: DeckBullet['subBullets'] };
 export type LaserCue = { at: number; type: "laser" | "cursor" } & (
   | { target: "illustration" | "figure"; point: [number, number]; box?: [number, number, number, number] }
   | { target: "illustration" | "figure"; point?: [number, number]; box: [number, number, number, number] }
   | { target: "code"; lineRange?: CodeLineRange }
 );
+/** One quick point on a text span: the laser dot and the ring are separate cues, used together or alone. */
+export type SpanCue = { at: number; type: "laser" | "emphasis"; target: "span"; spanId: string };
 export type Cue =
   | LaserCue
+  | SpanCue
   | { at: number; type: "highlight"; target: "code"; lineRange: CodeLineRange | null }
   | { at: number; type: "reveal"; target: "illustration" };
 export type Slide = {
@@ -24,16 +28,19 @@ export type Slide = {
   illustration?: { src: string; alt: string };
   figure?: { src: string; alt: string; credit: string };
   cues: Cue[];
+  /** Reveal times for layout Targets other than bullets, by span id; undefined shows everything. */
+  parts?: Array<{ spanId: string; at: number }>;
   citations?: DeckCitation[];
   layoutData?: DeckSlide;
 };
-export type SceneList = { audio?: string; timings?: string; sentences?: { first: number; last: number }; slides: Slide[] };
+export type SceneList = { audio?: string; timings?: string; sentences?: { first: number; last: number }; showCitations?: boolean; slides: Slide[] };
 export type LaserState = {
   x: number; y: number; target: CueTarget; progress: number;
   origin: [number, number]; point: [number, number];
   opacity: number; emphasisProgress: number; emphasisOpacity: number;
   box?: [number, number, number, number];
 };
+export type SpanPointerState = { spanId: string; type: "laser" | "emphasis"; progress: number; opacity: number };
 export type SceneState = {
   time: number;
   aspect: Aspect;
@@ -43,6 +50,10 @@ export type SceneState = {
   transition: null | { type: TransitionType; progress: number; fromSlide: Slide | null; direction: "left-to-right" | "top-to-bottom" };
   reveal: null | { progress: number; target: "illustration" };
   numberProgress?: number;
+  parts?: Array<{ spanId: string; progress: number }>;
+  spanPointers?: SpanPointerState[];
+  /** False hides citation markers on slide text; the Sources slide and credits always show. */
+  showCitations?: boolean;
   codeHighlight?: null | { lineRange: CodeLineRange; progress: number };
 };
 
@@ -92,7 +103,7 @@ export function createTimeline(
     stateAt(time: number): SceneState {
       if (!Number.isFinite(time)) throw new Error("Timeline time must be finite");
       if (scenes.slides.length === 0) {
-        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1, codeHighlight: null };
+        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1, codeHighlight: null, spanPointers: [], showCitations: scenes.showCitations ?? true };
       }
 
       let activeIndex = 0;
@@ -108,10 +119,10 @@ export function createTimeline(
         .map(({ bullet, index }) => ({
           ...bullet,
           progress: progressAt(time, sentenceTime(bullet.at, timings) + index * motion.bulletStaggerSeconds, motion.bulletSeconds),
-          highlightProgress: bullet.highlight ? progressAt(time, sentenceTime(bullet.at, timings), motion.highlightSeconds) : 0,
+          highlightProgress: bullet.highlight ? progressAt(time, sentenceTime(bullet.highlightAt ?? bullet.at, timings), motion.highlightSeconds) : 0,
         }));
 
-      const laserCues = slide.cues.filter((cue): cue is LaserCue => cue.type === "laser" || cue.type === "cursor")
+      const laserCues = slide.cues.filter((cue): cue is LaserCue => (cue.type === "laser" || cue.type === "cursor") && cue.target !== "span")
         .flatMap((cue): PositionedLaserCue[] => {
           if (cue.target !== 'code') return [cue];
           if (slide.layoutData?.layout !== 'Code') return [];
@@ -143,6 +154,22 @@ export function createTimeline(
         } : null;
       }
 
+      const partGroups = new Map<number, number>();
+      const parts = slide.parts?.map((part) => {
+        const rank = partGroups.get(part.at) ?? 0;
+        partGroups.set(part.at, rank + 1);
+        return { spanId: part.spanId, progress: progressAt(time, sentenceTime(part.at, timings) + rank * motion.bulletStaggerSeconds, motion.bulletSeconds) };
+      });
+      // A span point is quick: it appears, holds briefly, then fades out fast, so marks never stay over what they mark.
+      const spanPointers = slide.cues.filter((cue): cue is SpanCue => cue.target === "span").flatMap((cue): SpanPointerState[] => {
+        const start = sentenceTime(cue.at, timings);
+        const fadeStart = start + motion.emphasisSeconds + motion.emphasisHoldSeconds;
+        if (time < start || time >= fadeStart + motion.emphasisOutSeconds) return [];
+        const progress = progressAt(time, start, cue.type === "laser" ? motion.laserFadeSeconds : motion.emphasisSeconds);
+        const fade = 1 - progressAt(time, fadeStart, motion.emphasisOutSeconds);
+        return [{ spanId: cue.spanId, type: cue.type, progress, opacity: (cue.type === "laser" ? progress : 1) * fade }];
+      });
+
       const revealCue = [...slide.cues].reverse().find((cue) => cue.type === "reveal" && sentenceTime(cue.at, timings) <= time);
       const highlightCue = [...slide.cues].reverse().find(cue => cue.type === 'highlight' && sentenceTime(cue.at, timings) <= time);
       const revealStart = revealCue ? sentenceTime(revealCue.at, timings) : 0;
@@ -165,6 +192,9 @@ export function createTimeline(
         codeHighlight: slide.layoutData?.layout === 'Code' && highlightCue?.type === 'highlight' && highlightCue.lineRange
           ? { lineRange: highlightCue.lineRange, progress: progressAt(time, sentenceTime(highlightCue.at, timings), motion.highlightSeconds) } : null,
         transition,
+        parts,
+        spanPointers,
+        showCitations: scenes.showCitations ?? true,
         reveal: revealCue ? { progress: progressAt(time, revealStart, motion.revealSeconds), target: "illustration" as const } : null,
         numberProgress: slide.layoutData?.layout === 'Big number' || slide.layoutData?.layout === 'Number row'
           ? progressAt(time, startTime, motion.emphasisSeconds) : 1,

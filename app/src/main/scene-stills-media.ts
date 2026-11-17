@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Deck } from '../shared/deck'
 import { resolvePictureMediaPath } from './media'
 
@@ -21,4 +22,15 @@ export function resolveStillsFigureFiles(databasePath: string, deck: Deck): Reco
       return [url, pathToFileURL(file).href]
     }))
   } finally { database.close() }
+}
+
+/** Local pictures as data URLs, so a hidden player works whether it is a file or served over HTTP. */
+export async function playerPictureFiles(files: Record<string, string>): Promise<Record<string, string>> {
+  const resolved: Record<string, string> = {}
+  for (const [source, url] of Object.entries(files)) {
+    const file = fileURLToPath(url)
+    // Saved Source figures and Illustrations are PNGs. Data URLs also work when the dev player is served over HTTP.
+    resolved[source] = `data:image/png;base64,${(await readFile(file)).toString('base64')}`
+  }
+  return resolved
 }

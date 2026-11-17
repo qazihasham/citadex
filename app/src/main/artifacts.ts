@@ -7,6 +7,8 @@ import { readMonoPcmWav } from './higgs'
 import type { SlidesArtifact, SlidesInput } from '../shared/slides'
 import type { Deck } from '../shared/deck'
 import type { VerificationReport } from './grounding'
+import type { VideoArtifact, VideoScript } from '../shared/video'
+import type { NarrationTiming } from './video-audio'
 
 export function artifactDirectory(storageRoot: string, id: string): string {
   const root = resolve(storageRoot, 'Artifacts')
@@ -72,6 +74,54 @@ export function createArtifacts(database: AppDatabase, options: {
         database.transaction(() => {
           database.run(`INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids)
             VALUES (?, ?, 'slides', ?, ?, ?, 0, '{}', ?)`, id, input.notebookId, input.deck.title, now().toISOString(), input.jobId, JSON.stringify(input.settings.sourceIds))
+          options.workspace.recordActivity(input.notebookId)
+        })
+      } catch (error) {
+        rmSync(temporary, { recursive: true, force: true })
+        rmSync(directory, { recursive: true, force: true })
+        throw error
+      }
+      options.onChanged?.(input.notebookId)
+      return mapArtifact(getRow(id))
+    },
+    getVideo(id: string): VideoArtifact {
+      const row = getRow(id)
+      if (row.kind !== 'video') throw new Error('Artifact is not a video')
+      const directory = artifactDirectory(options.storageRoot, id)
+      const files = JSON.parse(readFileSync(join(directory, 'formats.json'), 'utf8')) as Record<'landscape' | 'portrait', string | undefined>
+      return { ...mapArtifact(row), kind: 'video',
+        script: JSON.parse(readFileSync(join(directory, 'script.json'), 'utf8')),
+        timings: JSON.parse(readFileSync(join(directory, 'timings.json'), 'utf8')),
+        report: JSON.parse(readFileSync(join(directory, 'report.json'), 'utf8')),
+        formats: Object.fromEntries((['landscape', 'portrait'] as const).flatMap(format => files[format] ? [[format, join(directory, files[format])]] : [])) }
+    },
+    /** `formats` maps each format to the finished MP4 in the Job; the files are copied into the Artifact folder. */
+    saveVideo(input: { jobId: string; notebookId: string; script: VideoScript; timings: NarrationTiming[];
+      formats: { landscape?: string; portrait?: string }; durationSeconds: number }): Artifact {
+      const existing = database.get('SELECT * FROM artifacts WHERE job_id = ?', input.jobId)
+      if (existing) return mapArtifact(existing)
+      const id = randomUUID()
+      const directory = artifactDirectory(options.storageRoot, id)
+      const temporary = `${directory}.tmp`
+      try {
+        mkdirSync(temporary, { recursive: true })
+        const files: Record<string, string> = {}
+        for (const format of ['landscape', 'portrait'] as const) {
+          const source = input.formats[format]
+          if (!source) continue
+          files[format] = `video-${format}.mp4`
+          copyFileSync(source, join(temporary, files[format]))
+        }
+        if (!Object.keys(files).length) throw new Error('A video needs at least one format')
+        writeFileSync(join(temporary, 'script.json'), JSON.stringify(input.script))
+        writeFileSync(join(temporary, 'timings.json'), JSON.stringify(input.timings))
+        writeFileSync(join(temporary, 'report.json'), JSON.stringify(input.script.report))
+        writeFileSync(join(temporary, 'formats.json'), JSON.stringify(files))
+        renameSync(temporary, directory)
+        database.transaction(() => {
+          database.run(`INSERT INTO artifacts (id, notebook_id, kind, title, created_at, job_id, duration_seconds, line_up, source_ids)
+            VALUES (?, ?, 'video', ?, ?, ?, ?, '{}', ?)`, id, input.notebookId, input.script.deck.title, now().toISOString(), input.jobId,
+          input.durationSeconds, JSON.stringify(input.script.settings.sourceIds))
           options.workspace.recordActivity(input.notebookId)
         })
       } catch (error) {

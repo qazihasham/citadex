@@ -32,7 +32,17 @@ export function getSlideStillTime(scenes: SceneList, timings: Timing[], slideInd
     completeAt = Math.max(completeAt, bulletStart + index * motion.bulletStaggerSeconds + motion.bulletSeconds);
     if (bullet.highlight) completeAt = Math.max(completeAt, bulletStart + motion.highlightSeconds);
   }
+  const partRanks = new Map<number, number>();
+  for (const part of slide.parts ?? []) {
+    const rank = partRanks.get(part.at) ?? 0;
+    partRanks.set(part.at, rank + 1);
+    completeAt = Math.max(completeAt, sentenceTime(part.at) + rank * motion.bulletStaggerSeconds + motion.bulletSeconds);
+  }
   for (const cue of slide.cues) {
+    if (cue.target === "span") {
+      completeAt = Math.max(completeAt, sentenceTime(cue.at) + motion.emphasisSeconds + motion.emphasisHoldSeconds + motion.emphasisOutSeconds);
+      continue;
+    }
     if (cue.type !== "laser" && cue.type !== "cursor") continue;
     completeAt = Math.max(completeAt, sentenceTime(cue.at) + motion.laserMoveSeconds + motion.emphasisSeconds + motion.emphasisHoldSeconds + motion.emphasisOutSeconds);
   }

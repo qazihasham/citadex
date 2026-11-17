@@ -17,7 +17,12 @@ export default defineConfig(({ command }) => {
     preload: {
       build: {
         rolldownOptions: {
-          output: { format: 'cjs', entryFileNames: 'index.cjs' },
+          // The app's bridge and the hidden video render page's much smaller one.
+          input: {
+            index: fileURLToPath(new URL('./src/preload/index.ts', import.meta.url)),
+            render: fileURLToPath(new URL('./src/preload/render.ts', import.meta.url)),
+          },
+          output: { format: 'cjs', entryFileNames: '[name].cjs' },
         },
       },
     },
@@ -27,6 +32,7 @@ export default defineConfig(({ command }) => {
           input: {
             index: fileURLToPath(new URL('./src/renderer/index.html', import.meta.url)),
             scene: fileURLToPath(new URL('./src/renderer/scene.html', import.meta.url)),
+            render: fileURLToPath(new URL('./src/renderer/render.html', import.meta.url)),
           },
         },
       },

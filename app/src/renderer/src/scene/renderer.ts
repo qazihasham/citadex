@@ -1,5 +1,6 @@
 import type { Deck, DeckPicture, DeckSlide, SourceDeckPage, ThemeValues } from '../../../shared/deck'
 import type { Aspect, Bullet, SceneState, Slide } from './timeline'
+import { deckScene } from './deck-scene'
 import { canvasSize, columnWidths, emphasisRingGeometry, fitImage, type Size } from './layout'
 import { isDeckSlideTitleDrawn, splitOverflow } from './overflow'
 import { installSceneStyles } from './styles'
@@ -101,40 +102,33 @@ export function renderSceneState(host: HTMLElement, state: SceneState, theme: Th
   if (state.transition?.fromSlide) {
     const previous = state.transition.fromSlide
     const section = buildScene(previous, stillState(previous, state.aspect), theme, host.ownerDocument)
+    hideCitations(section, state)
     host.append(section)
     layoutScene(section)
     const progress = eased(state.transition.progress, token(section, state.transition.type === 'crossfade' ? '--at-ease-fade' : '--at-ease-move'))
     section.style.opacity = String(1 - progress)
   }
   const section = buildScene(state.slide, state, theme, host.ownerDocument)
+  hideCitations(section, state)
   host.append(section)
   section.style.position = 'absolute'
   section.style.inset = '0'
   paintState(section, state)
   layoutScene(section)
   paintCodePointer(section, state)
+  paintSpanPointers(section, state)
 }
 
-function deckScene(slide: DeckSlide, index: number): Slide {
-  let layout = slide.layout ?? (slide.kind === 'title' ? 'Title' : slide.kind === 'recap' ? 'Recap' : slide.kind === 'Sources' ? 'Sources' : 'Bullets')
-  let layoutSlide: DeckSlide = slide
-  if (layout === 'Full picture' && slide.picture?.kind === 'source-figure') {
-    layout = 'Picture with caption'
-    layoutSlide = { ...slide, layout, picture: slide.picture, caption: slide.picture.credit } as DeckSlide
-  } else if (layout === 'Picture grid' && (slide as DeckSlide & { pictures?: Array<{ picture: DeckPicture; label: string }> }).pictures?.some(item => item.picture.kind === 'source-figure')) {
-    const pictures = (slide as DeckSlide & { pictures: Array<{ picture: DeckPicture; label: string }> }).pictures
-    const figure = pictures.find((item): item is { picture: Extract<DeckPicture, { kind: 'source-figure' }>; label: string } => item.picture.kind === 'source-figure')!.picture
-    layout = 'Picture with caption'
-    layoutSlide = { ...slide, layout, picture: figure, caption: figure.credit } as DeckSlide
+/** Citations off hides the markers on slide text; the Sources slide and credits always show. */
+function hideCitations(section: HTMLElement, state: SceneState): void {
+  if (state.showCitations !== false || section.dataset.layout === 'Sources') return
+  for (const marker of section.querySelectorAll<HTMLElement>('.scene-citation')) {
+    if (!marker.closest('.scene-credit, .scene-picture-credit, .scene-code-credit')) marker.hidden = true
   }
-  const mappedBullets = layout === 'Agenda' || layout === 'Two columns' ? []
-    : layout === 'Recap' || layout === 'Sources' || layout === 'Bullets' || layout === 'Text and picture' || layout === 'Picture and text' ? slide.bullets : []
-  return {
-    id: `page-${index}`, title: slide.title, kicker: slide.kicker, enterAt: 0, cues: [], citations: slide.citations, layoutData: layoutSlide,
-    bullets: mappedBullets.map(bullet => ({ ...bullet, at: 0 })),
-    ...(layoutSlide.picture?.kind === 'source-figure' ? { figure: layoutSlide.picture } : {}),
-    ...(layoutSlide.picture?.kind === 'illustration' ? { illustration: layoutSlide.picture } : {}),
-  }
+}
+
+function findSpan(section: HTMLElement, spanId: string): HTMLElement | undefined {
+  return Array.from(section.querySelectorAll<HTMLElement>('[data-span-id]')).find(element => element.dataset.spanId === spanId)
 }
 
 function stillState(slide: Slide, aspect: Aspect): SceneState {
@@ -177,6 +171,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
   if (titleDrawn) {
     const title = documentRef.createElement('h2')
     title.className = 'scene-title'
+    if (fields?.spanIds?.title) title.dataset.spanId = fields.spanIds.title
     title.textContent = layout === 'Section divider' ? String(fields?.sectionTitle ?? slide.title) : slide.title
     title.classList.add(`scene-title-${layout.toLowerCase().replaceAll(' ', '-')}`)
     if (layout === 'Title') {
@@ -239,6 +234,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
     if (slide.figure) {
       const credit = documentRef.createElement('figcaption')
       credit.className = 'scene-credit'
+      if (fields?.spanIds?.caption) credit.dataset.spanId = fields.spanIds.caption
       credit.textContent = slide.figure.credit
       frame.append(credit)
     }
@@ -247,6 +243,7 @@ function buildScene(slide: Slide, state: SceneState, theme: ThemeValues, documen
   if (layout === 'Picture with caption' && !slide.figure && typeof fields?.caption === 'string') {
     const caption = documentRef.createElement('p')
     caption.className = 'scene-picture-caption'
+    if (fields.spanIds?.caption) caption.dataset.spanId = fields.spanIds.caption
     caption.textContent = fields.caption
     section.append(caption)
   }
@@ -259,12 +256,14 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   const content = documentRef.createElement('div')
   content.className = `scene-layout scene-layout-${String(layout).toLowerCase().replaceAll(' ', '-')}`
   const cite = (node: HTMLElement, path: string) => appendCitations(node, slide.fieldCitationMarkers?.[path] ?? [], slide.citations)
-  const add = (tag: string, className: string, text: string, path?: string) => { const node = documentRef.createElement(tag); node.className = className; node.textContent = text; if (path) cite(node, path); content.append(node); return node }
+  // Video cues and reveals find a Target by the span id saved with the deck (videoTargets).
+  const tagSpan = <T extends HTMLElement>(node: T, path: string): T => { const id = slide.spanIds?.[path]; if (id) node.dataset.spanId = id; return node }
+  const add = (tag: string, className: string, text: string, path?: string) => { const node = documentRef.createElement(tag); node.className = className; node.textContent = text; if (path) { cite(node, path); tagSpan(node, path) } content.append(node); return node }
   if (layout === 'Title') {
     add('p', 'scene-hero-subtitle', String(slide.subtitle ?? ''), 'subtitle')
     if (slide.notebookName) add('p', 'scene-label', String(slide.notebookName))
   } else if (layout === 'Agenda') {
-    for (const [index, item] of ((slide.sections as Array<{ number: number | string; title: string }> | undefined) ?? []).entries()) { const row = documentRef.createElement('p'); row.className = 'scene-agenda-item'; const number = documentRef.createElement('span'); number.textContent = String(item.number); const text = documentRef.createElement('span'); text.textContent = item.title; cite(text, `sections.${index}.title`); row.append(number, text); content.append(row) }
+    for (const [index, item] of ((slide.sections as Array<{ number: number | string; title: string }> | undefined) ?? []).entries()) { const row = tagSpan(documentRef.createElement('p'), `sections.${index}`); row.className = 'scene-agenda-item'; const number = documentRef.createElement('span'); number.textContent = String(item.number); const text = documentRef.createElement('span'); text.textContent = item.title; cite(text, `sections.${index}.title`); row.append(number, text); content.append(row) }
   } else if (layout === 'Section divider') {
     add('p', 'scene-divider-number', String(slide.sectionNumber ?? ''))
   } else if (layout === 'Statement') add('p', 'scene-statement', String(slide.statement ?? ''), 'statement')
@@ -273,7 +272,7 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   else if (layout === 'Question') { add('p', 'scene-question-mark', '?'); add('p', 'scene-question', String(slide.question ?? ''), 'question') }
   else if (layout === 'Big number') {
     content.classList.add(`scene-big-number-${aspect}`)
-    const primary = documentRef.createElement('div')
+    const primary = tagSpan(documentRef.createElement('div'), 'figure')
     primary.className = 'scene-big-number-primary'
     const figure = documentRef.createElement('p')
     figure.className = 'scene-number'
@@ -284,7 +283,7 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
     label.textContent = String(slide.label ?? '')
     cite(label, 'label')
     primary.append(figure, label)
-    const context = documentRef.createElement('p')
+    const context = tagSpan(documentRef.createElement('p'), 'context')
     context.className = 'scene-context scene-big-number-context'
     context.textContent = String(slide.context ?? '')
     cite(context, 'context')
@@ -293,7 +292,7 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   else if (layout === 'Number row') {
     const numbers = (slide.numbers as Array<{ value: string; label: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? numbers.slice(0, 3) : numbers
-    for (const [index, number] of visible.entries()) { const item = documentRef.createElement('div'); item.className = 'scene-number-item'; const value = documentRef.createElement('p'); value.className = 'scene-number-row-value'; value.textContent = number.value; cite(value, `numbers.${index}.value`); const label = documentRef.createElement('p'); label.className = 'scene-label'; label.textContent = number.label; cite(label, `numbers.${index}.label`); item.append(value, label); content.append(item) }
+    for (const [index, number] of visible.entries()) { const item = tagSpan(documentRef.createElement('div'), `numbers.${index}.value`); item.className = 'scene-number-item'; const value = documentRef.createElement('p'); value.className = 'scene-number-row-value'; value.textContent = number.value; cite(value, `numbers.${index}.value`); const label = documentRef.createElement('p'); label.className = 'scene-label'; label.textContent = number.label; cite(label, `numbers.${index}.label`); item.append(value, label); content.append(item) }
   } else if (layout === 'Text and picture' || layout === 'Picture and text') {
     content.classList.add(`scene-media-copy-${aspect}`)
   } else if (layout === 'Full picture') {
@@ -326,43 +325,43 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   } else if (layout === 'Comparison') {
     const sides = (slide.sides as Array<{ heading: string; points: string[] }> | undefined) ?? []
     content.classList.add(`scene-comparison-${aspect}`)
-    sides.forEach((side, index) => { const card = documentRef.createElement('section'); card.className = `scene-relation-card${index === 0 ? ' scene-comparison-first' : ' scene-comparison-second'}`; const heading = documentRef.createElement('h3'); heading.textContent = side.heading; cite(heading, `sides.${index}.heading`); card.append(heading); side.points.forEach((point, pointIndex) => { const p = documentRef.createElement('p'); p.textContent = point; cite(p, `sides.${index}.points.${pointIndex}`); card.append(p) }); content.append(card) })
+    sides.forEach((side, index) => { const card = documentRef.createElement('section'); card.className = `scene-relation-card${index === 0 ? ' scene-comparison-first' : ' scene-comparison-second'}`; const heading = tagSpan(documentRef.createElement('h3'), `sides.${index}.heading`); heading.textContent = side.heading; cite(heading, `sides.${index}.heading`); card.append(heading); side.points.forEach((point, pointIndex) => { const p = tagSpan(documentRef.createElement('p'), `sides.${index}.points.${pointIndex}`); p.textContent = point; cite(p, `sides.${index}.points.${pointIndex}`); card.append(p) }); content.append(card) })
   } else if (layout === 'Pros and cons') {
     content.classList.add(`scene-pros-cons-${aspect}`)
-    for (const [name, mark, values] of [['pros', '+', slide.pros], ['cons', '−', slide.cons]] as const) { const card = documentRef.createElement('section'); card.className = `scene-relation-card scene-${name}`; const heading = documentRef.createElement('h3'); const symbol = documentRef.createElement('span'); symbol.className = 'scene-pros-cons-mark'; symbol.textContent = mark; heading.append(symbol, documentRef.createTextNode(name === 'pros' ? 'Pros' : 'Cons')); card.append(heading); for (const [index, value] of ((values as string[] | undefined) ?? []).entries()) { const p = documentRef.createElement('p'); p.textContent = value; cite(p, `${name}.${index}`); card.append(p) } content.append(card) }
+    for (const [name, mark, values] of [['pros', '+', slide.pros], ['cons', '−', slide.cons]] as const) { const card = documentRef.createElement('section'); card.className = `scene-relation-card scene-${name}`; const heading = documentRef.createElement('h3'); const symbol = documentRef.createElement('span'); symbol.className = 'scene-pros-cons-mark'; symbol.textContent = mark; heading.append(symbol, documentRef.createTextNode(name === 'pros' ? 'Pros' : 'Cons')); card.append(heading); for (const [index, value] of ((values as string[] | undefined) ?? []).entries()) { const p = tagSpan(documentRef.createElement('p'), `${name}.${index}`); p.textContent = value; cite(p, `${name}.${index}`); card.append(p) } content.append(card) }
   } else if (layout === 'Steps') {
     const steps = (slide.steps as string[] | undefined) ?? []
     const visible = aspect === 'portrait' ? steps.slice(0, 3) : steps
     content.classList.add(`scene-steps-${aspect}`)
-    visible.forEach((step, index) => { const item = documentRef.createElement('div'); item.className = 'scene-step'; const number = documentRef.createElement('span'); number.className = 'scene-step-number'; number.textContent = String(index + 1); const text = documentRef.createElement('p'); text.textContent = step; cite(text, `steps.${index}`); item.append(number, text); if (index < visible.length - 1) { const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-step-connector'; arrow.setAttribute('aria-hidden', 'true'); item.append(arrow) } content.append(item) })
+    visible.forEach((step, index) => { const item = tagSpan(documentRef.createElement('div'), `steps.${index}`); item.className = 'scene-step'; const number = documentRef.createElement('span'); number.className = 'scene-step-number'; number.textContent = String(index + 1); const text = documentRef.createElement('p'); text.textContent = step; cite(text, `steps.${index}`); item.append(number, text); if (index < visible.length - 1) { const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-step-connector'; arrow.setAttribute('aria-hidden', 'true'); item.append(arrow) } content.append(item) })
   } else if (layout === 'Timeline') {
     const points = (slide.points as Array<{ date: string; text: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? points.slice(0, 3) : points
     content.classList.add(`scene-timeline-${aspect}`)
     if (aspect === 'landscape') content.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`
-    visible.forEach((point, index) => { const item = documentRef.createElement('div'); item.className = 'scene-timeline-point'; if (aspect === 'landscape') item.style.gridColumn = String(index + 1); const dot = documentRef.createElement('span'); dot.className = 'scene-timeline-dot'; const date = documentRef.createElement('p'); date.className = 'scene-timeline-date'; date.textContent = point.date; cite(date, `points.${index}.date`); const text = documentRef.createElement('p'); text.textContent = point.text; cite(text, `points.${index}.text`); item.append(dot, date, text); content.append(item) })
+    visible.forEach((point, index) => { const item = tagSpan(documentRef.createElement('div'), `points.${index}`); item.className = 'scene-timeline-point'; if (aspect === 'landscape') item.style.gridColumn = String(index + 1); const dot = documentRef.createElement('span'); dot.className = 'scene-timeline-dot'; const date = documentRef.createElement('p'); date.className = 'scene-timeline-date'; date.textContent = point.date; cite(date, `points.${index}.date`); const text = documentRef.createElement('p'); text.textContent = point.text; cite(text, `points.${index}.text`); item.append(dot, date, text); content.append(item) })
   } else if (layout === 'Cards') {
     const cards = (slide.cards as Array<{ heading: string; text: string }> | undefined) ?? []
     const visible = aspect === 'portrait' ? cards.slice(0, 3) : cards
     content.classList.add(`scene-cards-${aspect}`)
-    visible.forEach((cardData, index) => { const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-info-card'; const heading = documentRef.createElement('h3'); heading.textContent = cardData.heading; cite(heading, `cards.${index}.heading`); const text = documentRef.createElement('p'); text.textContent = cardData.text; cite(text, `cards.${index}.text`); card.append(heading, text); content.append(card) })
+    visible.forEach((cardData, index) => { const card = tagSpan(documentRef.createElement('section'), `cards.${index}`); card.className = 'scene-relation-card scene-info-card'; const heading = documentRef.createElement('h3'); heading.textContent = cardData.heading; cite(heading, `cards.${index}.heading`); const text = documentRef.createElement('p'); text.textContent = cardData.text; cite(text, `cards.${index}.text`); card.append(heading, text); content.append(card) })
   } else if (layout === 'Cause and effect') {
     const effects = (slide.effects as string[] | undefined) ?? []
     const visible = aspect === 'portrait' ? effects.slice(0, 3) : effects
     content.classList.add(`scene-cause-effect-${aspect}`)
-    const cause = documentRef.createElement('section'); cause.className = 'scene-relation-card scene-cause'; cause.textContent = String(slide.cause ?? ''); cite(cause, 'cause')
+    const cause = tagSpan(documentRef.createElement('section'), 'cause'); cause.className = 'scene-relation-card scene-cause'; cause.textContent = String(slide.cause ?? ''); cite(cause, 'cause')
     const connector = documentRef.createElement('span'); connector.className = aspect === 'portrait' ? 'scene-connector scene-cause-connector' : 'scene-cause-connector'; connector.setAttribute('aria-hidden', 'true')
     const result = documentRef.createElement('div'); result.className = 'scene-effects'
     for (const [index, effect] of visible.entries()) {
       const arrow = documentRef.createElement('span'); arrow.className = 'scene-connector scene-effect-connector'; arrow.setAttribute('aria-hidden', 'true')
-      const card = documentRef.createElement('section'); card.className = 'scene-relation-card scene-effect'; card.textContent = effect; cite(card, `effects.${index}`)
+      const card = tagSpan(documentRef.createElement('section'), `effects.${index}`); card.className = 'scene-relation-card scene-effect'; card.textContent = effect; cite(card, `effects.${index}`)
       if (aspect === 'portrait') {
         const row = documentRef.createElement('div'); row.className = 'scene-effect-row'; row.append(arrow, card); result.append(row)
       } else { connector.append(arrow); result.append(card) }
     }
     content.append(cause, connector, result)
   } else if (layout === 'Code') {
-    const card = documentRef.createElement('div')
+    const card = tagSpan(documentRef.createElement('div'), 'code')
     card.className = 'scene-code-card scene-relation-card'
     const lines = documentRef.createElement('div')
     lines.className = 'scene-code-lines'
@@ -393,7 +392,7 @@ function renderLayoutContent(slide: DeckSlide & Record<string, unknown>, documen
   else if (layout === 'Two columns') {
     content.classList.add('scene-columns-wide')
     const columns = (slide.columns as Array<{ heading: string; bullets: string[] }> | undefined) ?? []
-    for (const [index, column] of columns.entries()) { const box = documentRef.createElement('section'); box.className = 'scene-column'; const heading = documentRef.createElement('h3'); heading.textContent = column.heading; cite(heading, `columns.${index}.heading`); box.append(heading); for (const [bulletIndex, text] of column.bullets.entries()) { const p = documentRef.createElement('p'); p.textContent = text; cite(p, `columns.${index}.bullets.${bulletIndex}`); box.append(p) } content.append(box) }
+    for (const [index, column] of columns.entries()) { const box = documentRef.createElement('section'); box.className = 'scene-column'; const heading = tagSpan(documentRef.createElement('h3'), `columns.${index}.heading`); heading.textContent = column.heading; cite(heading, `columns.${index}.heading`); box.append(heading); for (const [bulletIndex, text] of column.bullets.entries()) { const p = tagSpan(documentRef.createElement('p'), `columns.${index}.bullets.${bulletIndex}`); p.textContent = text; cite(p, `columns.${index}.bullets.${bulletIndex}`); box.append(p) } content.append(box) }
   }
   if (layout === 'Statement' || layout === 'Question' || layout === 'Quote' || layout === 'Closing') content.classList.add('scene-centered-layout')
   return content
@@ -417,8 +416,23 @@ function paintState(section: HTMLElement, state: SceneState): void {
   }
   const numberProgress = eased(state.numberProgress ?? 1, enterEase)
   for (const number of section.querySelectorAll<HTMLElement>('.scene-number, .scene-number-row-value')) {
-    number.style.opacity = String(numberProgress)
-    number.style.transform = `scale(${0.96 + 0.04 * numberProgress})`
+    // A number revealed by a sentence scales in from that sentence; the Target around it fades and rises with the same progress.
+    const part = state.parts?.find(item => item.spanId === number.closest<HTMLElement>('[data-span-id]')?.dataset.spanId)
+    if (part) {
+      number.style.removeProperty('opacity')
+      number.style.transform = `scale(${0.96 + 0.04 * eased(part.progress, enterEase)})`
+    } else {
+      number.style.opacity = String(numberProgress)
+      number.style.transform = `scale(${0.96 + 0.04 * numberProgress})`
+    }
+  }
+  for (const part of state.parts ?? []) {
+    const element = findSpan(section, part.spanId)
+    if (!element) continue
+    const progress = eased(part.progress, enterEase)
+    element.style.opacity = String(progress)
+    element.setAttribute('aria-hidden', String(progress === 0))
+    element.style.transform = `translateY(calc(var(--at-gap-title) / 3 * ${1 - progress}))`
   }
   const items = section.querySelectorAll<HTMLElement>('.scene-copy > .scene-bullets > li')
   state.slide?.bullets.forEach((bullet, index) => {
@@ -518,6 +532,54 @@ function paintCodePointer(section: HTMLElement, state: SceneState): void {
   ring.setAttribute('opacity', String(laser.emphasisOpacity))
   svg.append(ring)
   section.append(svg)
+}
+
+/** The laser dot and the ring on the box of a cued text span, with the Source page's geometry and the shared motion values. */
+function paintSpanPointers(section: HTMLElement, state: SceneState): void {
+  if (!state.spanPointers?.length) return
+  const value = (name: string) => parseFloat(token(section, name)) || 0
+  const canvas = canvasSize(state.aspect)
+  const sectionBounds = section.getBoundingClientRect()
+  const documentRef = section.ownerDocument
+  const svg = documentRef.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.classList.add('scene-code-pointer')
+  svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`)
+  svg.setAttribute('aria-hidden', 'true')
+  for (const pointer of state.spanPointers) {
+    const target = findSpan(section, pointer.spanId)
+    if (!target) continue
+    const bounds = target.getBoundingClientRect()
+    const box = { x: bounds.x - sectionBounds.x, y: bounds.y - sectionBounds.y, width: bounds.width, height: bounds.height }
+    if (pointer.type === 'laser') {
+      for (const [className, radius] of [['scene-code-laser-halo', value('--at-laser-size')], ['scene-code-laser', value('--at-laser-size') / 2]] as const) {
+        const dot = documentRef.createElementNS(svg.namespaceURI, 'circle')
+        dot.setAttribute('class', className)
+        dot.setAttribute('data-span-id', pointer.spanId)
+        dot.setAttribute('cx', String(box.x + box.width / 2))
+        dot.setAttribute('cy', String(box.y + box.height / 2))
+        dot.setAttribute('r', String(radius))
+        dot.setAttribute('opacity', String(pointer.opacity))
+        svg.append(dot)
+      }
+    } else {
+      const geometry = emphasisRingGeometry([box.x / canvas.width, box.y / canvas.height, box.width / canvas.width, box.height / canvas.height],
+        canvas, { x: 0, y: 0, ...canvas }, value('--at-emphasis-size'), value('--at-emphasis-clearance'), value('--at-stroke'))
+      const progress = eased(pointer.progress, token(section, '--at-ease-enter'))
+      const ring = documentRef.createElementNS(svg.namespaceURI, 'ellipse')
+      ring.setAttribute('class', 'scene-code-emphasis')
+      ring.setAttribute('data-span-id', pointer.spanId)
+      ring.setAttribute('cx', String(geometry.x))
+      ring.setAttribute('cy', String(geometry.y))
+      ring.setAttribute('rx', String(geometry.width / 2 * (0.9 + 0.1 * progress)))
+      ring.setAttribute('ry', String(geometry.height / 2 * (0.9 + 0.1 * progress)))
+      ring.setAttribute('pathLength', '1')
+      ring.setAttribute('stroke-dasharray', '1')
+      ring.setAttribute('stroke-dashoffset', String(1 - progress))
+      ring.setAttribute('opacity', String(pointer.opacity))
+      svg.append(ring)
+    }
+  }
+  if (svg.childElementCount) section.append(svg)
 }
 
 function fitTitle(section: HTMLElement): void {

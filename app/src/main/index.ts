@@ -30,6 +30,8 @@ import { demoJobType } from './jobs-demo'
 import { createDeepDiveJobType } from './deep-dive-job'
 import { createSlidesJobType } from './slides-job'
 import { createVideoJobType } from './video-job'
+import { createVideoRenderer } from './video-render'
+import { resolveStillsFigureFiles } from './scene-stills-media'
 import { jobsChannels } from '../shared/jobs'
 import { AudioCppEngine } from './higgs'
 import { defaultHiggsPaths } from './setup'
@@ -134,6 +136,18 @@ void app.whenReady().then(async () => {
       ...(illustrationEngine.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
     }), createVideoJobType({ database, engine: chatEngine,
       ...(illustrationEngine.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
+      audio: { audioEngine, voicesDirectory },
+      render: {
+        renderer: createVideoRenderer({
+          createWindow: options => new BrowserWindow(options),
+          player: !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+            ? { url: `${process.env.ELECTRON_RENDERER_URL.replace(/\/$/, '')}/render.html` }
+            : { file: join(import.meta.dirname, '../renderer/render.html') },
+          preload: join(import.meta.dirname, '../preload/render.cjs'),
+        }),
+        figureFiles: deck => resolveStillsFigureFiles(join(userData, 'citadex.db'), deck),
+        artifacts,
+      },
     })],
     onStateChange: job => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send(jobsChannels.stateChanged, job)

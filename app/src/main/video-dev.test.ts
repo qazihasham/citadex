@@ -17,3 +17,11 @@ test('Video dev records narration unless switched off and accepts a Presenter Vo
   expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--audio', 'off', '--voice', 'lauren'])).toMatchObject({ audio: false, voice: 'lauren' })
   expect(() => parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--audio', 'maybe'])).toThrow('Usage: npm run video:dev')
 })
+
+test('Video dev renders the video unless switched off, and rendering needs the narration', () => {
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a'])).toMatchObject({ audio: true, render: true })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--render', 'off'])).toMatchObject({ audio: true, render: false })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--audio', 'off'])).toMatchObject({ audio: false, render: false })
+  expect(() => parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--audio', 'off', '--render', 'on'])).toThrow('Usage: npm run video:dev')
+  expect(() => parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--render', 'maybe'])).toThrow('Usage: npm run video:dev')
+})

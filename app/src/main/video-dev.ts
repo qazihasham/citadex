@@ -16,18 +16,20 @@ import { createVideoJobType } from './video-job'
 import { AudioCppEngine } from './higgs'
 import { defaultHiggsPaths } from './setup'
 import type { NarrationAudio } from './video-audio'
+import type { VideoRenderManifest } from '../shared/video-render'
+import { devRenderDeps } from './video-render-dev'
 
-const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--audio on|off] [--voice <id>]'
+const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--audio on|off] [--render on|off] [--voice <id>]'
 export function parseVideoDevArgs(arguments_: string[]) {
   try {
     const { values, tokens } = parseArgs({ args: arguments_, tokens: true, options: {
       list: { type: 'boolean' }, notebook: { type: 'string' }, sources: { type: 'string' },
       minutes: { type: 'string' }, 'teaching-style': { type: 'string' }, grounding: { type: 'string' },
       focus: { type: 'string' }, instructions: { type: 'string' }, theme: { type: 'string' }, illustrations: { type: 'string' },
-      audio: { type: 'string' }, voice: { type: 'string' },
+      audio: { type: 'string' }, render: { type: 'string' }, voice: { type: 'string' },
     } })
     if (values.list && arguments_.length !== 1) throw new Error(usage)
-    const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style', 'audio', 'voice'].includes(token.name)
+    const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style', 'audio', 'render', 'voice'].includes(token.name)
       ? [token.rawName, ...(token.value === undefined ? [] : [token.value])] : [])
     const slides = parseSlidesDevArgs(forwarded)
     if (slides.list) return slides
@@ -35,8 +37,12 @@ export function parseVideoDevArgs(arguments_: string[]) {
     const teachingStyle = values['teaching-style'] ?? 'Standard'
     if (!Number.isInteger(lengthMinutes) || lengthMinutes < 1 || lengthMinutes > 60 || !['Simple', 'Standard', 'Expert'].includes(teachingStyle)) throw new Error(usage)
     if (values.audio !== undefined && !['on', 'off'].includes(values.audio)) throw new Error(usage)
+    if (values.render !== undefined && !['on', 'off'].includes(values.render)) throw new Error(usage)
+    if (values.audio === 'off' && values.render === 'on') throw new Error(usage)
     // Recording narration is on unless switched off, since it is the Job's next stage; script-only runs pass --audio off.
-    return { ...slides, lengthMinutes, teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio: values.audio !== 'off', voice: values.voice }
+    // Rendering the MP4 is on unless switched off, and needs the recorded narration, so it follows --audio off.
+    const audio = values.audio !== 'off'
+    return { ...slides, lengthMinutes, teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio, render: audio && values.render !== 'off', voice: values.voice }
   } catch { throw new Error(usage) }
 }
 
@@ -57,6 +63,7 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
     const audioEngine = new AudioCppEngine(defaultHiggsPaths)
     const type = createVideoJobType({ database, engine, groundingEnabled: args.grounding,
       ...(args.audio ? { audio: { audioEngine, voicesDirectory: join(process.cwd(), 'resources/voices') } } : {}),
+      ...(args.render ? { render: devRenderDeps() } : {}),
       ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
     })
     const input: VideoInput = { ...settings.videoDefaults(), ...(args.voice ? { presenterVoiceId: args.voice } : {}), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle,
@@ -103,9 +110,14 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
     console.log(script.report.checked === false ? 'Verification report: Not checked' : `Verification report: ${script.report.units.filter(unit => unit.outcome === 'shipped').length} kept / ${script.report.cuts.length} cut`)
     console.log(`Video script: ${path}`)
     if (args.audio) {
-      const audio = JSON.parse(readFileSync(outputPaths.at(-1)!, 'utf8')) as NarrationAudio
+      const audio = JSON.parse(readFileSync(outputPaths[type.stages.findIndex(stage => stage.name === 'narration-audio')]!, 'utf8')) as NarrationAudio
       console.log(`Narration audio: ${audio.lines} lines, ${audio.totalSeconds.toFixed(1)} s (${(audio.totalSeconds / 60).toFixed(2)} min), voice ${input.presenterVoiceId}`)
       console.log(`Narration timings: ${audio.timingsPath}`)
+    }
+    if (args.render) {
+      const rendered = JSON.parse(readFileSync(outputPaths[type.stages.findIndex(stage => stage.name === 'render')]!, 'utf8')) as VideoRenderManifest
+      const folder = join(directory, jobStageDirectoryName(type.stages.findIndex(stage => stage.name === 'render'), 'render'))
+      console.log(`Video render: ${join(folder, rendered.file)} · ${rendered.format} ${rendered.width}x${rendered.height} · ${rendered.durationSeconds.toFixed(1)} s · rendered in ${rendered.renderSeconds.toFixed(0)} s`)
     }
     return path
   } finally {
