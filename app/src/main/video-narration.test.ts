@@ -139,6 +139,39 @@ test('length trims whole sentences from the end while preserving each Target', (
   ])
 })
 
+const revealing = (id: string, words: number, spanIds: string[]): VideoSentence => ({ id, kind: 'factual', text: `${Array.from({ length: words }, () => 'word').join(' ')}.`,
+  citations: [], cues: [], revealSpanIds: spanIds })
+
+test('a slide whose Targets cannot be revealed within 1.5 times its budget keeps the fewest sentences that reveal them all, instead of failing', () => {
+  const plan = planNarration(structuredClone(deck), claims, 5, '00000000').slides[1]
+  plan.budget = 10
+  const sentences = [revealing('a', 12, ['t1']), revealing('b', 12, ['t2']), revealing('c', 12, ['t1', 't2']), revealing('d', 12, ['t3'])]
+  plan.targets = ['t1', 't2', 't3'].map(spanId => ({ spanId, kind: 'bullets' as const, text: spanId, claimIds: [] }))
+  const kept = trimNarration(sentences, plan)
+  expect(kept.map(sentence => sentence.id)).toEqual(['c', 'd'])
+  expect(plan.targets.every(target => kept.some(sentence => sentence.revealSpanIds.includes(target.spanId)))).toBe(true)
+})
+
+const wide: Pick<Deck, 'title' | 'slides'> = (() => {
+  const all = Array.from({ length: 12 * 5 }, (_, i) => ({ ...claims[0], id: `w${i}`, claim: `Finding number ${i} about wide slide ${Math.floor(i / 5)} was recorded.`, quote: `Finding number ${i} about wide slide ${Math.floor(i / 5)} was recorded.` }))
+  const cited = all.map((claim, i) => ({ marker: String(i + 1), label: 'Practice', sourceId: claim.sourceId, citation: { sourceId: claim.sourceId, quote: claim.quote, passage: { page: 1, text: claim.claim } } }))
+  return { title: 'Practice', slides: Array.from({ length: 12 }, (_, s) => ({ layout: 'Bullets' as const, title: `Wide ${s}`, notes: '', citations: cited,
+    bullets: all.slice(s * 5, s * 5 + 5).map((claim, i) => ({ id: `s${s}-b${i}`, text: claim.claim, subBullets: [], citationMarkers: [String(s * 5 + i + 1)] })) })) }
+})()
+const wideClaims = wide.slides.flatMap(slide => slide.bullets.map((bullet, i) => ({ ...claims[0], id: `w${slide.title.slice(5)}-${i}`, claim: bullet.text, quote: bullet.text, passageText: bullet.text })))
+
+test.each([1, 3])('a %i-minute narration plan for a 12-slide deck finishes with every Target revealed', async minutes => {
+  const plan = planNarration(structuredClone(wide), wide.slides.flatMap(slide => slide.bullets.map(bullet => wideClaims.find(claim => claim.claim === bullet.text)!)), minutes, '00000000')
+  const narration: VideoSentence[][] = []
+  for (const item of plan.slides) {
+    const write = async () => ({ sentences: item.claims.map(claim => ({ text: `${claim.claim.replace(/\.$/, '')}, and this matters for the whole topic.`, claimIds: [claim.id] })) })
+    const sentences = trimNarration(await writeNarration(item, 'Standard', narration.flat(), write), item)
+    narration.push(sentences)
+    for (const target of item.targets) expect(sentences.some(sentence => sentence.revealSpanIds.includes(target.spanId))).toBe(true)
+  }
+  expect(narration).toHaveLength(12)
+})
+
 test('length deepens a short slide with its own claims, keeps what was said and stops asking a slide that adds nothing', async () => {
   const plan = planNarration(structuredClone(deck), claims, 1, '00000000')
   const said = (index: number) => checkNarration({ sentences: [{ kind: 'factual', text: claims[index - 1].claim, claimIds: [`c${index}`] }] }, plan.slides[index], [])

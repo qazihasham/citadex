@@ -582,8 +582,19 @@ export function trimNarration(sentences: VideoSentence[], plan: PlannedSlide): V
   for (let i = kept.length - 1; i >= 0 && narrationWords(kept) > Math.floor(plan.budget * 1.5); i--) {
     if (kept[i].revealSpanIds.every(id => kept.some((sentence, index) => index !== i && sentence.revealSpanIds.includes(id)))) kept.splice(i, 1)
   }
-  if (narrationWords(kept) > Math.floor(plan.budget * 1.5)) throw new Error(`Video narration cannot fit the word budget while revealing every Target on slide ${plan.slideIndex}`)
-  return kept
+  if (narrationWords(kept) <= Math.floor(plan.budget * 1.5)) return kept
+  // Over its share even with every redundant sentence gone (a short video, a slide with many Targets): a Job never fails for length, so the
+  // slide keeps the fewest sentences that still reveal all its Targets, even if that goes over 1.5 times its budget.
+  const uncovered = new Set(sentences.flatMap(sentence => sentence.revealSpanIds))
+  const cover = new Set<VideoSentence>()
+  while (uncovered.size) {
+    const gain = (sentence: VideoSentence) => sentence.revealSpanIds.filter(id => uncovered.has(id)).length
+    const best = sentences.filter(sentence => !cover.has(sentence) && gain(sentence)).sort((a, b) => gain(b) - gain(a) || wordCount(a.text) - wordCount(b.text))[0]
+    cover.add(best)
+    best.revealSpanIds.forEach(id => uncovered.delete(id))
+  }
+  const fewest = sentences.filter(sentence => cover.has(sentence))
+  return narrationWords(fewest) < narrationWords(kept) ? fewest : kept
 }
 
 export async function expandNarration(plan: NarrationPlan, narration: VideoNarration[], style: VideoInput['teachingStyle'], write: (slideIndex: number, request: LlamaChatRequest) => Promise<unknown>): Promise<void> {
