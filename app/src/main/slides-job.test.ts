@@ -2345,3 +2345,18 @@ test('keeps claims on picture slides and allows at most one Full picture layout'
   expect(deck.slides.slice(1, 3).every(slide => ['Text and picture', 'Picture and text'].includes(slide.layout ?? ''))).toBe(true)
   expect(deck.slides.slice(1, 3).flatMap(slide => slide.bullets).some(bullet => facts.includes(bullet.text))).toBe(true)
 })
+
+test('strips a "Slide N:" numbering prefix the model wrote from content slide titles', async () => {
+  const { database, setPlan, setDraft, run } = setup()
+  database.run("UPDATE settings SET value = '0' WHERE key = 'grounding.enabled'")
+  setPlan(['Bullets', 'Definition'])
+  setDraft(request => {
+    const prompt = String(request.messages[0].content)
+    return { title: text(prompt.includes('Slide kind: title') ? 'Findings' : 'Slide 8: Model Findings'), fields: {},
+      bullets: prompt.includes('Slide kind: title') ? [] : facts.slice(0, 3).map((fact, i) => ({ ...text(fact, [`c${i + 1}`]), subBullets: [] })), talkingPoints: [text(facts[0], ['c1']), text(facts[1], ['c2'])] }
+  })
+  const { deck } = await run()
+  const titles = deck.slides.map(slide => slide.title)
+  expect(titles.some(title => /^slide\s+\d+/i.test(title))).toBe(false)
+  expect(titles).toContain('Model Findings')
+})

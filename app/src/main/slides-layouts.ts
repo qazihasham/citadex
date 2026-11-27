@@ -12,8 +12,24 @@ export function isPlaceholderText(text: string): boolean {
   const value = text.trim()
   return !/[\p{L}\p{N}]/u.test(value)
     || /^(?:(?:there (?:is|are)|the (?:source|paper|passage) (?:has|provides))\s+)?(?:no (?:evidence|data|information|content)\b|none\b|unknown\b|not (?:provided|available|specified|applicable|supplied)\b|(?:i|we) (?:cannot|can't|could not)\b|insufficient (?:evidence|data|information)\b)/i.test(value)
-    || /^(?:n\/?a|tbd|todo|placeholder|not\s*(?:provided|available|specified|applicable|supplied)|no (?:data|information|content)(?: (?:is |was )?(?:provided|available|supplied))?)[.!…\s]*$/i.test(value)
+    || /^(?:n\/?a|tbd|todo|placeholder|not\s*(?:provided|available|specified|applicable|supplied)|no (?:data|information|content|results?|findings?)(?: (?:is |was |are |were )?(?:provided|available|supplied|specified|reported))?)[.!…\s]*$/i.test(value)
     || /^(?:\[\s*(?:insert|add|enter)|open the deck\b|(?:insert|add|enter) (?:a |the )?(?:title|heading|label|text|subtitle)\b|(?:your )?(?:title|heading|label|text|subtitle) (?:goes )?here\b)/i.test(value)
+}
+
+/** Remove a numbering prefix the model wrote ("Slide 8:", "slide 3 -", "8."); real titles such as "Slide rules in X" stay. */
+export function stripSlideNumber(title: string): string {
+  const stripped = title.replace(/^\s*(?:slide\s+\d+|\d+)\s*[:.\-–—]\s*(?=\S)/i, '').trim()
+  return stripped || title
+}
+
+/** The shared checker's rule: 60%+ shared content words, at least 3, the same numbers, and the same fact signals (names, dates, units). */
+export function repeatsSlideStatement(left: string, right: string): boolean {
+  const stop = new Set('a an the and or of to in on for with by from at as is are was were be been this that these those it its into than then there their which who what when where how also both each while using used use across over per via not no can could may might will would should'.split(' '))
+  const words = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(word => !stop.has(word) && word.length > 1))
+  const numbers = (text: string) => [...new Set(text.match(/\d+(?:\.\d+)?/g) ?? [])].sort().join(',')
+  const a = words(left), b = words(right)
+  const shared = [...a].filter(word => b.has(word)).length
+  return a.size > 0 && b.size > 0 && sameFactSignals(left, right) && shared / Math.min(a.size, b.size) >= 0.6 && shared >= 3 && numbers(left) === numbers(right)
 }
 
 export function sameSlideWords(left: string, right: string): boolean {
@@ -52,7 +68,7 @@ export function deduplicateFields(layout: SlideLayout, value: unknown): Record<s
         const content = item.text?.text ?? (item.value ? `${item.value.text} ${item.label?.text ?? ''}` : item.title?.text ?? item.text)
         if (typeof content !== 'string') return true
         const identity = properties && ('date' in properties || 'value' in properties) ? itemText(item) : content
-        if (seen.some(previous => sameFactSignals(previous.identity, identity) && repeatsContentWords(previous.content, content))) return false
+        if (seen.some(previous => sameFactSignals(previous.identity, identity) && repeatsContentWords(previous.content, content) || repeatsSlideStatement(previous.identity, identity))) return false
         seen.push({ content, identity })
         return true
       }).map(item => walk(field.items, item))

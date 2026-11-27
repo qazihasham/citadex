@@ -10,7 +10,7 @@ import type { SlidesInput } from '../shared/slides'
 import type { Deck, DeckBullet, DeckPicture, DeckSlide, SlideLayout } from '../shared/deck'
 import { readFigureCatalogue, chooseSourceFigures, isPlainFigureReason } from './slides-figures'
 import { fitSlidesRequest, fitSlidesJsonEvidence, fitSlidesSourceRequest, figureRelevance } from './slides-context'
-import { layoutSpecs, fieldsSchema, mapFields, checkedFields, withFields, fallbackSlide, availableLayoutPlan, layoutPlanIssues, repairLayoutPlan, arrangeSlideGroups, deduplicateSlideBullets, isPrintedNumber, isPlaceholderText, invalidFieldPaths, deduplicateFields, repeatsContentWords, sameSlideWords, repeatsSlideFact, slideContentText, type LayoutPlan } from './slides-layouts'
+import { layoutSpecs, fieldsSchema, mapFields, checkedFields, withFields, fallbackSlide, availableLayoutPlan, layoutPlanIssues, repairLayoutPlan, arrangeSlideGroups, deduplicateSlideBullets, isPrintedNumber, isPlaceholderText, invalidFieldPaths, deduplicateFields, repeatsContentWords, sameSlideWords, repeatsSlideFact, repeatsSlideStatement, stripSlideNumber, slideContentText, type LayoutPlan } from './slides-layouts'
 import { codeFieldsSchema, readCodePassages, sourceCodeSlide, type CodeFields } from './slides-code'
 import { splitOverflow } from '../shared/slide-overflow'
 import type { GroundingResult, Unit, VerificationReport } from './grounding'
@@ -147,7 +147,7 @@ function parseSlide(value: unknown, kind: ScriptSlide['kind'], layout: SlideLayo
     throw new Error('Slides script returned an invalid slide')
   }
   const clean = (unit: DraftText): DraftText => ({ ...unit, text: cleanSlideText(unit.text) })
-  const cleaned = { ...slide, title: clean(slide.title),
+  const cleaned = { ...slide, title: { ...clean(slide.title), text: stripSlideNumber(clean(slide.title).text) },
     bullets: slide.bullets.map(bullet => ({ ...clean(bullet), subBullets: bullet.subBullets.map(clean) })),
     talkingPoints: slide.talkingPoints.map(clean) }
   if (headingIssues(cleaned.title.text).some(issue => issue.detail.includes('greeting'))) throw new Error('Slides script returned an invalid slide')
@@ -413,7 +413,7 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
           const seenContent: string[] = []
           const duplicates: string[] = []
           draft.bullets.forEach((bullet, i) => [bullet, ...bullet.subBullets].forEach((part, j) => {
-            if (seenContent.some(previous => repeatsContentWords(previous, part.text))) duplicates.push(j ? `bullets.${i}.subBullets.${j - 1}` : `bullets.${i}`)
+            if (seenContent.some(previous => repeatsContentWords(previous, part.text) || repeatsSlideStatement(previous, part.text))) duplicates.push(j ? `bullets.${i}.subBullets.${j - 1}` : `bullets.${i}`)
             else seenContent.push(part.text)
           }))
           // Compare every factual field, including scalars, before layout fallback or pagination.
@@ -425,7 +425,7 @@ export function createSlidesStages(deps: SlidesStageDeps): JobType['stages'] {
             if (layout === 'Big number' && path !== 'fields.label') return text
             const point = layout === 'Timeline' ? (draft.fields as { points: { date: DraftText }[] }).points[Number(path.split('.')[2])] : undefined
             const identity = point ? `${point.date.text}\n${text.text}` : text.text
-            if (seenContent.some(previous => repeatsContentWords(previous, identity))) duplicates.push(path)
+            if (seenContent.some(previous => repeatsContentWords(previous, identity) || repeatsSlideStatement(previous, identity))) duplicates.push(path)
             else seenContent.push(identity)
             return text
           })
