@@ -1,4 +1,4 @@
-import { findQuote, normalizeQuote } from '../shared/quote-matching'
+import { displayQuote, findQuote, normalizeQuote } from '../shared/quote-matching'
 
 export interface Citation {
   figureId?: string
@@ -280,7 +280,8 @@ export async function groundUnits(draft: readonly Unit[], llm: GroundingLlm, opt
       continue
     }
     const quotedText = unit.kind === 'connective' ? [] : unit.citations.map((citation) => citation.quote)
-    const quotes = quotedText.map(normalizeQuote)
+    // The model copies the quotes it is shown into repaired text, so their compound hyphens stay ("zero-shot", not "zeroshot").
+    const quotes = quotedText.map(displayQuote)
     let text = unit.text
     const maxAttempts = options.repair === false ? 1 : 3
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {

@@ -171,6 +171,33 @@ export function planNarration(deck: Pick<Deck, 'title' | 'slides'>, claims: Ledg
   return { slides, fixedWords, welcomeWords, targetWords: minutes * 150 }
 }
 
+/** A ledger claim no slide cites goes to the slide whose shown words it shares most, at least this many content words. */
+const DETAIL_SHARED_WORDS = 2
+
+/**
+ * Widens the claims of the content slides that own claims with the ledger's claims that no slide cites: detail on what the slide shows,
+ * each grounded in a quote of its own, so a deeper sentence can cite what it adds. Each goes to the one slide whose title and Targets share
+ * the most of its content words (DETAIL_SHARED_WORDS or more; the earliest on a tie). Budgets and Targets stay as planned.
+ */
+export function withSlideDetail(plan: NarrationPlan, claims: LedgerClaim[]): NarrationPlan {
+  const cited = new Set(plan.slides.flatMap(item => item.slide.citations.flatMap(citation => citation.citation ? [citationKey(citation.citation)] : [])))
+  const owned = new Set(plan.slides.flatMap(item => item.claims.map(claim => claim.id)))
+  const shown = new Map(plan.slides.filter(item => item.claims.length && !['Title', 'Recap', 'Closing', 'Sources'].includes(item.slide.layout ?? ''))
+    .map(item => [item.slideIndex, contentWords([item.slide.title ?? '', ...item.targets.map(target => target.text)].join(' '))]))
+  const detail = new Map<number, LedgerClaim[]>()
+  for (const claim of claims) {
+    if (!claim.claim.trim() || owned.has(claim.id) || cited.has(citationKey(claim))) continue
+    const words = [...contentWords(claim.claim)]
+    let best: [number, number] | undefined
+    for (const [slideIndex, topic] of shown) {
+      const shared = words.filter(word => topic.has(word)).length
+      if (shared >= DETAIL_SHARED_WORDS && shared > (best?.[1] ?? 0)) best = [slideIndex, shared]
+    }
+    if (best) detail.set(best[0], [...detail.get(best[0]) ?? [], claim])
+  }
+  return { ...plan, slides: plan.slides.map(item => detail.has(item.slideIndex) ? { ...item, claims: [...item.claims, ...detail.get(item.slideIndex)!] } : item) }
+}
+
 /**
  * Budgets sum to the words available. A slide with claims gets 0.6–1.4× the average share, weighted by its claims and
  * Targets; a slide without claims can only name its Targets, so it gets a short budget and its words go to the others.
@@ -242,9 +269,46 @@ export function pageCues(draft: unknown, text: string, targets: PlannedTarget[],
   return [{ type, spanId: best.target.spanId }]
 }
 
+/**
+ * Spreads the pointing over a slide that reveals three or more Targets, as the video checker asks: when three or more sentences point and
+ * one unit takes more than 60% of their first marks (or every one), the latest sentences pointing there stop pointing at it.
+ */
+export function spreadCues(sentences: VideoSentence[]): void {
+  if (new Set(sentences.flatMap(sentence => sentence.revealSpanIds)).size < 3) return
+  for (;;) {
+    const first = sentences.flatMap(sentence => sentence.cues.slice(0, 1).map(cue => cue.spanId))
+    if (first.length < 3) return
+    const counts = new Map<string, number>()
+    for (const spanId of first) counts.set(spanId, (counts.get(spanId) ?? 0) + 1)
+    const [top, count] = [...counts].reduce((best, next) => next[1] > best[1] ? next : best)
+    if (counts.size >= 2 && count <= Math.ceil(6 * first.length / 10)) return
+    const last = [...sentences].reverse().find(sentence => sentence.cues[0]?.spanId === top)!
+    last.cues = last.cues.filter(cue => cue.spanId !== top)
+  }
+}
+
 /** Transitions that name no topic, for a slide whose title cannot be spoken (it holds a number) or is too long. Each is used once in a video. */
 const topicless = /^(?:moving on|let us move on|turning to the next part|on to the next slide|let us continue|continuing)[.!]$/i
-const topiclessTransitions = ['Moving on.', 'Let us move on.', 'Turning to the next part.', 'On to the next slide.', 'Let us continue.', 'Continuing.']
+export const topiclessTransitions = ['Moving on.', 'Let us move on.', 'Turning to the next part.', 'On to the next slide.', 'Let us continue.', 'Continuing.']
+
+/** A transition that names its slide's title ("Next, <title>."): the narration's own words, which repeat no fact. */
+const namesSlide = (sentence: Pick<VideoSentence, 'kind' | 'text'>) => sentence.kind === 'connective' && /^Next, /.test(sentence.text)
+
+/**
+ * The sentence a new one repeats, if any, judged as the video checker judges a script. `earlier` is the rest of the video; `sameSlide` is
+ * what its own slide already says. Anywhere in the video, a sentence repeats one with the same words, or one sharing 70% or more of the
+ * shorter sentence's content words (three or more). On one slide, a sentence citing the same quote as another also repeats it when half
+ * the shorter one's content words are shared: restating the same evidence adds length, not explanation. A title transition only repeats
+ * the same transition. Every path that keeps a sentence (writing, expansion, read-outs and the claim checks) uses this one rule.
+ */
+export function repeatedSentence(sentence: Pick<VideoSentence, 'kind' | 'text' | 'citations'>, earlier: readonly VideoSentence[], sameSlide: readonly VideoSentence[] = []): VideoSentence | undefined {
+  const spoken = (value: string) => (value.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).join(' ')
+  const all = [...earlier, ...sameSlide]
+  if (namesSlide(sentence)) return all.find(other => other.kind === 'connective' && spoken(other.text) === spoken(sentence.text))
+  const quotes = new Set(sentence.citations.map(citation => citation.quote))
+  return all.find(other => !namesSlide(other) && repeatsSentence(other.text, sentence.text))
+    ?? sameSlide.find(other => other.citations.some(citation => quotes.has(citation.quote)) && overlap(other.text, sentence.text) >= 0.5)
+}
 
 /** All generated and fallback text goes through the same deterministic checks. */
 export function checkNarration(value: unknown, plan: PlannedSlide, previous: VideoSentence[], sameSlide: VideoSentence[] = []): VideoSentence[] {
@@ -266,14 +330,7 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
     const citations = plan.claims.filter(claim => sentence.claimIds.includes(claim.id)).map(claimCitation)
     if (sentence.kind === 'factual' && !citations.length) continue
     const earlier = [...previous.filter(sentence => sentence.id !== 'narration-welcome'), ...kept]
-    // A transition is short and names the slide's topic, so it shares its words with any sentence on that topic;
-    // only an identical transition counts as a repeat.
-    const spoken = (value: string) => (value.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) ?? []).join(' ')
-    if (earlier.some(other => sentence.kind === 'connective' ? spoken(other.text) === spoken(text) : repeatsSentence(other.text, text))) continue
-    // On one slide, restating the same evidence in other words (half the content words shared) adds length, not
-    // explanation. Across slides only near-duplicates count, since the Recap restates earlier points by design.
-    if (citations.length && [...sameSlide, ...kept].some(other => overlap(other.text, text) >= 0.5
-      && other.citations.some(cited => citations.some(citation => citationKey(cited) === citationKey(citation))))) continue
+    if (repeatedSentence({ kind: sentence.kind as VideoSentence['kind'], text, citations }, earlier, [...sameSlide, ...kept])) continue
     // The Presenter reports the Sources; a factual sentence in the first person reads as the Presenter's own work.
     if (sentence.kind === 'factual' && /\b(?:we|we're|we've|our|ours|us)\b/i.test(text)) continue
     if (/\b(?:our (?:model|study|work|approach|results|method)|we (?:trained|found|built|propose|developed|achieved|used))\b/i.test(text)) continue
@@ -382,17 +439,14 @@ function repairTargets(plan: PlannedSlide, sentences: VideoSentence[], previous:
     if (sentences.some(sentence => sentence.kind === 'connective')) { sentences.at(-1)!.revealSpanIds.push(target.spanId); continue }
     // A Target with numbers or more than a short phrase is a statement, and a transition must not state it uncited
     // (or leave a dangling "The rate was"), so it is named by the slide title.
-    const named = /\p{N}/u.test(target.text) || contentWords(target.text).size < 2 || wordCount(target.text) > 4 ? plan.slide.title || target.text : target.text
-    const subject = named.replace(/\p{N}+(?:[.,]\p{N}+)*%?/gu, '').replace(/[.!?:]+$/, '').replace(/\s+/g, ' ').trim()
+    const topic = /\p{N}/u.test(target.text) || contentWords(target.text).size < 2 || wordCount(target.text) > 4 ? plan.slide.title || target.text : target.text
+    const subject = topic.replace(/\p{N}+(?:[.,]\p{N}+)*%?/gu, '').replace(/[.!?:]+$/, '').replace(/\s+/g, ' ').trim()
       .replace(/^(The|A|An)\b/, article => article.toLowerCase())
-    // The title is spoken exactly or not at all: "Next, <title>" is the slide's own title, and a title holding a number (which a
-    // transition may not say, and must not mangle) or too long to say gets a transition that names no topic.
-    const title = (plan.slide.title ?? '').trim().replace(/\.$/, '')
     // A Source page's heading is only a line of its text, so pages keep naming it the old way.
-    const sayable = !isPage(plan.slide) && title && !/\p{N}/u.test(title) && !/[?!:]$/.test(title) && wordCount(title) <= 6
-    const lowered = title.replace(/^(The|A|An)\b/, article => article.toLowerCase())
-    const transitions = isPage(plan.slide) ? [`Next, ${subject}.`, `Now, ${subject}.`, `Let us consider ${subject}.`, `Finally, ${subject}.`] : sayable ? [`Next, ${title}.`, `Now, ${lowered}.`, `Let us consider ${lowered}.`, `Finally, ${lowered}.`]
-      : [...(subject && !/\p{N}/u.test(named) && wordCount(subject) <= 6 ? [`Now, ${subject}.`, `Let us consider ${subject}.`] : []), ...topiclessTransitions]
+    const named = titleTransition(plan.slide)
+    const lowered = (plan.slide.title ?? '').trim().replace(/\.$/, '').replace(/^(The|A|An)\b/, article => article.toLowerCase())
+    const transitions = isPage(plan.slide) ? [`Next, ${subject}.`, `Now, ${subject}.`, `Let us consider ${subject}.`, `Finally, ${subject}.`] : named ? [named, `Now, ${lowered}.`, `Let us consider ${lowered}.`, `Finally, ${lowered}.`]
+      : [...(subject && !/\p{N}/u.test(topic) && wordCount(subject) <= 6 ? [`Now, ${subject}.`, `Let us consider ${subject}.`] : []), ...topiclessTransitions]
     for (const text of transitions) {
       const fallback = checkNarration({ sentences: [{ kind: 'connective', text, claimIds: [] }] }, { ...plan, targets: [target] }, [...previous, ...sentences])
       if (fallback.length) { fallback[0].revealSpanIds = [target.spanId]; sentences.push(...fallback); break }
@@ -434,9 +488,61 @@ export async function writeNarration(plan: PlannedSlide, style: VideoInput['teac
  * all read anyway, since an owning slide must say something. Only the same-slide checks apply.
  */
 function readOuts(plan: PlannedSlide, previous: VideoSentence[]): VideoSentence[] {
-  const text = (claim: LedgerClaim) => claim.claim.trim().replace(/[.!?]*$/, '.')
-  const fresh = plan.claims.filter(claim => !previous.some(sentence => repeatsSentence(sentence.text, text(claim))))
-  return checkNarration({ sentences: (fresh.length ? fresh : plan.claims).map(claim => ({ kind: 'factual', text: text(claim), claimIds: [claim.id] })) }, plan, [])
+  const fresh = plan.claims.filter(claim => !previous.some(sentence => repeatsSentence(sentence.text, claimText(claim))))
+  return checkNarration({ sentences: (fresh.length ? fresh : plan.claims).map(claim => ({ kind: 'factual', text: claimText(claim), claimIds: [claim.id] })) }, plan, [])
+}
+/** A claim's own words as one spoken sentence. */
+const claimText = (claim: LedgerClaim) => claim.claim.trim().replace(/[.!?]*$/, '.')
+
+/**
+ * The transition that names a slide by its title, "Next, <title>.", when the title can be said: it is spoken exactly or not at all, so a
+ * title holding a number (which a transition may not say, and must not mangle), ending in a question mark or colon, or longer than six
+ * words has none. A Source page's heading is only a line of its text, so a page has none either.
+ */
+export function titleTransition(slide: DeckSlide): string | undefined {
+  const title = (slide.title ?? '').trim().replace(/\.$/, '')
+  return !isPage(slide) && title && !/\p{N}/u.test(title) && !/[?!:]$/.test(title) && wordCount(title) <= 6 ? `Next, ${title}.` : undefined
+}
+/** The Recap's own opening line. It names no fact, so it is said as written. */
+export const RECAP_OPENER = 'Let us recap the key points.'
+
+/**
+ * Whether a transition is one the narration itself writes, word for word: "Next, <the slide's own title>." (casing and the title's
+ * trailing full stop aside). Such a sentence names no fact; its words are the title's, so the claim checks must not rewrite it.
+ */
+export function isTitleTransition(text: string, slide: DeckSlide): boolean {
+  if (isPage(slide)) return false
+  const next = /^next,\s+(.+?)\.?$/i.exec(text.trim())?.[1]
+  const plain = (value: string) => value.trim().toLowerCase().replace(/\.$/, '').replace(/^(?:the|a|an)\s+/, '')
+  return next !== undefined && !!slide.title?.trim() && plain(next) === plain(slide.title)
+}
+
+/**
+ * Sentences that restore a Recap cut short by the claim checks, none repeating `kept` (the Recap's own sentences) or `earlier` (the rest of
+ * the video). Each Recap point whose evidence no kept sentence cites is read as the words of its supporting claims, which are grounded in
+ * their quotes, or else as its takeaway, built from the point's own words. One sentence per point first; the spares replace any the claim
+ * checks cut.
+ */
+export function recapFallbacks(plan: PlannedSlide, claims: LedgerClaim[], kept: VideoSentence[], earlier: VideoSentence[]): VideoSentence[] {
+  const available = claims.filter(claim => plan.slide.citations.some(citation => citation.citation && citationKey(citation.citation) === citationKey(claim)))
+  const spoken = new Set(kept.flatMap(sentence => sentence.citations.map(citationKey)))
+  const primary: VideoSentence[] = [], spare: VideoSentence[] = []
+  for (const target of mapTargets(plan.slide, plan.slideIndex, available).slice(0, 4)) {
+    const supporting = available.filter(claim => target.claimIds.includes(claim.id))
+    if (!supporting.length || supporting.some(claim => spoken.has(citationKey(claim)))) continue
+    const point = { ...plan, targets: [target], claims: supporting }
+    const drafts = [...supporting.map(claim => ({ text: claimText(claim), claimIds: [claim.id] })), { text: spokenTakeaway(target.text), claimIds: supporting.map(claim => claim.id) }]
+    const options = drafts.flatMap(draft => checkNarration({ sentences: [{ kind: 'factual', ...draft }] }, point, earlier, kept)
+      .map(sentence => ({ ...sentence, revealSpanIds: [target.spanId] })))
+    primary.push(...options.slice(0, 1))
+    spare.push(...options.slice(1))
+  }
+  return [...primary, ...spare]
+}
+
+/** The slide's own claims as spoken facts, for a slide the claim checks left short: only those that repeat nothing in `earlier` or `sameSlide`. */
+export function claimReadOuts(plan: PlannedSlide, earlier: VideoSentence[], sameSlide: VideoSentence[]): VideoSentence[] {
+  return plan.claims.flatMap(claim => checkNarration({ sentences: [{ kind: 'factual', text: claimText(claim), claimIds: [claim.id] }] }, plan, earlier, sameSlide))
 }
 
 const narrationWords = (sentences: VideoSentence[]) => sentences.reduce((sum, sentence) => sum + wordCount(sentence.text), 0)
@@ -560,7 +666,7 @@ export async function writeEnding(plan: PlannedSlide, claims: LedgerClaim[], tit
   for (const target of missing()) take(target, spokenTakeaway(target.text), previous)
   for (const target of missing()) take(target, spokenTakeaway(target.text), [])
   const sentences = recap.targets.flatMap(target => kept.get(target.spanId) ?? [])
-  if (!sentences.length) return [{ id: '', text: 'Let us recap the key points.', kind: 'connective', citations: [], cues: [],
+  if (!sentences.length) return [{ id: '', text: RECAP_OPENER, kind: 'connective', citations: [], cues: [],
     revealSpanIds: recap.targets.map(target => target.spanId) }]
   return sentences
 }

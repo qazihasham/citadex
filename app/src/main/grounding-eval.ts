@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { groundUnits, type DeterministicIssue, type GroundingLlm, type SemanticResult, type Unit, type VerificationCheck } from './grounding'
 import type { Engine, EngineScheduler } from './engine-scheduler'
 import type { LlamaServer } from './llama-server'
-import { normalizeQuote } from '../shared/quote-matching'
+import { displayQuote, normalizeQuote } from '../shared/quote-matching'
 
 export type GroundingPromptVariant = 'basic' | 'claims'
 export type GroundingEvalKind = 'true' | 'seeded'
@@ -106,7 +106,7 @@ export function createGroundingLlm(
       return result as SemanticResult
     },
     repair: async (unit, quotes, issues) => {
-      const evidence = unit.kind === 'connective' ? [] : quotes.map(normalizeQuote)
+      const evidence = unit.kind === 'connective' ? [] : quotes.map(displayQuote)
       const response = await scheduler.run({
         engine,
         execute: (server) => server.chat({

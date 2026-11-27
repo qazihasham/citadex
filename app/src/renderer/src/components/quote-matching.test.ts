@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findQuote, normalizeQuote } from '../../../shared/quote-matching'
+import { displayQuote, findQuote, normalizeQuote } from '../../../shared/quote-matching'
 
 test('quote matching tolerates pdfium line-break hyphens from a golden claim', () => {
   const quote = 'These methods typically require extensive preprocessing and feature extraction steps'
@@ -27,4 +27,9 @@ test('pdfium line-break hyphens also match hyphens that belong to the word', () 
 
 test('a quote made only of extraction markers cannot match a Passage', () => {
   expect(findQuote('A passage.', '\uFFFE\n')).toBeNull()
+})
+
+test('a quote shown to the model keeps the hyphens inside words but not line-break hyphens', () => {
+  expect(displayQuote('Zero-shot and self-consistency stay,  but pre\uFFFE\nprocessing and tar-\nget do not')).toBe('Zero-shot and self-consistency stay, but preprocessing and target do not')
+  expect(normalizeQuote('Zero-shot')).toBe('Zeroshot')
 })

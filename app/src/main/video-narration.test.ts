@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
-import { allocateBudgets, checkNarration, claimContext, planNarration, writeNarration, trimNarration, expandNarration, writeEnding } from './video-narration'
+import { allocateBudgets, checkNarration, claimContext, planNarration, writeNarration, trimNarration, expandNarration, writeEnding, repeatedSentence, spreadCues } from './video-narration'
 import type { LlamaChatRequest } from './llama-server'
 import type { Deck } from '../shared/deck'
 import type { LedgerClaim } from './source-ledger'
+import type { VideoSentence } from '../shared/video'
 
 const claims: LedgerClaim[] = ['Practice improved recall.', 'A separate group checked retention.'].map((claim, i) => ({
   id: `c${i + 1}`, claim, quote: claim, sourceId: 'synthetic', sourceTitle: 'Practice',
@@ -488,4 +489,76 @@ test('a read-out prefers the units that do not repeat earlier narration', async 
   const sentences = await writeNarration(plan, 'Standard', earlier, async () => ({ sentences: [] }))
   expect(sentences.filter(sentence => sentence.kind === 'factual').map(sentence => sentence.text)).toEqual([claimB.claim])
   expect(sentences.flatMap(sentence => sentence.revealSpanIds)).toEqual(expect.arrayContaining(['a-1', 'a-2']))
+})
+
+test('the same short sentence, or a rewording of one, is kept once within one batch of writer sentences', () => {
+  const plan = planNarration(structuredClone(deck), claims, 5, '00000000')
+  const texts = ['Practice improved recall.', 'Practice improved recall.', 'Recall improved with practice.', 'PRACTICE improved recall!']
+  const checked = checkNarration({ sentences: texts.map(text => ({ text, claimIds: ['c1'], kind: 'factual' })) }, plan.slides[1], [])
+  expect(checked.map(sentence => sentence.text)).toEqual(['Practice improved recall.'])
+})
+
+test('expansion passes never add a sentence, or a rewording of one, that the slide already says, even when the writer repeats itself', async () => {
+  const plan = planNarration(structuredClone(deck), claims, 5, '00000000')
+  const said = checkNarration({ sentences: [{ kind: 'factual', text: claims[0].claim, claimIds: ['c1'] }] }, plan.slides[1], [])
+  const narration = plan.slides.map(item => ({ slideIndex: item.slideIndex, sentences: item.slideIndex === 1 ? said : [] }))
+  let calls = 0
+  await expandNarration(plan, narration, 'Standard', async (slideIndex) => {
+    if (slideIndex !== 1) return { sentences: [] }
+    calls++
+    // Every pass: the writer's one good sentence, said again word for word and in new words, plus a rewording of the claim.
+    return { sentences: [
+      { text: 'Spaced retrieval strengthens memory traces over weeks.', claimIds: ['c1'] },
+      { text: 'Spaced retrieval strengthens memory traces over weeks.', claimIds: ['c1'] },
+      { text: 'Memory traces strengthen over weeks through spaced retrieval.', claimIds: ['c1'] },
+      { text: 'Practice improved recall for them.', claimIds: ['c1'] },
+    ] }
+  })
+  expect(calls).toBeGreaterThan(1)
+  expect(narration[1].sentences.map(sentence => sentence.text)).toEqual([claims[0].claim, 'Spaced retrieval strengthens memory traces over weeks.'])
+})
+
+test('a read-out says each distinct unit once, even when several claims of the slide state the same thing', async () => {
+  const same = ['c1', 'c2', 'c3'].map(id => claimFor(id, 'Chest sensors beat wrist sensors within one person.'))
+  const source: Pick<Deck, 'title' | 'slides'> = { title: 'Practice', slides: [{ layout: 'Bullets', title: 'Sensors', notes: '', citations: [citeOf(same[0], 'a-1')],
+    bullets: [{ id: 'a-1', spanId: 'a-1', text: same[0].claim, subBullets: [], citationMarkers: ['1'] }] }] }
+  const plan = planNarration(source, same, 3, '00000000').slides[0]
+  const sentences = await writeNarration(plan, 'Standard', [], async () => ({ sentences: [] }))
+  expect(sentences.filter(sentence => sentence.kind === 'factual').map(sentence => sentence.text)).toEqual([same[0].claim])
+})
+
+test('repeats are judged as the video checker judges them: near-duplicates anywhere, rewordings of the same quote on one slide', () => {
+  const said = (text: string, quote?: string, kind: VideoSentence['kind'] = 'factual'): VideoSentence =>
+    ({ id: '', kind, text, cues: [], revealSpanIds: [], citations: quote ? [{ sourceId: 'synthetic', quote, passage: { page: 1, text: quote } }] : [] })
+  const lantern = said('Mirrored lanterns doubled the autumn harvest in the valley.', 'Lantern quote')
+  // Same quote, half the shorter sentence's content words shared: a rewording on the slide, but not a near-duplicate elsewhere.
+  const reworded = said('The valley harvest grew with lanterns and pumps.', 'Lantern quote')
+  expect(repeatedSentence(reworded, [], [lantern])).toBe(lantern)
+  expect(repeatedSentence(reworded, [lantern], [])).toBeUndefined()
+  expect(repeatedSentence(said(reworded.text, 'Another quote'), [], [lantern])).toBeUndefined()
+  // 70% of the shorter sentence's content words (three or more) is a near-duplicate on any slide, whatever it cites, and of any kind.
+  const near = said('The study says mirrored lanterns doubled the valley harvest.', 'Another quote')
+  expect(repeatedSentence(near, [lantern], [])).toBe(lantern)
+  expect(repeatedSentence(said('Now, mirrored lanterns doubled harvest.', undefined, 'connective'), [lantern], [])).toBe(lantern)
+  // Two content words are too few to judge; a transition naming its slide's title repeats nothing but the same transition.
+  expect(repeatedSentence(said('Lanterns doubled.', 'Lantern quote'), [said('Lanterns doubled twice.', 'Other')], [])).toBeUndefined()
+  const named = said('Next, Mirrored Lanterns Doubled The Valley Harvest.', undefined, 'connective')
+  expect(repeatedSentence(named, [lantern], [])).toBeUndefined()
+  expect(repeatedSentence(lantern, [named], [])).toBeUndefined()
+  expect(repeatedSentence(named, [said(named.text, undefined, 'connective')], [])).toBeDefined()
+})
+
+test('pointing is spread over a slide of three or more Targets, as the video checker asks: later sentences stop pointing at a crowded unit', () => {
+  const pointing = (spanIds: (string | undefined)[]): VideoSentence[] => spanIds.map((spanId, index) => ({ id: '', kind: 'factual', text: 'Words.', citations: [],
+    cues: spanId ? [{ type: 'laser', spanId }] : [], revealSpanIds: index ? [] : ['a', 'b', 'c'] }))
+  const first = (sentences: VideoSentence[]) => sentences.map(sentence => sentence.cues[0]?.spanId)
+  const spread = pointing(['a', 'a', 'a', 'b'])
+  spreadCues(spread)
+  expect(first(spread)).toEqual(['a', 'a', 'a', 'b'])
+  const crowded = pointing(['a', 'a', 'a', 'a', 'b'])
+  spreadCues(crowded)
+  expect(first(crowded)).toEqual(['a', 'a', 'a', undefined, 'b'])
+  const single = pointing(['a', 'a', 'a'])
+  spreadCues(single)
+  expect(first(single)).toEqual(['a', 'a', undefined])
 })

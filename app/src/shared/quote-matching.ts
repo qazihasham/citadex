@@ -1,6 +1,6 @@
 export type QuoteMatch = { start: number; end: number }
 
-function normalize(value: string): { text: string; offsets: number[] } {
+function normalize(value: string, keepCompounds = false): { text: string; offsets: number[] } {
   let text = ''
   const offsets: number[] = []
   for (let index = 0; index < value.length; index += 1) {
@@ -9,7 +9,7 @@ function normalize(value: string): { text: string; offsets: number[] } {
       while (/\s/.test(value[index + 1] ?? '')) index += 1
       continue
     }
-    if (['-', '\u2010', '\u2011'].includes(character)
+    if (!keepCompounds && ['-', '\u2010', '\u2011'].includes(character)
       && /[\p{L}\p{N}]/u.test(value[index - 1] ?? '')
       && /[\p{L}\p{N}]/u.test(value[index + 1] ?? '')
       && /\p{L}/u.test((value[index - 1] ?? '') + (value[index + 1] ?? ''))) continue
@@ -37,6 +37,14 @@ function normalize(value: string): { text: string; offsets: number[] } {
 
 export function normalizeQuote(value: string): string {
   return normalize(value).text
+}
+
+/**
+ * A quote as the model should read it: whitespace and line-break hyphenation put right as in `normalizeQuote`, but a hyphen inside a word
+ * ("zero-shot") stays, since the model copies what it is shown into the sentences it writes. Matching still uses `normalizeQuote`.
+ */
+export function displayQuote(value: string): string {
+  return normalize(value, true).text
 }
 
 export function findQuote(text: string, quote: string): QuoteMatch | null {
