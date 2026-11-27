@@ -138,6 +138,7 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
   /* M2 (2026-11-14): side drawer (Queue Sheet), SlideViewer thumbnails */
   --drawer-w: 26rem;
   --slide-thumb-w: 8rem;
+  --slide-strip-w: calc(var(--slide-thumb-w) + var(--space-1) * 2 + var(--space-2));
   --video-max-h: 60vh;
   --video-max-w: calc(var(--video-max-h) * 16 / 9);
   --tooltip-max-w: 20rem;

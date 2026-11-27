@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeckSlide, ThemeValues } from '../../../shared/deck'
@@ -24,6 +26,48 @@ const pages: DeckSlide[] = [
 ]
 
 describe('SlideViewer', () => {
+  it('lays a landscape strip out as a column that stacks to a row, without stretching thumbnails', () => {
+    renderWithTooltipProvider(<SlideViewer title="Research" artifactId="artifact-1" pages={pages} theme={theme} format="landscape" page={0} onPageChange={vi.fn()} onOpenCitation={vi.fn()} />)
+    const strip = screen.getByRole('listbox', { name: 'Pages' })
+    for (const name of ['flex-col', 'items-start', 'max-panel-stack:flex-row']) expect(strip.classList.contains(name)).toBe(true)
+  })
+
+  it('scales thumbnails with a numeric transform', () => {
+    renderWithTooltipProvider(<SlideViewer title="Research" artifactId="artifact-1" pages={pages} theme={theme} format="landscape" page={0} onPageChange={vi.fn()} onOpenCitation={vi.fn()} />)
+    const option = screen.getAllByRole('option')[0]
+    const hosts = Array.from(option.querySelectorAll<HTMLElement>('div[style*="transform"]'))
+    expect(hosts.length).toBeGreaterThan(0)
+    for (const host of hosts) {
+      expect(host.style.transform).toMatch(/^scale\(-?[\d.]+\)$/)
+      expect(host.getAttribute('style')).not.toContain('calc(')
+      expect(host.getAttribute('style')).not.toContain('var(')
+    }
+  })
+
+  it('scrolls the strip only on its main axis', () => {
+    const { unmount } = renderWithTooltipProvider(<SlideViewer title="Research" artifactId="artifact-1" pages={pages} theme={theme} format="landscape" page={0} onPageChange={vi.fn()} onOpenCitation={vi.fn()} />)
+    let strip = screen.getByRole('listbox', { name: 'Pages' })
+    for (const name of ['w-slide-strip', 'overflow-y-auto', 'overflow-x-hidden', 'max-panel-stack:overflow-x-auto', 'max-panel-stack:overflow-y-hidden']) expect(strip.classList.contains(name)).toBe(true)
+    expect(strip.classList.contains('overflow-auto')).toBe(false)
+    unmount()
+    renderWithTooltipProvider(<SlideViewer title="Research" artifactId="artifact-1" pages={pages} theme={theme} format="portrait" page={0} onPageChange={vi.fn()} onOpenCitation={vi.fn()} />)
+    strip = screen.getByRole('listbox', { name: 'Pages' })
+    for (const name of ['overflow-x-auto', 'overflow-y-hidden']) expect(strip.classList.contains(name)).toBe(true)
+  })
+
+  it('keeps a portrait strip a row', () => {
+    renderWithTooltipProvider(<SlideViewer title="Research" artifactId="artifact-1" pages={pages} theme={theme} format="portrait" page={0} onPageChange={vi.fn()} onOpenCitation={vi.fn()} />)
+    const strip = screen.getByRole('listbox', { name: 'Pages' })
+    expect(strip.classList.contains('flex-row')).toBe(true)
+    expect(strip.classList.contains('flex-col')).toBe(false)
+  })
+
+  it('has no doubled fine-hover variants in the source', () => {
+    for (const file of ['SlideViewer.tsx', 'ZoomField.tsx']) {
+      expect(readFileSync(join(__dirname, file), 'utf-8')).not.toContain('fine-hover:fine-hover:')
+    }
+  })
+
   it('navigates with page controls and arrow keys, announcing the current slide', () => {
     const onPageChange = vi.fn()
     renderWithTooltipProvider(<SlideViewer title="Research" artifactId="artifact-1" pages={pages} theme={theme} format="landscape" page={0} onPageChange={onPageChange} onOpenCitation={vi.fn()} />)

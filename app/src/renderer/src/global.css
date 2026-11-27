@@ -570,6 +570,7 @@ html body[data-scroll-locked] {
   --zoom-field-w: 5.5rem;
   --drawer-w: 26rem;
   --slide-thumb-w: 8rem;
+  --slide-strip-w: calc(var(--slide-thumb-w) + var(--space-1) * 2 + var(--space-2));
   --video-max-h: 60vh;
   --video-max-w: calc(var(--video-max-h) * 16 / 9);
   --tooltip-max-w: 20rem;
@@ -962,6 +963,7 @@ html body[data-scroll-locked] {
   --container-tooltip: var(--tooltip-max-w);
   --container-video: var(--video-max-w);
   --container-slide-thumb: var(--slide-thumb-w);
+  --container-slide-strip: var(--slide-strip-w);
   --container-menu: var(--menu-w);
 
   --shadow-*: initial;

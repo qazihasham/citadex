@@ -737,6 +737,11 @@ Reference only: this is the original Citadex Navy implementation, kept for its s
         "usage": "Width of a page thumbnail in the SlideViewer strip; height follows the deck's aspect."
       },
       {
+        "name": "slide-strip-w",
+        "value": "calc(var(--slide-thumb-w) + var(--space-1) * 2 + var(--space-2))",
+        "usage": "Width of the vertical SlideViewer strip: a thumbnail, space-1 padding each side (room for the selected outline) and the space-2 scrollbar."
+      },
+      {
         "name": "video-max-h",
         "value": "60vh",
         "usage": "Tallest the VideoPlayer's 16:9 picture box may be, so the transcript stays visible below it."

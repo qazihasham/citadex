@@ -132,7 +132,7 @@ export function SlideViewer({ title, artifactId, pages, theme, format, page, onP
 
   return <section ref={viewerRef} data-area="slide-viewer" aria-label={`Slides: ${title}`} tabIndex={0} onKeyDown={handleKeyDown} className="flex h-full min-h-0 flex-col bg-bg outline-none focus-visible:focus-ring">
     <div className={`flex min-h-0 flex-1 gap-6 p-6 max-compact:p-4 ${isLandscapeSideStrip ? 'max-panel-stack:flex-col' : 'flex-col'}`}>
-      {pages.length > 0 && <div ref={stripRef} role="listbox" aria-label="Pages" aria-orientation={isLandscapeSideStrip ? 'vertical' : 'horizontal'} className={`flex shrink-0 gap-2 overflow-auto p-1 ${isLandscapeSideStrip ? 'w-slide-thumb max-panel-stack:order-2 max-panel-stack:w-full max-panel-stack:flex-row' : 'order-2 w-full flex-row'}`} onKeyDown={event => {
+      {pages.length > 0 && <div ref={stripRef} role="listbox" aria-label="Pages" aria-orientation={isLandscapeSideStrip ? 'vertical' : 'horizontal'} className={`flex shrink-0 gap-2 p-1 ${isLandscapeSideStrip ? 'w-slide-strip flex-col items-start overflow-y-auto overflow-x-hidden max-panel-stack:order-2 max-panel-stack:w-full max-panel-stack:flex-row max-panel-stack:overflow-x-auto max-panel-stack:overflow-y-hidden' : 'order-2 w-full flex-row overflow-x-auto overflow-y-hidden'}`} onKeyDown={event => {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
           event.preventDefault()
           const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1
@@ -142,7 +142,7 @@ export function SlideViewer({ title, artifactId, pages, theme, format, page, onP
           stripRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[next]?.focus()
         }
       }}>
-        {pages.map((item, index) => <button key={`${index}-${item.title}`} type="button" role="option" aria-selected={index === safePage} aria-label={`Slide ${index + 1}: ${item.title}`} tabIndex={index === safePage ? 0 : -1} onClick={() => { setKeyboardScroll(false); remember(index) }} className={`relative w-slide-thumb shrink-0 overflow-hidden rounded-sm border border-line bg-surface-1 outline-none focus-visible:focus-ring ${index === safePage ? '' : 'fine-hover:fine-hover:border-line-strong'}`} style={{ aspectRatio: format === 'landscape' ? '16 / 9' : '9 / 16', ...(index === safePage ? { outline: 'var(--ring-width) solid var(--accent)', outlineOffset: 'var(--ring-offset)' } : {}) }}>
+        {pages.map((item, index) => <button key={`${index}-${item.title}`} type="button" role="option" aria-selected={index === safePage} aria-label={`Slide ${index + 1}: ${item.title}`} tabIndex={index === safePage ? 0 : -1} onClick={() => { setKeyboardScroll(false); remember(index) }} className={`relative w-slide-thumb shrink-0 overflow-hidden rounded-sm border border-line bg-surface-1 outline-none focus-visible:focus-ring ${index === safePage ? '' : 'fine-hover:border-line-strong'}`} style={{ aspectRatio: format === 'landscape' ? '16 / 9' : '9 / 16', ...(index === safePage ? { outline: 'var(--ring-width) solid var(--accent)', outlineOffset: 'var(--ring-offset)' } : {}) }}>
           <Thumbnail index={index} pages={pages} title={title} theme={theme} format={format} />
         </button>)}
       </div>}
@@ -190,5 +190,16 @@ function Thumbnail({ index, pages, title, theme, format }: { index: number; page
     } catch { /* The full page reports rendering failures. */ }
   }, [format, index, pages, theme, title])
   const size = canvasSize(format)
-  return <div className="absolute inset-0 overflow-hidden" aria-hidden="true"><div ref={hostRef} className="absolute left-0 top-0 origin-top-left" style={{ width: size.width, height: size.height, transform: `scale(calc(var(--slide-thumb-w) / ${size.width}))` }} /></div>
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const measure = () => setScale(box.getBoundingClientRect().width / size.width || 0)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [size.width])
+  return <div ref={boxRef} className="absolute inset-0 overflow-hidden" aria-hidden="true"><div ref={hostRef} className="absolute left-0 top-0 origin-top-left" style={{ width: size.width, height: size.height, transform: `scale(${scale})` }} /></div>
 }
