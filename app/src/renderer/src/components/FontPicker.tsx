@@ -69,7 +69,7 @@ export function FontPicker({ label, value, onChange, bundled = bundledFontFamili
   }, [open])
   useEffect(() => {
     if (!open) return
-    const timeout = window.setTimeout(() => setAnnouncement(`${filtered.length} fonts`), 300)
+    const timeout = window.setTimeout(() => setAnnouncement(`${filtered.length} ${filtered.length === 1 ? 'font' : 'fonts'}`), 300)
     return () => window.clearTimeout(timeout)
   }, [filtered.length, open, query])
   useEffect(() => {

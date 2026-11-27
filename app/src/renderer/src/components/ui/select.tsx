@@ -20,7 +20,7 @@ function SelectValue({ className, ...props }: React.ComponentProps<typeof Select
 }
 
 function SelectContent({ className, children, collisionPadding = getFloatEdgeCollisionPadding(), ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
-  return <SelectPrimitive.Portal><SelectPrimitive.Content data-slot="select-content" collisionPadding={collisionPadding} className={cn('z-menu max-h-(--radix-select-content-available-height) overflow-y-auto outline-none', className)} {...props}>
+  return <SelectPrimitive.Portal><SelectPrimitive.Content data-slot="select-content" collisionPadding={collisionPadding} className={cn('z-menu max-h-(--radix-select-content-available-height) overflow-hidden outline-none', className)} {...props}>
     <SelectPrimitive.Viewport className="min-w-(--radix-select-trigger-width)">{children}</SelectPrimitive.Viewport>
   </SelectPrimitive.Content></SelectPrimitive.Portal>
 }

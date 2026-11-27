@@ -134,3 +134,16 @@ test('IconButton exposes its accessible label in a Tooltip', async () => {
   await user.tab()
   expect(screen.getByRole('tooltip').textContent).toBe('More options')
 })
+
+test('Select gives both target and currentTarget readers the chosen value, and its list does not scroll sideways', async () => {
+  const user = userEvent.setup()
+  let viaTarget = ''
+  let viaCurrentTarget = ''
+  render(<Select label="Language" options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'Urdu' }]} defaultValue="en" onChange={event => { viaTarget = event.target.value; viaCurrentTarget = event.currentTarget.value }} />)
+  await user.click(screen.getByRole('combobox', { name: 'Language' }))
+  const content = document.querySelector('[data-slot="select-content"]') as HTMLElement
+  expect(content.className).not.toMatch(/overflow-(?:x-)?(?:auto|scroll)|overflow-y-auto/)
+  await user.click(screen.getAllByRole('option')[1])
+  expect(viaTarget).toBe('ur')
+  expect(viaCurrentTarget).toBe('ur')
+})

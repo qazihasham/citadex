@@ -37,7 +37,8 @@ export function Select(allProps: SelectProps) {
   const handleValueChange = (nextValue: string) => {
     if (reason.active) return
     if (value === undefined) setUncontrolledValue(nextValue)
-    onChange?.({ target: { value: nextValue } } as ChangeEvent<HTMLSelectElement>)
+    const target = { value: nextValue }
+    onChange?.({ target, currentTarget: target } as ChangeEvent<HTMLSelectElement>)
   }
 
   return <div className="flex min-w-0 flex-col gap-field-label-gap">

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { FontPicker, queryInstalledFontFamilies } from './FontPicker'
@@ -57,4 +57,15 @@ test('FontPicker waits for the computer font list before showing a missing font 
   expect(screen.queryByRole('alert')).toBeNull()
   rerender(<FontPicker label="Display font" value="Removed Font" originalFont="Lora" onChange={() => {}} bundled={['Lora']} system={[]} />)
   expect(screen.getByRole('alert').textContent).toBe("Removed Font isn't installed on this computer. Videos and decks use Lora instead.")
+})
+
+test('FontPicker announces a singular and plural font count', async () => {
+  const user = userEvent.setup()
+  render(<FontPicker label="Body font" value="Inter" originalFont="Inter" onChange={() => {}} bundled={['Inter', 'Lora']} system={[]} />)
+  await user.click(screen.getByRole('button', { name: 'Body font' }))
+  const search = screen.getByRole('searchbox', { name: 'Search fonts' })
+  await user.type(search, 'lora')
+  await waitFor(() => expect(document.querySelector('[aria-live]')?.textContent).toBe('1 font'))
+  await user.clear(search)
+  await waitFor(() => expect(document.querySelector('[aria-live]')?.textContent).toBe('2 fonts'))
 })
