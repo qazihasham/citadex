@@ -310,6 +310,22 @@ export function repeatedSentence(sentence: Pick<VideoSentence, 'kind' | 'text' |
     ?? sameSlide.find(other => other.citations.some(citation => quotes.has(citation.quote)) && overlap(other.text, sentence.text) >= 0.5)
 }
 
+/**
+ * The unit a sentence is about, when the cited unit shares its quote with other units on the slide: the unit (not a heading, and not one the
+ * sentence already covers) whose text shares the most content words with the sentence. A tie keeps the cited unit.
+ */
+function closestSharingUnit(cited: PlannedTarget, covered: PlannedTarget[], plan: PlannedSlide, claimIds: string[], text: string): PlannedTarget {
+  if (/heading$/.test(cited.kind)) return cited
+  const keys = new Set(plan.claims.filter(claim => claimIds.includes(claim.id) && cited.claimIds.includes(claim.id)).map(citationKey))
+  const sharing = (target: PlannedTarget) => target.claimIds.some(id => { const claim = plan.claims.find(item => item.id === id); return claim && keys.has(citationKey(claim)) })
+  const spoken = contentWords(text)
+  const score = (target: PlannedTarget) => [...contentWords(target.text)].filter(word => spoken.has(word)).length
+  let best = cited
+  for (const target of plan.targets)
+    if (target !== cited && !/heading$/.test(target.kind) && sharing(target) && !covered.includes(target) && score(target) > score(best)) best = target
+  return best
+}
+
 /** All generated and fallback text goes through the same deterministic checks. */
 export function checkNarration(value: unknown, plan: PlannedSlide, previous: VideoSentence[], sameSlide: VideoSentence[] = []): VideoSentence[] {
   const draft = value as { sentences?: DraftSentence[] } | undefined
@@ -361,7 +377,15 @@ export function checkNarration(value: unknown, plan: PlannedSlide, previous: Vid
       kept.push({ id: '', text, kind: sentence.kind as VideoSentence['kind'], citations, cues, revealSpanIds: [...new Set(cues.map(cue => cue.spanId))] })
       continue
     }
-    const cues = videoSentenceCues(named, covered)
+    // Units that share one quote may be cited through any of their claims: the sentence is about the unit whose words it says.
+    let said = named
+    if (sentence.kind === 'factual') {
+      const moved = new Map<string, string>()
+      covered = covered.map(target => { const better = closestSharingUnit(target, covered, plan, sentence.claimIds, text); if (better !== target) moved.set(target.spanId, better.spanId); return better })
+      covered = covered.filter((target, index) => covered.indexOf(target) === index)
+      if (moved.size && Array.isArray(named)) said = named.map(cue => cue && moved.has(cue.spanId) ? { ...cue, spanId: moved.get(cue.spanId) } : cue)
+    }
+    const cues = videoSentenceCues(said, covered)
     const range = covered.find(target => target.lineRange)
     if (range && !cues.some(cue => cue.type === 'highlight')) cues.push({ type: 'highlight', spanId: range.spanId, lineRange: range.lineRange })
     // The laser goes to the unit that states the claim: a part heading is covered by all its bullets' claims, so it points there last.

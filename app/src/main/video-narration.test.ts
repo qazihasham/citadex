@@ -447,6 +447,22 @@ test('claims worded as the units of one slide that share a quote each map to the
   expect(sentences.map(sentence => sentence.cues[0].spanId)).toEqual(['slide-1-span-1', 'slide-1-span-2', 'slide-1-span-3'])
 })
 
+test('a sentence citing one unit of a shared quote points at the unit whose words it says, a tie keeping the cited unit', () => {
+  const { unitClaims, source } = oneQuoteSlide()
+  const plan = planNarration(source, unitClaims, 5, '00000000')
+  const said = (text: string, claimIds: string[], cues?: unknown) => checkNarration({ sentences: [{ kind: 'factual', text, claimIds, ...(cues ? { cues } : {}) }] }, plan.slides[1], [])[0]
+  // The writer cites the first unit's claim, but the words are the third unit's.
+  const moved = said('The structure suits affective brain studies.', ['c1'])
+  expect(moved.cues).toEqual([{ type: 'laser', spanId: 'slide-1-span-3' }])
+  expect(moved.revealSpanIds).toEqual(['slide-1-span-3'])
+  // Cues the writer named on the cited unit follow the sentence to the matching unit.
+  expect(said('The structure suits affective brain studies.', ['c1'], [{ type: 'laser', spanId: 'slide-1-span-1' }]).cues).toEqual([{ type: 'laser', spanId: 'slide-1-span-3' }])
+  // No unit shares more words than the cited one: it stays.
+  expect(said('Something unrelated entirely.', ['c2']).cues).toEqual([{ type: 'laser', spanId: 'slide-1-span-2' }])
+  // A sentence that cites several units keeps each of them.
+  expect(said('Recorded brain signals; the structure suits affective brain studies.', ['c1', 'c3']).revealSpanIds).toEqual(['slide-1-span-1', 'slide-1-span-3'])
+})
+
 const owningSlide = () => {
   const claim = claimFor('c1', 'Chest sensors beat wrist sensors within one person.')
   const source: Pick<Deck, 'title' | 'slides'> = { title: 'Practice', slides: [{ layout: 'Bullets', title: 'Sensors', notes: '', citations: [citeOf(claim, 'a-1')],
