@@ -14,6 +14,7 @@
     "chat:dev": "node scripts/chat-dev.mjs",
     "slides:dev": "node scripts/slides-dev.mjs",
     "video:dev": "node scripts/video-dev.mjs",
+    "queue:dev": "node scripts/queue-dev.mjs",
     "video:render": "node scripts/video-render.mjs",
     "video:format": "node scripts/video-format.mjs",
     "scene:stills": "node scripts/scene-stills.mjs",

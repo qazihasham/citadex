@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { parseSlidesDevArgs, createSlidesIllustrationEngine, runDevSlides } from './slides-dev'
 import type { DeckVideoInput, SlidesVideoSettings, VideoInput, VideoScript } from '../shared/video'
-import { openDatabase } from './database'
+import { openDatabase, type AppDatabase } from './database'
 import { createSettings } from './settings'
 import { createArtifactThemes } from './artifact-themes'
 import { EngineScheduler } from './engine-scheduler'
@@ -108,6 +108,49 @@ export function devRendering(args: { render: boolean; save: boolean }, artifacts
   return args.render ? { render: { ...devRenderDeps(), ...(args.save ? { artifacts: artifacts() } : {}) } } : {}
 }
 
+export type DevVideoArgs = Exclude<ReturnType<typeof parseVideoDevArgs>, { list: true }>
+export type DevVideoJob = { type: ReturnType<typeof createVideoJobType>; input: VideoInput | SlidesVideoSettings | DeckVideoInput; storageRoot: string }
+
+/**
+ * Builds the Video Job type of a dev run on the real engines (chat model, narration voice, Illustration engine, render), and its input.
+ * Shared by video:dev, which runs the stages in a plain loop, and queue:dev, which puts the Job through the real Queue.
+ */
+export function createDevVideoJob(args: DevVideoArgs, { database, scheduler }: { database: AppDatabase; scheduler: EngineScheduler }): DevVideoJob {
+  if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', args.notebookId)) throw new Error('Notebook not found')
+  const deckSourceId = 'deckSourceId' in args ? args.deckSourceId : undefined
+  const slidesArtifactId = 'slidesArtifactId' in args ? args.slidesArtifactId : undefined
+  if (slidesArtifactId && !database.get("SELECT id FROM artifacts WHERE id = ? AND notebook_id = ? AND kind = 'slides' AND deleted_at IS NULL", slidesArtifactId, args.notebookId)) throw new Error(`Artifact ${slidesArtifactId} is not a Slides Artifact in this Notebook`)
+  for (const sourceId of [...(deckSourceId ? [deckSourceId] : []), ...('sourceIds' in args ? args.sourceIds : [])]) if (!database.get('SELECT source_id FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', args.notebookId, sourceId)) throw new Error(`Source ${sourceId} is not in this Notebook`)
+  if (deckSourceId && !database.get("SELECT id FROM sources WHERE id = ? AND state = 'ready' AND type IN ('pdf', 'pptx')", deckSourceId)) throw new Error(`Source ${deckSourceId} is not a ready PDF or PPTX deck`)
+  const settings = createSettings(database)
+  const paths = readLlamaPaths(settings)
+  const engine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath, mmprojPath: paths.mmprojPath })
+  const illustrationEngine = 'illustrations' in args && args.illustrations ? createSlidesIllustrationEngine(settings) : undefined
+  const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
+  const audioEngine = new AudioCppEngine(defaultHiggsPaths)
+  const recording = args.audio ? { audio: { audioEngine, voicesDirectory: join(process.cwd(), 'resources/voices') } } : {}
+  const artifacts = createArtifacts(database, { storageRoot, workspace: createWorkspace(database) })
+  const rendering = devRendering(args, () => artifacts)
+  const themes = createArtifactThemes(database)
+  const defaults = { ...settings.videoDefaults(), ...(args.voice ? { presenterVoiceId: args.voice } : {}), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle }
+  let type: ReturnType<typeof createVideoJobType>
+  let input: VideoInput | SlidesVideoSettings | DeckVideoInput
+  if ('slidesArtifactId' in args) {
+    type = createDeckVideoJobType({ database, engine, artifacts, groundingEnabled: args.grounding, ...recording, ...rendering })
+    input = { ...defaults, format: args.format, slidesArtifactId: args.slidesArtifactId, showCitations: args.showCitations }
+  } else if ('deckSourceId' in args) {
+    type = createSlidesVideoJobType({ database, engine, groundingEnabled: args.grounding, appDataDirectory: settings.get('app.dataRoot') || defaultSetupPaths.appDataRoot, ...recording, ...rendering })
+    input = { ...defaults, format: args.format, deckSourceId: args.deckSourceId, sourceIds: args.sourceIds, ...(args.focus ? { focus: args.focus } : {}),
+      showCitations: args.showCitations, snapshot: themes.snapshot(themes.getDefaultTheme().id) }
+  } else {
+    type = createVideoJobType({ database, engine, groundingEnabled: args.grounding, ...recording, ...rendering,
+      ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
+    })
+    input = { ...defaults, sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false, snapshot: themes.snapshot(args.themeId) }
+  }
+  return { type, input, storageRoot }
+}
+
 export async function runDevVideo(arguments_: string[]): Promise<string | undefined> {
   const args = parseVideoDevArgs(arguments_)
   if (args.list) { await runDevSlides(['--list']); return }
@@ -115,38 +158,7 @@ export async function runDevVideo(arguments_: string[]): Promise<string | undefi
   const database = openDatabase(process.env.CITADEX_DATABASE_PATH ?? join(process.env.APPDATA!, 'citadex-notebook', 'citadex.db'))
   const scheduler = new EngineScheduler()
   try {
-    if (!database.get('SELECT id FROM notebooks WHERE id = ? AND deleted_at IS NULL', args.notebookId)) throw new Error('Notebook not found')
-    const deckSourceId = 'deckSourceId' in args ? args.deckSourceId : undefined
-    const slidesArtifactId = 'slidesArtifactId' in args ? args.slidesArtifactId : undefined
-    if (slidesArtifactId && !database.get("SELECT id FROM artifacts WHERE id = ? AND notebook_id = ? AND kind = 'slides' AND deleted_at IS NULL", slidesArtifactId, args.notebookId)) throw new Error(`Artifact ${slidesArtifactId} is not a Slides Artifact in this Notebook`)
-    for (const sourceId of [...(deckSourceId ? [deckSourceId] : []), ...('sourceIds' in args ? args.sourceIds : [])]) if (!database.get('SELECT source_id FROM notebook_sources WHERE notebook_id = ? AND source_id = ?', args.notebookId, sourceId)) throw new Error(`Source ${sourceId} is not in this Notebook`)
-    if (deckSourceId && !database.get("SELECT id FROM sources WHERE id = ? AND state = 'ready' AND type IN ('pdf', 'pptx')", deckSourceId)) throw new Error(`Source ${deckSourceId} is not a ready PDF or PPTX deck`)
-    const settings = createSettings(database)
-    const paths = readLlamaPaths(settings)
-    const engine = new LlamaServer({ id: 'chat', mode: 'chat', executablePath: paths.executablePath, modelPath: paths.chatModelPath, mmprojPath: paths.mmprojPath })
-    const illustrationEngine = 'illustrations' in args && args.illustrations ? createSlidesIllustrationEngine(settings) : undefined
-    const storageRoot = settings.get('storage.root') ?? 'D:/Citadex'
-    const audioEngine = new AudioCppEngine(defaultHiggsPaths)
-    const recording = args.audio ? { audio: { audioEngine, voicesDirectory: join(process.cwd(), 'resources/voices') } } : {}
-    const artifacts = createArtifacts(database, { storageRoot, workspace: createWorkspace(database) })
-    const rendering = devRendering(args, () => artifacts)
-    const themes = createArtifactThemes(database)
-    const defaults = { ...settings.videoDefaults(), ...(args.voice ? { presenterVoiceId: args.voice } : {}), lengthMinutes: args.lengthMinutes, teachingStyle: args.teachingStyle }
-    let type: ReturnType<typeof createVideoJobType>
-    let input: VideoInput | SlidesVideoSettings | DeckVideoInput
-    if ('slidesArtifactId' in args) {
-      type = createDeckVideoJobType({ database, engine, artifacts, groundingEnabled: args.grounding, ...recording, ...rendering })
-      input = { ...defaults, format: args.format, slidesArtifactId: args.slidesArtifactId, showCitations: args.showCitations }
-    } else if ('deckSourceId' in args) {
-      type = createSlidesVideoJobType({ database, engine, groundingEnabled: args.grounding, appDataDirectory: settings.get('app.dataRoot') || defaultSetupPaths.appDataRoot, ...recording, ...rendering })
-      input = { ...defaults, format: args.format, deckSourceId: args.deckSourceId, sourceIds: args.sourceIds, ...(args.focus ? { focus: args.focus } : {}),
-        showCitations: args.showCitations, snapshot: themes.snapshot(themes.getDefaultTheme().id) }
-    } else {
-      type = createVideoJobType({ database, engine, groundingEnabled: args.grounding, ...recording, ...rendering,
-        ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
-      })
-      input = { ...defaults, sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false, snapshot: themes.snapshot(args.themeId) }
-    }
+    const { type, input, storageRoot } = createDevVideoJob(args, { database, scheduler })
     const jobId = randomUUID()
     const signal = new AbortController().signal
     const directory = join(storageRoot, 'Jobs', jobId)
