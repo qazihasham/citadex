@@ -93,7 +93,7 @@ export function createDeckVideoJobType(deps: DeckVideoDeps): JobType {
       // The video's own settings: the Artifact's Sources, Focus and theme snapshot, and the video choices of this Job.
       const { sourceIds, focus, slideInstructions, snapshot } = slides.settings
       const settings: VideoInput = { sourceIds, ...(focus ? { focus } : {}), ...(slideInstructions ? { slideInstructions } : {}), snapshot,
-        lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
+        lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations, showLaser: input.showLaser }
       // The video's report says "checked" only when both the slides and this Job's own narration were: the narration follows the grounding setting now.
       const report = { ...slides.report, checked: groundingEnabled && slides.report.checked !== false }
       // One output holds what the narration stage reads as both the deck and the claims, and what the claim checks read as the ledger.

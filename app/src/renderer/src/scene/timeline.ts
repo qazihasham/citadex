@@ -33,7 +33,7 @@ export type Slide = {
   citations?: DeckCitation[];
   layoutData?: DeckSlide;
 };
-export type SceneList = { audio?: string; timings?: string; sentences?: { first: number; last: number }; showCitations?: boolean; slides: Slide[] };
+export type SceneList = { audio?: string; timings?: string; sentences?: { first: number; last: number }; showCitations?: boolean; showLaser?: boolean; slides: Slide[] };
 export type LaserState = {
   x: number; y: number; target: CueTarget; progress: number;
   origin: [number, number]; point: [number, number];
@@ -54,6 +54,8 @@ export type SceneState = {
   spanPointers?: SpanPointerState[];
   /** False hides citation markers on slide text; the Sources slide and credits always show. */
   showCitations?: boolean;
+  /** False hides the laser dot (span points and the code pointer's dot); the ring and the highlighter still show. */
+  showLaser?: boolean;
   codeHighlight?: null | { lineRange: CodeLineRange; progress: number };
 };
 
@@ -99,11 +101,12 @@ export function createTimeline(
   durations: Partial<typeof defaultMotion> = {},
 ) {
   const motion = { ...defaultMotion, ...durations };
+  const showLaser = scenes.showLaser ?? true;
   return {
     stateAt(time: number): SceneState {
       if (!Number.isFinite(time)) throw new Error("Timeline time must be finite");
       if (scenes.slides.length === 0) {
-        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1, codeHighlight: null, spanPointers: [], showCitations: scenes.showCitations ?? true };
+        return { time, aspect, slide: null, bullets: [], laser: null, transition: null, reveal: null, numberProgress: 1, codeHighlight: null, spanPointers: [], showCitations: scenes.showCitations ?? true, showLaser: scenes.showLaser ?? true };
       }
 
       let activeIndex = 0;
@@ -161,7 +164,7 @@ export function createTimeline(
         return { spanId: part.spanId, progress: progressAt(time, sentenceTime(part.at, timings) + rank * motion.bulletStaggerSeconds, motion.bulletSeconds) };
       });
       // A span point is quick: it appears, holds briefly, then fades out fast, so marks never stay over what they mark.
-      const spanPointers = slide.cues.filter((cue): cue is SpanCue => cue.target === "span").flatMap((cue): SpanPointerState[] => {
+      const spanPointers = slide.cues.filter((cue): cue is SpanCue => cue.target === "span" && (cue.type !== "laser" || showLaser)).flatMap((cue): SpanPointerState[] => {
         const start = sentenceTime(cue.at, timings);
         const fadeStart = start + motion.emphasisSeconds + motion.emphasisHoldSeconds;
         if (time < start || time >= fadeStart + motion.emphasisOutSeconds) return [];
@@ -195,6 +198,7 @@ export function createTimeline(
         parts,
         spanPointers,
         showCitations: scenes.showCitations ?? true,
+        showLaser,
         reveal: revealCue ? { progress: progressAt(time, revealStart, motion.revealSeconds), target: "illustration" as const } : null,
         numberProgress: slide.layoutData?.layout === 'Big number' || slide.layoutData?.layout === 'Number row'
           ? progressAt(time, startTime, motion.emphasisSeconds) : 1,

@@ -87,7 +87,7 @@ function setup(options: { full?: boolean; claims?: boolean; columns?: boolean; d
   mkdirSync(illustrations, { recursive: true })
   writeFileSync(join(illustrations, illustrationName), 'illustration')
 
-  const input: DeckVideoInput = { slidesArtifactId: slides.id, lengthMinutes: 1, presenterVoiceId: 'presenter', format: '16:9', teachingStyle: 'Standard', showCitations: true }
+  const input: DeckVideoInput = { slidesArtifactId: slides.id, lengthMinutes: 1, presenterVoiceId: 'presenter', format: '16:9', teachingStyle: 'Standard', showCitations: true, showLaser: false }
   const requests: LlamaChatRequest[] = []
   const engine = {
     id: 'fake', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {},
@@ -171,7 +171,7 @@ test.each([[true, true, true], [true, false, false], [false, true, false], [fals
     const { deps, slides, notebook, directory } = setup()
     const artifacts = { getSlides: (id: string) => ({ ...deps.artifacts.getSlides(id), report: { checked: slidesChecked, units: [], cuts: [], passedAfterRepair: [] } }) }
     const stage = createDeckVideoJobType({ ...deps, artifacts, groundingEnabled: grounding }).stages[0]
-    const result = await stage.run({ jobId: 'job', notebookId: notebook.id, input: { slidesArtifactId: slides.id, lengthMinutes: 1, presenterVoiceId: 'p', format: '16:9', teachingStyle: 'Standard', showCitations: false },
+    const result = await stage.run({ jobId: 'job', notebookId: notebook.id, input: { slidesArtifactId: slides.id, lengthMinutes: 1, presenterVoiceId: 'p', format: '16:9', teachingStyle: 'Standard', showCitations: false, showLaser: true },
       outputPaths: [], workDirectory: directory, signal: new AbortController().signal, reportProgress: () => {}, runEngine: () => { throw new Error('No model') }, piece: async () => '' })
     expect('json' in result && (result.json as { report: { checked: boolean } }).report.checked).toBe(expected)
   })
@@ -297,7 +297,7 @@ test('the saved script keeps the deck exactly: theme, Illustration, citations an
   expect(script.deck.slides[2].bullets[0].spanId).toBe('slide-2-span-1')
   expect(script.deck.slides[1].citations).toEqual(original.slides[1].citations)
   // The video's settings are the Slides Artifact's Sources, the Job's video choices and the Artifact's theme snapshot.
-  expect(script.settings).toMatchObject({ sourceIds: ['selected', 'second'], focus: 'Training', lengthMinutes: 1, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'presenter', showCitations: true })
+  expect(script.settings).toMatchObject({ sourceIds: ['selected', 'second'], focus: 'Training', lengthMinutes: 1, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'presenter', showCitations: true, showLaser: false })
   expect('snapshot' in script.settings && script.settings.snapshot.theme.id).toBe('paper')
   expect(script.narration[0].sentences[0]).toMatchObject({ id: 'narration-welcome', kind: 'connective' })
   expect(script.chapters.map(chapter => chapter.title)).toEqual(script.deck.slides.map(slide => slide.title))
@@ -353,11 +353,11 @@ test('video:dev --slides-artifact runs the Make video Job with a fake LLM, print
   vi.spyOn(LlamaServer.prototype, 'countChatTokens').mockResolvedValue(100)
   vi.spyOn(LlamaServer.prototype, 'chat').mockImplementation(engine.chat)
   try {
-    const args = ['--notebook', notebook.id, '--slides-artifact', slides.id, '--minutes', '1', '--teaching-style', 'Simple', '--citations', 'on', '--grounding', 'off', '--audio', 'off']
+    const args = ['--notebook', notebook.id, '--slides-artifact', slides.id, '--minutes', '1', '--teaching-style', 'Simple', '--citations', 'on', '--laser', 'off', '--grounding', 'off', '--audio', 'off']
     const path = await runDevVideo(args)
     expect(path).toContain(join(directory, 'Jobs'))
     const script = JSON.parse(readFileSync(path!, 'utf8')) as VideoScript
-    expect(script.settings).toMatchObject({ lengthMinutes: 1, teachingStyle: 'Simple', showCitations: true, sourceIds: ['selected', 'second'] })
+    expect(script.settings).toMatchObject({ lengthMinutes: 1, teachingStyle: 'Simple', showCitations: true, showLaser: false, sourceIds: ['selected', 'second'] })
     expect(script.deck.theme).toEqual({ id: 'night', tokens: { 'at-bg': '#101820' } })
     const output = log.mock.calls.flat().join('\n')
     expect(output).toContain('deck: Reading the slides')

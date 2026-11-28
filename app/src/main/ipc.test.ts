@@ -95,17 +95,17 @@ test('Video Job IPC validates renderer input and builds the full Video input in 
       (_notebookId, sourceId) => sourceId === 'source-1', undefined, themes)
     const startVideo = handlers.get('jobs:start-video')!
     const illustrationStyleId = themes.listStyles()[0].id
-    const input = { sourceIds: ['source-1'], focus: ' Compare ', slideInstructions: 'Use concise bullets.', themeId: 'paper', illustrationStyleId, lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true }
+    const input = { sourceIds: ['source-1'], focus: ' Compare ', slideInstructions: 'Use concise bullets.', themeId: 'paper', illustrationStyleId, lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true, showLaser: false }
     startVideo({}, 'notebook-1', input)
     expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'video', title: 'Video', input: {
       sourceIds: ['source-1'], focus: 'Compare', slideInstructions: 'Use concise bullets.', snapshot: themes.snapshot('paper', illustrationStyleId),
-      lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true,
+      lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true, showLaser: false,
     } })
     const bad = (patch: Record<string, unknown>) => expect(() => startVideo({}, 'notebook-1', { ...input, ...patch })).toThrow()
     bad({ snapshot: {} }); bad({ themeId: 'missing' }); bad({ illustrationStyleId: 'missing' })
     bad({ focus: 'x'.repeat(2001) }); bad({ slideInstructions: undefined }); bad({ sourceIds: ['other-source'] }); bad({ sourceIds: [] })
     for (const lengthMinutes of [0, 61, 2.5, '10', NaN]) bad({ lengthMinutes })
-    bad({ format: '4:3' }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined })
+    bad({ format: '4:3' }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined }); bad({ showLaser: 'yes' }); bad({ showLaser: undefined })
     bad({ presenterVoiceId: '' }); bad({ presenterVoiceId: 1 })
     expect(() => startVideo({}, '', input)).toThrow(TypeError)
     expect(() => startVideo({}, 'notebook-1')).toThrow(TypeError)
@@ -123,11 +123,11 @@ test('Slides to video IPC validates renderer input, checks the deck Source and a
     const isDeck = vi.fn((notebookId: string, sourceId: string) => notebookId === 'notebook-1' && sourceId === 'deck-1')
     registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, { enqueue } as never, undefined, inNotebook, undefined, themes, isDeck)
     const start = handlers.get('jobs:start-slides-video')!
-    const input = { deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: ' Compare ', lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true }
+    const input = { deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: ' Compare ', lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true, showLaser: false }
     start({}, 'notebook-1', input)
     expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'slides-video', title: 'Video', input: {
       deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: 'Compare', snapshot: themes.snapshot(themes.getDefaultTheme().id),
-      lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true,
+      lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true, showLaser: false,
     } })
     // The other Sources may be none, and the deck is never listed twice.
     start({}, 'notebook-1', { ...input, sourceIds: [] })
@@ -142,7 +142,7 @@ test('Slides to video IPC validates renderer input, checks the deck Source and a
     bad({ sourceIds: ['other-source'] }); bad({ sourceIds: 'source-1' }); bad({ sourceIds: undefined }); bad({ sourceIds: [''] }); bad({ sourceIds: [3] })
     bad({ focus: 'x'.repeat(2001) }); bad({ focus: 4 })
     for (const lengthMinutes of [0, 61, 2.5, '10', NaN, undefined]) bad({ lengthMinutes })
-    bad({ format: '4:3' }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined })
+    bad({ format: '4:3' }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined }); bad({ showLaser: 'yes' }); bad({ showLaser: undefined })
     bad({ presenterVoiceId: '' }); bad({ presenterVoiceId: 1 })
     // No theme or Illustration choice in this mode, and nothing else the renderer might smuggle in.
     bad({ themeId: 'paper' }); bad({ illustrationStyleId: 'x' }); bad({ snapshot: {} }); bad({ slideInstructions: '' })
@@ -161,7 +161,7 @@ test('Make video IPC validates renderer input and checks the Artifact is a Slide
   const isSlides = vi.fn((notebookId: string, artifactId: string) => notebookId === 'notebook-1' && artifactId === 'slides-1')
   registerJobsHandlers({ handle: (channel, handler) => { handlers.set(channel, handler) } }, { enqueue } as never, undefined, undefined, undefined, undefined, undefined, undefined, isSlides)
   const start = handlers.get('jobs:start-deck-video')!
-  const input = { slidesArtifactId: 'slides-1', lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true }
+  const input = { slidesArtifactId: 'slides-1', lengthMinutes: 7, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'ryan', showCitations: true, showLaser: false }
   start({}, 'notebook-1', input)
   expect(isSlides).toHaveBeenCalledWith('notebook-1', 'slides-1')
   expect(enqueue).toHaveBeenCalledWith({ notebookId: 'notebook-1', type: 'deck-video', title: 'Video', input })
@@ -172,7 +172,7 @@ test('Make video IPC validates renderer input and checks the Artifact is a Slide
   // The Artifact must be a Slides Artifact of this Notebook.
   bad({ slidesArtifactId: 'video-1' }); bad({ slidesArtifactId: 'elsewhere' }); bad({ slidesArtifactId: '' }); bad({ slidesArtifactId: '  ' }); bad({ slidesArtifactId: 4 }); bad({ slidesArtifactId: undefined })
   for (const lengthMinutes of [0, 61, 2.5, '10', NaN, undefined]) bad({ lengthMinutes })
-  bad({ format: '4:3' }); bad({ format: undefined }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined })
+  bad({ format: '4:3' }); bad({ format: undefined }); bad({ teachingStyle: 'Hard' }); bad({ showCitations: 'yes' }); bad({ showCitations: undefined }); bad({ showLaser: 'yes' }); bad({ showLaser: undefined })
   bad({ presenterVoiceId: '' }); bad({ presenterVoiceId: 1 }); bad({ presenterVoiceId: undefined })
   // The deck's theme, Illustrations, Sources and Focus are the Artifact's own: nothing else may be sent.
   bad({ themeId: 'paper' }); bad({ illustrationStyleId: 'x' }); bad({ snapshot: {} }); bad({ sourceIds: ['source-1'] }); bad({ focus: 'x' }); bad({ slideInstructions: '' }); bad({ deckSourceId: 'deck-1' })

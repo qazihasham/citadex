@@ -25,7 +25,7 @@ const illustrationName = 'illustration-0123456789abcdef.png'
 const base = { notes: '', citations: [{ marker: '1', sourceId: 'source', label: 'Study' }] }
 const sentence = (id: string) => ({ id, kind: 'factual' as const, text: id, citations: [], cues: [], revealSpanIds: [] })
 
-function script(showCitations = true): VideoScript {
+function script(showCitations = true, showLaser?: boolean): VideoScript {
   const slides: DeckSlide[] = [
     { ...base, layout: 'Title', title: 'Trial', bullets: [], subtitle: 'Methods' },
     { ...base, layout: 'Text and picture', title: 'Claim', bullets: [], picture: { kind: 'illustration', src: `citadex-media://illustrations/${jobId}/${illustrationName}`, alt: 'A paper boat' } },
@@ -35,11 +35,11 @@ function script(showCitations = true): VideoScript {
   const deck: Deck = { id: 'd', title: 'Deck', theme: { id: 'night', tokens: {} }, style: {}, slides }
   return { deck, narration: [{ slideIndex: 0, sentences: [sentence('welcome')] }, { slideIndex: 1, sentences: [sentence('claim')] }, { slideIndex: 2, sentences: [] }, { slideIndex: 3, sentences: [] }],
     chapters: [], wordCount: 2, estimatedMinutes: 0.01, report: { units: [], cuts: [], passedAfterRepair: [] },
-    settings: { format: '16:9', showCitations, sourceIds: ['source'] } as VideoInput }
+    settings: { format: '16:9', showCitations, ...(showLaser === undefined ? {} : { showLaser }), sourceIds: ['source'] } as VideoInput }
 }
 
 /** A real Artifacts store holding a landscape video whose Job folder has been removed, as it is some time after the Job. */
-function setup(options: { showCitations?: boolean } = {}) {
+function setup(options: { showCitations?: boolean; showLaser?: boolean } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'citadex-video-format-'))
   const databasePath = join(directory, 'citadex.db')
   const database = openDatabase(databasePath)
@@ -72,7 +72,7 @@ function setup(options: { showCitations?: boolean } = {}) {
   }
   const landscape = join(job, 'video-landscape.mp4')
   writeFileSync(landscape, 'LANDSCAPE')
-  const artifact = artifacts.saveVideo({ jobId, notebookId: notebook.id, script: script(options.showCitations), timings, audioDirectory: audio, formats: { landscape }, durationSeconds: 8 })
+  const artifact = artifacts.saveVideo({ jobId, notebookId: notebook.id, script: script(options.showCitations, options.showLaser), timings, audioDirectory: audio, formats: { landscape }, durationSeconds: 8 })
   changes.length = 0
   rmSync(join(directory, 'Jobs'), { recursive: true, force: true })
 
@@ -120,6 +120,8 @@ test('renders the other format from the saved Artifact and adds it to the same A
   // The script's own theme, and its own Show citations choice.
   expect(input.theme).toEqual({ id: 'night', tokens: {} })
   expect(input.plan.scenes.showCitations).toBe(true)
+  // A video saved before the laser setting has none saved, and shows the laser.
+  expect(input.plan.scenes.showLaser).toBe(true)
   expect(existsSync(input.audioPath)).toBe(true)
   const total = input.plan.frames
   expect(progress[0]).toBe(`Frame 1 of ${total}`)
@@ -141,6 +143,13 @@ test('the Show citations choice of the saved video reaches the render', async ()
   const renderer = fakeRenderer()
   await createVideoFormatJobType({ renderer, figureFiles: deck => resolveStillsFigureFiles(databasePath, deck), artifacts }).stages[0].run(context({ artifactId: artifact.id, format: '9:16' }))
   expect(renderer.render.mock.calls[0][0].plan.scenes.showCitations).toBe(false)
+})
+
+test('the Show the laser pointer choice of the saved video reaches the render', async () => {
+  const { databasePath, artifacts, artifact, context } = setup({ showLaser: false })
+  const renderer = fakeRenderer()
+  await createVideoFormatJobType({ renderer, figureFiles: deck => resolveStillsFigureFiles(databasePath, deck), artifacts }).stages[0].run(context({ artifactId: artifact.id, format: '9:16' }))
+  expect(renderer.render.mock.calls[0][0].plan.scenes.showLaser).toBe(false)
 })
 
 test('every picture of the plan resolves to an existing file although the Job folder is gone', async () => {

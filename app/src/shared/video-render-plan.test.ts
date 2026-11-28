@@ -213,6 +213,38 @@ describe('validation and settings', () => {
     expect(createTimeline(off.scenes, off.timings, 'landscape', 'push').stateAt(1).showCitations).toBe(false)
   })
 
+  test('shows the laser unless the script or the argument turns it off, and old scripts without the setting show it', () => {
+    const withLaser = (showLaser?: boolean) => { const script = makeScript(); (script.settings as { showLaser?: boolean }).showLaser = showLaser; return script }
+    expect(videoRenderPlan(makeScript(), makeTimings(), 'landscape').scenes.showLaser).toBe(true)
+    expect(videoRenderPlan(withLaser(true), makeTimings(), 'landscape').scenes.showLaser).toBe(true)
+    expect(videoRenderPlan(withLaser(false), makeTimings(), 'portrait').scenes.showLaser).toBe(false)
+    expect(videoRenderPlan(withLaser(false), makeTimings(), 'portrait', true, true).scenes.showLaser).toBe(true)
+    expect(videoRenderPlan(withLaser(true), makeTimings(), 'landscape', true, false).scenes.showLaser).toBe(false)
+  })
+
+  test('with the laser off drops only the laser cues: ring, highlighter, reveals and timings stay', () => {
+    const on = videoRenderPlan(makeScript(), makeTimings(), 'landscape')
+    const off = videoRenderPlan(makeScript(), makeTimings(), 'landscape', true, false)
+    const kinds = (plan: typeof on) => plan.scenes.slides.map(slide => slide.cues.map(cue => `${cue.type}:${cue.target}`))
+    expect(kinds(on)[1]).toEqual(['laser:span', 'emphasis:span'])
+    expect(kinds(off)[1]).toEqual(['emphasis:span'])
+    expect(kinds(on)[3]).toEqual(['laser:span', 'emphasis:span'])
+    expect(kinds(off)[3]).toEqual(['emphasis:span'])
+    // The Code pointer is one cue that draws the dot and the ring together: it stays so the ring does, and the scene hides the dot.
+    expect(kinds(off)[4]).toEqual(kinds(on)[4])
+    expect(off.scenes.slides[1].bullets).toEqual(on.scenes.slides[1].bullets)
+    expect(off.scenes.slides.map(slide => slide.parts)).toEqual(on.scenes.slides.map(slide => slide.parts))
+    expect(off.timings).toEqual(on.timings)
+    expect(off.sentences).toEqual(on.sentences)
+    expect(off.frames).toBe(on.frames)
+    const timeline = createTimeline(off.scenes, off.timings, 'landscape', 'push')
+    expect(timeline.stateAt(3.5).spanPointers).toEqual([])
+    expect(timeline.stateAt(11.5).spanPointers?.map(pointer => pointer.type)).toEqual(['emphasis'])
+    expect(timeline.stateAt(15).showLaser).toBe(false)
+    expect(timeline.stateAt(15).laser).toMatchObject({ target: 'code' })
+    expect(createTimeline(on.scenes, on.timings, 'landscape', 'push').stateAt(15).showLaser).toBe(true)
+  })
+
   test('keeps the deck slides, so citations and credits are not removed from the data', () => {
     const off = videoRenderPlan(makeScript(), makeTimings(), 'landscape', false)
     expect(off.scenes.slides[1].bullets[0].citationMarkers).toEqual(['1'])

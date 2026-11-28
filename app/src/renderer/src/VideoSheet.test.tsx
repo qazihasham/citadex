@@ -53,7 +53,7 @@ test('shows the fields in order with defaults from Settings', async () => {
   openSheet()
   const dialog = await screen.findByRole('dialog', { name: 'Video' })
   await screen.findByRole('group', { name: 'Length' })
-  const order = ['Length', 'Format', 'Artifact theme', 'Illustration style', 'Presenter', 'Teaching style', 'Show citations in the video', 'Focus (optional)', 'Slide instructions', 'Sources']
+  const order = ['Length', 'Format', 'Artifact theme', 'Illustration style', 'Presenter', 'Teaching style', 'Show citations in the video', 'Show the laser pointer', 'Focus (optional)', 'Slide instructions', 'Sources']
   const nodes = order.map(name => {
     const node = within(dialog).queryByRole('group', { name }) ?? within(dialog).queryByRole('combobox', { name }) ?? within(dialog).queryByRole('button', { name }) ?? within(dialog).queryByRole('checkbox', { name }) ?? within(dialog).queryByRole('textbox', { name })
     expect(node, name).not.toBeNull()
@@ -67,6 +67,7 @@ test('shows the fields in order with defaults from Settings', async () => {
   expect(screen.getByRole('combobox', { name: 'Artifact theme' }).textContent).toContain('Paper')
   expect(screen.getByRole('combobox', { name: 'Illustration style' }).textContent).toContain('Soft 3D Clay')
   expect(screen.getByRole('checkbox', { name: 'Show citations in the video' }).getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByRole('checkbox', { name: 'Show the laser pointer' }).getAttribute('aria-checked')).toBe('true')
   expect((screen.getByRole('textbox', { name: 'Slide instructions' }) as HTMLTextAreaElement).value).toBe('Use concise bullets.')
   expect(screen.getAllByRole('button', { name: 'Generate now' })).toHaveLength(1)
   expect(dialog.textContent).not.toMatch(/estimate/i)
@@ -111,13 +112,14 @@ test('starts a Video Job with every option and closes', async () => {
   await user.click(screen.getByRole('button', { name: 'Presenter' }))
   await user.click(await screen.findByRole('option', { name: /David/ }))
   await user.click(screen.getByRole('checkbox', { name: 'Show citations in the video' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Show the laser pointer' }))
   await user.type(screen.getByRole('textbox', { name: 'Focus (optional)' }), '  Compare methods  ')
   await user.clear(screen.getByRole('textbox', { name: 'Slide instructions' }))
   await user.type(screen.getByRole('textbox', { name: 'Slide instructions' }), 'Short phrases.')
   await user.click(screen.getByRole('button', { name: 'Generate now' }))
   await waitFor(() => expect(window.citadex.jobs.startVideo).toHaveBeenCalledWith('notebook-1', {
     sourceIds: ['source-1'], focus: 'Compare methods', slideInstructions: 'Short phrases.', themeId: 'chalk', illustrationStyleId: 'pencil',
-    lengthMinutes: 25, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'david', showCitations: true,
+    lengthMinutes: 25, format: '9:16', teachingStyle: 'Expert', presenterVoiceId: 'david', showCitations: true, showLaser: false,
   }))
   expect(onClose).toHaveBeenCalledOnce()
 })
@@ -129,7 +131,7 @@ test('sends Settings defaults and omits an empty Focus', async () => {
   await waitFor(() => expect(window.citadex.jobs.startVideo).toHaveBeenCalled())
   const sent = vi.mocked(window.citadex.jobs.startVideo).mock.calls[0][1]
   expect(sent).not.toHaveProperty('focus')
-  expect(sent).toMatchObject({ lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: false })
+  expect(sent).toMatchObject({ lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: false, showLaser: true })
 })
 
 test('unticking a Source saves the selection; non-ready Sources are not sent', async () => {
@@ -216,6 +218,7 @@ test('the mode switch shows the deck fields and hides theme, Illustration style 
   for (const name of ['Length', 'Format', 'Teaching style']) expect(screen.getByRole('group', { name })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Presenter' })).toBeDefined()
   expect(screen.getByRole('checkbox', { name: 'Show citations in the video' })).toBeDefined()
+  expect(screen.getByRole('checkbox', { name: 'Show the laser pointer' }).getAttribute('aria-checked')).toBe('true')
   expect(screen.getByRole('textbox', { name: 'Focus (optional)' })).toBeDefined()
   await user.click(screen.getByRole('button', { name: 'From Sources' }))
   expect(screen.getByRole('combobox', { name: 'Artifact theme' })).toBeDefined()
@@ -240,7 +243,7 @@ test('a deck Source starts Slides to video with the other Sources, never the dec
   await user.type(screen.getByRole('textbox', { name: 'Focus (optional)' }), ' Key results ')
   await user.click(screen.getByRole('button', { name: 'Generate now' }))
   await waitFor(() => expect(window.citadex.jobs.startSlidesVideo).toHaveBeenCalledWith('notebook-1', {
-    deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: 'Key results', lengthMinutes: 25, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: false,
+    deckSourceId: 'deck-1', sourceIds: ['source-1'], focus: 'Key results', lengthMinutes: 25, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: false, showLaser: true,
   }))
   expect(window.citadex.jobs.startVideo).not.toHaveBeenCalled()
   expect(onClose).toHaveBeenCalledOnce()
@@ -293,9 +296,10 @@ test('Make video: the Slides Artifact is chosen and starts Make video from the A
   expect(pressed('Explain a slide deck')).toBe('true')
   expect(screen.getByRole('combobox', { name: 'Slide deck' }).textContent).toContain('Methods deck')
   await user.click(screen.getByRole('checkbox', { name: 'Show citations in the video' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Show the laser pointer' }))
   await user.click(await screen.findByRole('button', { name: 'Generate now' }))
   await waitFor(() => expect(window.citadex.jobs.startDeckVideo).toHaveBeenCalledWith('notebook-1', {
-    slidesArtifactId: 'slides-1', lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: true,
+    slidesArtifactId: 'slides-1', lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', presenterVoiceId: 'ryan', showCitations: true, showLaser: false,
   }))
   expect(onClose).toHaveBeenCalledOnce()
 })

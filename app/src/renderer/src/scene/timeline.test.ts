@@ -177,6 +177,28 @@ describe("stateAt", () => {
     expect(timeline.stateAt(2.13)).toEqual(later);
   });
 
+  it("carries showLaser (on when not set) and, when off, drops span laser pointers but keeps ring and highlighter", () => {
+    const slides: SceneList["slides"] = [{
+      id: "span", enterAt: 0, title: "Span", bullets: [],
+      cues: [
+        { at: 1, type: "laser", target: "span", spanId: "claim" },
+        { at: 1, type: "emphasis", target: "span", spanId: "claim" },
+        { at: 1, type: "highlight", target: "span", spanId: "claim" },
+        { at: 1, type: "cursor", target: "illustration", point: [0.5, 0.5] },
+      ],
+    }];
+    const typesAt = (list: SceneList) => createTimeline(list, timings, "landscape", "crossfade").stateAt(2.5).spanPointers!.map((pointer) => pointer.type).sort();
+    expect(typesAt({ slides })).toEqual(["emphasis", "highlight", "laser"]);
+    expect(typesAt({ showLaser: true, slides })).toEqual(["emphasis", "highlight", "laser"]);
+    expect(typesAt({ showLaser: false, slides })).toEqual(["emphasis", "highlight"]);
+    expect(createTimeline({ slides }, timings, "landscape", "crossfade").stateAt(2.5).showLaser).toBe(true);
+    // The `cursor` cue is the same laser dot as `laser`: it shares the one laser state, so Show the laser pointer governs it too.
+    const off = createTimeline({ showLaser: false, slides }, timings, "landscape", "crossfade").stateAt(2.5);
+    expect(off.showLaser).toBe(false);
+    expect(off.laser).toMatchObject({ target: "illustration" });
+    expect(createTimeline({ showLaser: false, slides: [] }, timings, "landscape", "crossfade").stateAt(0).showLaser).toBe(false);
+  });
+
   it("reveals layout parts at their sentence, staggered when said together, and carries showCitations", () => {
     const list: SceneList = { showCitations: false, slides: [{
       id: "parts", enterAt: 0, title: "Parts", bullets: [], cues: [],

@@ -568,7 +568,7 @@ function paintCodePointer(section: HTMLElement, state: SceneState): void {
   const move = eased(laser.progress, token(section, '--at-ease-move'))
   const x = viewport.x + (laser.origin[0] + (laser.point[0] - laser.origin[0]) * move) * viewport.width
   const y = viewport.y + (laser.origin[1] + (laser.point[1] - laser.origin[1]) * move) * viewport.height
-  for (const [className, radius] of [['scene-code-laser-halo', value('--at-laser-size')], ['scene-code-laser', value('--at-laser-size') / 2]] as const) {
+  for (const [className, radius] of state.showLaser === false ? [] : [['scene-code-laser-halo', value('--at-laser-size')], ['scene-code-laser', value('--at-laser-size') / 2]] as const) {
     const dot = documentRef.createElementNS(svg.namespaceURI, 'circle')
     dot.setAttribute('class', className)
     dot.setAttribute('cx', String(x))

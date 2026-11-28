@@ -24,11 +24,11 @@ import type { VideoRenderManifest } from '../shared/video-render'
 import { devRenderDeps } from './video-render-dev'
 import type { VideoRenderDeps } from './video-render-job'
 
-const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--audio on|off] [--render on|off] [--save on|off] [--voice <id>] | --notebook <id> --deck <sourceId> [--sources <id,id>] [--minutes 10] [--format 16:9|9:16] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--citations on|off] [--audio on|off] [--render on|off] [--save on|off] [--voice <id>] | --notebook <id> --slides-artifact <id> [--minutes 10] [--format 16:9|9:16] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--citations on|off] [--audio on|off] [--render on|off] [--save on|off] [--voice <id>]'
+const usage = 'Usage: npm run video:dev -- --list | --notebook <id> --sources <id,id> [--minutes 10] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--instructions "..."] [--theme paper] [--illustrations on|off] [--laser on|off] [--audio on|off] [--render on|off] [--save on|off] [--voice <id>] | --notebook <id> --deck <sourceId> [--sources <id,id>] [--minutes 10] [--format 16:9|9:16] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--focus "..."] [--citations on|off] [--laser on|off] [--audio on|off] [--render on|off] [--save on|off] [--voice <id>] | --notebook <id> --slides-artifact <id> [--minutes 10] [--format 16:9|9:16] [--teaching-style Simple|Standard|Expert] [--grounding on|off] [--citations on|off] [--laser on|off] [--audio on|off] [--render on|off] [--save on|off] [--voice <id>]'
 export type SlidesVideoDevArgs = { list: false; notebookId: string; deckSourceId: string; sourceIds: string[]; focus: string; grounding?: boolean; lengthMinutes: number;
-  format: VideoInput['format']; teachingStyle: VideoInput['teachingStyle']; showCitations: boolean; audio: boolean; render: boolean; save: boolean; voice?: string }
+  format: VideoInput['format']; teachingStyle: VideoInput['teachingStyle']; showCitations: boolean; showLaser: boolean; audio: boolean; render: boolean; save: boolean; voice?: string }
 export type DeckVideoDevArgs = { list: false; notebookId: string; slidesArtifactId: string; grounding?: boolean; lengthMinutes: number;
-  format: VideoInput['format']; teachingStyle: VideoInput['teachingStyle']; showCitations: boolean; audio: boolean; render: boolean; save: boolean; voice?: string }
+  format: VideoInput['format']; teachingStyle: VideoInput['teachingStyle']; showCitations: boolean; showLaser: boolean; audio: boolean; render: boolean; save: boolean; voice?: string }
 const onOff =(value: string | undefined) => value === undefined || value === 'on' || value === 'off'
 export function parseVideoDevArgs(arguments_: string[]) {
   try {
@@ -37,18 +37,19 @@ export function parseVideoDevArgs(arguments_: string[]) {
       minutes: { type: 'string' }, 'teaching-style': { type: 'string' }, grounding: { type: 'string' },
       focus: { type: 'string' }, instructions: { type: 'string' }, theme: { type: 'string' }, illustrations: { type: 'string' },
       audio: { type: 'string' }, render: { type: 'string' }, save: { type: 'string' }, voice: { type: 'string' },
-      deck: { type: 'string' }, format: { type: 'string' }, citations: { type: 'string' }, 'slides-artifact': { type: 'string' },
+      deck: { type: 'string' }, format: { type: 'string' }, citations: { type: 'string' }, laser: { type: 'string' }, 'slides-artifact': { type: 'string' },
     } })
     if (values['slides-artifact'] !== undefined) return parseDeckVideoDevArgs(values)
     if (values.deck !== undefined) return parseSlidesVideoDevArgs(values)
     if (values.list && arguments_.length !== 1) throw new Error(usage)
-    const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style', 'audio', 'render', 'save', 'voice'].includes(token.name)
+    const forwarded = tokens.flatMap(token => token.kind === 'option' && !['minutes', 'teaching-style', 'laser', 'audio', 'render', 'save', 'voice'].includes(token.name)
       ? [token.rawName, ...(token.value === undefined ? [] : [token.value])] : [])
     const slides = parseSlidesDevArgs(forwarded)
     if (slides.list) return slides
     const lengthMinutes = Number(values.minutes ?? '10')
     const teachingStyle = values['teaching-style'] ?? 'Standard'
     if (!Number.isInteger(lengthMinutes) || lengthMinutes < 1 || lengthMinutes > 60 || !['Simple', 'Standard', 'Expert'].includes(teachingStyle)) throw new Error(usage)
+    if (values.laser !== undefined && !['on', 'off'].includes(values.laser)) throw new Error(usage)
     if (values.audio !== undefined && !['on', 'off'].includes(values.audio)) throw new Error(usage)
     if (values.render !== undefined && !['on', 'off'].includes(values.render)) throw new Error(usage)
     if (values.audio === 'off' && values.render === 'on') throw new Error(usage)
@@ -59,7 +60,7 @@ export function parseVideoDevArgs(arguments_: string[]) {
     const render = audio && values.render !== 'off'
     // Saving the video Artifact is the Job's last stage after the render, so it needs it.
     if (values.save === 'on' && !render) throw new Error(usage)
-    return { ...slides, lengthMinutes, teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio, render, save: values.save === 'on', voice: values.voice }
+    return { ...slides, lengthMinutes, teachingStyle: teachingStyle as VideoInput['teachingStyle'], showLaser: values.laser !== 'off', audio, render, save: values.save === 'on', voice: values.voice }
   } catch { throw new Error(usage) }
 }
 
@@ -73,12 +74,12 @@ function parseSlidesVideoDevArgs(values: Record<string, string | boolean | undef
   if (values.list || !text('notebook')?.trim() || !text('deck')?.trim() || sourceIds.some(id => !id)
     || text('theme') !== undefined || text('illustrations') !== undefined || text('instructions') !== undefined
     || !Number.isInteger(lengthMinutes) || lengthMinutes < 1 || lengthMinutes > 60 || !['Simple', 'Standard', 'Expert'].includes(teachingStyle)
-    || (format !== '16:9' && format !== '9:16') || !onOff(text('grounding')) || !onOff(text('citations')) || !onOff(text('audio')) || !onOff(text('render')) || !onOff(text('save'))
+    || (format !== '16:9' && format !== '9:16') || !onOff(text('grounding')) || !onOff(text('citations')) || !onOff(text('laser')) || !onOff(text('audio')) || !onOff(text('render')) || !onOff(text('save'))
     || (text('audio') === 'off' && text('render') === 'on')) throw new Error(usage)
   const audio = text('audio') !== 'off'
   if (text('save') === 'on' && (!audio || text('render') === 'off')) throw new Error(usage)
   return { list: false, notebookId: text('notebook')!.trim(), deckSourceId: text('deck')!.trim(), sourceIds, focus: text('focus') ?? '',
-    ...(text('grounding') === undefined ? {} : { grounding: text('grounding') === 'on' }), lengthMinutes, format, showCitations: text('citations') === 'on',
+    ...(text('grounding') === undefined ? {} : { grounding: text('grounding') === 'on' }), lengthMinutes, format, showCitations: text('citations') === 'on', showLaser: text('laser') !== 'off',
     teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio, render: audio && text('render') !== 'off', save: text('save') === 'on', voice: text('voice') }
 }
 
@@ -91,12 +92,12 @@ function parseDeckVideoDevArgs(values: Record<string, string | boolean | undefin
   if (values.list || !text('notebook')?.trim() || !text('slides-artifact')?.trim()
     || ['deck', 'sources', 'focus', 'theme', 'illustrations', 'instructions'].some(name => values[name] !== undefined)
     || !Number.isInteger(lengthMinutes) || lengthMinutes < 1 || lengthMinutes > 60 || !['Simple', 'Standard', 'Expert'].includes(teachingStyle)
-    || (format !== '16:9' && format !== '9:16') || !onOff(text('grounding')) || !onOff(text('citations')) || !onOff(text('audio')) || !onOff(text('render')) || !onOff(text('save'))
+    || (format !== '16:9' && format !== '9:16') || !onOff(text('grounding')) || !onOff(text('citations')) || !onOff(text('laser')) || !onOff(text('audio')) || !onOff(text('render')) || !onOff(text('save'))
     || (text('audio') === 'off' && text('render') === 'on')) throw new Error(usage)
   const audio = text('audio') !== 'off'
   if (text('save') === 'on' && (!audio || text('render') === 'off')) throw new Error(usage)
   return { list: false, notebookId: text('notebook')!.trim(), slidesArtifactId: text('slides-artifact')!.trim(),
-    ...(text('grounding') === undefined ? {} : { grounding: text('grounding') === 'on' }), lengthMinutes, format, showCitations: text('citations') === 'on',
+    ...(text('grounding') === undefined ? {} : { grounding: text('grounding') === 'on' }), lengthMinutes, format, showCitations: text('citations') === 'on', showLaser: text('laser') !== 'off',
     teachingStyle: teachingStyle as VideoInput['teachingStyle'], audio, render: audio && text('render') !== 'off', save: text('save') === 'on', voice: text('voice') }
 }
 
@@ -137,16 +138,16 @@ export function createDevVideoJob(args: DevVideoArgs, { database, scheduler }: {
   let input: VideoInput | SlidesVideoSettings | DeckVideoInput
   if ('slidesArtifactId' in args) {
     type = createDeckVideoJobType({ database, engine, artifacts, groundingEnabled: args.grounding, ...recording, ...rendering })
-    input = { ...defaults, format: args.format, slidesArtifactId: args.slidesArtifactId, showCitations: args.showCitations }
+    input = { ...defaults, format: args.format, slidesArtifactId: args.slidesArtifactId, showCitations: args.showCitations, showLaser: args.showLaser }
   } else if ('deckSourceId' in args) {
     type = createSlidesVideoJobType({ database, engine, groundingEnabled: args.grounding, appDataDirectory: settings.get('app.dataRoot') || defaultSetupPaths.appDataRoot, ...recording, ...rendering })
     input = { ...defaults, format: args.format, deckSourceId: args.deckSourceId, sourceIds: args.sourceIds, ...(args.focus ? { focus: args.focus } : {}),
-      showCitations: args.showCitations, snapshot: themes.snapshot(themes.getDefaultTheme().id) }
+      showCitations: args.showCitations, showLaser: args.showLaser, snapshot: themes.snapshot(themes.getDefaultTheme().id) }
   } else {
     type = createVideoJobType({ database, engine, groundingEnabled: args.grounding, ...recording, ...rendering,
       ...(illustrationEngine?.isAvailable() ? { illustrate: (request, signal) => drawIllustration(request, scheduler, illustrationEngine, signal) } : {}),
     })
-    input = { ...defaults, sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false, snapshot: themes.snapshot(args.themeId) }
+    input = { ...defaults, sourceIds: args.sourceIds, focus: args.focus, slideInstructions: args.slideInstructions, showCitations: false, showLaser: args.showLaser, snapshot: themes.snapshot(args.themeId) }
   }
   return { type, input, storageRoot }
 }

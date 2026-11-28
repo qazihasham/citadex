@@ -56,3 +56,13 @@ it('lets the laser and emphasis ring target the whole block or an original line 
   expect(host.querySelector('.scene-code-laser')).toBeTruthy()
   expect(host.querySelector('.scene-code-emphasis')).toBeTruthy()
 })
+
+it('draws the code ring but no laser dot or halo when the laser pointer is off', () => {
+  const list: SceneList = { showLaser: false, slides: [{ ...scenes.slides[0], cues: [{ at: 2, type: 'laser', target: 'code', lineRange: [20, 21] }] }] }
+  const state = createTimeline(list, timings, 'landscape', 'crossfade').stateAt(2.8)
+  const host = document.createElement('div')
+  document.body.append(host)
+  renderSceneState(host, state, { id: 'paper', tokens: {} })
+  expect(host.querySelector('.scene-code-laser, .scene-code-laser-halo')).toBeNull()
+  expect(host.querySelector('.scene-code-emphasis')).toBeTruthy()
+})

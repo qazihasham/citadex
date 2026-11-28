@@ -126,6 +126,17 @@ test('the Show citations choice reaches the player in the plan it is given', asy
   }
 })
 
+test('the Show the laser pointer choice reaches the plan, and a script without it shows the laser', async () => {
+  for (const showLaser of [undefined, true, false]) {
+    const { ctx } = setupJob({ script: script(showLaser === undefined ? {} : { showLaser }) })
+    const { render, deps } = fakeRenderer()
+    await createVideoRenderStage(deps, 7, 8).run(ctx)
+    expect(render.mock.calls[0][0].plan.scenes.showLaser).toBe(showLaser ?? true)
+    rmSync(directory, { recursive: true, force: true })
+    directory = mkdtempSync(join(tmpdir(), 'citadex-video-render-'))
+  }
+})
+
 test('a finished render is reused on resume, while a paused one starts again from its first frame', async () => {
   const { ctx, progress, renderFolder } = setupJob()
   let interrupted = true

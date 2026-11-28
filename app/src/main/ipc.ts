@@ -130,12 +130,13 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be non-empty')
     if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Video input is invalid')
     const input = rawInput as Partial<VideoJobInput>
-    const allowedKeys = new Set(['sourceIds', 'focus', 'slideInstructions', 'themeId', 'illustrationStyleId', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations'])
+    const allowedKeys = new Set(['sourceIds', 'focus', 'slideInstructions', 'themeId', 'illustrationStyleId', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations', 'showLaser'])
     if (Object.keys(rawInput).some(key => !allowedKeys.has(key))) throw new TypeError('Video input contains an unsupported field')
     if (typeof input.lengthMinutes !== 'number' || !Number.isInteger(input.lengthMinutes) || input.lengthMinutes < 1 || input.lengthMinutes > 60) throw new TypeError('Video length must be a whole number of minutes from 1 to 60')
     if (input.format !== '16:9' && input.format !== '9:16') throw new TypeError('Video format is invalid')
     if (input.teachingStyle !== 'Simple' && input.teachingStyle !== 'Standard' && input.teachingStyle !== 'Expert') throw new TypeError('Teaching style is invalid')
     if (typeof input.showCitations !== 'boolean') throw new TypeError('Show citations must be true or false')
+    if (typeof input.showLaser !== 'boolean') throw new TypeError('Show the laser pointer must be true or false')
     if (typeof input.presenterVoiceId !== 'string' || !input.presenterVoiceId.trim()) throw new TypeError('Presenter voice is invalid')
     if (!Array.isArray(input.sourceIds) || input.sourceIds.length === 0 || input.sourceIds.some(id => typeof id !== 'string' || !id.trim())) throw new TypeError('Video Sources are invalid')
     if (input.sourceIds.some(id => !isNotebookSource(notebookId, id))) throw new TypeError('Every Source must belong to the Notebook')
@@ -144,7 +145,7 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     if (typeof input.themeId !== 'string' || !input.themeId.trim() || typeof input.illustrationStyleId !== 'string' || !input.illustrationStyleId.trim()) throw new TypeError('Video Artifact theme and Illustration style are required')
     const snapshot = artifactThemes.snapshot(input.themeId, input.illustrationStyleId)
     const focus = typeof input.focus === 'string' ? input.focus.trim() : ''
-    const jobInput: VideoInput = { sourceIds: input.sourceIds, ...(focus ? { focus } : {}), slideInstructions: input.slideInstructions, snapshot, lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
+    const jobInput: VideoInput = { sourceIds: input.sourceIds, ...(focus ? { focus } : {}), slideInstructions: input.slideInstructions, snapshot, lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations, showLaser: input.showLaser }
     return jobs.enqueue({ notebookId, type: 'video', title: 'Video', input: jobInput })
   })
   if (isNotebookSource && isReadyDeckSource && artifactThemes) ipcMain.handle(jobsChannels.startSlidesVideo, (_event, ...args) => {
@@ -152,12 +153,13 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     if (args.length !== 2 || typeof notebookId !== 'string' || !notebookId.trim()) throw new TypeError('Notebook id must be non-empty')
     if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Slides to video input is invalid')
     const input = rawInput as Partial<SlidesVideoInput>
-    const allowedKeys = new Set(['deckSourceId', 'sourceIds', 'focus', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations'])
+    const allowedKeys = new Set(['deckSourceId', 'sourceIds', 'focus', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations', 'showLaser'])
     if (Object.keys(rawInput).some(key => !allowedKeys.has(key))) throw new TypeError('Slides to video input contains an unsupported field')
     if (typeof input.lengthMinutes !== 'number' || !Number.isInteger(input.lengthMinutes) || input.lengthMinutes < 1 || input.lengthMinutes > 60) throw new TypeError('Video length must be a whole number of minutes from 1 to 60')
     if (input.format !== '16:9' && input.format !== '9:16') throw new TypeError('Video format is invalid')
     if (input.teachingStyle !== 'Simple' && input.teachingStyle !== 'Standard' && input.teachingStyle !== 'Expert') throw new TypeError('Teaching style is invalid')
     if (typeof input.showCitations !== 'boolean') throw new TypeError('Show citations must be true or false')
+    if (typeof input.showLaser !== 'boolean') throw new TypeError('Show the laser pointer must be true or false')
     if (typeof input.presenterVoiceId !== 'string' || !input.presenterVoiceId.trim()) throw new TypeError('Presenter voice is invalid')
     if (typeof input.deckSourceId !== 'string' || !input.deckSourceId.trim() || !isReadyDeckSource(notebookId, input.deckSourceId)) throw new TypeError('The deck must be a ready PDF or PPTX Source in the Notebook')
     // The other ticked Sources may be none; the deck is the video's own Source and is never listed again.
@@ -168,7 +170,7 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     const deckSourceId = input.deckSourceId
     const jobInput: SlidesVideoSettings = { deckSourceId, sourceIds: input.sourceIds.filter(id => id !== deckSourceId), ...(focus ? { focus } : {}),
       snapshot: artifactThemes.snapshot(artifactThemes.getDefaultTheme().id), lengthMinutes: input.lengthMinutes, format: input.format,
-      teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
+      teachingStyle: input.teachingStyle, presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations, showLaser: input.showLaser }
     return jobs.enqueue({ notebookId, type: 'slides-video', title: 'Video', input: jobInput })
   })
   if (isSlidesArtifact) ipcMain.handle(jobsChannels.startDeckVideo, (_event, ...args) => {
@@ -177,16 +179,17 @@ export function registerJobsHandlers(ipcMain: IpcMainLike, jobs: Pick<Jobs, 'lis
     if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) throw new TypeError('Make video input is invalid')
     const input = rawInput as Partial<DeckVideoInput>
     // The deck's theme, Illustrations, Sources and Focus are the Slides Artifact's own, so none of them is sent.
-    const allowedKeys = new Set(['slidesArtifactId', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations'])
+    const allowedKeys = new Set(['slidesArtifactId', 'lengthMinutes', 'format', 'teachingStyle', 'presenterVoiceId', 'showCitations', 'showLaser'])
     if (Object.keys(rawInput).some(key => !allowedKeys.has(key))) throw new TypeError('Make video input contains an unsupported field')
     if (typeof input.lengthMinutes !== 'number' || !Number.isInteger(input.lengthMinutes) || input.lengthMinutes < 1 || input.lengthMinutes > 60) throw new TypeError('Video length must be a whole number of minutes from 1 to 60')
     if (input.format !== '16:9' && input.format !== '9:16') throw new TypeError('Video format is invalid')
     if (input.teachingStyle !== 'Simple' && input.teachingStyle !== 'Standard' && input.teachingStyle !== 'Expert') throw new TypeError('Teaching style is invalid')
     if (typeof input.showCitations !== 'boolean') throw new TypeError('Show citations must be true or false')
+    if (typeof input.showLaser !== 'boolean') throw new TypeError('Show the laser pointer must be true or false')
     if (typeof input.presenterVoiceId !== 'string' || !input.presenterVoiceId.trim()) throw new TypeError('Presenter voice is invalid')
     if (typeof input.slidesArtifactId !== 'string' || !input.slidesArtifactId.trim() || !isSlidesArtifact(notebookId, input.slidesArtifactId)) throw new TypeError('The Artifact must be a Slides Artifact in this Notebook')
     const jobInput: DeckVideoInput = { slidesArtifactId: input.slidesArtifactId, lengthMinutes: input.lengthMinutes, format: input.format, teachingStyle: input.teachingStyle,
-      presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations }
+      presenterVoiceId: input.presenterVoiceId, showCitations: input.showCitations, showLaser: input.showLaser }
     return jobs.enqueue({ notebookId, type: 'deck-video', title: 'Video', input: jobInput })
   })
   if (videoFormats) ipcMain.handle(jobsChannels.startVideoFormat,(_event, ...args) => {

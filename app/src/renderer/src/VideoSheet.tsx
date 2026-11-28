@@ -44,6 +44,7 @@ export function VideoSheet({ notebookId, sources, onClose, onRetrySource, onImpo
   const [presenterVoiceId, setPresenterVoiceId] = useState('')
   const [teachingStyle, setTeachingStyle] = useState<VideoDefaults['teachingStyle']>('Standard')
   const [showCitations, setShowCitations] = useState(false)
+  const [showLaser, setShowLaser] = useState(true)
   const [focus, setFocus] = useState('')
   const [instructions, setInstructions] = useState('')
   const [selectedSources, setSelectedSources] = useState<string[]>([])
@@ -136,7 +137,7 @@ export function VideoSheet({ notebookId, sources, onClose, onRetrySource, onImpo
       if (!deckReady || !defaults || !presenterVoiceId || lengthInvalid) return
       setStarting(true)
       try {
-        const choices = { lengthMinutes, format, teachingStyle, presenterVoiceId, showCitations }
+        const choices = { lengthMinutes, format, teachingStyle, presenterVoiceId, showCitations, showLaser }
         if (deckIsArtifact) await window.citadex.jobs.startDeckVideo(notebookId, { slidesArtifactId: chosenId, ...choices })
         else await window.citadex.jobs.startSlidesVideo(notebookId, { deckSourceId: chosenId, sourceIds, ...(focus.trim() ? { focus: focus.trim() } : {}), ...choices })
         onClose()
@@ -147,7 +148,7 @@ export function VideoSheet({ notebookId, sources, onClose, onRetrySource, onImpo
     if (!sourceIds.length || !defaults || !themeId || !styleId || !presenterVoiceId || lengthInvalid) return
     setStarting(true)
     try {
-      await window.citadex.jobs.startVideo(notebookId, { sourceIds, ...(focus.trim() ? { focus: focus.trim() } : {}), slideInstructions: instructions, themeId, illustrationStyleId: styleId, lengthMinutes, format, teachingStyle, presenterVoiceId, showCitations })
+      await window.citadex.jobs.startVideo(notebookId, { sourceIds, ...(focus.trim() ? { focus: focus.trim() } : {}), slideInstructions: instructions, themeId, illustrationStyleId: styleId, lengthMinutes, format, teachingStyle, presenterVoiceId, showCitations, showLaser })
       onClose()
     } catch { showToast({ message: 'Could not start Video. Try again.', tone: 'danger' }) }
     finally { setStarting(false) }
@@ -185,6 +186,7 @@ export function VideoSheet({ notebookId, sources, onClose, onRetrySource, onImpo
     {preview.error && <Alert tone="danger" title="Preview failed">{preview.error}</Alert>}
     <SegmentedControl label="Teaching style" value={teachingStyle} onChange={value => setTeachingStyle(value as VideoDefaults['teachingStyle'])} options={['Simple', 'Standard', 'Expert'].map(value => ({ value, label: value }))} />
     <Checkbox checked={showCitations} onChange={setShowCitations}>Show citations in the video</Checkbox>
+    <Checkbox checked={showLaser} onChange={setShowLaser}>Show the laser pointer</Checkbox>
     {!artifactDeck && <TextField label="Focus (optional)" recommendedLength={300} hint="What the video should focus on" placeholder="Compare the two methods" value={focus} onChange={event => setFocus(event.currentTarget.value)} />}
     {!deckMode && <TextField label="Slide instructions" multiline recommendedLength={300} hint="How slide text should read" placeholder="Short phrases, five bullets at most" value={instructions} onChange={event => setInstructions(event.currentTarget.value)} />}
     {!artifactDeck && <fieldset className="m-0 flex min-w-0 flex-col gap-dialog-gap border-0 p-0"><legend className="field-label mb-field-label-gap">Sources</legend><div className="-mx-3 flex flex-col">{allSources.filter(source => !(deckMode && source.id === deckSource?.id)).map(source => <SourceRow key={source.id} name={source.title} icon={source.type === 'pptx' ? 'slides' : source.type === 'xlsx' ? 'spreadsheet' : 'doc'} status={source.state} progress={source.progress} error={source.error ?? undefined} onRetry={() => onRetrySource(source.id)} checked={selectedSources.includes(source.id)} disabledReason={source.state === 'ready' ? undefined : 'Available when reading finishes'} onChange={checked => void changeSourceSelection(source.id, checked)} yourNote={source.yourNote} notebookOnly={source.notebookOnly} path={source.storedPath} changedOnDisk={source.changedOnDisk} missingOnDisk={source.missingOnDisk} />)}</div></fieldset>}

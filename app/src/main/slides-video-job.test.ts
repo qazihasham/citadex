@@ -56,7 +56,7 @@ function setup(options: { minutes?: number; full?: boolean; titled?: boolean } =
   database.run("INSERT INTO notebook_sources (notebook_id, source_id) VALUES (?, 'deck'), (?, 'paper')", notebook.id, notebook.id)
   const themes = createArtifactThemes(database)
   const input: SlidesVideoSettings = { deckSourceId: 'deck', sourceIds: ['paper'], lengthMinutes: options.minutes ?? 3, presenterVoiceId: 'presenter', format: '16:9',
-    teachingStyle: 'Standard', showCitations: true, focus: 'Training', snapshot: themes.snapshot(themes.getDefaultTheme().id) }
+    teachingStyle: 'Standard', showCitations: true, showLaser: false, focus: 'Training', snapshot: themes.snapshot(themes.getDefaultTheme().id) }
   const requests: LlamaChatRequest[] = []
   const engine = {
     id: 'fake', device: 'gpu' as const, isRunning: () => true, start: async () => {}, stop: async () => {},

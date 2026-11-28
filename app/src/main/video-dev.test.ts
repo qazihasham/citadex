@@ -45,15 +45,27 @@ test('Video dev runs Slides to video with --deck: the other Sources are optional
 
 test('Video dev makes a video from a Slides Artifact with --slides-artifact, and the defaults match the Video sheet', () => {
   expect(parseVideoDevArgs(['--notebook', 'n', '--slides-artifact', 'a'])).toEqual({
-    list: false, notebookId: 'n', slidesArtifactId: 'a', lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', showCitations: false, audio: true, render: true, save: false, voice: undefined,
+    list: false, notebookId: 'n', slidesArtifactId: 'a', lengthMinutes: 10, format: '16:9', teachingStyle: 'Standard', showCitations: false, showLaser: true, audio: true, render: true, save: false, voice: undefined,
   })
   expect(parseVideoDevArgs(['--notebook', ' n ', '--slides-artifact', ' a ', '--minutes', '12', '--format', '9:16', '--teaching-style', 'Simple',
-    '--grounding', 'off', '--voice', 'lauren', '--citations', 'on', '--audio', 'off'])).toEqual({
+    '--grounding', 'off', '--voice', 'lauren', '--citations', 'on', '--laser', 'off', '--audio', 'off'])).toEqual({
     list: false, notebookId: 'n', slidesArtifactId: 'a', lengthMinutes: 12, format: '9:16', teachingStyle: 'Simple', grounding: false,
-    voice: 'lauren', showCitations: true, audio: false, render: false, save: false,
+    voice: 'lauren', showCitations: true, showLaser: false, audio: false, render: false, save: false,
   })
   expect(parseVideoDevArgs(['--notebook', 'n', '--slides-artifact', 'a', '--render', 'off'])).toMatchObject({ audio: true, render: false })
   expect(parseVideoDevArgs(['--notebook', 'n', '--slides-artifact', 'a', '--citations', 'off'])).toMatchObject({ showCitations: false })
+})
+
+test('Video dev takes --laser on|off in every mode, on by default, and rejects other values', () => {
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a'])).toMatchObject({ showLaser: true })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--laser', 'off'])).toMatchObject({ showLaser: false })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--sources', 'a', '--laser', 'on'])).toMatchObject({ showLaser: true })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--deck', 'd'])).toMatchObject({ showLaser: true })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--deck', 'd', '--laser', 'off'])).toMatchObject({ showLaser: false })
+  expect(parseVideoDevArgs(['--notebook', 'n', '--slides-artifact', 'a', '--laser', 'off'])).toMatchObject({ showLaser: false })
+  for (const mode of [['--sources', 'a'], ['--deck', 'd'], ['--slides-artifact', 'a']]) {
+    expect(() => parseVideoDevArgs(['--notebook', 'n', ...mode, '--laser', 'maybe'])).toThrow('Usage: npm run video:dev')
+  }
 })
 
 test('Video dev rejects bad Make video arguments, and options that belong to the other modes', () => {

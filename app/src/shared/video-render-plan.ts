@@ -43,6 +43,8 @@ export function videoRenderPlan(
   narrationTimings: NarrationTiming[],
   aspect: Aspect,
   showCitations: boolean = script.settings.showCitations,
+  /** Off drops the laser dot; the ring, the highlighter, reveals and timings are unchanged. A script saved before the setting shows it. */
+  showLaser: boolean = script.settings.showLaser ?? true,
 ): VideoRenderPlan {
   const deckSlides = script.deck.slides
   const lines = script.narration.flatMap(chapter => chapter.sentences.map(sentence => ({ slideIndex: chapter.slideIndex, sentence })))
@@ -88,14 +90,14 @@ export function videoRenderPlan(
     clock = spoken.length ? sentences[sentences.length - 1].endSeconds : enter + (isSources ? VIDEO_SOURCES_HOLD_SECONDS : VIDEO_SILENT_SLIDE_SECONDS)
     enterTiming.endSeconds = spoken.length ? firstStart : clock
 
-    sceneSlides.push(sceneSlide(deckSlide, slideIndex, enterTiming.index, spoken.map(line => line.sentence), sentenceIndexes))
+    sceneSlides.push(sceneSlide(deckSlide, slideIndex, enterTiming.index, spoken.map(line => line.sentence), sentenceIndexes, showLaser))
   })
 
   // Round up to a whole frame; the epsilon keeps an exact multiple of a frame from gaining one.
   const frames = Math.ceil(clock * VIDEO_FPS - 1e-9)
   return {
     aspect,
-    scenes: { showCitations, slides: sceneSlides },
+    scenes: { showCitations, showLaser, slides: sceneSlides },
     timings,
     sentences,
     slides: slideEnters,
@@ -110,6 +112,7 @@ function sceneSlide(
   enterIndex: number,
   spoken: VideoScript['narration'][number]['sentences'],
   sentenceIndexes: number[],
+  showLaser: boolean,
 ): Slide {
   // videoTargets saves span ids on the slide it is given; work on a copy so the script's deck is never changed.
   const copy: DeckSlide = { ...deckSlide, spanIds: { ...deckSlide.spanIds } }
@@ -139,6 +142,7 @@ function sceneSlide(
         const key = `${lineRange?.join('-') ?? 'all'}`
         if (cue.type === 'highlight') { if (lineRange) once(`highlight:${key}`, { at, type: 'highlight', target: 'code', lineRange }) }
         // The code pointer draws the laser and the ring together, so either cue gives one pointer for the range.
+        // With the laser off the cue stays for the ring: the scene's `showLaser` hides only the dot.
         else once(`point:${key}`, { at, type: 'laser', target: 'code', ...(lineRange ? { lineRange } : {}) })
       } else if (cue.type === 'highlight' && sourcePage) {
         // A Source page's highlighter marks the real line it sits on, whole.
@@ -146,7 +150,7 @@ function sceneSlide(
       } else if (cue.type === 'highlight') {
         const bullet = bullets.find(item => (item.spanId ?? item.id) === cue.spanId)
         if (bullet && cue.phrase && bullet.text.includes(cue.phrase)) { bullet.highlight = cue.phrase; bullet.highlightAt = at }
-      } else once(`${cue.type}:${cue.spanId}`, { at, type: cue.type, target: 'span', spanId: cue.spanId })
+      } else if (cue.type !== 'laser' || showLaser) once(`${cue.type}:${cue.spanId}`, { at, type: cue.type, target: 'span', spanId: cue.spanId })
     }
   })
   // A Source page shows whole from its enter time; its text spans are only targets for cues.
