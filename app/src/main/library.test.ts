@@ -806,6 +806,51 @@ test('backfills passages for existing Ready Sources and emits their indexing sta
   } finally { db.close() }
 })
 
+test('backfill finds Sources with passages missing vectors with one scan of the vectors, not one per passage', async () => {
+  const root = temporaryDirectory()
+  const db = openDatabase(join(root, 'citadex.db'))
+  try {
+    const workspace = createWorkspace(db, () => 'notebook')
+    workspace.create('Research')
+    const vector = JSON.stringify([1, ...Array<number>(767).fill(0)])
+    const sourceCount = 40
+    const passagesPerSource = 50
+    db.transaction(() => {
+      for (let s = 0; s < sourceCount; s++) {
+        const sourceId = `source-${String(s).padStart(2, '0')}`
+        db.run("INSERT INTO sources (id, sha256, original_filename, stored_path, type, title, state, created) VALUES (?, ?, ?, ?, 'pdf', ?, 'ready', ?)",
+          sourceId, sourceId, `${sourceId}.pdf`, `${sourceId}.pdf`, sourceId, `2026-01-${String(sourceCount - s).padStart(2, '0')}`)
+        for (let p = 0; p < passagesPerSource; p++) {
+          const passageId = `${sourceId}-p${p}`
+          db.run("INSERT INTO passages (id, source_id, location_type, location_number, text) VALUES (?, ?, 'page', ?, 'text')", passageId, sourceId, p + 1)
+          // Sources 05 and 20 miss one vector; source 30 is not Ready and also misses all of them.
+          const missing = (s === 5 && p === 7) || (s === 20 && p === 49) || s === 30
+          if (!missing) db.run('INSERT INTO passage_vectors (embedding, passage_id, source_id) VALUES (?, ?, ?)', vector, passageId, sourceId)
+        }
+      }
+    })
+    db.run("UPDATE sources SET state = 'failed' WHERE id = 'source-30'")
+    const indexed: string[] = []
+    const library = createLibrary(db, {
+      storageRoot: join(root, 'storage'), workspace, parser: { readBatch: async () => {} },
+      retriever: { indexSource: async id => { indexed.push(id) } },
+    })
+
+    await library.backfill()
+    expect(indexed).toEqual(['source-20', 'source-05'])
+
+    indexed.length = 0
+    db.run('INSERT INTO passage_vectors (embedding, passage_id, source_id) VALUES (?, ?, ?)', vector, 'source-05-p7', 'source-05')
+    db.run('INSERT INTO passage_vectors (embedding, passage_id, source_id) VALUES (?, ?, ?)', vector, 'source-20-p49', 'source-20')
+    const started = performance.now()
+    await library.backfill()
+    const elapsed = performance.now() - started
+    console.info(`backfill over ${sourceCount * passagesPerSource} passages with nothing missing: ${elapsed.toFixed(1)} ms`)
+    expect(indexed).toEqual([])
+    expect(elapsed).toBeLessThan(1000)
+  } finally { db.close() }
+}, 60_000)
+
 test('Source title uses the user title first and clearing it falls back to the parser title', async () => {
   const root = temporaryDirectory()
   const db = openDatabase(join(root, 'citadex.db'))

@@ -857,8 +857,9 @@ export function createLibrary(database: AppDatabase, options: LibraryOptions): L
     },
     async backfill() {
       if (!options.retriever) return
+      // passage_vectors.passage_id is an unindexed vec0 auxiliary column: NOT IN reads it once; a correlated NOT EXISTS scans it per passage.
       const sources = database.all(`SELECT DISTINCT s.id FROM sources s JOIN passages p ON p.source_id = s.id
-        WHERE s.state = 'ready' AND NOT EXISTS (SELECT 1 FROM passage_vectors v WHERE v.passage_id = p.id)
+        WHERE s.state = 'ready' AND p.id NOT IN (SELECT passage_id FROM passage_vectors)
         ORDER BY s.created, s.id`).map(row => get(row.id as string))
       for (const source of sources) {
         try {

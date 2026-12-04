@@ -255,7 +255,6 @@ void app.whenReady().then(async () => {
       return new Response(null, { status: 404, headers: mediaCorsHeaders(rendererOrigin) })
     }
   })
-  void library.backfill()
   registerLibraryHandlers(ipcMain, library, { showOpenDialog: options => dialog.showOpenDialog(options), showSaveDialog: options => dialog.showSaveDialog(options) }, { readdirSync })
   const gpuMemoryMiB = await readGpuMemoryMiB()
   const lineUp = createLineUp(database, voicesDirectory, () => gpuMemoryMiB)
@@ -267,6 +266,8 @@ void app.whenReady().then(async () => {
   registerRolesHandlers(ipcMain, lineUp)
   registerLineUpHandlers(ipcMain, lineUp)
   createWindow(jobs)
+  // Runs after the window exists, one tick later, so the page load starts before any database scan.
+  setImmediate(() => { void library.backfill() })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(jobs)
