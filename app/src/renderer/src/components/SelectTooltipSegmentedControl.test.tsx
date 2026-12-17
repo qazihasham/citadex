@@ -91,6 +91,15 @@ test('SegmentedControl shows its label by default and can hide it while keeping 
   expect(screen.getByRole('group', { name: 'Number of Hosts' })).toBeDefined()
 })
 
+test('SegmentedControl segments size to their content and never wrap', () => {
+  render(<SegmentedControl label="Length" options={[{ value: 'a', label: 'Explain a slide deck' }, { value: 'b', label: '10 min' }]} value="b" />)
+  for (const segment of screen.getAllByRole('button')) {
+    expect(segment.className).toContain('whitespace-nowrap')
+    expect(segment.className).toContain('shrink-0')
+    expect(segment.className).not.toMatch(/(?:^|\s)flex-1(?:\s|$)/)
+  }
+})
+
 test('SegmentedControl selects by click and arrow keys', async () => {
   const onChange = vi.fn()
   const user = userEvent.setup()
