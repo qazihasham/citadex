@@ -78,6 +78,8 @@ The models and their sources are listed in [models/MANIFEST.md](models/MANIFEST.
 
 To run it from source, see the project commands in [AGENTS.md](AGENTS.md). The first time it runs, a Setup screen checks your folders, graphics card and models.
 
+Voice samples for the podcast hosts are not included in this repository. To use podcasts and videos, add your own short voice clips to `app/resources/voices/`. [catalogue.json](app/resources/voices/catalogue.json) lists the file names and the words each clip should say.
+
 ## Future roadmap
 
 What's done so far:
@@ -102,3 +104,7 @@ What's next:
 The screenshots use openly licensed research papers (CC BY), listed in [fixtures/golden/README.md](fixtures/golden/README.md), plus other published papers shown by title only.
 
 Each model and engine keeps its own licence. Some models, including the Higgs Audio voice model, allow only non-commercial use.
+
+## License
+
+Citadex Notebook is released under the [MIT License](LICENSE).

@@ -39,3 +39,6 @@ desktop.ini
 .vscode/
 .idea/
 *.log
+
+# Voice clips are local only (not redistributable). catalogue.json lists the expected files.
+app/resources/voices/*/
