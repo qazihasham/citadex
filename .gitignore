@@ -42,3 +42,6 @@ desktop.ini
 
 # Voice clips are local only (not redistributable). catalogue.json lists the expected files.
 app/resources/voices/*/
+
+# Local render spike build output (generated, never committed)
+spikes/render/src/renderer.bundle.js
