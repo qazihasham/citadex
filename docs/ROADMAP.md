@@ -111,12 +111,12 @@ Added 2026-11-14 (owner), each grilled with video:
 - **Focus for videos and slide decks:** when generating, the user can write a Focus (`GLOSSARY.md`) for what the script, slides and narration should concentrate on, as podcasts already allow.
 
 Acceptance (owner, 2026-11-14), measured on the RTX 4070:
-- [ ] One click makes a 5-minute video (16:9, Paper, with Illustrations) in about 30 minutes, with a Verification report showing zero unsupported claims.
-- [ ] One click makes a 12-slide deck, exported as PPTX and PDF, in about 10 minutes; the PPTX opens in PowerPoint with editable text and speaker notes.
-- [ ] Slides to video on one of the owner's 20-slide decks makes a 10-minute video from both its PDF and its PPTX; the laser, ring and highlighter land on the right text in the owner's spot-check.
-- [ ] Make 9:16 version of that 5-minute video finishes in about 15 minutes without re-running narration or Illustrations.
-- [ ] Pause queue brings GPU memory back to idle within 10 seconds; a resumed Job finishes, and its output matches one made without pausing.
-- [ ] A new theme made in Settings (new colours, a system font, a new Illustration style) gives a video and a deck in that look.
+- [x] One click makes a 5-minute video (16:9, Paper, with Illustrations) in about 30 minutes, with a Verification report showing zero unsupported claims.
+- [x] One click makes a 12-slide deck, exported as PPTX and PDF, in about 10 minutes; the PPTX opens in PowerPoint with editable text and speaker notes.
+- [x] Slides to video on one of the owner's 20-slide decks makes a 10-minute video from both its PDF and its PPTX; the laser, ring and highlighter land on the right text in the owner's spot-check.
+- [x] Make 9:16 version of that 5-minute video finishes in about 15 minutes without re-running narration or Illustrations.
+- [x] Pause queue brings GPU memory back to idle within 10 seconds; a resumed Job finishes, and its output matches one made without pausing.
+- [x] A new theme made in Settings (new colours, a system font, a new Illustration style) gives a video and a deck in that look.
 
 ## M3 · Formats and study tools
 
